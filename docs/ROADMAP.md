@@ -17,17 +17,17 @@ measure before building.
 
 ## Where it stands
 
-2026-11-27, at `54d2435` on `dev`: `7e26e79` (on `main` by PR #96) and a docs-only commit, past
-`b2fa80d` (tagged v0.4.7, the last release) by item 3's last two steps, `schedule_solve.py`'s fix
-and a CI sync; not released.
+2026-11-28, at `22f7a6f` on `dev` and `origin/dev`, past `7e26e79` on `main` (PR #96) by trio's
+`at-once = 7` (14) and the flag refusal (10), and past `b2fa80d` (tagged v0.4.7, the last release)
+by item 3's last two steps too; not released.
 
-- The latest mega run is `mega-11-27-2026-1715` (`54d2435`, a clean tree, 93 minutes on
-  16CPU/60GB, no step failed), read in [COMPLETED.md](COMPLETED.md#corpus): the suites' new type
-  errors 694, as on `mega-11-20-2026-1208`; no fix left after pyrefly's hints on matplotlib, so 4
-  is done; agreement 16 blamed of 12,387, 0.13 per 100, websockets' three errors moved onto it by
-  the argument blame (10); sqlalchemy's four passed again (2); nibabel's one test failing in the
-  union step, as on the two runs before. The two `mega-11-17` runs and `mega-11-20-2026-1208` are
-  read only here and in the items.
+- The latest mega run is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
+  16CPU/60GB, no step failed): the suites' new type errors 663 from `mega-11-27-2026-1715`'s 694,
+  the flag refusal's (10); agreement 13 blamed of 12,382, 0.105 per 100, one over its bar (10);
+  sqlalchemy's four passed again (2); in the union step urllib3's one new test error (its dummy
+  server's `EADDRINUSE` retry, as on `alt-fresh-11-22-2026-1703`) and nibabel's two. Only
+  `mega-11-27-2026-1715` of the mega runs since `mega-11-16-2026-1443` is in
+  [COMPLETED.md](COMPLETED.md#corpus); the others are read here and in the items.
 - Items 3 (with 3a and 3b), 4 and 14 are done ([COMPLETED.md](COMPLETED.md#corpus)): trio's
   fixed tests 7 at once took `alt-fresh-11-28-2026-1023` (`d848774`) to 5.6 minutes for a proved
   4.7, 19% over, trio's chain starting 65 seconds late; closed so.
@@ -35,8 +35,10 @@ and a CI sync; not released.
   Python 3.11 to 3.14 included; v0.4.7's Release run green. On 16CPU/60GB, 2026-11-22 on
   `28c1bb6`'s tree: `tests/ci_local.py test lint` outside the sandbox (coverage 100%), only
   `uv lock --check` failing, which the global `exclude-newer` makes re-resolve here; `tests/corpus`
-  on Python 3.11; the docs job, `reuse lint` outside the sandbox. The commits since change scratch
-  scripts, docs and the shared CI files.
+  on Python 3.11; the docs job, `reuse lint` outside the sandbox. On `22f7a6f`'s tree, 2026-11-28,
+  in the sandbox: `tests/ci_local.py test lint` but its 13 `@jobs` tests, flake8's workers and
+  `uv lock --check`, which the sandbox fails; coverage 100% on the changed modules. Not run: the
+  suite outside the sandbox, Python 3.11, CI.
 - What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
   (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 78 to
   97 minutes; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone
@@ -57,8 +59,8 @@ and a CI sync; not released.
 
 ## Order of work
 
-- 10: the flag refusal built, read on the next mega run (11 errors gone, 21 fixes withdrawn
-  expected); agreement read again on each mega run (0.13 blamed for under 0.1). 2: confirmed by a mega run where sqlalchemy's four fail.
+- 10: agreement read again on each mega run (0.105 blamed for under 0.1, on
+  `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four fail.
 - 1: an hour beside the next super run, made in stages hours apart.
 - 6: the mutation run, then its survivors.
 - 13: about 10 hours, a new code.
@@ -315,7 +317,15 @@ is `bool | None` as before. Measured on `mega-11-27-2026-1715`'s union step agai
 1,034 checker fixes naming `bool` (10 `agreed`; a traced run held 16, differed from 1), 6 of them
 blamed for 11 new type errors (urllib3's `redirect_location` 6, sphinx's `versioning_condition` 2,
 websockets' `proxy` 3); agreement then 13 of about 12,377, 0.105 per 100, still one over the bar.
-`mega-fixes.toml` asks no checker, so a mega run reads it. Left: agreement read again on each
+`mega-fixes.toml` asks no checker, so a mega run reads it. Read on `mega-11-28-2026-1105`
+(`22f7a6f`, 74 minutes on 16CPU/60GB, no step failed) against `mega-11-27-2026-1715`
+(`scripts/scratch/type_errors_diff.py`): the suites' new type errors 663 from 694, only urllib3's
+(18 fewer), websockets' (9) and sphinx's (4) changed, the union step's 184 from 195; the hinted
+steps withdraw the flagged fixes on 12 corpora (websockets' `proxy`, litestar's `quiet_console`,
+celery's `MP_LOG`, textual's scrollbars); the union step's fixes 52 withdrawn and 43 added, most on
+corpora no flag reaches (networkx, seaborn, pygments, sqlalchemy), not looked into.
+`agreed+checker` holds 98.3% of 10,986 told with 13 of 12,382 blamed, 0.105 per 100: still one
+over the bar. Left: agreement read again on each
 mega run, to come back once it passes, a quarter hour a run. Coverage unchanged.
 
 ## On hold
