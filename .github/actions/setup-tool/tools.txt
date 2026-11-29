@@ -62,7 +62,7 @@ actionlint|1.7.12|tar.gz|https://github.com/rhysd/actionlint/releases/download/v
 # Every target installs zizmor from here, never from a Python lock: the shared
 # workflows' inline ignores hold on this version, and another can read them
 # differently (1.31.0 missed one on `on:` that 1.31.1 honours).
-zizmor|1.32.0|tar.gz|https://github.com/zizmorcore/zizmor/releases/download/v%v/zizmor-x86_64-unknown-linux-gnu.tar.gz|--version|github:zizmorcore/zizmor||bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
+zizmor|1.33.0|tar.gz|https://github.com/zizmorcore/zizmor/releases/download/v%v/zizmor-x86_64-unknown-linux-gnu.tar.gz|--version|github:zizmorcore/zizmor||d38ea7058985610f989e1798dba346962dbec479858d14306e1f2202116563ad
 # Tags are "lychee-v<version>"; the tag-prefix column strips that so the drift
 # check compares versions, not strings.
 lychee|0.24.2|tar.gz|https://github.com/lycheeverse/lychee/releases/download/lychee-v%v/lychee-x86_64-unknown-linux-gnu.tar.gz|--version|github:lycheeverse/lychee|lychee-v|1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
