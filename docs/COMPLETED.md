@@ -1835,6 +1835,15 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   trio is still the last line, its `fix-unsafe`, first in the schedule, waiting 65 seconds for 2
   CPUs the hinted steps started at 0 held, and its chain 55 seconds behind the schedule to the end.
   Holding CPUs for the longest line's head was left unbuilt.
+- **Runs in stages, hours apart.** `--stage NAME` runs one of a run's stages (`fixes`, `traced`,
+  `tests`, `timed`; `tests/corpus/stages.py`) into the folder `--resume` names, refusing a stage on
+  another commit, other uncommitted changes or another run file. `super-11-28-2026-1231` (`9ac9f68`,
+  a clean tree, 16CPU/60GB) ran its four 3 hours 5 minutes, 2 hours 14 minutes and 25 minutes apart:
+  `fixes` 15 minutes, `traced` 17, `tests` 14, `timed` 4, 50 in all where the one-sitting super runs
+  took 32 to 42. Each joined on the one commit, no step's record holds an error, and the report,
+  published to [super-corpora.md](runs/super-corpora.md) once the last was in, has the headings of
+  `super-10-26-2026-0545`'s, made in one sitting, naming the four stages' commit in its first line.
+  The 0.4.3-rc.3 and rc.4 super runs had run the stages back to back and 90 seconds apart.
 
 ## CI, security and releases
 

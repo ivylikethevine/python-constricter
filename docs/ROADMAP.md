@@ -17,7 +17,8 @@ measure before building.
 
 ## Where it stands
 
-2026-11-28, at `22f7a6f` on `dev` and `origin/dev`, past `7e26e79` on `main` (PR #96) by trio's
+2026-11-28, at `9ac9f68` on `dev`, past `22f7a6f` on `origin/dev` by `mega-11-28-2026-1105`'s
+reading, past `7e26e79` on `main` (PR #96) by trio's
 `at-once = 7` (14) and the flag refusal (10), and past `b2fa80d` (tagged v0.4.7, the last release)
 by item 3's last two steps too; not released.
 
@@ -28,7 +29,7 @@ by item 3's last two steps too; not released.
   server's `EADDRINUSE` retry, as on `alt-fresh-11-22-2026-1703`) and nibabel's two. Only
   `mega-11-27-2026-1715` of the mega runs since `mega-11-16-2026-1443` is in
   [COMPLETED.md](COMPLETED.md#corpus); the others are read here and in the items.
-- Items 3 (with 3a and 3b), 4 and 14 are done ([COMPLETED.md](COMPLETED.md#corpus)): trio's
+- Items 1, 3 (with 3a and 3b), 4 and 14 are done ([COMPLETED.md](COMPLETED.md#corpus)): trio's
   fixed tests 7 at once took `alt-fresh-11-28-2026-1023` (`d848774`) to 5.6 minutes for a proved
   4.7, 19% over, trio's chain starting 65 seconds late; closed so.
 - Verified: CI, CodeQL and Security green on `7e26e79` (GitHub, 2026-11-25), the test matrix's
@@ -44,7 +45,10 @@ by item 3's last two steps too; not released.
   97 minutes; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone
   against the latest mega run's records, `scripts/scratch/run_fixes_diff.py`) 12 to 14 minutes,
   measuring none of the bars; an `alt-fresh` run of the 8 alt corpora about 7.
-- Not done or not run: a staged run with hours between its stages (1); the mutation run (6); the
+- The latest super run is `super-11-28-2026-1231` (`9ac9f68`, a clean tree), made in four stages
+  hours apart, 50 minutes in all, no step failed: item 1 is done
+  ([COMPLETED.md](COMPLETED.md#corpus)).
+- Not done or not run: the mutation run (6); the
   peak and parallel timings again, which predate 2026-10-28 (7, 8).
 - Open questions, not looked into: the 41 a second pass still fixes after the hints on
   `mega-11-27-2026-1715` (the standard library's 4, 6 and 9, celery's 6, dask's 5 after
@@ -61,7 +65,6 @@ by item 3's last two steps too; not released.
 
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1, on
   `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four fail.
-- 1: an hour beside the next super run, made in stages hours apart.
 - 6: the mutation run, then its survivors.
 - 13: about 10 hours, a new code.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
@@ -85,24 +88,6 @@ and the README's rules table, and its count on the seven corpora and on constric
 COMPLETED.md. More than 8 hours: about 10; coverage unchanged (a new code, not a fix).
 
 ### Built, waiting on a run
-
-#### 1. Runs in stages
-
-Built in `88e0dda`: a run's steps fall into stages run one at a time into one folder
-(`tests/corpus/stages.py`): built in `fixes`, `traced`, `tests` and `timed`, regrouped by a run
-file's `[stages]` table. `--stage NAME` runs that stage's steps alone, a step needing a stage still
-to run left for it; the report is written from the records so far, naming the stages left, and
-published once every stage is in. A stage on another commit, other uncommitted changes or another
-run file than the folder's earlier stages is refused, naming both, unless `--join-anyway`, and the
-report then gives each stage's commit. Done when a super run made in four stages at separate times
-gives the report one sitting does. Coverage unchanged. Its timings are of 2026-10-22 and 10-24,
-before the changes since. The 0.4.3-rc.3 super run (`ac48774`,
-16CPU/60GB) ran its four stages back to back into one folder: `fixes` 17 minutes, `traced` 15,
-`tests` 12, `timed` 4, 48 in all as rc.2's one sitting took; each joined, and the report and RUNS.md
-were written once the last was in. The 0.4.3-rc.4 super run (`46bdc27`) ran them with 90s between:
-`fixes` 16.5 minutes, `traced` 11, `tests` 20.5, `timed` 4, each exiting 0 and joining, the report
-naming one commit for all four. Left: stages hours apart, with other work between. About an hour
-beside the runs.
 
 #### 2. sqlalchemy's four `test_compare` failures after `infer-union`
 
@@ -129,8 +114,8 @@ eight kept runs where its four failed. A fixed step's failures run again before 
 2026-11-17: the four named in the catalog (`[corpus.sqlalchemy.suite.differs]`), with the
 registry their order clears; the union's tests not run again. Built that day, by the names the runs
 record them under; done when a mega run where they fail lists them apart, not as new (they passed
-on `mega-11-17-2026-1924`, `mega-11-20-2026-1208` and `mega-11-27-2026-1715`, so it's still to
-see). A quarter hour to read
+on `mega-11-17-2026-1924`, `mega-11-20-2026-1208`, `mega-11-27-2026-1715`, `mega-11-28-2026-1105`
+and `super-11-28-2026-1231`, with 11 workers, so it's still to see). A quarter hour to read
 the run that shows it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
