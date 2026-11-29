@@ -9,7 +9,6 @@ import os
 import runpy
 import subprocess  # runs a traced pytest, whose workers are processes of its own
 import sys
-import tempfile
 import threading
 from functools import partial
 from multiprocessing import util as multiprocessing_util
@@ -993,7 +992,8 @@ def test_a_forked_child_leaving_through_the_run_leaves_the_run_alone(
     def child(_name: str, _kind: str) -> None:
         monkeypatch.setattr(os, "getpid", other)
 
-    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+    monkeypatch.setattr("tempfile.tempdir", str(temporary))
+    monkeypatch.setattr(os, "environ", os.environ.copy())  # what a child leaving the run leaves set
     monkeypatch.setattr(trace, "_run", child)
     assert trace.main(["--output", _OUTPUT, "traced_module.py"]) == 0
     assert not (tmp_path / _OUTPUT).exists()

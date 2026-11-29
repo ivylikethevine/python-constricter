@@ -26,20 +26,39 @@ OUT = ROOT / "local" / "mutation"
 TREE = OUT / "tree"
 PYTHON = ROOT / "local" / ".venv" / "bin" / "python"
 MUTMUT = "mutmut==3.8.0"  # released 2026-09-12
-GENERATED = ("constricter/_version.py", "constricter/fix/tables")  # what the build writes, untracked
+# What the build writes, untracked (`.gitignore`'s generated files).
+GENERATED = ("constricter/_version.py", "constricter/fix/tables", "stdlib_tables/partial.json")
+# What the unit tests read beside `constricter/` and `tests/`, which mutmut copies into `mutants/`
+# (a file at the top: it makes no folder for one). The SARIF schema the CLI's tests read from
+# `local/` they fetch into `mutants/local/` themselves.
+ALSO_COPY = ("stdlib_tables/", ".pre-commit-hooks.yaml")
+# The tests that read the package's source as text, which mutmut rewrites in its copy (every
+# function a trampoline): they'd fail with no mutant active.
+READ_SOURCE = (
+    "tests/rules/test_checker.py::test_its_own_source_follows_the_rule",
+    "tests/fix/libraries/test_stdlib_tables.py::test_tables_current",
+)
+
+
+def _listed(key: str, values: list[str]) -> list[str]:
+    """Give a `setup.cfg` list, which mutmut reads one item a line."""
+    return [f"{key}=", *(f"    {value}" for value in values)]
 
 
 def config(only: list[str]) -> str:
     """Write mutmut's `setup.cfg` section for the copy."""
+    arguments: list[str] = ["--ignore=tests/corpus", "-p", "no:randomly", "-q"]
+    arguments += [f"--deselect={test}" for test in READ_SOURCE]
     lines = [
         "[mutmut]",
         "source_paths=constricter/",
         "pytest_add_cli_args_test_selection=tests/",
-        "pytest_add_cli_args=--ignore=tests/corpus -p no:randomly -q",
+        *_listed("pytest_add_cli_args", arguments),
+        *_listed("also_copy", [path for path in ALSO_COPY if (ROOT / path).exists()]),
         "mutate_only_covered_lines=true",
     ]
     if only:
-        lines += ["only_mutate=", *(f"    {pattern}" for pattern in only)]
+        lines += _listed("only_mutate", only)
     return "\n".join(lines) + "\n"
 
 

@@ -126,9 +126,15 @@ Line coverage is held at 100% (`fail_under`), so it no longer says which lines r
 checking what they do; a mutant the suite survives does. How: `mutmut` over `constricter/`, its
 tests run without the corpus suites, in a `scripts/scratch/` script with its output under `local/`; triage
 the survivors and write tests for those worth killing. Done when a full run's survivors are each
-killed or recorded as equivalent. Written, not yet run: `scripts/scratch/mutation.py` (mutmut 3.8 on a
-worktree of HEAD under `local/mutation/`, the unit tests alone, the lines they cover, `--only` for a
-first pass). About 6 hours beside the run; coverage unchanged.
+killed or recorded as equivalent. `scripts/scratch/mutation.py`: mutmut 3.8 on a worktree of HEAD
+under `local/mutation/`, the unit tests alone, the lines they cover, `--only` for a first pass. Its
+copy takes `stdlib_tables/` (and the generated `partial.json`) and `.pre-commit-hooks.yaml`, which
+the tests read; its pytest arguments go one a line, as mutmut reads them; and it deselects the two
+tests that read the package's source as text, which mutmut rewrites. mutmut runs pytest twice in one
+process, so `test_trace.py`'s forked-child test now keeps `PYTEST_PLUGINS` it left set to itself. On
+a copy of `12215c4` with those, `hinted.py` alone, 2 workers in the sandbox (16CPU/60GB): 764
+mutants, 716 killed, 48 survived, 12 minutes in all. Not yet run whole. About 6 hours beside the run;
+coverage unchanged.
 
 #### 7. A check's peak, past the resumed files
 
