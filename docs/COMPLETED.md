@@ -1797,6 +1797,73 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   pandas 35,014 to 34,849, xarray 11,196 to 11,037, dask 18,238 to 18,110, networkx 15,982 to
   16,009: 425 fewer of 80,430 (0.5%) on the four together; networkx's 27 more not looked into. The
   default costs them little.
+- **A first run held to the solver's shortest.** A run with no earlier run in its output takes
+  within a tenth of the shortest the solver proves on the runner's holds
+  (`scripts/scratch/schedule_solve.py --given`): `alt-fresh-11-22-2026-1703` (`28c1bb6`,
+  `tests/corpus/runs/alt-fresh.toml`, the 8 alt corpora, 218 steps, 16CPU/60GB, no step failed)
+  took 8.0 minutes to a proved 7.7, 4% over, where `alt-11-08-2026-1133` took 7.2 to 6.0 and
+  `alt-fresh-11-20-2026-1845` 6.8 to 4.9. Four changes, each read on an `alt-fresh` run: an
+  unmeasured fix or check holds 0.3 GB and 450 bytes for each byte of the corpus's Python (250 for a
+  check), from 1.25 GB for each of the run's jobs; a suite's unmeasured tests start once
+  `_STEP_CPUS` (2) are free, not half the machine's; an unmeasured hinted step holds its largest
+  checker's fit (`tests/corpus/hinted_memory.py`, fitted by `scripts/scratch/hinted_sizes.py` to 121
+  hinted steps asked afresh, counting what the corpus imports), `_MARGIN` over; and of the steps no
+  run measured, the one with the most of its corpus's steps behind it starts first
+  (`planning.behind`), where they were taken as their threads woke and trio's fixed tests started
+  two minutes late. `[steps]`'s `infer-fresh = true` gives `--infer-fresh` to every hinted step, so
+  none reads from the hint store and a run measures the servers: on that run every hinted step's
+  rounds `[0, 0]`, its 24 peaks a median 0.92 of the fit, at most 1.90 (matplotlib's basedpyright),
+  within the 121's range.
+- **The hinted steps' second pass, down to what a stale server left.** After a checker's hints, as
+  without, the files a round changed are indexed again (`rounds.settled`'s `onward`), so the next
+  round asks the checkers about every file; and a stale checker's servers (`Server.stale`,
+  pyrefly's) start anew for each round after their first. A pyrefly server kept from round to round
+  never typed matplotlib's `fill_frames` (`animation.py`), which waits on `_animation_data.py`'s
+  `INCLUDED_FRAMES: str`, though its texts were the finished tree's byte for byte; one started on
+  that tree did. In one process on 16CPU/60GB, pip after pyrefly's hints then left 0 of 32 (4,200
+  fixes from 4,168) and matplotlib 0 (12,989 fixes), its hinted fix 96s from 86s. What a second pass
+  still fixes after basedpyright's, ty's and pyrefly's hints, by run: `mega-11-11-2026-1113` 142, 116
+  and 227; `mega-11-17-2026-1641` 17, 20 and 27; `mega-11-20-2026-1208` 12, 20 and 26 (matplotlib's
+  one after pyrefly's); `mega-11-27-2026-1715` (`54d2435`, 93 minutes, no step failed) 17, 13 and 11,
+  none on matplotlib, the suites' new type errors 694 as on 11-20 and no test failing anew but
+  nibabel's one in the union step, as on the two runs before.
+- **trio's fixed test runs side by side.** Its catalog entry takes `at-once = 7`, as anyio's and
+  pint's do, so its 7 fixed test runs go on 7 checkouts, not one after another on one; its sockets
+  bind port 0 alone. `alt-fresh-11-28-2026-1023` (`d848774`, 16CPU/60GB, no step failed, every
+  hinted step asked afresh) took 5.6 minutes to a proved 4.7 (`scripts/scratch/schedule_solve.py
+--given`), from `alt-fresh-11-22-2026-1703`'s 8.0 to 7.7, with no new trio failure. It's 19% over:
+  trio is still the last line, its `fix-unsafe`, first in the schedule, waiting 65 seconds for 2
+  CPUs the hinted steps started at 0 held, and its chain 55 seconds behind the schedule to the end.
+  Holding CPUs for the longest line's head was left unbuilt.
+- **Runs in stages, hours apart.** `--stage NAME` runs one of a run's stages (`fixes`, `traced`,
+  `tests`, `timed`; `tests/corpus/stages.py`) into the folder `--resume` names, refusing a stage on
+  another commit, other uncommitted changes or another run file. `super-11-28-2026-1231` (`9ac9f68`,
+  a clean tree, 16CPU/60GB) ran its four 3 hours 5 minutes, 2 hours 14 minutes and 25 minutes apart:
+  `fixes` 15 minutes, `traced` 17, `tests` 14, `timed` 4, 50 in all where the one-sitting super runs
+  took 32 to 42. Each joined on the one commit, no step's record holds an error, and the report,
+  published to [super-corpora.md](runs/super-corpora.md) once the last was in, has the headings of
+  `super-10-26-2026-0545`'s, made in one sitting, naming the four stages' commit in its first line.
+  The 0.4.3-rc.3 and rc.4 super runs had run the stages back to back and 90 seconds apart. Its 8
+  minutes over `super-10-26-2026-0545`'s 42 (`b5f720c`, 16CPU/60GB) are the cost of stages, none of
+  it steps that took longer (`scripts/scratch/run_timeline.py`, `scripts/scratch/stage_compare.py`).
+  About 4.5 are between the steps, since each stage starts and writes the report: about 2 minutes
+  before `traced`'s first step and as many before `tests`'s, not looked into. The other 3.4 are the
+  stages' tails, where few steps run and none starts beside the last of the stage before: 62% of the
+  CPUs busy over the stages' 45.5 minutes of steps, 72% over the one sitting's 42.1. At 72% the
+  staged run's 27,234 CPU seconds would take 39.0 minutes, 6.5 under its 45.5, its work being less
+  than the one sitting's 29,366 with 8 more corpora: many hinted steps' hints came from the store.
+  The 29 corpora both ran spent 34% more CPU in their check and `fix` steps (4,947 seconds from
+  3,697), not looked into.
+- **No AWS settings in a suite's environment.** Each suite's commands are given neither an `AWS_`
+  variable of the developer's nor their `~/.aws` files (`corpus_suite._environment` names
+  `/dev/null` for both), so no suite reads their profiles and none's result turns on them.
+  botocore's `test_args.py` and `test_client.py` take botocore's defaults from that file: on the
+  released checkout, no fix applied, 0 of 356 fail with none, 7 with `retry_mode` and
+  `max_attempts` set, 13 with `s3`'s `preferred_transfer_client` too. The 7 were in every botocore
+  result from `super-10-26-2026-0545`'s on, and the other 6 read as new after each fix on
+  `super-11-28-2026-1231`, whose settings changed between its stages. On `botocore-11-29-2026-1704`
+  (`01fbccc` with this change uncommitted, 16CPU/60GB) the whole suite passes as released and after
+  `fix-unsafe`, 4,600 passed and 96 skipped each, which stands for `fix-certain` and `fix-likely`.
 
 ## CI, security and releases
 
@@ -1896,13 +1963,22 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   (`operators.py`); the annotation forms out of `stdlib_tables/reading.py`; a run report's tables
   out of `tests/corpus/render.py`; a run's facts and resuming out of the corpus runner's
   `__main__.py` (`resume.py`); a suite's checkouts and type checks out of
-  `tests/corpus/suite_steps.py` (`suite_checkouts.py`)); the Lint job warns past 800 lines, where
+  `tests/corpus/suite_steps.py` (`suite_checkouts.py`); the trace's hooks' tests out of
+  `tests/test_trace.py` (`test_trace_hooks.py`, what both use in `tests/traces.py`: 593, 393 and 78
+  lines from 1,000, the same 32 tests)); the Lint job warns past 800 lines, where
   `fix/values/hinted.py`, `rules/scope.py`, `source/declarations.py`, `fix/libraries/overloads.py`
   and `cli/options.py` are; the standard-library tables in `constricter/fix/tables/`, their
   generator in `stdlib_tables/`; the language servers' modules under `cli/lsp/`, the installed
   packages' stub readers under `fix/index/stubs/`; docs in `docs/` (changelog, contributing,
   security, integrations, fixes, likely, runs), release notes grouped by `.github/release.yml`,
   issue and PR templates, CODEOWNERS.
+- **The mutation script, for a laptop and a readable log**: `scripts/scratch/mutation.py` takes as
+  many workers as the CPUs less two or the memory free beyond a tenth of the machine's holds,
+  whichever is fewer, at 1 GiB each. The heaviest worker held 0.66 GiB over 90 of `cli/lsp`'s and
+  `fix/index`'s survivors, the whole run 7.3 GiB, and the machine had 76% free at the least (14
+  workers, the default, on 16CPU/60GB); 4 workers on an 8 GiB machine with 5 free. Its log leaves
+  out mutmut's progress redraws but one a minute, and shows a traceback once, counted after: the
+  whole run's 5.6 MB is 4 KB, its 9,397 `TypeError`s from `trace.py`'s callback one entry.
 - **`Module` and `Outside`, by name**: frozen dataclasses with slots, every field given by keyword
   (they were tuples of 25 to 40 fields built by position). A check is no slower: the standard
   library's 48.3s in one process and 13.0s on 16 CPUs (48.5s and 13.0s before), pandas's 51.6s and
