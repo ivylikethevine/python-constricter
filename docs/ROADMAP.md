@@ -17,8 +17,9 @@ measure before building.
 
 ## Where it stands
 
-2026-11-28, at `9ac9f68` on `dev`, past `22f7a6f` on `origin/dev` by `mega-11-28-2026-1105`'s
-reading, past `7e26e79` on `main` (PR #96) by trio's
+2026-11-29, at `7867225` on `dev`, past `22f7a6f` on `origin/dev` by `mega-11-28-2026-1105`'s
+reading, the staged super run (1) and the mutation script's first fixes (6), past `7e26e79` on
+`main` (PR #96) by trio's
 `at-once = 7` (14) and the flag refusal (10), and past `b2fa80d` (tagged v0.4.7, the last release)
 by item 3's last two steps too; not released.
 
@@ -48,7 +49,7 @@ by item 3's last two steps too; not released.
 - The latest super run is `super-11-28-2026-1231` (`9ac9f68`, a clean tree), made in four stages
   hours apart, 50 minutes in all, no step failed: item 1 is done
   ([COMPLETED.md](COMPLETED.md#corpus)).
-- Not done or not run: the mutation run (6); the
+- Not done or not run: the mutation run's triage (6: 5,886 of 42,613 survived); the
   peak and parallel timings again, which predate 2026-10-28 (7, 8).
 - Open questions, not looked into: the 41 a second pass still fixes after the hints on
   `mega-11-27-2026-1715` (the standard library's 4, 6 and 9, celery's 6, dask's 5 after
@@ -65,7 +66,10 @@ by item 3's last two steps too; not released.
 
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1, on
   `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four fail.
-- 6: the mutation run, then its survivors.
+- 6: its whole run is in (5,886 survived); 15 first, so a tree of mutants can be made again to
+  read them, with 17 and 19 in the same script; then 6's triage, and 15's rerun of those tested;
+  then 16 for what mutmut can't reach. 18 before the next test goes in `test_trace.py`.
+- 20: half an hour on the staged super run's records, any time.
 - 13: about 10 hours, a new code.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
@@ -118,6 +122,46 @@ on `mega-11-17-2026-1924`, `mega-11-20-2026-1208`, `mega-11-27-2026-1715`, `mega
 and `super-11-28-2026-1231`, with 11 workers, so it's still to see). A quarter hour to read
 the run that shows it; coverage unchanged.
 
+### Small: under 4 hours
+
+#### 15. Rerun named mutants
+
+Item 6's survivors, once a test is written for each worth killing, are run again to show the tests
+kill them, not the whole run again. How: `scripts/scratch/mutation.py` takes mutant names
+(`mutmut run NAME...`, which runs those alone) and a file of them, as `mutmut results` lists them;
+the copy is made afresh, its mutants generated again in about 40 seconds, and the tree removed after
+unless `--keep`. With a name or two and `--keep`, it also makes the tree item 6's triage reads each
+mutant's change in (`mutmut show NAME`) without running them all. Done when a rerun of item 6's tested survivors gives each one killed. About an
+hour, with the rerun's minutes beside it; coverage unchanged.
+
+#### 17. The mutation run's workers, by memory
+
+`scripts/scratch/mutation.py` runs every CPU but two at once (`--children`, 14 on 16CPU/60GB), a
+default sized for no laptop's memory. During item 6's whole run the machine fell to 1 GB of memory
+free with 10 GB in swap, at 15:04, and had 48 GB free at 15:37, still running: other work was on it
+too, so the run's own share isn't known. How: measure a worker's peak on item 6's tree (the
+heaviest modules' tests, `cli/lsp` and `fix/index`), and default `--children` to the fewer of the
+CPUs less two and the available memory over that peak with a margin. Done when the default holds a
+run's free memory above a tenth of the machine's, read on a run of item 15 or a `--only` pass with
+the default. About an hour; coverage unchanged.
+
+#### 18. Split `test_trace.py`
+
+`tests/test_trace.py` is at pylint's 1,000-line cap: item 6's fix to its forked-child test fit only
+as a line it no longer needed made room, so the next test there needs the split first. How: move a
+group of its tests that share helpers (the forked children's, the monitored hooks') into a module of
+their own, the helpers they share into one both import, as `tests/fix/values/test_hinted_flags.py`
+took `test_hinted_fixes.py`'s. Done when each is under the cap with room and the suite and its
+coverage are as before. About an hour; coverage unchanged.
+
+#### 19. Shorter mutation logs
+
+Item 6's run log grew to megabytes of the same `TypeError` traceback, one for each mutant of the
+code `trace.py`'s callbacks call, printed by the test runs, so a failure of mutmut's own is hard to
+find in it. How: the script keeps mutmut's progress and errors in the log and the test runs' error
+output in a file of its own beside the survivors, or counts its tracebacks by their last line. Done
+when a run's log is mutmut's lines and a count of the rest. About an hour; coverage unchanged.
+
 ### Medium: 4 to 8 hours
 
 #### 6. Mutation testing
@@ -127,14 +171,52 @@ checking what they do; a mutant the suite survives does. How: `mutmut` over `con
 tests run without the corpus suites, in a `scripts/scratch/` script with its output under `local/`; triage
 the survivors and write tests for those worth killing. Done when a full run's survivors are each
 killed or recorded as equivalent. `scripts/scratch/mutation.py`: mutmut 3.8 on a worktree of HEAD
-under `local/mutation/`, the unit tests alone, the lines they cover, `--only` for a first pass. Its
+under `local/mutation/`, the unit tests alone, `--only` for a first pass. Its
 copy takes `stdlib_tables/` (and the generated `partial.json`) and `.pre-commit-hooks.yaml`, which
 the tests read; its pytest arguments go one a line, as mutmut reads them; and it deselects the two
-tests that read the package's source as text, which mutmut rewrites. mutmut runs pytest twice in one
+tests that read the package's source as text, which mutmut rewrites; and it leaves unmutated a
+`case` pattern's negative number (`unchecked.py`'s `conversion=-1`), which mutmut 3.8 turns into an
+invalid `+1`. So all 160 files mutate to valid Python, 43,411 mutants. It leaves two modules
+unmutated: the language servers' guard, run on the interpreter a venv is made from, which has no
+mutmut; and `trace.py`, whose `sys.monitoring` callbacks read the frame one up, where mutmut's
+trampolines put theirs. It deselects the two trace tests whose subprocesses import `constricter`
+from a temporary directory, where mutmut finds no `setup.cfg`. It mutates every line but those
+`pragma: no cover` names, rather than only the covered ones: at 100% line coverage that's the same
+mutants, and the coverage run took `sys.monitoring` from the trace tests. A function run only as
+its module is imported (`classvars._builtin_bases`, the pylint plugin's `_option`) survives every
+mutant, since mutmut forks each test run from a process that imported it unmutated: those are
+recorded as such, not tested. With all of it, on a copy of `7867225` in the sandbox, every setup
+step passed (42,613 mutants). mutmut runs pytest twice in one
 process, so `test_trace.py`'s forked-child test now keeps `PYTEST_PLUGINS` it left set to itself. On
 a copy of `12215c4` with those, `hinted.py` alone, 2 workers in the sandbox (16CPU/60GB): 764
-mutants, 716 killed, 48 survived, 12 minutes in all. Not yet run whole. About 6 hours beside the run;
-coverage unchanged.
+mutants, 716 killed, 48 survived, 12 minutes in all. The whole run started 2026-11-29 11:54 on
+`7867225` with 14 workers (16CPU/60GB), past 85% by 15:04, when the machine had 1 GB of memory
+free and 10 GB in swap; at 15:37, still running, it had 48 GB free, so how much of that was the
+run's is to measure (item 17). It ended at 16:25, 4 hours 31 minutes in all, mutmut exiting 0: of
+42,613 mutants 36,691 killed (86.1%), 5,886 survived, 26 timed out and 10 had no test (`__main__`'s
+`run`). The most survivors by module: `cli.options` 363, `witness` 171, `fix.index.modules` 170,
+`rules.binding` 119, `fix.values.classvars` 116, `fix.libraries.overloads` 115. The list, as
+`mutmut results` gave it, is [mutation-11-29-2026-1154.txt](runs/mutation-11-29-2026-1154.txt):
+each line a mutant's name (`module.x_function__mutmut_N`) and how it ended. Left: the triage, the
+import-time functions first (found by which functions a module's top level calls), then the
+modules above. Reading a mutant's change takes `mutmut show NAME` in a tree with its mutants, which
+the run removed: item 15's names and `--keep` come first, so a tree can be made again (its mutants
+in about 40 seconds) without running them all. Item 15 reruns the survivors a test was written for, and item 16 covers what
+mutmut can't. About 6 hours beside the run; coverage unchanged.
+
+#### 16. Mutation testing where mutmut can't reach
+
+Item 6's run leaves out two modules and two tests, since mutmut 3.8 can't work there: the language
+servers' guard (`cli/lsp/guard.py`) runs on the interpreter a venv is made from, with no mutmut to
+import; `trace.py`'s `sys.monitoring` callbacks read the traced code's frame one up from theirs,
+where mutmut's trampolines put frames; and `test_trace.py`'s
+`test_pytest_xdists_workers_are_recorded` and `test_a_runs_forked_children_are_recorded` run
+`constricter` in subprocesses from a temporary directory, where mutmut's code finds no `setup.cfg`.
+How: a `scripts/scratch/` script that writes each of mutmut's mutations of a file into a copy of
+the checkout one at a time, with no trampoline, and runs the tests that cover it (the guard's,
+the trace's, those two included); triage the survivors as item 6 does. Done when the two modules'
+mutants are each killed or recorded as equivalent. About 5 hours beside the runs; coverage
+unchanged.
 
 #### 7. A check's peak, past the resumed files
 
@@ -207,6 +289,18 @@ the class and method. Each timing here predates the changes since 2026-10-28: ti
 About 8 hours; coverage unchanged.
 
 ### Measurement
+
+#### 20. The staged super run's 50 minutes
+
+`super-11-28-2026-1231`, made in four stages hours apart (item 1, done), took 50 minutes over them,
+`fixes` 15, `traced` 17, `tests` 14 and `timed` 4, where the super runs made in one sitting took 32
+to 42 (`super-10-26-2026-0545` 42 on `b5f720c`). Item 1 closed on the report matching one sitting's,
+not on its time. Not looked into: a stage runs only its own steps, so none can start beside the
+last of the stage before, and each stage writes the report again. How: compare the staged run's `tables/steps.csv` with the
+one-sitting run's by step, and each stage's minutes with its steps' sum, to tell steps that took
+longer from the time between them. Done when the difference is split into those two, each with its
+minutes, and either is an item of its own or recorded here as the cost of stages. Half an hour;
+coverage unchanged.
 
 #### 10. Two checkers' agreement, read again
 

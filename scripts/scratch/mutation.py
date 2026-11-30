@@ -38,6 +38,24 @@ READ_SOURCE = (
     "tests/rules/test_checker.py::test_its_own_source_follows_the_rule",
     "tests/fix/libraries/test_stdlib_tables.py::test_tables_current",
 )
+# The tests whose subprocesses import `constricter` from a temporary directory: mutmut's code there
+# reads its `setup.cfg` from the working directory, which has none.
+ELSEWHERE = (
+    "tests/test_trace.py::test_pytest_xdists_workers_are_recorded",
+    "tests/test_trace.py::test_a_runs_forked_children_are_recorded",
+)
+
+# The lines mutmut 3.8 mutates into invalid Python, each a regular expression: a `case` pattern's
+# negative number (`conversion=-1`), whose `+1` no pattern takes.
+# And the lines coverage leaves out, which no test runs: line coverage is held at 100%, so
+# `mutate_only_covered_lines` would leave the same mutants, and its coverage run takes the
+# `sys.monitoring` hooks `constricter.trace`'s tests trace with.
+UNMUTATED = (r"^\s*case .*-\d", r"pragma: no cover")
+# The modules mutmut can't wrap: one run on the interpreter a venv is made from, which has no mutmut
+# to import (the language servers' guard, `connection._GUARD_PYTHON`), and the tracer, whose
+# `sys.monitoring` callbacks read the traced code's frame one up from their own, where mutmut's
+# trampolines put frames of theirs.
+UNMUTATED_FILES = ("constricter/cli/lsp/guard.py", "constricter/trace.py")
 
 
 def _listed(key: str, values: list[str]) -> list[str]:
@@ -48,14 +66,15 @@ def _listed(key: str, values: list[str]) -> list[str]:
 def config(only: list[str]) -> str:
     """Write mutmut's `setup.cfg` section for the copy."""
     arguments: list[str] = ["--ignore=tests/corpus", "-p", "no:randomly", "-q"]
-    arguments += [f"--deselect={test}" for test in READ_SOURCE]
+    arguments += [f"--deselect={test}" for test in READ_SOURCE + ELSEWHERE]
     lines = [
         "[mutmut]",
         "source_paths=constricter/",
         "pytest_add_cli_args_test_selection=tests/",
         *_listed("pytest_add_cli_args", arguments),
         *_listed("also_copy", [path for path in ALSO_COPY if (ROOT / path).exists()]),
-        "mutate_only_covered_lines=true",
+        *_listed("do_not_mutate_patterns", list(UNMUTATED)),
+        *_listed("do_not_mutate", list(UNMUTATED_FILES)),
     ]
     if only:
         lines += _listed("only_mutate", only)
