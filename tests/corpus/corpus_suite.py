@@ -142,6 +142,7 @@ _PART_TRACE: Final = ".venv/corpus-suite-trace-{}.json"  # each part's, where th
 # this checkout's root, whose `tests` package a suite's own would then share the path with.
 _TRACER_PATH: Final = ".venv/corpus-suite-path"
 TRACER_VARIABLE: Final = "CORPUS_TRACER"  # set: another module that traces as it does, and where it is
+_AWS_FILES: Final = ("AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE")  # where botocore's settings are
 
 
 def _environment(cwd: Path) -> dict[str, str]:
@@ -153,8 +154,9 @@ def _environment(cwd: Path) -> dict[str, str]:
     finds this `pyproject.toml` above a checkout without its own `[tool.uv]`); and with a fixed hash
     seed (pytest-xdist's workers must collect the same tests); with a temporary directory of its
     own; without the user's uv settings (an `exclude-newer` there makes a suite's own lockfile
-    stale to `uv sync --locked`); and with matplotlib drawing off screen (`Agg`), so a suite's
-    plotting tests open no window on the user's display.
+    stale to `uv sync --locked`); with matplotlib drawing off screen (`Agg`), so a suite's plotting
+    tests open no window on the user's display; and without the user's AWS settings or credentials,
+    by variable or file: botocore's tests read its defaults, which a `~/.aws/config` changes.
 
     Returns:
       The environment.
@@ -163,8 +165,9 @@ def _environment(cwd: Path) -> dict[str, str]:
     environment: dict[str, str] = {
         key: value
         for key, value in os.environ.items()
-        if key not in {"UV_PROJECT_ENVIRONMENT", "FORCE_COLOR", "VIRTUAL_ENV"}
+        if key not in {"UV_PROJECT_ENVIRONMENT", "FORCE_COLOR", "VIRTUAL_ENV"} and not key.startswith("AWS_")
     }
+    environment |= dict.fromkeys(_AWS_FILES, os.devnull)
     venv: Path = cwd / ".venv"
     if venv.is_dir():
         environment["VIRTUAL_ENV"] = str(venv)

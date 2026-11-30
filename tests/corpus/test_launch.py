@@ -136,6 +136,24 @@ def test_a_corpus_with_no_checkout_is_given_an_environment_once(
 
 
 @pytest.mark.skipif(os.name == _WINDOWS, reason="a suite's environment is laid out as POSIX's")
+def test_a_suites_commands_see_none_of_the_users_aws_settings(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No `AWS_` variable of theirs, and no file: botocore reads `~/.aws` where none is named."""
+    monkeypatch.setenv("AWS_PROFILE", "client")
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+    python: Path = tmp_path / ".venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    _ = python.write_text("#!/bin/sh\nenv | grep ^AWS_ | sort > seen\n", encoding="utf-8")
+    python.chmod(0o755)
+    monkeypatch.setenv("UV", str(python))
+    _ = corpus_suite.installed(tmp_path)
+    seen: list[str] = (tmp_path / "seen").read_text(encoding="utf-8").splitlines()
+    assert seen == [f"AWS_CONFIG_FILE={os.devnull}", f"AWS_SHARED_CREDENTIALS_FILE={os.devnull}"]
+
+
+@pytest.mark.skipif(os.name == _WINDOWS, reason="a suite's environment is laid out as POSIX's")
 @pytest.mark.parametrize("checker", CHECKERS)
 def test_a_checker_in_a_copy_reads_its_settings_and_its_environments_packages(
     tmp_path: Path,

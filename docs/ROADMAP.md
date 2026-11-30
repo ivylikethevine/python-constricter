@@ -17,11 +17,10 @@ measure before building.
 
 ## Where it stands
 
-2026-11-29, at `7867225` on `dev`, past `22f7a6f` on `origin/dev` by `mega-11-28-2026-1105`'s
-reading, the staged super run (1) and the mutation script's first fixes (6), past `7e26e79` on
-`main` (PR #96) by trio's
-`at-once = 7` (14) and the flag refusal (10), and past `b2fa80d` (tagged v0.4.7, the last release)
-by item 3's last two steps too; not released.
+2026-11-29, at `01fbccc` on `dev`, pushed, PR #98 open and mergeable: past `56f50af` on `main`
+(PR #97, shared CI files) by trio's `at-once = 7` (14), the flag refusal (10), the staged super run
+(1) and the mutation script with its whole run's list (6), and past `b2fa80d` (tagged v0.4.7, the
+last release) by item 3's last two steps too; not released.
 
 - The latest mega run is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
   16CPU/60GB, no step failed): the suites' new type errors 663 from `mega-11-27-2026-1715`'s 694,
@@ -33,14 +32,17 @@ by item 3's last two steps too; not released.
 - Items 1, 3 (with 3a and 3b), 4 and 14 are done ([COMPLETED.md](COMPLETED.md#corpus)): trio's
   fixed tests 7 at once took `alt-fresh-11-28-2026-1023` (`d848774`) to 5.6 minutes for a proved
   4.7, 19% over, trio's chain starting 65 seconds late; closed so.
-- Verified: CI, CodeQL and Security green on `7e26e79` (GitHub, 2026-11-25), the test matrix's
-  Python 3.11 to 3.14 included; v0.4.7's Release run green. On 16CPU/60GB, 2026-11-22 on
-  `28c1bb6`'s tree: `tests/ci_local.py test lint` outside the sandbox (coverage 100%), only
-  `uv lock --check` failing, which the global `exclude-newer` makes re-resolve here; `tests/corpus`
-  on Python 3.11; the docs job, `reuse lint` outside the sandbox. On `22f7a6f`'s tree, 2026-11-28,
-  in the sandbox: `tests/ci_local.py test lint` but its 13 `@jobs` tests, flake8's workers and
-  `uv lock --check`, which the sandbox fails; coverage 100% on the changed modules. Not run: the
-  suite outside the sandbox, Python 3.11, CI.
+- Verified: CI, CodeQL, Security, Scorecard and Corpus coverage green on PR #98 at `01fbccc`
+  (GitHub, 2026-11-29), the test matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11
+  to 3.14 on macOS and Windows, and the compiled builds included; v0.4.7's Release run green. Local
+  runs are of earlier trees (16CPU/60GB): the whole suite and lint outside the sandbox and
+  `tests/corpus` on Python 3.11 on `28c1bb6`, 2026-11-22; the suite and lint in the sandbox on
+  `22f7a6f`, 2026-11-28, but what the sandbox fails (13 `@jobs` tests, flake8's workers,
+  `uv lock --check`). On `01fbccc` and the uncommitted work after it (items 15, 17, 18, 19 and 20,
+  and the suites' AWS settings), 2026-11-29, in the sandbox: `tests/ci_local.py lint docs test` with
+  the same 13 `@jobs` tests, flake8's workers, `reuse lint` and `uv lock --check` failing, and
+  coverage short only in what those tests run. Not run on it: anything outside the sandbox, Python
+  3.11, a corpus run.
 - What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
   (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 78 to
   97 minutes; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone
@@ -48,9 +50,13 @@ by item 3's last two steps too; not released.
   measuring none of the bars; an `alt-fresh` run of the 8 alt corpora about 7.
 - The latest super run is `super-11-28-2026-1231` (`9ac9f68`, a clean tree), made in four stages
   hours apart, 50 minutes in all, no step failed: item 1 is done
-  ([COMPLETED.md](COMPLETED.md#corpus)).
-- Not done or not run: the mutation run's triage (6: 5,886 of 42,613 survived); the
-  peak and parallel timings again, which predate 2026-10-28 (7, 8).
+  ([COMPLETED.md](COMPLETED.md#corpus)). The 6 new test failures it lists on botocore after every
+  fix are no fix's: a developer's AWS settings, which no suite is given any more
+  ([COMPLETED.md](COMPLETED.md#corpus)). botocore's released tests run afresh without them
+  (`botocore-11-29-2026-1704`) fail none, the record later runs take; the earlier runs' 7 failures,
+  on the same checkout, are still among the samples a fix's failures are weighed against.
+- Not done or not run: the mutation run's triage (6: 5,886 of 42,613 survived); the peak and
+  parallel timings again, which predate 2026-10-28 (7, 8).
 - Open questions, not looked into: the 41 a second pass still fixes after the hints on
   `mega-11-27-2026-1715` (the standard library's 4, 6 and 9, celery's 6, dask's 5 after
   basedpyright's where they were after pyrefly's), and twisted's 12 of `mega-11-16-2026-1443`;
@@ -66,10 +72,7 @@ by item 3's last two steps too; not released.
 
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1, on
   `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four fail.
-- 6: its whole run is in (5,886 survived); 15 first, so a tree of mutants can be made again to
-  read them, with 17 and 19 in the same script; then 6's triage, and 15's rerun of those tested;
-  then 16 for what mutmut can't reach. 18 before the next test goes in `test_trace.py`.
-- 20: half an hour on the staged super run's records, any time.
+- 6: the triage, 15's rerun of the survivors tested, then 16 for what mutmut can't reach.
 - 13: about 10 hours, a new code.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
@@ -129,38 +132,14 @@ the run that shows it; coverage unchanged.
 Item 6's survivors, once a test is written for each worth killing, are run again to show the tests
 kill them, not the whole run again. How: `scripts/scratch/mutation.py` takes mutant names
 (`mutmut run NAME...`, which runs those alone) and a file of them, as `mutmut results` lists them;
-the copy is made afresh, its mutants generated again in about 40 seconds, and the tree removed after
+the copy is made afresh, its mutants generated again (10 to 40 seconds), and the tree removed after
 unless `--keep`. With a name or two and `--keep`, it also makes the tree item 6's triage reads each
-mutant's change in (`mutmut show NAME`) without running them all. Done when a rerun of item 6's tested survivors gives each one killed. About an
-hour, with the rerun's minutes beside it; coverage unchanged.
-
-#### 17. The mutation run's workers, by memory
-
-`scripts/scratch/mutation.py` runs every CPU but two at once (`--children`, 14 on 16CPU/60GB), a
-default sized for no laptop's memory. During item 6's whole run the machine fell to 1 GB of memory
-free with 10 GB in swap, at 15:04, and had 48 GB free at 15:37, still running: other work was on it
-too, so the run's own share isn't known. How: measure a worker's peak on item 6's tree (the
-heaviest modules' tests, `cli/lsp` and `fix/index`), and default `--children` to the fewer of the
-CPUs less two and the available memory over that peak with a margin. Done when the default holds a
-run's free memory above a tenth of the machine's, read on a run of item 15 or a `--only` pass with
-the default. About an hour; coverage unchanged.
-
-#### 18. Split `test_trace.py`
-
-`tests/test_trace.py` is at pylint's 1,000-line cap: item 6's fix to its forked-child test fit only
-as a line it no longer needed made room, so the next test there needs the split first. How: move a
-group of its tests that share helpers (the forked children's, the monitored hooks') into a module of
-their own, the helpers they share into one both import, as `tests/fix/values/test_hinted_flags.py`
-took `test_hinted_fixes.py`'s. Done when each is under the cap with room and the suite and its
-coverage are as before. About an hour; coverage unchanged.
-
-#### 19. Shorter mutation logs
-
-Item 6's run log grew to megabytes of the same `TypeError` traceback, one for each mutant of the
-code `trace.py`'s callbacks call, printed by the test runs, so a failure of mutmut's own is hard to
-find in it. How: the script keeps mutmut's progress and errors in the log and the test runs' error
-output in a file of its own beside the survivors, or counts its tracebacks by their last line. Done
-when a run's log is mutmut's lines and a count of the rest. About an hour; coverage unchanged.
+mutant's change in (`mutmut show NAME`, the command it prints) without running them all. Built
+2026-11-29, with each named mutant's outcome in `local/mutation/rerun-<date>.txt` and exit 1 when
+one isn't killed; run on 90 of item 6's survivors from `cli/lsp` and `fix/index` with no test
+written for them, 5 and a half minutes with 14 workers on 16CPU/60GB, all 90 survived again and a
+made-up name was reported. The tests it runs are HEAD's, so a new one is committed first. Done when
+a rerun of item 6's tested survivors gives each one killed. Minutes a rerun; coverage unchanged.
 
 ### Medium: 4 to 8 hours
 
@@ -190,19 +169,16 @@ step passed (42,613 mutants). mutmut runs pytest twice in one
 process, so `test_trace.py`'s forked-child test now keeps `PYTEST_PLUGINS` it left set to itself. On
 a copy of `12215c4` with those, `hinted.py` alone, 2 workers in the sandbox (16CPU/60GB): 764
 mutants, 716 killed, 48 survived, 12 minutes in all. The whole run started 2026-11-29 11:54 on
-`7867225` with 14 workers (16CPU/60GB), past 85% by 15:04, when the machine had 1 GB of memory
-free and 10 GB in swap; at 15:37, still running, it had 48 GB free, so how much of that was the
-run's is to measure (item 17). It ended at 16:25, 4 hours 31 minutes in all, mutmut exiting 0: of
-42,613 mutants 36,691 killed (86.1%), 5,886 survived, 26 timed out and 10 had no test (`__main__`'s
-`run`). The most survivors by module: `cli.options` 363, `witness` 171, `fix.index.modules` 170,
-`rules.binding` 119, `fix.values.classvars` 116, `fix.libraries.overloads` 115. The list, as
+`7867225` with 14 workers (16CPU/60GB) and ended at 16:25, 4 hours 31 minutes in all, mutmut exiting
+0: of 42,613 mutants 36,691 killed (86.1%), 5,886 survived, 26 timed out and 10 had no test
+(`__main__`'s `run`). The most survivors by module: `cli.options` 363, `witness` 171,
+`fix.index.modules` 170, `rules.binding` 119, `fix.values.classvars` 116, `fix.libraries.overloads` 115. The list, as
 `mutmut results` gave it, is [mutation-11-29-2026-1154.txt](runs/mutation-11-29-2026-1154.txt):
 each line a mutant's name (`module.x_function__mutmut_N`) and how it ended. Left: the triage, the
 import-time functions first (found by which functions a module's top level calls), then the
-modules above. Reading a mutant's change takes `mutmut show NAME` in a tree with its mutants, which
-the run removed: item 15's names and `--keep` come first, so a tree can be made again (its mutants
-in about 40 seconds) without running them all. Item 15 reruns the survivors a test was written for, and item 16 covers what
-mutmut can't. About 6 hours beside the run; coverage unchanged.
+modules above. Item 15 makes the tree `mutmut show NAME` reads a mutant's change in, and reruns the
+survivors a test was written for; item 16 covers what mutmut can't. About 6 hours; coverage
+unchanged.
 
 #### 16. Mutation testing where mutmut can't reach
 
@@ -289,18 +265,6 @@ the class and method. Each timing here predates the changes since 2026-10-28: ti
 About 8 hours; coverage unchanged.
 
 ### Measurement
-
-#### 20. The staged super run's 50 minutes
-
-`super-11-28-2026-1231`, made in four stages hours apart (item 1, done), took 50 minutes over them,
-`fixes` 15, `traced` 17, `tests` 14 and `timed` 4, where the super runs made in one sitting took 32
-to 42 (`super-10-26-2026-0545` 42 on `b5f720c`). Item 1 closed on the report matching one sitting's,
-not on its time. Not looked into: a stage runs only its own steps, so none can start beside the
-last of the stage before, and each stage writes the report again. How: compare the staged run's `tables/steps.csv` with the
-one-sitting run's by step, and each stage's minutes with its steps' sum, to tell steps that took
-longer from the time between them. Done when the difference is split into those two, each with its
-minutes, and either is an item of its own or recorded here as the cost of stages. Half an hour;
-coverage unchanged.
 
 #### 10. Two checkers' agreement, read again
 
@@ -494,8 +458,8 @@ measured.
 The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-11-27,
 none to turn on: zizmor's `self-repository` still waits on actionlint, whose newest is still
 1.7.12, rejecting `$/`; scorecard-action v2.6.0 (Scorecard 5.7.0) and zizmor 1.33.1 (a fix for a
-`services:` expression) are out, the repo on v2.5.0 and its batch's zizmor, and none of their notes
-touch the `$/` form; harden-runner's
+`services:` expression) are out, the repo since 2026-11-29 (PR #97) on v2.6.0 and zizmor 1.33.0,
+and none of their notes touch the `$/` form; harden-runner's
 block policy is proven in `build.yml`'s wheels, its run on `dev` of 2026-11-16 passing on every
 macOS and Windows job; astroid 4.3.4, still the newest, ships no `py.typed`; fastjsonschema 2.22.3,
 still the newest, ships one, locked, so mypy reads it, while basedpyright still allows it as

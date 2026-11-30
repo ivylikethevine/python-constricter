@@ -1,0 +1,3634 @@
+{
+  "run": {
+    "label": "botocore",
+    "started": "2026-11-29T17:04:53-08:00",
+    "versions": [
+      "dev"
+    ],
+    "formats": [
+      "json",
+      "markdown",
+      "csv"
+    ],
+    "jobs": 4,
+    "at-once": 1,
+    "corpora": [
+      "botocore"
+    ],
+    "minus": [],
+    "check": true,
+    "fix": [
+      "certain",
+      "likely",
+      "unsafe"
+    ],
+    "coverage": false,
+    "infer-with": [],
+    "infer-fresh": false,
+    "census": false,
+    "tests": true,
+    "types": false,
+    "traced": false,
+    "timing": 0,
+    "profile": false,
+    "install": true,
+    "suite-seconds": 1800,
+    "suite-workers": 0,
+    "constricter": "0.4.7.dev1+gfa6079225.d20261118",
+    "commit": "01fbccca8911",
+    "changes": "9f6df1fc1a97",
+    "python": "3.14.7",
+    "system": "Linux",
+    "cpus": 16,
+    "share": 0,
+    "gigabytes": 60,
+    "checkers": [],
+    "parser": "3aeda7010fee",
+    "minutes": 2
+  },
+  "corpora": {
+    "botocore": {
+      "version": "1.43.108",
+      "root": "local/corpus-suites/botocore-1.43.108/botocore"
+    }
+  },
+  "records": {
+    "botocore": {
+      "botocore+dev": {
+        "check": {
+          "codes": {
+            "LVA001": 2825,
+            "LVA002": 367,
+            "LVA004": 594,
+            "LVA005": 2
+          },
+          "files": 76,
+          "levels": {
+            "constrict": [
+              3786,
+              2
+            ],
+            "relaxed": [
+              0,
+              3786
+            ],
+            "strict": [
+              3419,
+              369
+            ],
+            "suffocate": [
+              3788,
+              0
+            ]
+          },
+          "offered": {
+            "certain": 548,
+            "guess": 475,
+            "likely": 181
+          },
+          "seconds": 1.9,
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 5.0,
+            "given": {
+              "cpus": 2,
+              "memory": 0.42
+            },
+            "memory": 0.34,
+            "seconds": 2.3,
+            "started": 1796000698.3,
+            "waited": 0.0
+          }
+        },
+        "fix-certain": {
+          "broken": 0,
+          "fixed": 548,
+          "left": 0,
+          "mechanisms": {
+            "arithmetic+builtin+literal": 1,
+            "arithmetic+copy+literal": 4,
+            "arithmetic+copy+literal+stdlib": 1,
+            "arithmetic+copy+stdlib": 2,
+            "arithmetic+literal": 10,
+            "arithmetic+literal+method": 1,
+            "arithmetic+literal+stdlib": 3,
+            "boolean+builtin+literal": 3,
+            "boolean+literal": 5,
+            "boolean+literal+method": 1,
+            "builder+copy+loop+stdlib+subscript": 1,
+            "builder+literal+loop": 1,
+            "builtin": 27,
+            "builtin+call+copy": 3,
+            "builtin+callable": 1,
+            "builtin+compare+literal": 2,
+            "builtin+comprehension": 4,
+            "builtin+container+literal": 1,
+            "builtin+loop+stdlib": 1,
+            "builtin+method": 1,
+            "builtin+method+subscript": 1,
+            "builtin+stdlib": 2,
+            "call": 7,
+            "callable+stdlib": 1,
+            "comprehension+copy+literal+loop": 1,
+            "comprehension+copy+loop": 1,
+            "comprehension+copy+loop+method+subscript": 1,
+            "conditional+literal": 8,
+            "constructor": 1,
+            "container+literal": 53,
+            "container+literal+loop": 2,
+            "container+literal+returned": 3,
+            "container+literal+stdlib": 1,
+            "copy": 2,
+            "copy+literal+stdlib": 1,
+            "copy+loop": 5,
+            "copy+stdlib": 2,
+            "literal": 182,
+            "literal+method": 19,
+            "literal+method+stdlib": 3,
+            "literal+stdlib": 1,
+            "loop": 19,
+            "method": 3,
+            "method+stdlib": 7,
+            "method+unpack": 2,
+            "open": 5,
+            "optional": 2,
+            "returned": 26,
+            "stdlib": 108,
+            "stdlib+unpack": 2,
+            "subscript": 2,
+            "subscript+unpack": 2
+          },
+          "options": [
+            "--fix"
+          ],
+          "seconds": 2.5,
+          "sets": {
+            "arithmetic+builtin+literal": {
+              "certain": 1
+            },
+            "arithmetic+copy+literal": {
+              "certain": 4
+            },
+            "arithmetic+copy+literal+stdlib": {
+              "certain": 1
+            },
+            "arithmetic+copy+stdlib": {
+              "certain": 2
+            },
+            "arithmetic+literal": {
+              "certain": 10
+            },
+            "arithmetic+literal+method": {
+              "certain": 1
+            },
+            "arithmetic+literal+stdlib": {
+              "certain": 3
+            },
+            "boolean+builtin+literal": {
+              "certain": 3
+            },
+            "boolean+literal": {
+              "certain": 5
+            },
+            "boolean+literal+method": {
+              "certain": 1
+            },
+            "builder+copy+loop+stdlib+subscript": {
+              "certain": 1
+            },
+            "builder+literal+loop": {
+              "certain": 1
+            },
+            "builtin": {
+              "certain": 27
+            },
+            "builtin+call+copy": {
+              "certain": 3
+            },
+            "builtin+callable": {
+              "certain": 1
+            },
+            "builtin+compare+literal": {
+              "certain": 2
+            },
+            "builtin+comprehension": {
+              "certain": 4
+            },
+            "builtin+container+literal": {
+              "certain": 1
+            },
+            "builtin+loop+stdlib": {
+              "certain": 1
+            },
+            "builtin+method": {
+              "certain": 1
+            },
+            "builtin+method+subscript": {
+              "certain": 1
+            },
+            "builtin+stdlib": {
+              "certain": 2
+            },
+            "call": {
+              "certain": 7
+            },
+            "callable+stdlib": {
+              "certain": 1
+            },
+            "comprehension+copy+literal+loop": {
+              "certain": 1
+            },
+            "comprehension+copy+loop": {
+              "certain": 1
+            },
+            "comprehension+copy+loop+method+subscript": {
+              "certain": 1
+            },
+            "conditional+literal": {
+              "certain": 8
+            },
+            "constructor": {
+              "certain": 1
+            },
+            "container+literal": {
+              "certain": 53
+            },
+            "container+literal+loop": {
+              "certain": 2
+            },
+            "container+literal+returned": {
+              "certain": 3
+            },
+            "container+literal+stdlib": {
+              "certain": 1
+            },
+            "copy": {
+              "certain": 2
+            },
+            "copy+literal+stdlib": {
+              "certain": 1
+            },
+            "copy+loop": {
+              "certain": 5
+            },
+            "copy+stdlib": {
+              "certain": 2
+            },
+            "literal": {
+              "certain": 182
+            },
+            "literal+method": {
+              "certain": 19
+            },
+            "literal+method+stdlib": {
+              "certain": 3
+            },
+            "literal+stdlib": {
+              "certain": 1
+            },
+            "loop": {
+              "certain": 19
+            },
+            "method": {
+              "certain": 3
+            },
+            "method+stdlib": {
+              "certain": 7
+            },
+            "method+unpack": {
+              "certain": 2
+            },
+            "open": {
+              "certain": 5
+            },
+            "optional": {
+              "certain": 2
+            },
+            "returned": {
+              "certain": 26
+            },
+            "stdlib": {
+              "certain": 108
+            },
+            "stdlib+unpack": {
+              "certain": 2
+            },
+            "subscript": {
+              "certain": 2
+            },
+            "subscript+unpack": {
+              "certain": 2
+            }
+          },
+          "tiers": {
+            "certain": 548
+          },
+          "typed": [
+            566,
+            3806
+          ],
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 12.2,
+            "given": {
+              "cpus": 2,
+              "memory": 0.54
+            },
+            "memory": 0.43,
+            "seconds": 4.9,
+            "started": 1796000698.3,
+            "waited": 0.0
+          }
+        },
+        "fix-likely": {
+          "broken": 0,
+          "fixed": 731,
+          "left": 0,
+          "mechanisms": {
+            "arithmetic+builtin+literal": 1,
+            "arithmetic+copy+literal": 8,
+            "arithmetic+copy+literal+stdlib": 1,
+            "arithmetic+copy+stdlib": 2,
+            "arithmetic+literal": 10,
+            "arithmetic+literal+method": 1,
+            "arithmetic+literal+stdlib": 4,
+            "boolean+builtin+literal": 3,
+            "boolean+literal": 5,
+            "boolean+literal+method": 1,
+            "builder+copy+loop+stdlib+subscript": 1,
+            "builder+literal+loop": 1,
+            "builtin": 27,
+            "builtin+call+copy": 3,
+            "builtin+callable": 1,
+            "builtin+compare+literal": 2,
+            "builtin+comprehension": 4,
+            "builtin+container+literal": 1,
+            "builtin+loop+stdlib": 1,
+            "builtin+method": 1,
+            "builtin+method+subscript": 1,
+            "builtin+stdlib": 2,
+            "call": 9,
+            "call+rebound": 1,
+            "callable+stdlib": 1,
+            "comprehension+copy+literal+loop": 1,
+            "comprehension+copy+loop": 1,
+            "comprehension+copy+loop+method+subscript": 1,
+            "conditional+literal": 8,
+            "constructor": 103,
+            "constructor+container": 10,
+            "constructor+filled": 3,
+            "constructor+returned": 6,
+            "container+copy+literal": 1,
+            "container+joined+literal": 2,
+            "container+literal": 53,
+            "container+literal+loop": 2,
+            "container+literal+rebound": 1,
+            "container+literal+returned": 3,
+            "container+literal+stdlib": 1,
+            "copy": 2,
+            "copy+filled": 4,
+            "copy+literal+stdlib": 1,
+            "copy+loop": 11,
+            "copy+stdlib": 6,
+            "documented+returned": 1,
+            "filled+literal": 10,
+            "literal": 182,
+            "literal+method": 19,
+            "literal+method+stdlib": 3,
+            "literal+stdlib": 1,
+            "loop": 19,
+            "loop+member": 15,
+            "loop+stdlib": 2,
+            "method": 7,
+            "method+stdlib": 7,
+            "method+unpack": 2,
+            "open": 5,
+            "optional": 2,
+            "rebound+returned": 2,
+            "returned": 26,
+            "returned+unpack": 2,
+            "stdlib": 108,
+            "stdlib+unpack": 2,
+            "subscript": 2,
+            "subscript+unpack": 2
+          },
+          "options": [
+            "--fix",
+            "--likely"
+          ],
+          "seconds": 3.3,
+          "sets": {
+            "arithmetic+builtin+literal": {
+              "certain": 1
+            },
+            "arithmetic+copy+literal": {
+              "certain": 4,
+              "likely": 4
+            },
+            "arithmetic+copy+literal+stdlib": {
+              "certain": 1
+            },
+            "arithmetic+copy+stdlib": {
+              "certain": 2
+            },
+            "arithmetic+literal": {
+              "certain": 10
+            },
+            "arithmetic+literal+method": {
+              "certain": 1
+            },
+            "arithmetic+literal+stdlib": {
+              "certain": 3,
+              "likely": 1
+            },
+            "boolean+builtin+literal": {
+              "certain": 3
+            },
+            "boolean+literal": {
+              "certain": 5
+            },
+            "boolean+literal+method": {
+              "certain": 1
+            },
+            "builder+copy+loop+stdlib+subscript": {
+              "certain": 1
+            },
+            "builder+literal+loop": {
+              "certain": 1
+            },
+            "builtin": {
+              "certain": 27
+            },
+            "builtin+call+copy": {
+              "certain": 3
+            },
+            "builtin+callable": {
+              "certain": 1
+            },
+            "builtin+compare+literal": {
+              "certain": 2
+            },
+            "builtin+comprehension": {
+              "certain": 4
+            },
+            "builtin+container+literal": {
+              "certain": 1
+            },
+            "builtin+loop+stdlib": {
+              "certain": 1
+            },
+            "builtin+method": {
+              "certain": 1
+            },
+            "builtin+method+subscript": {
+              "certain": 1
+            },
+            "builtin+stdlib": {
+              "certain": 2
+            },
+            "call": {
+              "certain": 7,
+              "likely": 2
+            },
+            "call+rebound": {
+              "likely": 1
+            },
+            "callable+stdlib": {
+              "certain": 1
+            },
+            "comprehension+copy+literal+loop": {
+              "certain": 1
+            },
+            "comprehension+copy+loop": {
+              "certain": 1
+            },
+            "comprehension+copy+loop+method+subscript": {
+              "certain": 1
+            },
+            "conditional+literal": {
+              "certain": 8
+            },
+            "constructor": {
+              "certain": 1,
+              "likely": 102
+            },
+            "constructor+container": {
+              "likely": 10
+            },
+            "constructor+filled": {
+              "likely": 3
+            },
+            "constructor+returned": {
+              "likely": 6
+            },
+            "container+copy+literal": {
+              "likely": 1
+            },
+            "container+joined+literal": {
+              "likely": 2
+            },
+            "container+literal": {
+              "certain": 53
+            },
+            "container+literal+loop": {
+              "certain": 2
+            },
+            "container+literal+rebound": {
+              "likely": 1
+            },
+            "container+literal+returned": {
+              "certain": 3
+            },
+            "container+literal+stdlib": {
+              "certain": 1
+            },
+            "copy": {
+              "certain": 2
+            },
+            "copy+filled": {
+              "likely": 4
+            },
+            "copy+literal+stdlib": {
+              "certain": 1
+            },
+            "copy+loop": {
+              "certain": 5,
+              "likely": 6
+            },
+            "copy+stdlib": {
+              "certain": 2,
+              "likely": 4
+            },
+            "documented+returned": {
+              "likely": 1
+            },
+            "filled+literal": {
+              "likely": 10
+            },
+            "literal": {
+              "certain": 182
+            },
+            "literal+method": {
+              "certain": 19
+            },
+            "literal+method+stdlib": {
+              "certain": 3
+            },
+            "literal+stdlib": {
+              "certain": 1
+            },
+            "loop": {
+              "certain": 19
+            },
+            "loop+member": {
+              "likely": 15
+            },
+            "loop+stdlib": {
+              "certain": 2
+            },
+            "method": {
+              "certain": 3,
+              "likely": 4
+            },
+            "method+stdlib": {
+              "certain": 7
+            },
+            "method+unpack": {
+              "certain": 2
+            },
+            "open": {
+              "certain": 5
+            },
+            "optional": {
+              "certain": 2
+            },
+            "rebound+returned": {
+              "likely": 2
+            },
+            "returned": {
+              "certain": 26
+            },
+            "returned+unpack": {
+              "likely": 2
+            },
+            "stdlib": {
+              "certain": 108
+            },
+            "stdlib+unpack": {
+              "certain": 2
+            },
+            "subscript": {
+              "certain": 2
+            },
+            "subscript+unpack": {
+              "certain": 2
+            }
+          },
+          "tiers": {
+            "certain": 550,
+            "likely": 181
+          },
+          "typed": [
+            749,
+            3806
+          ],
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 14.5,
+            "given": {
+              "cpus": 2,
+              "memory": 0.65
+            },
+            "memory": 0.52,
+            "seconds": 5.7,
+            "started": 1796000698.3,
+            "waited": 0.0
+          }
+        },
+        "fix-unsafe": {
+          "broken": 0,
+          "fixed": 1204,
+          "left": 0,
+          "mechanisms": {
+            "arithmetic+builtin+literal": 1,
+            "arithmetic+copy+literal": 6,
+            "arithmetic+copy+literal+method+operand+stdlib": 1,
+            "arithmetic+copy+literal+stdlib": 2,
+            "arithmetic+copy+stdlib": 3,
+            "arithmetic+literal": 10,
+            "arithmetic+literal+member": 9,
+            "arithmetic+literal+method": 1,
+            "arithmetic+literal+operand+stdlib": 2,
+            "arithmetic+literal+stdlib": 4,
+            "assigned+literal+operand+stdlib": 1,
+            "assigned+returned": 3,
+            "boolean+builtin+literal": 3,
+            "boolean+copy": 1,
+            "boolean+literal": 5,
+            "boolean+literal+method": 1,
+            "boolean+literal+returned": 1,
+            "builder+copy+loop": 1,
+            "builder+copy+loop+stdlib+subscript": 1,
+            "builder+literal+loop": 1,
+            "builtin": 27,
+            "builtin+call+copy": 3,
+            "builtin+callable": 1,
+            "builtin+compare+literal": 2,
+            "builtin+comprehension": 4,
+            "builtin+container+literal": 1,
+            "builtin+loop": 1,
+            "builtin+loop+stdlib": 1,
+            "builtin+method": 1,
+            "builtin+method+subscript": 1,
+            "builtin+rebound": 1,
+            "builtin+stdlib": 2,
+            "call": 9,
+            "call+filled": 2,
+            "call+rebound": 1,
+            "callable+stdlib": 1,
+            "compare+copy+literal": 1,
+            "comprehension+copy+literal+loop": 1,
+            "comprehension+copy+loop": 1,
+            "comprehension+copy+loop+member": 1,
+            "comprehension+copy+loop+method+subscript": 1,
+            "comprehension+copy+loop+stdlib+text": 1,
+            "conditional+copy+stdlib": 1,
+            "conditional+literal": 8,
+            "constructor": 103,
+            "constructor+container": 10,
+            "constructor+container+filled+loop": 1,
+            "constructor+container+joined": 2,
+            "constructor+filled": 3,
+            "constructor+literal": 1,
+            "constructor+literal+operand": 2,
+            "constructor+literal+operand+returned": 1,
+            "constructor+returned": 6,
+            "constructor+returned+stdlib": 1,
+            "container+copy": 1,
+            "container+copy+joined": 1,
+            "container+copy+literal": 1,
+            "container+joined+literal": 2,
+            "container+literal": 53,
+            "container+literal+loop": 2,
+            "container+literal+member": 34,
+            "container+literal+member+stdlib": 1,
+            "container+literal+rebound": 1,
+            "container+literal+returned": 3,
+            "container+literal+stdlib": 1,
+            "copy": 2,
+            "copy+filled": 4,
+            "copy+filled+literal": 1,
+            "copy+literal+stdlib": 1,
+            "copy+loop": 11,
+            "copy+method+operand": 1,
+            "copy+stdlib": 6,
+            "documented+returned": 1,
+            "filled+literal": 10,
+            "filled+literal+method": 1,
+            "final+literal": 18,
+            "literal": 180,
+            "literal+member": 241,
+            "literal+method": 19,
+            "literal+method+stdlib": 3,
+            "literal+operand": 5,
+            "literal+operand+stdlib": 1,
+            "literal+rebound": 8,
+            "literal+stdlib": 2,
+            "loop": 19,
+            "loop+member": 15,
+            "loop+stdlib": 2,
+            "loop+stdlib+text": 1,
+            "loop+subscript": 1,
+            "member": 13,
+            "member+method": 5,
+            "member+rebound": 2,
+            "member+stdlib": 13,
+            "method": 7,
+            "method+returned": 1,
+            "method+stdlib": 8,
+            "method+unpack": 2,
+            "open": 5,
+            "optional": 2,
+            "rebound+returned": 2,
+            "returned": 99,
+            "returned+unpack": 2,
+            "stdlib": 122,
+            "stdlib+text": 2,
+            "stdlib+unpack": 2,
+            "subscript": 2,
+            "subscript+unpack": 2
+          },
+          "options": [
+            "--fix",
+            "--unsafe-fixes"
+          ],
+          "seconds": 3.2,
+          "sets": {
+            "arithmetic+builtin+literal": {
+              "certain": 1
+            },
+            "arithmetic+copy+literal": {
+              "certain": 4,
+              "likely": 2
+            },
+            "arithmetic+copy+literal+method+operand+stdlib": {
+              "guess": 1
+            },
+            "arithmetic+copy+literal+stdlib": {
+              "certain": 1,
+              "guess": 1
+            },
+            "arithmetic+copy+stdlib": {
+              "certain": 2,
+              "guess": 1
+            },
+            "arithmetic+literal": {
+              "certain": 10
+            },
+            "arithmetic+literal+member": {
+              "guess": 9
+            },
+            "arithmetic+literal+method": {
+              "certain": 1
+            },
+            "arithmetic+literal+operand+stdlib": {
+              "guess": 2
+            },
+            "arithmetic+literal+stdlib": {
+              "certain": 3,
+              "likely": 1
+            },
+            "assigned+literal+operand+stdlib": {
+              "guess": 1
+            },
+            "assigned+returned": {
+              "guess": 3
+            },
+            "boolean+builtin+literal": {
+              "certain": 3
+            },
+            "boolean+copy": {
+              "guess": 1
+            },
+            "boolean+literal": {
+              "certain": 5
+            },
+            "boolean+literal+method": {
+              "certain": 1
+            },
+            "boolean+literal+returned": {
+              "guess": 1
+            },
+            "builder+copy+loop": {
+              "guess": 1
+            },
+            "builder+copy+loop+stdlib+subscript": {
+              "certain": 1
+            },
+            "builder+literal+loop": {
+              "certain": 1
+            },
+            "builtin": {
+              "certain": 27
+            },
+            "builtin+call+copy": {
+              "certain": 3
+            },
+            "builtin+callable": {
+              "certain": 1
+            },
+            "builtin+compare+literal": {
+              "certain": 2
+            },
+            "builtin+comprehension": {
+              "certain": 4
+            },
+            "builtin+container+literal": {
+              "certain": 1
+            },
+            "builtin+loop": {
+              "guess": 1
+            },
+            "builtin+loop+stdlib": {
+              "certain": 1
+            },
+            "builtin+method": {
+              "certain": 1
+            },
+            "builtin+method+subscript": {
+              "certain": 1
+            },
+            "builtin+rebound": {
+              "guess": 1
+            },
+            "builtin+stdlib": {
+              "certain": 2
+            },
+            "call": {
+              "certain": 7,
+              "likely": 2
+            },
+            "call+filled": {
+              "guess": 2
+            },
+            "call+rebound": {
+              "likely": 1
+            },
+            "callable+stdlib": {
+              "certain": 1
+            },
+            "compare+copy+literal": {
+              "guess": 1
+            },
+            "comprehension+copy+literal+loop": {
+              "certain": 1
+            },
+            "comprehension+copy+loop": {
+              "certain": 1
+            },
+            "comprehension+copy+loop+member": {
+              "guess": 1
+            },
+            "comprehension+copy+loop+method+subscript": {
+              "certain": 1
+            },
+            "comprehension+copy+loop+stdlib+text": {
+              "guess": 1
+            },
+            "conditional+copy+stdlib": {
+              "guess": 1
+            },
+            "conditional+literal": {
+              "certain": 8
+            },
+            "constructor": {
+              "certain": 1,
+              "likely": 102
+            },
+            "constructor+container": {
+              "likely": 10
+            },
+            "constructor+container+filled+loop": {
+              "guess": 1
+            },
+            "constructor+container+joined": {
+              "guess": 2
+            },
+            "constructor+filled": {
+              "likely": 3
+            },
+            "constructor+literal": {
+              "guess": 1
+            },
+            "constructor+literal+operand": {
+              "guess": 2
+            },
+            "constructor+literal+operand+returned": {
+              "guess": 1
+            },
+            "constructor+returned": {
+              "likely": 6
+            },
+            "constructor+returned+stdlib": {
+              "guess": 1
+            },
+            "container+copy": {
+              "guess": 1
+            },
+            "container+copy+joined": {
+              "guess": 1
+            },
+            "container+copy+literal": {
+              "likely": 1
+            },
+            "container+joined+literal": {
+              "likely": 2
+            },
+            "container+literal": {
+              "certain": 53
+            },
+            "container+literal+loop": {
+              "certain": 2
+            },
+            "container+literal+member": {
+              "guess": 34
+            },
+            "container+literal+member+stdlib": {
+              "guess": 1
+            },
+            "container+literal+rebound": {
+              "likely": 1
+            },
+            "container+literal+returned": {
+              "certain": 3
+            },
+            "container+literal+stdlib": {
+              "certain": 1
+            },
+            "copy": {
+              "certain": 2
+            },
+            "copy+filled": {
+              "likely": 4
+            },
+            "copy+filled+literal": {
+              "guess": 1
+            },
+            "copy+literal+stdlib": {
+              "certain": 1
+            },
+            "copy+loop": {
+              "certain": 5,
+              "likely": 6
+            },
+            "copy+method+operand": {
+              "guess": 1
+            },
+            "copy+stdlib": {
+              "certain": 2,
+              "likely": 4
+            },
+            "documented+returned": {
+              "likely": 1
+            },
+            "filled+literal": {
+              "likely": 10
+            },
+            "filled+literal+method": {
+              "guess": 1
+            },
+            "final+literal": {
+              "guess": 18
+            },
+            "literal": {
+              "certain": 180
+            },
+            "literal+member": {
+              "guess": 241
+            },
+            "literal+method": {
+              "certain": 19
+            },
+            "literal+method+stdlib": {
+              "certain": 3
+            },
+            "literal+operand": {
+              "guess": 5
+            },
+            "literal+operand+stdlib": {
+              "guess": 1
+            },
+            "literal+rebound": {
+              "guess": 8
+            },
+            "literal+stdlib": {
+              "certain": 1,
+              "guess": 1
+            },
+            "loop": {
+              "certain": 19
+            },
+            "loop+member": {
+              "likely": 15
+            },
+            "loop+stdlib": {
+              "guess": 2
+            },
+            "loop+stdlib+text": {
+              "guess": 1
+            },
+            "loop+subscript": {
+              "guess": 1
+            },
+            "member": {
+              "guess": 13
+            },
+            "member+method": {
+              "guess": 5
+            },
+            "member+rebound": {
+              "guess": 2
+            },
+            "member+stdlib": {
+              "guess": 13
+            },
+            "method": {
+              "certain": 3,
+              "likely": 4
+            },
+            "method+returned": {
+              "guess": 1
+            },
+            "method+stdlib": {
+              "certain": 7,
+              "guess": 1
+            },
+            "method+unpack": {
+              "certain": 2
+            },
+            "open": {
+              "certain": 5
+            },
+            "optional": {
+              "certain": 2
+            },
+            "rebound+returned": {
+              "likely": 2
+            },
+            "returned": {
+              "certain": 26,
+              "guess": 73
+            },
+            "returned+unpack": {
+              "likely": 2
+            },
+            "stdlib": {
+              "certain": 108,
+              "guess": 14
+            },
+            "stdlib+text": {
+              "guess": 2
+            },
+            "stdlib+unpack": {
+              "certain": 2
+            },
+            "subscript": {
+              "certain": 2
+            },
+            "subscript+unpack": {
+              "certain": 2
+            }
+          },
+          "tiers": {
+            "certain": 546,
+            "guess": 479,
+            "likely": 179
+          },
+          "typed": [
+            1222,
+            3806
+          ],
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 14.1,
+            "given": {
+              "cpus": 2,
+              "memory": 0.62
+            },
+            "memory": 0.51,
+            "seconds": 5.5,
+            "started": 1796000698.3,
+            "waited": 0.0
+          }
+        },
+        "tests-released": {
+          "counts": {
+            "passed": 4600,
+            "skipped": 96
+          },
+          "environment": "1b685a00cb392d3ccc05fa0ba0196ead662680e4de43e4db3bb3803e7c77760f",
+          "failed": [],
+          "parser": "3aeda7010fee",
+          "seconds": 43.5,
+          "stopped": false,
+          "tag": "1.43.108",
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 61.9,
+            "given": {
+              "cpus": 4,
+              "memory": 6.15
+            },
+            "memory": 5.01,
+            "seconds": 43.8,
+            "started": 1796000701.2,
+            "waited": 0.0,
+            "workers": 8
+          }
+        },
+        "tests-fix-certain": {
+          "implied": "fix-unsafe",
+          "patch": "within",
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 0.1,
+            "given": {
+              "cpus": 4,
+              "memory": 6.02
+            },
+            "memory": 0.04,
+            "seconds": 0.2,
+            "started": 1796000787.6,
+            "waited": 0.2,
+            "workers": 8
+          }
+        },
+        "tests-fix-likely": {
+          "implied": "fix-unsafe",
+          "patch": "within",
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 0.1,
+            "given": {
+              "cpus": 4,
+              "memory": 6.02
+            },
+            "memory": 0.04,
+            "seconds": 0.2,
+            "started": 1796000787.4,
+            "waited": 0.0,
+            "workers": 8
+          }
+        },
+        "tests-fix-unsafe": {
+          "counts": {
+            "passed": 4600,
+            "skipped": 96
+          },
+          "failed": [],
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 59.9,
+            "given": {
+              "cpus": 4,
+              "memory": 6.04
+            },
+            "memory": 4.78,
+            "seconds": 42.4,
+            "started": 1796000745.0,
+            "waited": 0.0,
+            "workers": 8
+          }
+        },
+        "tests": {
+          "fixed": {
+            "fix-certain": {
+              "counts": {
+                "passed": 4600,
+                "skipped": 96
+              },
+              "failed": [],
+              "implied": "fix-unsafe",
+              "new": [],
+              "patch": "within",
+              "same": true
+            },
+            "fix-likely": {
+              "counts": {
+                "passed": 4600,
+                "skipped": 96
+              },
+              "failed": [],
+              "implied": "fix-unsafe",
+              "new": [],
+              "patch": "within",
+              "same": true
+            },
+            "fix-unsafe": {
+              "counts": {
+                "passed": 4600,
+                "skipped": 96
+              },
+              "failed": [],
+              "new": [],
+              "same": true
+            }
+          },
+          "released": {
+            "counts": {
+              "passed": 4600,
+              "skipped": 96
+            },
+            "failed": []
+          },
+          "samples": {
+            "super-10-26-2026-0545": {
+              "counts": {
+                "failed": 7,
+                "passed": 4593,
+                "skipped": 96
+              },
+              "failed": [
+                "tests/unit/test_args.py::TestCreateClientArgs::test_max_attempts_unset_if_retries_is_none",
+                "tests/unit/test_client.py::TestAutoGeneratedClient::test_service_creates_retryhandler",
+                "tests/unit/test_client.py::TestAutoGeneratedClient::test_service_registers_retry_handler",
+                "tests/unit/test_client.py::TestAutoGeneratedClient::test_service_retry_missing_config",
+                "tests/unit/test_client.py::TestClientErrors::test_service_creates_retryhandler",
+                "tests/unit/test_client.py::TestClientErrors::test_service_registers_retry_handler",
+                "tests/unit/test_client.py::TestClientErrors::test_service_retry_missing_config"
+              ]
+            }
+          },
+          "seconds": 43.5,
+          "tag": "1.43.108",
+          "used": {
+            "alone": false,
+            "by": "scope",
+            "cpu": 1.7,
+            "given": {
+              "cpus": 4,
+              "memory": 6.12
+            },
+            "memory": 0.17,
+            "seconds": 1.8,
+            "started": 1796000787.8,
+            "waited": 0.0,
+            "workers": 8
+          },
+          "varies": true
+        }
+      }
+    }
+  },
+  "problems": [],
+  "notes": [],
+  "tables": {
+    "offences": [
+      [
+        "corpus",
+        "corpus version",
+        "constricter",
+        "files",
+        "LVA001",
+        "LVA002",
+        "LVA004",
+        "LVA005",
+        "total"
+      ],
+      [
+        "botocore",
+        "1.43.108",
+        "botocore+dev",
+        "76",
+        "2825",
+        "367",
+        "594",
+        "2",
+        "3788"
+      ]
+    ],
+    "levels": [
+      [
+        "corpus",
+        "constricter",
+        "level",
+        "errors",
+        "warnings"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "relaxed",
+        "0",
+        "3786"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "strict",
+        "3419",
+        "369"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "constrict",
+        "3786",
+        "2"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "suffocate",
+        "3788",
+        "0"
+      ]
+    ],
+    "fixes": [
+      [
+        "corpus",
+        "constricter",
+        "fix",
+        "fixed",
+        "certain",
+        "likely",
+        "guess",
+        "broken",
+        "left",
+        "typed",
+        "bindings",
+        "seconds"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "certain",
+        "548",
+        "548",
+        "",
+        "",
+        "0",
+        "0",
+        "566",
+        "3806",
+        "2.5"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "likely",
+        "731",
+        "550",
+        "181",
+        "",
+        "0",
+        "0",
+        "749",
+        "3806",
+        "3.3"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "unsafe",
+        "1204",
+        "546",
+        "179",
+        "479",
+        "0",
+        "0",
+        "1222",
+        "3806",
+        "3.2"
+      ]
+    ],
+    "mechanisms": [
+      [
+        "fix",
+        "constricter",
+        "mechanisms",
+        "fixed",
+        "certain",
+        "likely",
+        "guess"
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "literal",
+        "182",
+        "182",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "stdlib",
+        "108",
+        "108",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "container+literal",
+        "53",
+        "53",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin",
+        "27",
+        "27",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "returned",
+        "26",
+        "26",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "literal+method",
+        "19",
+        "19",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "loop",
+        "19",
+        "19",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "arithmetic+literal",
+        "10",
+        "10",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "conditional+literal",
+        "8",
+        "8",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "call",
+        "7",
+        "7",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "method+stdlib",
+        "7",
+        "7",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "boolean+literal",
+        "5",
+        "5",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "copy+loop",
+        "5",
+        "5",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "open",
+        "5",
+        "5",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "arithmetic+copy+literal",
+        "4",
+        "4",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+comprehension",
+        "4",
+        "4",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "arithmetic+literal+stdlib",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "boolean+builtin+literal",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+call+copy",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "container+literal+returned",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "literal+method+stdlib",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "method",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "arithmetic+copy+stdlib",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+compare+literal",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+stdlib",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "container+literal+loop",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "copy",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "copy+stdlib",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "method+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "optional",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "stdlib+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "subscript",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "subscript+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "arithmetic+builtin+literal",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "arithmetic+copy+literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "arithmetic+literal+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "boolean+literal+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builder+copy+loop+stdlib+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builder+literal+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+callable",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+container+literal",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+loop+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "builtin+method+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "callable+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "comprehension+copy+literal+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "comprehension+copy+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "comprehension+copy+loop+method+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "constructor",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "container+literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "copy+literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "certain",
+        "botocore+dev",
+        "literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "literal",
+        "182",
+        "182",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "stdlib",
+        "108",
+        "108",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "constructor",
+        "103",
+        "1",
+        "102",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "container+literal",
+        "53",
+        "53",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin",
+        "27",
+        "27",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "returned",
+        "26",
+        "26",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "literal+method",
+        "19",
+        "19",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "loop",
+        "19",
+        "19",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "loop+member",
+        "15",
+        "",
+        "15",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "copy+loop",
+        "11",
+        "5",
+        "6",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "arithmetic+literal",
+        "10",
+        "10",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "constructor+container",
+        "10",
+        "",
+        "10",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "filled+literal",
+        "10",
+        "",
+        "10",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "call",
+        "9",
+        "7",
+        "2",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "arithmetic+copy+literal",
+        "8",
+        "4",
+        "4",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "conditional+literal",
+        "8",
+        "8",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "method",
+        "7",
+        "3",
+        "4",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "method+stdlib",
+        "7",
+        "7",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "constructor+returned",
+        "6",
+        "",
+        "6",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "copy+stdlib",
+        "6",
+        "2",
+        "4",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "boolean+literal",
+        "5",
+        "5",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "open",
+        "5",
+        "5",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "arithmetic+literal+stdlib",
+        "4",
+        "3",
+        "1",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+comprehension",
+        "4",
+        "4",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "copy+filled",
+        "4",
+        "",
+        "4",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "boolean+builtin+literal",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+call+copy",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "constructor+filled",
+        "3",
+        "",
+        "3",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "container+literal+returned",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "literal+method+stdlib",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "arithmetic+copy+stdlib",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+compare+literal",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+stdlib",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "container+joined+literal",
+        "2",
+        "",
+        "2",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "container+literal+loop",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "copy",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "loop+stdlib",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "method+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "optional",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "rebound+returned",
+        "2",
+        "",
+        "2",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "returned+unpack",
+        "2",
+        "",
+        "2",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "stdlib+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "subscript",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "subscript+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "arithmetic+builtin+literal",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "arithmetic+copy+literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "arithmetic+literal+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "boolean+literal+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builder+copy+loop+stdlib+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builder+literal+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+callable",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+container+literal",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+loop+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "builtin+method+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "call+rebound",
+        "1",
+        "",
+        "1",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "callable+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "comprehension+copy+literal+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "comprehension+copy+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "comprehension+copy+loop+method+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "container+copy+literal",
+        "1",
+        "",
+        "1",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "container+literal+rebound",
+        "1",
+        "",
+        "1",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "container+literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "copy+literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "documented+returned",
+        "1",
+        "",
+        "1",
+        ""
+      ],
+      [
+        "likely",
+        "botocore+dev",
+        "literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "literal+member",
+        "241",
+        "",
+        "",
+        "241"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "literal",
+        "180",
+        "180",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "stdlib",
+        "122",
+        "108",
+        "",
+        "14"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor",
+        "103",
+        "1",
+        "102",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "returned",
+        "99",
+        "26",
+        "",
+        "73"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+literal",
+        "53",
+        "53",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+literal+member",
+        "34",
+        "",
+        "",
+        "34"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin",
+        "27",
+        "27",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "literal+method",
+        "19",
+        "19",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "loop",
+        "19",
+        "19",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "final+literal",
+        "18",
+        "",
+        "",
+        "18"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "loop+member",
+        "15",
+        "",
+        "15",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "member",
+        "13",
+        "",
+        "",
+        "13"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "member+stdlib",
+        "13",
+        "",
+        "",
+        "13"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "copy+loop",
+        "11",
+        "5",
+        "6",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+literal",
+        "10",
+        "10",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+container",
+        "10",
+        "",
+        "10",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "filled+literal",
+        "10",
+        "",
+        "10",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+literal+member",
+        "9",
+        "",
+        "",
+        "9"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "call",
+        "9",
+        "7",
+        "2",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "conditional+literal",
+        "8",
+        "8",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "literal+rebound",
+        "8",
+        "",
+        "",
+        "8"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "method+stdlib",
+        "8",
+        "7",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "method",
+        "7",
+        "3",
+        "4",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+copy+literal",
+        "6",
+        "4",
+        "2",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+returned",
+        "6",
+        "",
+        "6",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "copy+stdlib",
+        "6",
+        "2",
+        "4",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "boolean+literal",
+        "5",
+        "5",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "literal+operand",
+        "5",
+        "",
+        "",
+        "5"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "member+method",
+        "5",
+        "",
+        "",
+        "5"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "open",
+        "5",
+        "5",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+literal+stdlib",
+        "4",
+        "3",
+        "1",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+comprehension",
+        "4",
+        "4",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "copy+filled",
+        "4",
+        "",
+        "4",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+copy+stdlib",
+        "3",
+        "2",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "assigned+returned",
+        "3",
+        "",
+        "",
+        "3"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "boolean+builtin+literal",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+call+copy",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+filled",
+        "3",
+        "",
+        "3",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+literal+returned",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "literal+method+stdlib",
+        "3",
+        "3",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+copy+literal+stdlib",
+        "2",
+        "1",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+literal+operand+stdlib",
+        "2",
+        "",
+        "",
+        "2"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+compare+literal",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+stdlib",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "call+filled",
+        "2",
+        "",
+        "",
+        "2"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+container+joined",
+        "2",
+        "",
+        "",
+        "2"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+literal+operand",
+        "2",
+        "",
+        "",
+        "2"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+joined+literal",
+        "2",
+        "",
+        "2",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+literal+loop",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "copy",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "literal+stdlib",
+        "2",
+        "1",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "loop+stdlib",
+        "2",
+        "",
+        "",
+        "2"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "member+rebound",
+        "2",
+        "",
+        "",
+        "2"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "method+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "optional",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "rebound+returned",
+        "2",
+        "",
+        "2",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "returned+unpack",
+        "2",
+        "",
+        "2",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "stdlib+text",
+        "2",
+        "",
+        "",
+        "2"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "stdlib+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "subscript",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "subscript+unpack",
+        "2",
+        "2",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+builtin+literal",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+copy+literal+method+operand+stdlib",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "arithmetic+literal+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "assigned+literal+operand+stdlib",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "boolean+copy",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "boolean+literal+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "boolean+literal+returned",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builder+copy+loop",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builder+copy+loop+stdlib+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builder+literal+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+callable",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+container+literal",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+loop",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+loop+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+method",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+method+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "builtin+rebound",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "call+rebound",
+        "1",
+        "",
+        "1",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "callable+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "compare+copy+literal",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "comprehension+copy+literal+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "comprehension+copy+loop",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "comprehension+copy+loop+member",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "comprehension+copy+loop+method+subscript",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "comprehension+copy+loop+stdlib+text",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "conditional+copy+stdlib",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+container+filled+loop",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+literal",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+literal+operand+returned",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "constructor+returned+stdlib",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+copy",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+copy+joined",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+copy+literal",
+        "1",
+        "",
+        "1",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+literal+member+stdlib",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+literal+rebound",
+        "1",
+        "",
+        "1",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "container+literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "copy+filled+literal",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "copy+literal+stdlib",
+        "1",
+        "1",
+        "",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "copy+method+operand",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "documented+returned",
+        "1",
+        "",
+        "1",
+        ""
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "filled+literal+method",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "literal+operand+stdlib",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "loop+stdlib+text",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "loop+subscript",
+        "1",
+        "",
+        "",
+        "1"
+      ],
+      [
+        "unsafe",
+        "botocore+dev",
+        "method+returned",
+        "1",
+        "",
+        "",
+        "1"
+      ]
+    ],
+    "tests": [
+      [
+        "corpus",
+        "constricter",
+        "run",
+        "same as released",
+        "summary",
+        "new failures",
+        "gone",
+        "named",
+        "skipped anew",
+        "skipped no more"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "released",
+        "",
+        "4,600 passed, 96 skipped",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "fix-certain",
+        "True",
+        "as fix-unsafe's (implied)",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "fix-likely",
+        "True",
+        "as fix-unsafe's (implied)",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "fix-unsafe",
+        "True",
+        "4,600 passed, 96 skipped",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0"
+      ]
+    ],
+    "steps": [
+      [
+        "corpus",
+        "constricter",
+        "step",
+        "seconds",
+        "CPU seconds",
+        "CPUs",
+        "GB held",
+        "CPUs given",
+        "GB given",
+        "alone"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "check",
+        "2.3",
+        "5.0",
+        "2.2",
+        "0.34",
+        "2",
+        "0.42",
+        "False"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "fix-certain",
+        "4.9",
+        "12.2",
+        "2.5",
+        "0.43",
+        "2",
+        "0.54",
+        "False"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "fix-likely",
+        "5.7",
+        "14.5",
+        "2.5",
+        "0.52",
+        "2",
+        "0.65",
+        "False"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "fix-unsafe",
+        "5.5",
+        "14.1",
+        "2.6",
+        "0.51",
+        "2",
+        "0.62",
+        "False"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "tests-released",
+        "43.8",
+        "61.9",
+        "1.4",
+        "5.01",
+        "4",
+        "6.15",
+        "False"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "tests-fix-certain",
+        "0.2",
+        "0.1",
+        "0.5",
+        "0.04",
+        "4",
+        "6.02",
+        "False"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "tests-fix-likely",
+        "0.2",
+        "0.1",
+        "0.5",
+        "0.04",
+        "4",
+        "6.02",
+        "False"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "tests-fix-unsafe",
+        "42.4",
+        "59.9",
+        "1.4",
+        "4.78",
+        "4",
+        "6.04",
+        "False"
+      ],
+      [
+        "botocore",
+        "botocore+dev",
+        "tests",
+        "1.8",
+        "1.7",
+        "0.9",
+        "0.17",
+        "4",
+        "6.12",
+        "False"
+      ]
+    ]
+  }
+}
