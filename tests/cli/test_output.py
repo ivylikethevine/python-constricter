@@ -231,6 +231,28 @@ def test_sarif_links_rules_and_offers_certain_fixes(
     assert FIXES not in results[4]  # a guess (`--unsafe-fixes`) isn't offered
 
 
+def test_sarif_says_what_each_fix_does(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A SARIF fix's description names the annotation it adds, or says it drops a repeated one."""
+    source: Path = written(
+        tmp_path / "described.py",
+        """
+        def described() -> None:
+            plain = 1
+            again: int = 2
+            again: int = 3
+        """,
+    )
+    assert cli.main(["--format=sarif", "--level=suffocate", str(source)]) == cli.EXIT_FOUND
+    sarif: _Sarif = cast("_Sarif", json.loads(capsys.readouterr().out))  # noqa: LVA016
+    fixes: list[list[_JsonObject]] = [
+        cast("list[_JsonObject]", result[FIXES]) for result in sarif["runs"][0]["results"]
+    ]
+    assert [fix[0]["description"] for fix in fixes] == [
+        {"text": "Annotate 'plain' as `int`"},
+        {"text": "Drop 'again''s annotation"},
+    ]
+
+
 def test_gitlab_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """`--format=gitlab` is Code Climate JSON with fingerprints unique per offence."""
     demo: Path = written(tmp_path / "demo.py", DEMO + "  a = 2\n")

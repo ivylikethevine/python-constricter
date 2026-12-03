@@ -16,6 +16,7 @@ import pytest
 
 from constricter.cli import collecting, config, paths
 from constricter.cli import command as cli
+from constricter.offences import WIDEN_KINDS
 from tests.cli.sources import BROKEN, DEMO, DEMO_CODES, PLAIN, written
 
 # Each starts `--jobs` workers of its own: one at a time, where the tests run at once (`pytest -n`).
@@ -204,6 +205,22 @@ def test_pyproject_level_can_be_a_number(tmp_path: Path) -> None:
     assert config.config_defaults(tmp_path) == {"level": "3"}
 
 
+def test_pyproject_memory_is_any_positive_number(tmp_path: Path) -> None:
+    """`infer-memory` takes one gigabyte, or a fraction of one."""
+    _pyproject(tmp_path, "[tool.constricter]\ninfer-memory = 1\n")
+    assert config.config_defaults(tmp_path) == {"infer_memory": 1.0}
+    _pyproject(tmp_path, "[tool.constricter]\ninfer-memory = 0.5\n")
+    assert config.config_defaults(tmp_path) == {"infer_memory": 0.5}
+
+
+def test_widen_kinds_are_those_named_unless_all() -> None:
+    """`all` stands for every kind of wider type; a kind named alone is itself."""
+    one: str = min(WIDEN_KINDS)
+    assert config.widen_kinds([one]) == [one]
+    assert config.widen_kinds([one, "all"]) == sorted(WIDEN_KINDS)
+    assert len(WIDEN_KINDS) > 1
+
+
 def test_no_table_or_no_pyproject_sets_nothing(tmp_path: Path) -> None:
     """A `pyproject.toml` without the table, or none at all, sets no defaults."""
     _pyproject(tmp_path, '[project]\nname = "x"\n')
@@ -230,6 +247,10 @@ def test_no_table_or_no_pyproject_sets_nothing(tmp_path: Path) -> None:
         "[tool.constricter]\nper-file-ignores = 1\n",
         '[tool.constricter.per-file-ignores]\n"t/*" = ["XYZ"]\n',
         "[tool.constricter]\nnarrower = 1\n",
+        '[tool.constricter]\nbaseline = ""\n',
+        "[tool.constricter]\nbaseline = 1\n",
+        "[tool.constricter]\ninfer-memory = 0\n",
+        "[tool.constricter]\ninfer-memory = true\n",
         '[tool.constricter.narrower]\nUserId = "str"\n',
         "[tool]\nconstricter = 1\n",
         "not toml [",

@@ -18,6 +18,7 @@ from constricter.offences import (
     UNANNOTATED_MEMBER,
     UNANNOTATED_PARAMETER,
     UNANNOTATED_RETURN,
+    UNNAMED_LITERAL,
     UNTYPED_TARGET,
     UNUSED_UNION_MEMBER,
     VAGUE_TYPE,
@@ -103,6 +104,16 @@ _WHY: Final = {
         "the one class with every member the function reads of it, its pytest fixture's value, or\n"
         "the one type the checked files annotate its name with. Off unless selected by its full code\n"
         "(`--extend-select LVA015`): ruff's ANN001 reports it too; this is for the fix."
+    ),
+    UNNAMED_LITERAL: (
+        "A string literal written where it's used (compared by `==` or `in`, matched by a `case`,\n"
+        "passed to a call, subscripted with, returned, or joined by `+` or `%`) is a value with no\n"
+        "name: each copy is typed again by hand, and no type checker holds them to each other. Name\n"
+        "it once, as a `Final` constant, an enum's member or a module's constant (an upper-case name\n"
+        "bound once), and use the name. Left alone: annotations' strings, what makes a type\n"
+        '(`TypeVar("T")`), dunder names, a `%` format\'s template, and a string of one character or\n'
+        "none. Off unless selected by its full code (`--extend-select LVA017`). It has no `--fix`,\n"
+        "which would have to name the constant."
     ),
 }
 

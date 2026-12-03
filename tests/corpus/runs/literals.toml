@@ -1,0 +1,26 @@
+# The `original` corpora checked with LVA017 selected (a string literal written as an operand): its
+# offences beside the other codes', a corpus a row. A check alone: the code has no fix. Not
+# published: the code changes every table's rows.
+
+[run]
+label = "literals"
+versions = ["dev"]
+jobs = 4
+at-once = 4
+options = ["--extend-select", "LVA017"]
+
+[corpora]
+include = ["original"]
+install = false
+
+[steps]
+check = true
+fix = []
+infer-with = []
+census = false
+coverage = false
+timing = 0
+profile = false
+tests = false
+types = false
+traced = false

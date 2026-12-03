@@ -34,7 +34,7 @@ from constricter.offences import (
     Checks,
     Offence,
 )
-from constricter.rules import attributes, late, parameters, recorded, returning, signatures
+from constricter.rules import attributes, late, literals, parameters, recorded, returning, signatures
 from constricter.rules.calls import keyed, observed
 from constricter.rules.narrowing import flow_offences, module_flow
 from constricter.rules.redundant import redundant
@@ -192,6 +192,7 @@ def checked_tree(
                 *finals,
                 *_attributes(tree, checks, done),
                 *signatures.whole(tree, _signatures(tree, checks, done, lines, outside)),
+                *(literals.unnamed(tree) if checks.literals else []),
             ],
         ),
         exported._replace(names=imports.exported_names(exported, guarded, plan.added)),

@@ -1,4 +1,4 @@
-"""The rules as a pylint plugin (C9101-C9114); reports the codes the level makes errors."""
+"""The rules as a pylint plugin (C9101-C9115, C9117); reports the codes the level makes errors."""
 
 from typing import IO, NamedTuple, Protocol, cast, final
 
@@ -23,6 +23,7 @@ from constricter.offences import (
     UNANNOTATED_MEMBER,
     UNANNOTATED_PARAMETER,
     UNANNOTATED_RETURN,
+    UNNAMED_LITERAL,
     UNTYPED_TARGET,
     UNUSED_UNION_MEMBER,
     VAGUE_TYPE,
@@ -61,6 +62,7 @@ SYMBOLS: dict[str, Message] = {
     UNANNOTATED_ATTRIBUTE: Message("C9113", "unannotated-instance-attribute"),
     UNANNOTATED_RETURN: Message("C9114", "missing-return-type"),
     UNANNOTATED_PARAMETER: Message("C9115", "missing-parameter-type"),
+    UNNAMED_LITERAL: Message("C9117", "unnamed-string-literal"),  # C9116 would be LVA016's, no check's
 }
 
 
@@ -141,6 +143,7 @@ class ConstricterChecker(BaseRawFileChecker):
             attributes=self.linter.is_message_enabled(SYMBOLS[UNANNOTATED_ATTRIBUTE].symbol),
             returns=self.linter.is_message_enabled(SYMBOLS[UNANNOTATED_RETURN].symbol),
             parameters=self.linter.is_message_enabled(SYMBOLS[UNANNOTATED_PARAMETER].symbol),
+            literals=self.linter.is_message_enabled(SYMBOLS[UNNAMED_LITERAL].symbol),
         )
         text: str = parsed.text(source)  # by its PEP 263 declaration or BOM, as the CLI decodes it
         offences: list[Offence] = check_source(text, node.file or "<unknown>", checks)

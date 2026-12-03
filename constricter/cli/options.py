@@ -36,6 +36,7 @@ from constricter.offences import (
     UNANNOTATED_ATTRIBUTE,
     UNANNOTATED_PARAMETER,
     UNANNOTATED_RETURN,
+    UNNAMED_LITERAL,
     VAGUE,
     Checks,
     FixPolicy,
@@ -682,6 +683,7 @@ class Options:  # pylint: disable=too-many-instance-attributes
                 attributes=UNANNOTATED_ATTRIBUTE in {*_select(args), *cast("list[str]", args.extend_select)},
                 returns=UNANNOTATED_RETURN in {*_select(args), *cast("list[str]", args.extend_select)},
                 parameters=UNANNOTATED_PARAMETER in {*_select(args), *cast("list[str]", args.extend_select)},
+                literals=UNNAMED_LITERAL in {*_select(args), *cast("list[str]", args.extend_select)},
                 fixes=FixPolicy(
                     frozenset(cast("list[str]", args.fix_select)),
                     frozenset(cast("list[str]", args.fix_ignore)),
@@ -746,10 +748,11 @@ def _maximal(args: argparse.Namespace) -> argparse.Namespace:
         args.level = Level.SUFFOCATE.name.lower()
         args.per_path_levels = {}
         args.all_scopes = True
-        # LVA014 only selected by itself: it's ruff's ANN201 again, for its fix.
+        # LVA014 only selected by itself: it's ruff's ANN201 again, for its fix. LVA017 too: it
+        # reports a style of writing strings, which no annotation settles.
         args.extend_select = [
             *cast("list[str]", args.extend_select),
-            *sorted(OPT_IN - {UNANNOTATED_RETURN, UNANNOTATED_PARAMETER}),
+            *sorted(OPT_IN - {UNANNOTATED_RETURN, UNANNOTATED_PARAMETER, UNNAMED_LITERAL}),
         ]
     return args
 

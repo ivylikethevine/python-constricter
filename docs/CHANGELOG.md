@@ -6,6 +6,15 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `LVA017`, opt-in (`--extend-select LVA017`, flake8's `extend-select = LVA017`, pylint's
+  `enable = unnamed-string-literal`, C9117): a string literal written as an operand, where a name
+  declared once belongs. It reports one compared by `==`, `!=`, `in` or `not in`, matched by a
+  `case`, passed to a call, subscripted with, returned, or joined by `+` or given to `%`; not an
+  annotation's string, what makes a type, a dunder name, a `%` template or a string of one
+  character or none, nor any in the value of a `Final` constant, an enum's member or a module's
+  constant. A warning below `suffocate`, with no fix; `--max` doesn't select it, and
+  `constricter --explain LVA017` explains it.
+
 - With `--infer-with`, no checker's hint types a name where one checker hints a union holding
   `Literal[True]` or `Literal[False]` beside another type (`str | Literal[True] | None`): widened
   to `bool`, the annotation let the other value in, so `if proxy is True` no longer narrowed it

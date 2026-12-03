@@ -1,0 +1,75 @@
+# The survivors of mutation-11-29-2026-1154.txt read one by one: a mutant's name, then what settles it.
+# `killed TEST`: a test written for it kills it (`scripts/scratch/mutant_tests.py --tests`).
+# `equivalent: WHY`: no test can tell it from the original. `left: WHY`: it differs, and stays.
+# `fresh: ...`: the tests mutmut mapped to it kill it in a process of its own (`mutant_tests.py`
+# without `--tests`); mutmut's forked run kept what the suite had cached, and never ran it.
+# Those a rule settles (a `cast`'s type, `zip`'s `strict`, a function run at import) aren't listed:
+# `scripts/scratch/mutants.py` counts them, and leaves these out of what's still to read.
+constricter.noqa.x_lines__mutmut_4: killed tests/test_noqa.py::test_lines_end_where_python_ends_them
+constricter.noqa.x_suppressed__mutmut_16: killed tests/test_noqa.py::test_a_noqa_covers_each_code_it_names
+constricter.cli.baseline.x_write__mutmut_16: killed tests/cli/test_baseline.py::test_a_baseline_is_indented_json_ending_each_line_in_lf
+constricter.cli.baseline.x_write__mutmut_18: killed tests/cli/test_baseline.py::test_a_baseline_is_indented_json_ending_each_line_in_lf
+constricter.cli.baseline.x_write__mutmut_23: killed tests/cli/test_baseline.py::test_a_baseline_is_indented_json_ending_each_line_in_lf
+constricter.cli.baseline.x_write__mutmut_10: left: `newline=None` writes LF on Linux, where mutmut runs; the same test's bytes differ on Windows
+constricter.cli.baseline.x_write__mutmut_13: left: no `newline` writes LF on Linux, where mutmut runs; the same test's bytes differ on Windows
+constricter.cli.baseline.x_remaining__mutmut_7: killed tests/cli/test_baseline.py::test_an_entry_covers_as_many_offences_as_it_counts
+constricter.cli.baseline.x_remaining__mutmut_8: killed tests/cli/test_baseline.py::test_an_entry_covers_as_many_offences_as_it_counts
+constricter.cli.baseline.x_remaining__mutmut_10: killed tests/cli/test_baseline.py::test_an_entry_covers_as_many_offences_as_it_counts
+constricter.cli.baseline.x_remaining__mutmut_12: killed tests/cli/test_baseline.py::test_an_entry_covers_as_many_offences_as_it_counts
+constricter.source.quoted.x__head__mutmut_4: killed tests/source/test_quoted.py::test_a_literals_strings_stay_quoted_under_a_qualified_name
+constricter.source.quoted.x_written__mutmut_4: equivalent: without a quote in it an annotation is rebuilt as it was, so the test only saves the rebuilding
+constricter.source.quoted.x_quote__mutmut_4: killed tests/source/test_quoted.py::test_an_annotation_with_a_quote_or_a_backslash_is_quoted_as_python_writes_it
+constricter.source.quoted.x_quote__mutmut_5: killed tests/source/test_quoted.py::test_an_annotation_with_a_quote_or_a_backslash_is_quoted_as_python_writes_it
+constricter.source.quoted.x_quote__mutmut_8: killed tests/source/test_quoted.py::test_an_annotation_with_a_quote_or_a_backslash_is_quoted_as_python_writes_it
+constricter.source.quoted.x_quote__mutmut_9: killed tests/source/test_quoted.py::test_an_annotation_with_a_quote_or_a_backslash_is_quoted_as_python_writes_it
+constricter.source.quoted.x_quote__mutmut_10: killed tests/source/test_quoted.py::test_an_annotation_with_a_quote_or_a_backslash_is_quoted_as_python_writes_it
+constricter.cli.config.x_widen_kinds__mutmut_2: killed tests/cli/test_cli.py::test_widen_kinds_are_those_named_unless_all
+constricter.cli.config.x__gigabytes__mutmut_8: killed tests/cli/test_cli.py::test_pyproject_memory_is_any_positive_number
+constricter.cli.config.x__path__mutmut_2: killed tests/cli/test_cli.py::test_a_bad_pyproject_exits_2
+constricter.cli.config.x__path__mutmut_5: killed tests/cli/test_cli.py::test_a_bad_pyproject_exits_2
+constricter.cli.report.x__described__mutmut_1: killed tests/cli/test_output.py::test_sarif_says_what_each_fix_does
+constricter.cli.report.x__described__mutmut_2: killed tests/cli/test_output.py::test_sarif_says_what_each_fix_does
+constricter.fix.index.strings.x__names_in__mutmut_1: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.index.strings.x__names_in__mutmut_2: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.index.strings.x__names_in__mutmut_3: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.index.strings.x__names_in__mutmut_4: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.index.strings.x__names_in__mutmut_6: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.index.strings.x__names_in__mutmut_7: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_1: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_3: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_5: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_9: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_10: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_11: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_13: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_14: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_15: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_16: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_17: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.overloads.x__parameter__mutmut_18: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.fix.libraries.stdlib.x_scalar_verdicts__mutmut_1: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_1: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_6: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_5: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_7: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_8: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_2: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_9: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_3: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_10: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_12: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_4: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__unwrapped__mutmut_11: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__union__mutmut_2: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__union__mutmut_1: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__union__mutmut_3: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__union__mutmut_5: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__union__mutmut_6: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__union__mutmut_4: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__head__mutmut_1: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__head__mutmut_4: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__head__mutmut_2: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.flow.x__head__mutmut_5: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.walked.x__fields_of__mutmut_1: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.walked.x__fields_of__mutmut_2: fresh: killed by its mapped tests, behind a memo in mutmut's run
+constricter.source.walked.x__fields_of__mutmut_3: fresh: killed by its mapped tests, behind a memo in mutmut's run

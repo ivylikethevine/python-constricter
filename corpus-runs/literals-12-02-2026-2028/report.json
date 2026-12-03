@@ -1,0 +1,870 @@
+{
+  "run": {
+    "label": "literals",
+    "started": "2026-12-02T20:28:28-08:00",
+    "versions": [
+      "dev"
+    ],
+    "formats": [
+      "json",
+      "markdown",
+      "csv"
+    ],
+    "jobs": 1,
+    "at-once": 1,
+    "corpora": [
+      "original"
+    ],
+    "minus": [],
+    "check": true,
+    "fix": [],
+    "coverage": false,
+    "infer-with": [],
+    "infer-fresh": false,
+    "census": false,
+    "tests": false,
+    "types": false,
+    "traced": false,
+    "timing": 0,
+    "profile": false,
+    "install": false,
+    "suite-seconds": 1800,
+    "suite-workers": 0,
+    "constricter": "0.4.7.dev1+gfa6079225.d20261118",
+    "commit": "1c1428c97b4b",
+    "changes": "90f09e36c538",
+    "python": "3.14.7",
+    "system": "Linux",
+    "cpus": 16,
+    "share": 0,
+    "gigabytes": 60,
+    "checkers": [],
+    "parser": "3aeda7010fee",
+    "minutes": 2
+  },
+  "corpora": {
+    "standard library": {
+      "version": "3.14.7",
+      "root": "local/corpus-sources/standard library-3.14.7/Python-3.14.7/Lib"
+    },
+    "django": {
+      "version": "5.2.18",
+      "root": "local/corpus-suites/django-5.2.18/django"
+    },
+    "sqlalchemy": {
+      "version": "2.1.4",
+      "root": "local/corpus-suites/sqlalchemy-rel_2_1_4/lib/sqlalchemy"
+    },
+    "pydantic": {
+      "version": "2.14.0",
+      "root": "local/corpus-suites/pydantic-v2.14.0/pydantic"
+    },
+    "pandas": {
+      "version": "3.0.6",
+      "root": "local/corpus-suites/pandas-v3.0.6/pandas"
+    },
+    "twisted": {
+      "version": "12.3.0",
+      "root": "local/corpus-sources/twisted-12.3.0/Twisted-12.3.0/twisted"
+    },
+    "pip": {
+      "version": "20.3.4",
+      "root": "local/corpus-sources/pip-20.3.4/pip-20.3.4/src/pip"
+    }
+  },
+  "records": {
+    "standard library": {
+      "literals+dev": {
+        "check": {
+          "codes": {
+            "LVA001": 88565,
+            "LVA002": 12334,
+            "LVA004": 12772,
+            "LVA005": 57,
+            "LVA006": 14,
+            "LVA009": 8,
+            "LVA017": 101247
+          },
+          "files": 1867,
+          "levels": {
+            "constrict": [
+              113679,
+              101318
+            ],
+            "relaxed": [
+              0,
+              214926
+            ],
+            "strict": [
+              101337,
+              113660
+            ],
+            "suffocate": [
+              214997,
+              0
+            ]
+          },
+          "offered": {
+            "certain": 37412,
+            "guess": 7540,
+            "likely": 6717
+          },
+          "seconds": 72.1,
+          "used": {
+            "alone": false,
+            "by": "sampled",
+            "cpu": 73.7,
+            "given": {
+              "cpus": 1,
+              "memory": 2.95
+            },
+            "memory": 2.36,
+            "seconds": 74.0,
+            "started": 1796272110.1,
+            "waited": 0.0
+          }
+        }
+      }
+    },
+    "django": {
+      "literals+dev": {
+        "check": {
+          "codes": {
+            "LVA001": 9926,
+            "LVA002": 2166,
+            "LVA004": 5084,
+            "LVA009": 1,
+            "LVA017": 9051
+          },
+          "files": 883,
+          "levels": {
+            "constrict": [
+              17177,
+              9051
+            ],
+            "relaxed": [
+              0,
+              26228
+            ],
+            "strict": [
+              15010,
+              11218
+            ],
+            "suffocate": [
+              26228,
+              0
+            ]
+          },
+          "offered": {
+            "certain": 2625,
+            "guess": 2164,
+            "likely": 728
+          },
+          "seconds": 15.2,
+          "used": {
+            "alone": false,
+            "by": "sampled",
+            "cpu": 15.4,
+            "given": {
+              "cpus": 1,
+              "memory": 0.7
+            },
+            "memory": 0.56,
+            "seconds": 15.6,
+            "started": 1796272110.1,
+            "waited": 0.0
+          }
+        }
+      }
+    },
+    "sqlalchemy": {
+      "literals+dev": {
+        "check": {
+          "codes": {
+            "LVA001": 8825,
+            "LVA002": 1636,
+            "LVA004": 2471,
+            "LVA005": 572,
+            "LVA006": 128,
+            "LVA009": 2,
+            "LVA011": 1,
+            "LVA017": 7697
+          },
+          "files": 258,
+          "levels": {
+            "constrict": [
+              12934,
+              8398
+            ],
+            "relaxed": [
+              0,
+              20631
+            ],
+            "strict": [
+              11296,
+              10036
+            ],
+            "suffocate": [
+              21332,
+              0
+            ]
+          },
+          "offered": {
+            "certain": 2146,
+            "guess": 715,
+            "likely": 438
+          },
+          "seconds": 13.0,
+          "used": {
+            "alone": false,
+            "by": "sampled",
+            "cpu": 13.2,
+            "given": {
+              "cpus": 1,
+              "memory": 0.64
+            },
+            "memory": 0.51,
+            "seconds": 13.4,
+            "started": 1796272110.1,
+            "waited": 0.0
+          }
+        }
+      }
+    },
+    "pydantic": {
+      "literals+dev": {
+        "check": {
+          "codes": {
+            "LVA001": 2072,
+            "LVA002": 440,
+            "LVA004": 605,
+            "LVA005": 184,
+            "LVA006": 15,
+            "LVA017": 1935
+          },
+          "files": 105,
+          "levels": {
+            "constrict": [
+              3117,
+              2134
+            ],
+            "relaxed": [
+              0,
+              5052
+            ],
+            "strict": [
+              2677,
+              2574
+            ],
+            "suffocate": [
+              5251,
+              0
+            ]
+          },
+          "offered": {
+            "certain": 1203,
+            "guess": 271,
+            "likely": 142
+          },
+          "seconds": 3.8,
+          "used": {
+            "alone": false,
+            "by": "sampled",
+            "cpu": 4.0,
+            "given": {
+              "cpus": 2,
+              "memory": 0.4
+            },
+            "memory": 0.28,
+            "seconds": 4.2,
+            "started": 1796272110.1,
+            "waited": 0.0
+          }
+        }
+      }
+    },
+    "pandas": {
+      "literals+dev": {
+        "check": {
+          "codes": {
+            "LVA001": 73367,
+            "LVA002": 2778,
+            "LVA004": 1648,
+            "LVA005": 134,
+            "LVA006": 2,
+            "LVA009": 1,
+            "LVA011": 1,
+            "LVA017": 57785
+          },
+          "files": 1420,
+          "levels": {
+            "constrict": [
+              77794,
+              57922
+            ],
+            "relaxed": [
+              0,
+              135579
+            ],
+            "strict": [
+              75015,
+              60701
+            ],
+            "suffocate": [
+              135716,
+              0
+            ]
+          },
+          "offered": {
+            "certain": 17867,
+            "guess": 1354,
+            "likely": 23868
+          },
+          "seconds": 89.2,
+          "used": {
+            "alone": false,
+            "by": "sampled",
+            "cpu": 90.1,
+            "given": {
+              "cpus": 3,
+              "memory": 4.76
+            },
+            "memory": 2.55,
+            "seconds": 90.4,
+            "started": 1796272110.1,
+            "waited": 0.0
+          }
+        }
+      }
+    },
+    "twisted": {
+      "literals+dev": {
+        "check": {
+          "codes": {
+            "LVA001": 13310,
+            "LVA002": 1349,
+            "LVA004": 3215,
+            "LVA017": 11738
+          },
+          "files": 819,
+          "levels": {
+            "constrict": [
+              17874,
+              11738
+            ],
+            "relaxed": [
+              0,
+              29612
+            ],
+            "strict": [
+              16525,
+              13087
+            ],
+            "suffocate": [
+              29612,
+              0
+            ]
+          },
+          "offered": {
+            "certain": 2435,
+            "guess": 1108,
+            "likely": 3719
+          },
+          "seconds": 10.3,
+          "used": {
+            "alone": false,
+            "by": "sampled",
+            "cpu": 10.6,
+            "given": {
+              "cpus": 1,
+              "memory": 0.51
+            },
+            "memory": 0.41,
+            "seconds": 10.8,
+            "started": 1796272110.1,
+            "waited": 0.0
+          }
+        }
+      }
+    },
+    "pip": {
+      "literals+dev": {
+        "check": {
+          "codes": {
+            "LVA001": 5902,
+            "LVA002": 1150,
+            "LVA004": 1871,
+            "LVA017": 7685
+          },
+          "files": 366,
+          "levels": {
+            "constrict": [
+              8923,
+              7685
+            ],
+            "relaxed": [
+              0,
+              16608
+            ],
+            "strict": [
+              7773,
+              8835
+            ],
+            "suffocate": [
+              16608,
+              0
+            ]
+          },
+          "offered": {
+            "certain": 2243,
+            "guess": 860,
+            "likely": 486
+          },
+          "seconds": 7.5,
+          "used": {
+            "alone": false,
+            "by": "sampled",
+            "cpu": 7.7,
+            "given": {
+              "cpus": 1,
+              "memory": 0.44
+            },
+            "memory": 0.35,
+            "seconds": 7.8,
+            "started": 1796272110.1,
+            "waited": 0.0
+          }
+        }
+      }
+    }
+  },
+  "problems": [],
+  "notes": [],
+  "tables": {
+    "offences": [
+      [
+        "corpus",
+        "corpus version",
+        "constricter",
+        "files",
+        "LVA001",
+        "LVA002",
+        "LVA004",
+        "LVA005",
+        "LVA006",
+        "LVA009",
+        "LVA011",
+        "LVA017",
+        "total"
+      ],
+      [
+        "standard library",
+        "3.14.7",
+        "literals+dev",
+        "1867",
+        "88565",
+        "12334",
+        "12772",
+        "57",
+        "14",
+        "8",
+        "0",
+        "101247",
+        "214997"
+      ],
+      [
+        "django",
+        "5.2.18",
+        "literals+dev",
+        "883",
+        "9926",
+        "2166",
+        "5084",
+        "0",
+        "0",
+        "1",
+        "0",
+        "9051",
+        "26228"
+      ],
+      [
+        "sqlalchemy",
+        "2.1.4",
+        "literals+dev",
+        "258",
+        "8825",
+        "1636",
+        "2471",
+        "572",
+        "128",
+        "2",
+        "1",
+        "7697",
+        "21332"
+      ],
+      [
+        "pydantic",
+        "2.14.0",
+        "literals+dev",
+        "105",
+        "2072",
+        "440",
+        "605",
+        "184",
+        "15",
+        "0",
+        "0",
+        "1935",
+        "5251"
+      ],
+      [
+        "pandas",
+        "3.0.6",
+        "literals+dev",
+        "1420",
+        "73367",
+        "2778",
+        "1648",
+        "134",
+        "2",
+        "1",
+        "1",
+        "57785",
+        "135716"
+      ],
+      [
+        "twisted",
+        "12.3.0",
+        "literals+dev",
+        "819",
+        "13310",
+        "1349",
+        "3215",
+        "0",
+        "0",
+        "0",
+        "0",
+        "11738",
+        "29612"
+      ],
+      [
+        "pip",
+        "20.3.4",
+        "literals+dev",
+        "366",
+        "5902",
+        "1150",
+        "1871",
+        "0",
+        "0",
+        "0",
+        "0",
+        "7685",
+        "16608"
+      ]
+    ],
+    "levels": [
+      [
+        "corpus",
+        "constricter",
+        "level",
+        "errors",
+        "warnings"
+      ],
+      [
+        "standard library",
+        "literals+dev",
+        "relaxed",
+        "0",
+        "214926"
+      ],
+      [
+        "standard library",
+        "literals+dev",
+        "strict",
+        "101337",
+        "113660"
+      ],
+      [
+        "standard library",
+        "literals+dev",
+        "constrict",
+        "113679",
+        "101318"
+      ],
+      [
+        "standard library",
+        "literals+dev",
+        "suffocate",
+        "214997",
+        "0"
+      ],
+      [
+        "django",
+        "literals+dev",
+        "relaxed",
+        "0",
+        "26228"
+      ],
+      [
+        "django",
+        "literals+dev",
+        "strict",
+        "15010",
+        "11218"
+      ],
+      [
+        "django",
+        "literals+dev",
+        "constrict",
+        "17177",
+        "9051"
+      ],
+      [
+        "django",
+        "literals+dev",
+        "suffocate",
+        "26228",
+        "0"
+      ],
+      [
+        "sqlalchemy",
+        "literals+dev",
+        "relaxed",
+        "0",
+        "20631"
+      ],
+      [
+        "sqlalchemy",
+        "literals+dev",
+        "strict",
+        "11296",
+        "10036"
+      ],
+      [
+        "sqlalchemy",
+        "literals+dev",
+        "constrict",
+        "12934",
+        "8398"
+      ],
+      [
+        "sqlalchemy",
+        "literals+dev",
+        "suffocate",
+        "21332",
+        "0"
+      ],
+      [
+        "pydantic",
+        "literals+dev",
+        "relaxed",
+        "0",
+        "5052"
+      ],
+      [
+        "pydantic",
+        "literals+dev",
+        "strict",
+        "2677",
+        "2574"
+      ],
+      [
+        "pydantic",
+        "literals+dev",
+        "constrict",
+        "3117",
+        "2134"
+      ],
+      [
+        "pydantic",
+        "literals+dev",
+        "suffocate",
+        "5251",
+        "0"
+      ],
+      [
+        "pandas",
+        "literals+dev",
+        "relaxed",
+        "0",
+        "135579"
+      ],
+      [
+        "pandas",
+        "literals+dev",
+        "strict",
+        "75015",
+        "60701"
+      ],
+      [
+        "pandas",
+        "literals+dev",
+        "constrict",
+        "77794",
+        "57922"
+      ],
+      [
+        "pandas",
+        "literals+dev",
+        "suffocate",
+        "135716",
+        "0"
+      ],
+      [
+        "twisted",
+        "literals+dev",
+        "relaxed",
+        "0",
+        "29612"
+      ],
+      [
+        "twisted",
+        "literals+dev",
+        "strict",
+        "16525",
+        "13087"
+      ],
+      [
+        "twisted",
+        "literals+dev",
+        "constrict",
+        "17874",
+        "11738"
+      ],
+      [
+        "twisted",
+        "literals+dev",
+        "suffocate",
+        "29612",
+        "0"
+      ],
+      [
+        "pip",
+        "literals+dev",
+        "relaxed",
+        "0",
+        "16608"
+      ],
+      [
+        "pip",
+        "literals+dev",
+        "strict",
+        "7773",
+        "8835"
+      ],
+      [
+        "pip",
+        "literals+dev",
+        "constrict",
+        "8923",
+        "7685"
+      ],
+      [
+        "pip",
+        "literals+dev",
+        "suffocate",
+        "16608",
+        "0"
+      ]
+    ],
+    "steps": [
+      [
+        "corpus",
+        "constricter",
+        "step",
+        "seconds",
+        "CPU seconds",
+        "CPUs",
+        "GB held",
+        "CPUs given",
+        "GB given",
+        "alone"
+      ],
+      [
+        "standard library",
+        "literals+dev",
+        "check",
+        "74.0",
+        "73.7",
+        "1.0",
+        "2.36",
+        "1",
+        "2.95",
+        "False"
+      ],
+      [
+        "django",
+        "literals+dev",
+        "check",
+        "15.6",
+        "15.4",
+        "1.0",
+        "0.56",
+        "1",
+        "0.7",
+        "False"
+      ],
+      [
+        "sqlalchemy",
+        "literals+dev",
+        "check",
+        "13.4",
+        "13.2",
+        "1.0",
+        "0.51",
+        "1",
+        "0.64",
+        "False"
+      ],
+      [
+        "pydantic",
+        "literals+dev",
+        "check",
+        "4.2",
+        "4.0",
+        "1.0",
+        "0.28",
+        "2",
+        "0.4",
+        "False"
+      ],
+      [
+        "pandas",
+        "literals+dev",
+        "check",
+        "90.4",
+        "90.1",
+        "1.0",
+        "2.55",
+        "3",
+        "4.76",
+        "False"
+      ],
+      [
+        "twisted",
+        "literals+dev",
+        "check",
+        "10.8",
+        "10.6",
+        "1.0",
+        "0.41",
+        "1",
+        "0.51",
+        "False"
+      ],
+      [
+        "pip",
+        "literals+dev",
+        "check",
+        "7.8",
+        "7.7",
+        "1.0",
+        "0.35",
+        "1",
+        "0.44",
+        "False"
+      ]
+    ]
+  }
+}

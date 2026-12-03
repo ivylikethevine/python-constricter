@@ -22,6 +22,19 @@ What constricter does today and what was measured on the way, by scope. What's n
   hierarchy (`narrower`).
 - **LVA012, opt-in** (could be `Final`): selected only by its full code, an error only at
   `suffocate`; it fits 45–70% of every corpus's first bindings, so it stays opt-in.
+- **LVA017, opt-in** (a string literal written as an operand, where a name declared once belongs;
+  `rules/literals.py`): selected only by its full code (`--extend-select LVA017`, pylint's `C9117`,
+  `unnamed-string-literal`), an error only at `suffocate`, with no fix, and not among what `--max`
+  selects. It reports a literal compared by `==`, `!=`, `in` or `not in` (an element of the display
+  something is sought in too), matched by a `case`, passed to a call, subscripted with, returned,
+  or joined by `+` or given to `%`. Not an annotation's string, what makes a type, a dunder name or
+  what binds one, a `%` template, or a string of one character or none; nor any in the value of a
+  `Final` constant, an enum's member or a module's constant. On the seven corpora
+  (`literals-12-02-2026-2028`, `tests/corpus/runs/literals.toml`: a check alone, a process at a
+  time, 3.6 minutes on 16CPU/60GB, at `1c1428c` with the code uncommitted) 197,138 offences in
+  5,718 files, beside 252,606 of every other code: the standard library 101,247, pandas 57,785,
+  twisted 11,738, django 9,051, sqlalchemy 7,697, pip 7,685, pydantic 1,935. On constricter itself
+  481 in its package's 159 files, and 3,810 in the 351 its own lint checks, most in its tests.
 - **Levels**, **per-path levels**, `select` / `ignore` / `extend-select`, per-file ignores, and
   settings from `[tool.constricter]`.
 
