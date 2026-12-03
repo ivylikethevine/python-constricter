@@ -19,6 +19,7 @@ from typing import Final
 from constricter.fix.core.known import Guarded, Passed
 from constricter.fix.index import spelling
 from constricter.fix.index.modules import CONFTEST, Index, Memo, Module, module_at
+from constricter.source.words import EVAL
 
 KIND: Final = "fixture"  # the guessing mechanism (`FIX_KINDS`)
 _DOT: Final = "."
@@ -134,7 +135,7 @@ def attributes(seeds: Mapping[str, Passed]) -> frozenset[str]:
     return frozenset(
         node.attr
         for typed, _ in seeds.values()
-        for node in ast.walk(ast.parse(typed, mode="eval"))
+        for node in ast.walk(ast.parse(typed, mode=EVAL))
         if isinstance(node, ast.Attribute)
     )
 
@@ -176,7 +177,7 @@ def _yielded(annotation: str) -> str | None:
     """
     head: ast.expr
     inner: ast.expr
-    match ast.parse(annotation, mode="eval").body:
+    match ast.parse(annotation, mode=EVAL).body:
         case ast.Subscript(value=ast.Name() | ast.Attribute() as head, slice=inner) if (
             ast.unparse(head).rpartition(_DOT)[2] in _YIELDING
         ):

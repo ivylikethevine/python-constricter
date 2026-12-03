@@ -19,6 +19,7 @@ from constricter.offences import UNANNOTATED_ATTRIBUTE, Fix, Offence
 from constricter.rules.scope import Scope
 from constricter.source.syntax import own_nodes
 from constricter.source.walked import classes, walk
+from constricter.source.words import is_dunder
 
 _OBJECT: Final = "object"
 _OPTIONAL: Final = "optional"  # the fix kind of `None`, then one known type
@@ -188,7 +189,7 @@ def _attributes(tree: ast.Module) -> Iterator[_Attribute]:
         target: ast.Attribute
         method: int
         for attr, target, method in sorted(_stores(node), key=lambda one: (one[1].lineno, one[1].col_offset)):
-            if attr in held or (attr.startswith("__") and attr.endswith("__")):
+            if attr in held or is_dunder(attr):
                 continue
             _ = firsts.setdefault(attr, target)
             if method and attr not in plains:

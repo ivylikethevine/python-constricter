@@ -21,6 +21,7 @@ from constricter.fix.values.inference import ASSIGNED
 from constricter.fix.values.shapes import NUMBERS
 from constricter.source.syntax import FunctionDef, Start, within
 from constricter.source.walked import classes, of_type
+from constricter.source.words import Word
 
 # A `return` statement as the checker saw it: its value's inference (`None`: none, or unknown), and
 # what that rests on if it's a guess (`FIX_KINDS`; empty: certain). A generator has one: its type.
@@ -579,7 +580,7 @@ def _uses(module: ast.Module) -> tuple[_Uses, _Uses, _Uses]:
                 if isinstance(receiver, ast.Name) and receiver.id == SELF:
                     found[0].append(((node.lineno, node.col_offset), attr))
                 found[1].append(((node.lineno, node.col_offset), attr))
-            case ast.Attribute(value=ast.Name(id="self"), attr=attr):  # a store or deletion
+            case ast.Attribute(value=ast.Name(id=Word.SELF), attr=attr):  # a store or deletion
                 found[2].append(((node.lineno, node.col_offset), attr))
             case _:
                 pass

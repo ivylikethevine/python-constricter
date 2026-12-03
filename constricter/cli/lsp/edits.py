@@ -16,11 +16,15 @@ from typing import Final, TypeAlias, cast
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
-from constricter.cli.lsp.protocol import Json, Object
+from constricter.cli.lsp.protocol import LABEL, VALUE, Json, Object
 from constricter.fix.core.known import Offered
 from constricter.fix.index.modules import SUFFIX, module_name
 from constricter.source import parsed
 
+_LOCATION: Final = "location"
+_NEW_TEXT: Final = "newText"
+_URI: Final = "uri"
+_POSITION: Final = "position"
 _Where: TypeAlias = tuple[int, int]  # a line (from 1) and a UTF-8 byte column, as `ast` counts
 _Locate: TypeAlias = Callable[[Object], _Where | None]  # a position's, or `None` past the file's end
 _SITE: Final = "site-packages"
@@ -82,15 +86,15 @@ def offered(hint: Object, label: str, locate: _Locate, existing: FromImports) ->
     """
     edits: list[Json]
     if not (edits := cast("list[Json]", hint.get("textEdits") or [])):
-        located: tuple[str, ...] = _located(hint.get("label"))
+        located: tuple[str, ...] = _located(hint.get(LABEL))
         return Offered(label, located) if located else None
     text: str = ""
     imports: list[str] = []
     edit: Json
     for edit in edits:
-        new: str = str(cast("Object", edit).get("newText", ""))
+        new: str = str(cast("Object", edit).get(_NEW_TEXT, ""))
         start: Object = cast("Object", cast("Object", cast("Object", edit)["range"])["start"])
-        if start == hint["position"] and new.startswith(":"):
+        if start == hint[_POSITION] and new.startswith(":"):
             text = new[1:].strip()
             continue
         found: list[str] | None
@@ -110,11 +114,11 @@ def _located(label: Json) -> tuple[str, ...]:
     found: dict[str, None] = {}
     part: Json
     for part in label if isinstance(label, list) else []:
-        name: str = str(cast("Object", part).get("value", ""))
-        location: Json = cast("Object", part).get("location")
+        name: str = str(cast("Object", part).get(VALUE, ""))
+        location: Json = cast("Object", part).get(_LOCATION)
         if location is None or not name.isidentifier():
             continue
-        uri: str = str(cast("Object", location)["uri"])
+        uri: str = str(cast("Object", location)[_URI])
         module: str | None = _defined_in(Path(url2pathname(urlsplit(uri).path)))
         if module and module != _BUILTINS:
             found[f"from {module} import {name}"] = None

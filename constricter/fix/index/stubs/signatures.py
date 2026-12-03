@@ -18,12 +18,14 @@ from typing import Final, TypeAlias, cast
 
 from constricter.fix.core.known import Origin
 from constricter.fix.core.signatures import (
+    BINDS,
     CLASS_BINDS,
     CLASS_BOUNDED,
     CLASS_VERDICT,
     CONTAINER_BINDS,
     CONTAINER_VERDICTS,
     ELEMENT_VERDICTS,
+    LITERALS,
     Accepts,
     Constant,
     Expansion,
@@ -75,7 +77,11 @@ from constricter.fix.index.stubs.declared import Alias, Class, Declarations, Sig
 from constricter.fix.index.stubs.names import ALIAS_DEPTH, ARG, Resolved, Resolver
 from constricter.fix.index.stubs.read import MEMO, Asked, Expanded
 from constricter.fix.libraries.overloads import CONTAINERS, SCALARS, substituted
+from constricter.source.words import EVAL
 
+_BAR: Final = " | "
+_OBJECT: Final = "object"
+_TYPE: Final = "type"
 _OPTIONAL: Final = "Optional"
 _LITERAL: Final = "Literal"
 _ANNOTATED: Final = "Annotated"
@@ -228,7 +234,7 @@ class Reader(Resolver):
         returns: str | None = (
             None
             if signature.returns is None
-            else self._template(ast.parse(signature.returns, mode="eval").body, scope, 0)
+            else self._template(ast.parse(signature.returns, mode=EVAL).body, scope, 0)
         )
         if signature.self_type is None:
             return ReadSignature(params, returns, None)
@@ -309,7 +315,7 @@ class Reader(Resolver):
         values: str = "".join(verdict_of(atoms, scalar, constant=False) for scalar in SCALARS)
         found: Accepts = {"v": values, CLASS_VERDICT: combined({class_verdict(atom) for atom in atoms})}
         if literals:
-            found["lit"] = literals
+            found[LITERALS] = literals
             constants: str = "".join(verdict_of(atoms, scalar, constant=True) for scalar in SCALARS)
             if constants != values:
                 found["c"] = constants
@@ -320,7 +326,7 @@ class Reader(Resolver):
             if (bound := scalar_binds(atoms, scalar, scope.owner)) is not None:
                 binds[scalar] = [bound[0], bound[1]]
         if binds:
-            found["var"] = binds
+            found[BINDS] = binds
         if (
             len(atoms) == 1
             and atoms[0].kind == VAR
@@ -623,7 +629,7 @@ class Reader(Resolver):
             case ast.Constant(value=str() as text):
                 found = self._template(parse_text(text), scope, hops + 1)
             case ast.BinOp(left=left, op=ast.BitOr(), right=right):
-                found = joined(" | ", [self._template(side, scope, hops + 1) for side in (left, right)])
+                found = joined(_BAR, [self._template(side, scope, hops + 1) for side in (left, right)])
             case ast.Subscript(value=ast.Name() | ast.Attribute() as base):
                 args: list[ast.expr] = arguments_of(expr.slice)
                 found = self._named_template(base, scope, hops, args)
@@ -691,7 +697,7 @@ class Reader(Resolver):
         if atom.module is not None:
             origin = spelling.public_origin(self.modules, origin)
         elif origin[0] == BUILTINS_MODULE:
-            return origin[1] if origin[1] not in {"object", "type"} else None
+            return origin[1] if origin[1] not in {_OBJECT, _TYPE} else None
         elif origin[0] in TYPING:
             return _SELF if origin[1] == _SELF else None  # a method's `Self`: the receiver's type
         return None if private_name(origin[0]) or private_name(origin[1]) else f"{origin[0]}.{origin[1]}"

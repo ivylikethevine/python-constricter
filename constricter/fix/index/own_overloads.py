@@ -11,6 +11,7 @@ from constricter.fix.core.signatures import CLASS_BINDS, ReadSignature
 from constricter.fix.index import spelling
 from constricter.fix.index.modules import Index, Module
 from constricter.fix.index.stubs.declared import Signature
+from constricter.source.words import EVAL
 
 
 def written(module: Module, name: str) -> tuple[Signature, ...]:
@@ -89,5 +90,5 @@ def _unquoted(returns: str) -> str:
       Its text; any other return as it is.
 
     """
-    node: ast.expr = ast.parse(returns, mode="eval").body
+    node: ast.expr = ast.parse(returns, mode=EVAL).body
     return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else returns

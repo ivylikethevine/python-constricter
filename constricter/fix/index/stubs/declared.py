@@ -15,6 +15,7 @@ from constricter.empty import Empty
 from constricter.source.annotations import node_name
 from constricter.source.declarations import defined_type_vars
 
+_GENERIC: Final = "Generic"
 # A parameter: its name, kind (`p` positional only, `e` either, `k` keyword only, `a` `*args`,
 # `w` `**kwargs`), whether it has a default, and its annotation's text (`None`: unannotated).
 Param: TypeAlias = tuple[str, str, bool, str | None]
@@ -272,7 +273,7 @@ def _class(node: ast.ClassDef, type_vars: frozenset[str], variables: Mapping[str
     own: tuple[tuple[str, str | None], ...] = tuple(_type_params(node))
     subscripts: list[ast.Subscript] = [base for base in node.bases if isinstance(base, ast.Subscript)]
     generic: list[ast.Subscript] = [
-        base for base in subscripts if node_name(base.value) in {"Generic", _PROTOCOL}
+        base for base in subscripts if node_name(base.value) in {_GENERIC, _PROTOCOL}
     ]
     known: frozenset[str] = type_vars.union(variables.keys())
     names: list[str] = list(
@@ -337,7 +338,7 @@ def _subscripted(node: ast.ClassDef) -> frozenset[str] | None:
     if (
         not subscripts
         or cast("object", getattr(node, "type_params", ()))
-        or any(node_name(base.value) in {"Generic", _PROTOCOL} for base in subscripts)
+        or any(node_name(base.value) in {_GENERIC, _PROTOCOL} for base in subscripts)
     ):
         return None
     return frozenset(

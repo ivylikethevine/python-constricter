@@ -13,6 +13,7 @@ from typing import Final, NamedTuple, cast
 from constricter.fix.core.known import Known
 from constricter.fix.core.signatures import ReadSignature
 from constricter.fix.libraries import stdlib
+from constricter.source.words import EVAL
 
 YES: Final = "y"
 NO: Final = "n"
@@ -262,4 +263,4 @@ def parsed(text: str) -> ast.expr:
       Its expression.
 
     """
-    return ast.parse(text, mode="eval").body
+    return ast.parse(text, mode=EVAL).body

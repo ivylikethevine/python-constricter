@@ -12,10 +12,16 @@ import ast
 import importlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from enum import StrEnum
 from functools import partial
 from pathlib import Path
 from typing import Final, NamedTuple, Protocol, TypeAlias, cast
 
+from constricter.source.words import UTF8
+
+_SHED: Final = "stdlib_tables.shed"
+_STUB_FILES: Final = "*.pyi"
+_TYPE_ALIAS: Final = "TypeAlias"
 # A platform (`sys.platform`) and a Python 3 minor version (`sys.version_info`).
 Config: TypeAlias = tuple[str, int]
 PLATFORMS: Final = ("linux", "darwin", "win32")
@@ -29,6 +35,12 @@ _BOUND: Final = "bound"  # a `TypeVar`'s upper bound's keyword
 _DEFAULT: Final = "default"
 _ACCESSORS: Final = frozenset({"setter", "deleter"})  # a property's, which bind nothing new
 _MAX_HOPS: Final = 40  # re-exports followed before giving up (a cycle)
+
+
+class _Text(StrEnum):
+    """The strings this module's `case`s match: a pattern reads a bare name as a capture."""
+
+    TYPE_ALIAS = _TYPE_ALIAS
 
 
 class Function(NamedTuple):
@@ -116,7 +128,7 @@ class _Shed(Protocol):  # pylint: disable=too-few-public-methods  # a module's f
 
 
 def _shed() -> _Shed:
-    return _typed(importlib.import_module("stdlib_tables.shed"))
+    return _typed(importlib.import_module(_SHED))
 
 
 def _typed(module: object) -> _Shed:
@@ -181,11 +193,11 @@ class Stubs:
         self._stdlib: Path = stdlib
         self._modules: dict[str, tuple[ast.Module, bool, Path]] = {}
         path: Path
-        for path in sorted(stdlib.rglob("*.pyi")):
+        for path in sorted(stdlib.rglob(_STUB_FILES)):
             parts: list[str] = list(path.relative_to(stdlib).with_suffix("").parts)
             package: bool = parts[-1] == _PACKAGE
             module: str = _DOT.join(parts[:-1] if package else parts)
-            self._modules[module] = (ast.parse(path.read_text(encoding="utf-8")), package, path)
+            self._modules[module] = (ast.parse(path.read_text(encoding=UTF8)), package, path)
         self._versions: dict[str, tuple[int, int | None]] = _shed().versions(stdlib)
         self._spaces: dict[tuple[str, Config], Namespace | None] = {}
         self._class_spaces: dict[tuple[str, str, Config], Namespace] = {}
@@ -336,7 +348,7 @@ def assign(stmt: ast.stmt, space: Namespace) -> None:
             bind(space, name, Alias(value))
         case ast.AnnAssign(
             target=ast.Name(id=name),
-            annotation=ast.Name(id="TypeAlias") | ast.Attribute(attr="TypeAlias"),
+            annotation=ast.Name(id=_Text.TYPE_ALIAS) | ast.Attribute(attr=_Text.TYPE_ALIAS),
             value=ast.expr() as value,
         ):
             bind(space, name, Alias(value))

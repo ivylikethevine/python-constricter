@@ -11,6 +11,11 @@ import sys
 from pathlib import Path
 from typing import IO, Final, NamedTuple, TypeAlias, cast
 
+from constricter.source.words import ASCII
+
+LABEL: Final = "label"
+_KIND: Final = "kind"
+VALUE: Final = "value"
 Json: TypeAlias = dict[str, "Json"] | list["Json"] | str | int | float | bool | None
 Object: TypeAlias = dict[str, Json]
 _HEADER_END: Final = b"\r\n"
@@ -182,13 +187,13 @@ def label(hint: Object) -> str | None:
       The type's text, or `None` for any other hint (a parameter's name, a return type).
 
     """
-    raw: Json = hint.get("label")
+    raw: Json = hint.get(LABEL)
     text: str = (
         raw
         if isinstance(raw, str)
-        else "".join(str(cast("Object", part).get("value", "")) for part in cast("list[Json]", raw or []))
+        else "".join(str(cast("Object", part).get(VALUE, "")) for part in cast("list[Json]", raw or []))
     )
-    if hint.get("kind", _TYPE_HINT) != _TYPE_HINT or not text.startswith(":"):
+    if hint.get(_KIND, _TYPE_HINT) != _TYPE_HINT or not text.startswith(":"):
         return None
     return text[1:].strip() or None
 
@@ -208,7 +213,7 @@ def message(stream: IO[bytes]) -> Object | None:
         name: str
         _separator: str
         value: str
-        name, _separator, value = line.decode("ascii").partition(":")
+        name, _separator, value = line.decode(ASCII).partition(":")
         headers[name.strip().lower()] = value.strip()
     if _LENGTH not in headers:
         return None

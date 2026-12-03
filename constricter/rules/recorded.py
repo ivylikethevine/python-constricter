@@ -19,6 +19,7 @@ from constricter.source.walked import walk
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+_YIELDS_REASON: Final = "its `yield`s"
 _GENERATOR: Final = "collections.abc.Generator"
 
 
@@ -137,7 +138,7 @@ def _generator(scope: Scope, func: ast.FunctionDef, *, bare: bool = False) -> li
     if element is None or not (bare or spelled):
         return []
     text: str = element if bare else f"{spelled}[{element}, None, None]"
-    typed: Inference = Inference(text, "its `yield`s", frozenset({RETURNED}))
+    typed: Inference = Inference(text, _YIELDS_REASON, frozenset({RETURNED}))
     return [(typed, frozenset[str]().union(*(origins for _, origins in found)))]
 
 

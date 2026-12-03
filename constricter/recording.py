@@ -34,6 +34,12 @@ from pathlib import Path
 from types import CodeType, FrameType, ModuleType
 from typing import Final, TypeAlias, TypedDict, TypeVar, cast, get_args, get_origin
 
+from constricter.source.words import UTF8
+
+FILES: Final = "files"
+MODULES: Final = "modules"
+PATH: Final = "path"
+BINDINGS: Final = "bindings"
 VERSION: Final = 2  # the file's format
 UNKNOWN: Final = "?"  # a value that can't be spelled
 NONE: Final = "None"
@@ -614,7 +620,7 @@ class Recorder:
             }
             for file in self.files.values()
             if file is not None and _written(file.held)
-        )["files"]
+        )[FILES]
         return {
             "version": VERSION,
             "files": files,
@@ -667,22 +673,22 @@ def merged(traces: Iterable[Found]) -> Found:
     modules: dict[str, str] = {}
     found: Found
     for found in traces:
-        modules.update(found["modules"])
+        modules.update(found[MODULES])
         digest: str
         entry: Entry
-        for digest, entry in found["files"].items():
-            kept: Entry = files.setdefault(digest, {"path": entry["path"], "bindings": {}})
+        for digest, entry in found[FILES].items():
+            kept: Entry = files.setdefault(digest, {"path": entry[PATH], "bindings": {}})
             line: str
             names: dict[str, list[str]]
-            for line, names in entry["bindings"].items():
-                held: dict[str, list[str]] = kept["bindings"].setdefault(line, {})
+            for line, names in entry[BINDINGS].items():
+                held: dict[str, list[str]] = kept[BINDINGS].setdefault(line, {})
                 held.update({name: sorted({*held.get(name, ()), *types}) for name, types in names.items()})
     return {"version": VERSION, "files": files, "modules": modules}
 
 
 def write(output: Path, found: Found) -> None:
     """Write the trace `found` to `output`."""
-    _ = output.write_text(json.dumps(found, sort_keys=True) + "\n", encoding="utf-8")
+    _ = output.write_text(json.dumps(found, sort_keys=True) + "\n", encoding=UTF8)
 
 
 def _noted(held: _Held, stores: Iterable[tuple[int, str]], values: Mapping[str, object]) -> bool:

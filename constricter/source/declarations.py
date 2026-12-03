@@ -18,6 +18,7 @@ from constricter.source.keys import key, keys
 from constricter.source.quoted import written
 from constricter.source.syntax import child_statements, made, own_classes, top_level
 from constricter.source.usable import OVERLOADS, agreed, usable_return
+from constricter.source.words import DEFAULT_VALUE, EVAL, Word
 
 _TYPE_VARS: Final = frozenset({"TypeVar", "ParamSpec", "TypeVarTuple"})
 # Each module's classes and type variables, for as long as its tree lives: every class table
@@ -368,7 +369,7 @@ def _self_attributes(func: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[t
     for node in _statements(func.body):  # an annotated assignment is always a statement
         match node:
             case ast.AnnAssign(
-                target=ast.Attribute(value=ast.Name(id="self"), attr=name),
+                target=ast.Attribute(value=ast.Name(id=Word.SELF), attr=name),
                 annotation=annotation,
             ):
                 yield name, written(annotation)
@@ -580,7 +581,7 @@ def generic_names(tree: ast.Module) -> dict[str, frozenset[str]]:
     return {
         node.name: _unbound(node, tree, type_vars)
         for node in _class_nodes(tree)
-        if not getattr(node, "type_params", ()) and _generic(node, tree)
+        if not getattr(node, _TYPE_PARAMS, ()) and _generic(node, tree)
     }
 
 
@@ -607,7 +608,7 @@ def _all_defaulted(node: ast.ClassDef, tree: ast.Module, defaulted: frozenset[st
     """
     params: list[ast.AST]
     if params := list(cast("list[ast.AST]", getattr(node, "type_params", []))):
-        return all(getattr(param, "default_value", None) is not None for param in params)
+        return all(getattr(param, DEFAULT_VALUE, None) is not None for param in params)
     names: frozenset[str] = _unbound(node, tree, defined_type_vars(tree))
     return bool(names) and names <= defaulted
 
@@ -811,7 +812,7 @@ def _is_self(annotation: str) -> bool:
 
     """
     # `annotation` is always `ast.unparse`'s own output, so it's always valid Python to parse back.
-    return node_name(ast.parse(annotation, mode="eval").body) == _SELF
+    return node_name(ast.parse(annotation, mode=EVAL).body) == _SELF
 
 
 def defined_type_vars(tree: ast.Module) -> frozenset[str]:
@@ -957,7 +958,7 @@ def _vague(annotation: str, own: frozenset[str]) -> bool:
       Whether it's vague still.
 
     """
-    return not own or is_vague(ast.parse(annotation, mode="eval").body, own)
+    return not own or is_vague(ast.parse(annotation, mode=EVAL).body, own)
 
 
 def _accessor(func: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:

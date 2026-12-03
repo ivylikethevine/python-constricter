@@ -21,6 +21,7 @@ from constricter.fix.index.origins import absolute
 from constricter.fix.index.stubs.atoms import private_name
 from constricter.fix.libraries import stdlib
 from constricter.fix.values.called import ENUM_FACTORIES, TYPING_FACTORIES
+from constricter.source.words import EVAL
 
 _Defined: TypeAlias = tuple[str, str]  # where the index defines a class: its module, and its name there
 # The standard library's classes the tables leave out, as they make classes rather than instances.
@@ -284,7 +285,7 @@ def _ambiguous(
     if target is None:
         return False
     try:
-        tree: ast.Expression = ast.parse(text, mode="eval")
+        tree: ast.Expression = ast.parse(text, mode=EVAL)
     except SyntaxError:
         return False
     added: set[str] = set()
@@ -356,7 +357,7 @@ def _bare(text: str) -> set[str]:
 
     """
     try:
-        tree: ast.Expression = ast.parse(text, mode="eval")
+        tree: ast.Expression = ast.parse(text, mode=EVAL)
     except SyntaxError:
         return set()
     roots: set[int] = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}

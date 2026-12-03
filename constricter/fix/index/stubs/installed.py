@@ -40,7 +40,11 @@ from constricter.fix.index.modules import DECLARED, PACKAGE, STUB, SUFFIX, Index
 from constricter.fix.index.project import HOPS, STDLIB
 from constricter.fix.index.stubs import lone
 from constricter.fix.index.stubs.declared import Class, Declarations
+from constricter.source.words import UTF8
 
+_TEMPORARY: Final = ".tmp"
+_TEMPORARY_ENTRIES: Final = "*.tmp"
+_REPLACE: Final = "replace"
 LIMIT: Final = 2000  # the most installed modules one run reads
 _Toml: TypeAlias = "str | int | float | bool | list[_Toml] | dict[str, _Toml]"  # a `METADATA.toml`'s values
 _STUBS: Final = "-stubs"
@@ -287,7 +291,7 @@ def _dropped(part: Path) -> None:
     """Remove a build's part of the cache: its entries, what a stopped write left, and its directory."""
     with contextlib.suppress(OSError):
         each: Path
-        for each in (*part.glob(_ENTRIES), *part.glob("*.tmp"), part / _SWEPT):
+        for each in (*part.glob(_ENTRIES), *part.glob(_TEMPORARY_ENTRIES), part / _SWEPT):
             each.unlink(missing_ok=True)
         part.rmdir()
 
@@ -335,7 +339,7 @@ def _store(entry: Path, module: Module) -> None:
         entry.parent.mkdir(parents=True, exist_ok=True)
         handle: int
         temporary: str
-        handle, temporary = tempfile.mkstemp(dir=entry.parent, suffix=".tmp")
+        handle, temporary = tempfile.mkstemp(dir=entry.parent, suffix=_TEMPORARY)
         os.close(handle)
         _ = Path(temporary).write_bytes(pickle.dumps(module))
         _ = Path(temporary).replace(entry)
@@ -479,7 +483,7 @@ def _version(metadata: Path) -> str | None:
 
     """
     try:
-        raw: dict[str, _Toml] = tomllib.loads(metadata.read_text(encoding="utf-8"))
+        raw: dict[str, _Toml] = tomllib.loads(metadata.read_text(encoding=UTF8))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         return None
     return str(raw.get(_VERSION, ""))
@@ -563,7 +567,7 @@ def _partial(stubs: Path) -> bool:
 
     """
     marker: Path = stubs / _TYPED
-    return marker.is_file() and _PARTIAL in marker.read_text(encoding="utf-8", errors="replace").split()
+    return marker.is_file() and _PARTIAL in marker.read_text(encoding=UTF8, errors=_REPLACE).split()
 
 
 def as_untyped(module: Module) -> Module:

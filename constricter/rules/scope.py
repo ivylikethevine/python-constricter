@@ -64,7 +64,9 @@ from constricter.source.annotations import (
 from constricter.source.flow import Finding, Lifetime, findings, members
 from constricter.source.quoted import newer, quote
 from constricter.source.syntax import FunctionDef, class_side
+from constricter.source.words import is_dunder
 
+_HELD_REASON: Final = "what its class's line holds it to"
 _SELF: Final = "self"
 _NONE: Final = "None"
 _STATICMETHOD: Final = "staticmethod"
@@ -291,7 +293,7 @@ class Scope:
         # The variable's type is its value's, or what a base holds it to (`maxDiff`, an `int | None`).
         held: frozenset[str] = frozenset() if typed is None else self.inferred.members(typed)
         if fix is None and _NONE in held and isinstance(value, ast.Constant) and value.value is None:
-            fix = Inference(_NONE, "what its class's line holds it to", frozenset())
+            fix = Inference(_NONE, _HELD_REASON, frozenset())
         # A checked file's class, by name: the index typed it so (`plain.settled`).
         if fix is None and typed is not None and isinstance(value, ast.Name) and typed == f"type[{value.id}]":
             fix = Inference(typed, f"the class `{value.id}` it names", frozenset())
@@ -859,9 +861,7 @@ class Scope:
           Whether they do; a module or class body's dunder names are exempt.
 
         """
-        return self.kind.unannotated != UNANNOTATED_MEMBER or not (
-            name.startswith("__") and name.endswith("__")
-        )
+        return self.kind.unannotated != UNANNOTATED_MEMBER or not is_dunder(name)
 
     def reported(self) -> list[Offence]:
         """Filter the offences found.

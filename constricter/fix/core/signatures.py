@@ -23,6 +23,15 @@ CONTAINER_BINDS: Final = "bc"
 OWN: Final = "own"
 OWN_ELEMENTS: Final = "own_e"
 FUTURE_BINDS: Final = "f"
+# `Accepts`' keys every table's parameter may have, and `Signature`'s, as the tables are written
+# (`stdlib_tables.overloads`) and matched.
+LITERALS: Final = "lit"
+BINDS: Final = "var"
+ELEMENT_OF: Final = "of"
+NESTED: Final = "ei"
+RETURNS: Final = "returns"
+INSTANCE: Final = "self"
+TAKES: Final = "takes"
 
 Constant: TypeAlias = bool | int | float | complex | str | bytes | None  # a literal's value
 

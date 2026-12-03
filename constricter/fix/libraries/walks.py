@@ -10,6 +10,7 @@ from typing import Final, TypeAlias
 from constricter.fix.core.known import Inference, Known
 from constricter.fix.libraries import stdlib
 
+_REASON: Final = "`os.walk`, which yields a directory's path and its entries' names"
 _WALK: Final = "os.walk"
 _STR: Final = "str"
 _BYTES: Final = "bytes"
@@ -41,7 +42,7 @@ def walked(iterable: ast.expr, known: Known, infer: _Infer) -> Inference | None:
                 return None
             return Inference(
                 f"tuple[{name}, list[{name}], list[{name}]]",
-                "`os.walk`, which yields a directory's path and its entries' names",
+                _REASON,
                 found.kinds | _KINDS,
             )
         case _:

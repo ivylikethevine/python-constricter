@@ -23,6 +23,9 @@ from constricter.fix.core.known import ImportPlan, Inference, Known
 from constricter.fix.core.signatures import Variant
 from constricter.source.syntax import import_bindings
 from constricter.source.walked import classes
+from constricter.source.words import EVAL
+
+_STR: Final = "str"
 
 
 def _table(name: str) -> object:
@@ -721,7 +724,7 @@ def joins_path(left: str, right: str | None, known: Known) -> bool:
       Whether `left` is a `pathlib` path class's annotation, and `right` a `str`'s or the same.
 
     """
-    return right in {"str", left} and is_path(left, known)
+    return right in {_STR, left} and is_path(left, known)
 
 
 def is_path(receiver: str, known: Known) -> bool:
@@ -811,7 +814,7 @@ def _parsed(annotation: str) -> ast.expr:
       Its expression.
 
     """
-    return ast.parse(annotation, mode="eval").body
+    return ast.parse(annotation, mode=EVAL).body
 
 
 def is_class(annotation: str) -> bool:

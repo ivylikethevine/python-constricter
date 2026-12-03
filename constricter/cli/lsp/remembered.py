@@ -16,7 +16,10 @@ from pathlib import Path
 from typing import Final
 
 from constricter.fix.index.stubs.installed import cache_directory
+from constricter.source.words import UTF8
 
+_HUNG: Final = "hung"
+_REPLACE: Final = "replace"
 _RECENT: Final = 3600.0  # seconds a hang is remembered by the file's path, as well as by its text
 # Where an executable's environment keeps its distributions, from its `bin` (or `Scripts`) directory.
 _DISTRIBUTIONS: Final = ("lib/python*/site-packages", "Lib/site-packages")
@@ -31,7 +34,7 @@ def _marker(checker: str, command: Sequence[str], named: str) -> Path:
     """
     made: str = build(checker, Path(command[0]))
     key: str = "\0".join((checker, command[0], made, named))
-    return cache_directory().with_name("hung") / hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()
+    return cache_directory().with_name(_HUNG) / hashlib.sha256(key.encode(UTF8, _REPLACE)).hexdigest()
 
 
 def build(checker: str, executable: Path) -> str:

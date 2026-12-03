@@ -7,6 +7,7 @@ class, or `AnyStr`), a function's return, a class's members in its method resolu
 import ast
 from typing import Final, NamedTuple, TypeAlias
 
+from constricter.source.words import EVAL
 from stdlib_tables.forms import (
     ANY_STR,
     NONE,
@@ -37,6 +38,8 @@ from stdlib_tables.stubs import (
     private,
 )
 
+_BOOL: Final = "bool"
+_ANY_STR_NAME: Final = "AnyStr"
 # Their classes, called, may build a class (`Enum("Color", "RED")`), not an instance.
 _NO_CONSTRUCTORS: Final = frozenset({"enum"})
 _DECORATORS: Final = frozenset(
@@ -188,7 +191,7 @@ class Reading:
 
         """
         try:
-            parsed: ast.expr = ast.parse(text, mode="eval").body
+            parsed: ast.expr = ast.parse(text, mode=EVAL).body
         except SyntaxError:
             return None
         return self.form(parsed, module, owner, hops + 1)
@@ -291,7 +294,7 @@ class Reading:
         """
         parts: list[Form | None] = [self.form(arg, module, owner, hops + 1) for arg in args]
         if name in _GUARDS:
-            return Text("bool")
+            return Text(_BOOL)
         if name == _LITERAL:
             return union([literal(arg) for arg in args])
         if name == _OPTIONAL:
@@ -476,7 +479,7 @@ class Reading:
         first: Form | None = forms[0]
         if first is None or any(form != first for form in forms):
             return None
-        return None if first == ANY_STR and not mentions(defs, "AnyStr") else first
+        return None if first == ANY_STR and not mentions(defs, _ANY_STR_NAME) else first
 
     def future_bound(self, annotation: ast.expr | None, module: str) -> bool:
         """Check whether a parameter is a type variable bounded by a future (`_FT`, a `Future[Any]`).

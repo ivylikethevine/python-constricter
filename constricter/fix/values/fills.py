@@ -33,7 +33,9 @@ from constricter.fix.values.targets import dict_sides
 from constricter.source.annotations import dotted, is_vague
 from constricter.source.syntax import NESTED_SCOPES, own_nodes
 from constricter.source.walked import walk
+from constricter.source.words import Word
 
+_PASSED_REASON: Final = "what it's passed as"
 _LIST: Final = "list"
 _DICT: Final = "dict"
 _SET: Final = "set"
@@ -268,7 +270,7 @@ def filled(
     types: set[str | None] = {*taken, *([] if typed is None else [typed.annotation])}
     if len(types) != 1:
         return None
-    return typed or Inference(str(next(iter(types))), "what it's passed as", frozenset({"filled"}))
+    return typed or Inference(str(next(iter(types))), _PASSED_REASON, frozenset({"filled"}))
 
 
 def _taken(given: _Given, kind: str, known: Known, declared: Mapping[str, str]) -> str | None:
@@ -340,7 +342,7 @@ def stored(body: Sequence[ast.stmt], kinds: Mapping[str, str]) -> Iterator[tuple
     attr: str
     for node in own_nodes(body, parents):
         match node:
-            case ast.Attribute(value=ast.Name(id="self"), attr=attr, ctx=ast.Load()) if attr in kinds:
+            case ast.Attribute(value=ast.Name(id=Word.SELF), attr=attr, ctx=ast.Load()) if attr in kinds:
                 judged: Fill | _Given | bool = _use(node, kinds[attr], parents)
                 use: Fill | bool = False if isinstance(judged, _Given) else judged  # passed on: unseen
                 if use is False and isinstance(parents.get(id(node)), ast.Assign):

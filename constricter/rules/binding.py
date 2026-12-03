@@ -27,6 +27,7 @@ from constricter.source.annotations import roots
 from constricter.source.flow import augmented, members
 from constricter.source.syntax import Commented, captures, comment_type, target_names, type_comment_span
 
+_COMMENT_REASON: Final = "its `# type:` comment"
 _COMMENT: Final = frozenset({"comment"})  # the fix kind of a `# type:` comment's annotation
 _UNPACK: Final = frozenset({"unpack"})  # the fix kind of an unpacking's split
 _TUPLE: Final = ("tuple[", "Tuple[")  # how a tuple's type starts
@@ -510,7 +511,7 @@ def _commented_fix(
     ):
         return None
     return scope.offer(
-        Inference(annotation, "its `# type:` comment", _COMMENT),
+        Inference(annotation, _COMMENT_REASON, _COMMENT),
         frozenset(),
         unsafe=False,
         edit=edit,

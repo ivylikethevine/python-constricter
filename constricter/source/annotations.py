@@ -11,7 +11,9 @@ from functools import lru_cache
 from typing import Final
 
 from constricter.source.quoted import parsed
+from constricter.source.words import EVAL
 
+_NOT_WORDS: Final = r"\W+"
 _VAGUE: Final = frozenset({"Any", "object"})
 _NO_NAMES: Final[frozenset[str]] = frozenset()  # a module's own names, where none is known
 _UNIONS: Final = frozenset({"Optional", "Union"})  # a union's members, as a subscript's arguments
@@ -304,7 +306,7 @@ def words(annotation: str) -> list[str]:
       Them, in order.
 
     """
-    return [word for word in re.split(r"\W+", annotation) if word]
+    return [word for word in re.split(_NOT_WORDS, annotation) if word]
 
 
 @lru_cache(maxsize=4096)  # asked of each fix's annotation several times: a few thousand distinct
@@ -315,5 +317,5 @@ def roots(annotation: str) -> frozenset[str]:
       The names: `m.Row` gives `m`; none for a string that isn't an expression.
 
     """
-    tree: ast.expr = parsed(ast.parse(annotation, mode="eval").body)
+    tree: ast.expr = parsed(ast.parse(annotation, mode=EVAL).body)
     return frozenset(node.id for node in ast.walk(tree) if isinstance(node, ast.Name))

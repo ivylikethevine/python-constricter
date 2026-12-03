@@ -25,7 +25,14 @@ from typing import Final
 from constricter.fix.values.shapes import is_none
 from constricter.source.flow import members
 from constricter.source.syntax import FunctionDef, own_returns
+from constricter.source.words import EVAL
 
+_ELEMENT: Final = "element"
+_CONTAINER: Final = "container"
+_BODY: Final = "body"
+_INDENT: Final = "indent"
+_TYPE: Final = "type"
+_TYPE_PARAMS: Final = "type_params"
 KIND: Final = "documented"  # the guessing mechanism (`FIX_KINDS`)
 _SCALARS: Final = {
     "int": "int",
@@ -130,7 +137,7 @@ def writable(
     for node in module.body:
         if isinstance(node, ast.ClassDef):
             counted[node.name] = counted.get(node.name, 0) + 1
-            if getattr(node, "type_params", None) or any(
+            if getattr(node, _TYPE_PARAMS, None) or any(
                 isinstance(base, ast.Subscript) for base in node.bases
             ):
                 unwritten.add(node.name)
@@ -196,7 +203,7 @@ def _names(annotation: str) -> frozenset[str]:
 
     """
     return frozenset(
-        node.id for node in ast.walk(ast.parse(annotation, mode="eval")) if isinstance(node, ast.Name)
+        node.id for node in ast.walk(ast.parse(annotation, mode=EVAL)) if isinstance(node, ast.Name)
     )
 
 
@@ -232,14 +239,14 @@ def _named(docstring: str, classes: Callable[[str], bool], func: FunctionDef) ->
     """
     found: re.Match[str] | None
     if (found := _NUMPYDOC.search(docstring)) is not None:
-        entries: list[str] | None = _numpydoc(found.group("body"), found.group("indent"))
+        entries: list[str] | None = _numpydoc(found.group(_BODY), found.group(_INDENT))
         types: list[str | None] = [_annotation(each, classes) for each in entries or ()]
         if not types or None in types:
             return None
         written: list[str] = [each for each in types if each is not None]
         return written[0] if len(written) == 1 else _tuple(written, func)
     if (found := _GOOGLE.search(docstring)) is not None or (found := _SPHINX.search(docstring)) is not None:
-        return _annotation(found.group("type"), classes)
+        return _annotation(found.group(_TYPE), classes)
     return None
 
 
@@ -284,7 +291,7 @@ def _numpydoc(body: str, indent: str) -> list[str] | None:
             break
         entries.append(line[len(indent) :])
     found: list[re.Match[str] | None] = [_ENTRY.fullmatch(each) for each in entries]
-    return None if None in found else [each.group("type") for each in found if each is not None]
+    return None if None in found else [each.group(_TYPE) for each in found if each is not None]
 
 
 def _annotation(text: str, classes: Callable[[str], bool]) -> str | None:
@@ -353,13 +360,13 @@ def _atom(text: str, classes: Callable[[str], bool]) -> str | None:
     found: re.Match[str] | None
     if (found := _OF.fullmatch(text)) is None:
         return None
-    element: str = found.group("element")
+    element: str = found.group(_ELEMENT)
     written: str | None = _element(element, classes) or (
         _element(element[:-1], classes) if element.endswith("s") else None
     )
     if written is None:
         return None
-    container: str = found.group("container")
+    container: str = found.group(_CONTAINER)
     return f"{_TUPLE}[{written}, {_ELLIPSIS}]" if container == _TUPLE else f"{container}[{written}]"
 
 
@@ -385,7 +392,7 @@ def _subscripted(text: str, classes: Callable[[str], bool]) -> str | None:
 
     """
     try:
-        tree: ast.expr = ast.parse(text, mode="eval").body
+        tree: ast.expr = ast.parse(text, mode=EVAL).body
     except SyntaxError:
         return None
     return ast.unparse(tree) if _readable(tree, classes) else None

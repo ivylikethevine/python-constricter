@@ -9,6 +9,7 @@ from collections.abc import Iterator, Sequence
 from typing import Final
 
 from constricter.fix.core.signatures import Constant
+from constricter.source.words import EVAL
 from stdlib_tables.forms import ClassRef, usable
 from stdlib_tables.reading import ARITY, TYPING_GENERICS, Reading
 from stdlib_tables.stubs import Alias, Found, Klass, TypeVariable
@@ -231,7 +232,7 @@ def parsed(text: str) -> ast.expr:
 
     """
     try:
-        return ast.parse(text, mode="eval").body
+        return ast.parse(text, mode=EVAL).body
     except SyntaxError:
         return ast.Constant(...)
 
@@ -276,7 +277,7 @@ def _joined(parts: Sequence[str]) -> str:
     part: str
     for part in parts:
         member: str
-        for member in _members(ast.parse(part, mode="eval").body):
+        for member in _members(ast.parse(part, mode=EVAL).body):
             if member not in members:
                 members.append(member)
     return " | ".join(members)

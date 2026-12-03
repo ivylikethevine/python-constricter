@@ -15,6 +15,7 @@ from weakref import WeakKeyDictionary
 from constricter.source.annotations import dotted, node_name
 from constricter.source.syntax import top_level
 from constricter.source.walked import of_type
+from constricter.source.words import EVAL
 
 _Names: TypeAlias = frozenset[str]
 _TYPE_VARS: Final = frozenset({"TypeVar", "ParamSpec", "TypeVarTuple"})
@@ -73,7 +74,7 @@ def _subscript_names(node: ast.expr) -> Iterator[str]:
         yield name
     elif isinstance(node, ast.Constant) and isinstance(node.value, str):
         try:
-            yield from _subscript_names(ast.parse(node.value.strip(), mode="eval").body)
+            yield from _subscript_names(ast.parse(node.value.strip(), mode=EVAL).body)
         except SyntaxError:
             return
     elif isinstance(node, ast.Subscript) and node_name(node.value) == _LITERAL:

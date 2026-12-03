@@ -28,6 +28,7 @@ from constricter.source.flow import Narrower, parse_narrower
 if TYPE_CHECKING:
     from flake8.options.manager import OptionManager
 
+_STORE_TRUE: Final = "store_true"
 _TYPE_COMMENT: Final = "type:"
 
 
@@ -130,7 +131,7 @@ def _added(parser: "OptionManager", option: Option) -> None:
                 help=said,
             )
         case table.FLAG:
-            parser.add_option(flag, action="store_true", parse_from_config=True, help=said)
+            parser.add_option(flag, action=_STORE_TRUE, parse_from_config=True, help=said)
         case table.WHOLE:
             parser.add_option(flag, type=int, default=option.default, parse_from_config=True, help=said)
         case _:

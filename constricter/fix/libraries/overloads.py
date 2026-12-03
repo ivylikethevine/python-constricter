@@ -22,16 +22,21 @@ from typing import Final, NamedTuple, TypeAlias, cast
 from constricter.fix.core.known import SPELLED, Inference, Known
 from constricter.fix.core.signatures import (
     AWAIT,
+    BINDS,
     CLASS_BINDS,
     CLASS_BOUNDED,
     CLASS_TUPLE,
     CLASS_VERDICT,
     CONTAINER_BINDS,
     CONTAINER_VERDICTS,
+    ELEMENT_OF,
     ELEMENT_VERDICTS,
     FUTURE_BINDS,
+    INSTANCE,
+    LITERALS,
     OWN,
     OWN_ELEMENTS,
+    RETURNS,
     Accepts,
     Constant,
     Parameter,
@@ -53,6 +58,8 @@ from constricter.fix.libraries.receivers import (
 )
 from constricter.source.walked import walk
 
+_ELLIPSIS: Final = "..."
+_NO_ARGUMENTS: Final = "()"
 SCALARS: Final = ("str", "LiteralString", "bytes", "bytearray", "int", "float", "complex", "bool", "None")
 _COLUMNS: Final = {scalar: index for index, scalar in enumerate(SCALARS)}
 _LITERAL_STRING: Final = "LiteralString"  # the type of a `str` literal
@@ -464,7 +471,7 @@ def _elements(annotation: str, known: Known) -> tuple[str, tuple[str, ...]] | No
         return None
     texts: list[str] = [ast.unparse(arg) for arg in (index.elts if isinstance(index, ast.Tuple) else [index])]
     if name == _TUPLE:  # `tuple[str, ...]`, or `tuple[str, str]`: `str`
-        texts = [text for text in texts if text not in {"...", "()"}]
+        texts = [text for text in texts if text not in {_ELLIPSIS, _NO_ARGUMENTS}]
         return (name, (texts[0],)) if len(set(texts)) == 1 else None
     return name, tuple(texts)
 
@@ -489,8 +496,8 @@ def _signatures(name: str) -> tuple[tuple[ReadSignature, ...], ...]:
                 tuple(
                     _parameter(param) for param in cast("list[Sequence[object] | str]", signature["params"])
                 ),
-                signature["returns"],
-                signature.get("self"),
+                signature[RETURNS],
+                signature.get(INSTANCE),
             )
             for signature in variant
         )
@@ -596,7 +603,7 @@ def _binding(accepts: Accepts | None, arg: Argument) -> tuple[str, str] | None:
         variable: str | None = None if accepts is None else accepts.get(CLASS_BINDS)
         return None if variable is None or arg.klass is None else (variable, arg.klass)
     if kind is not None:
-        binds: str | dict[str, list[str]] = accepts.get("var", {})
+        binds: str | dict[str, list[str]] = accepts.get(BINDS, {})
         if isinstance(binds, str):  # each type binds it to itself; a `str` literal to `str`
             return binds, "str" if kind == _LITERAL_STRING else kind
         found: list[str] | None = binds.get(kind)
@@ -612,7 +619,7 @@ def _binding(accepts: Accepts | None, arg: Argument) -> tuple[str, str] | None:
     ):
         if named is not None and text is not None:
             return named, text
-    of: dict[str, int] = accepts.get("of", {})
+    of: dict[str, int] = accepts.get(ELEMENT_OF, {})
     elements: tuple[str, tuple[str, ...]] | None = arg.elements
     if elements is not None and elements[0] in of:
         return _element_binding(accepts, arg, elements[1][of[elements[0]]])
@@ -670,7 +677,7 @@ def _verdict(accepts: Accepts | None, arg: Argument) -> str:
         outside: bool = (arg.library or arg.klass in _BUILTIN_CLASSES) and accepts.get(CLASS_BOUNDED, False)
         untaken: bool = arg.several and not accepts.get(CLASS_TUPLE, False)  # a tuple, where one class is
         return NO if untaken else MAYBE if outside else accepts.get(CLASS_VERDICT, MAYBE)
-    if arg.constant is not None and any(_same(arg.constant[0], value) for value in accepts.get("lit", [])):
+    if arg.constant is not None and any(_same(arg.constant[0], value) for value in accepts.get(LITERALS, [])):
         return YES
     table: str = accepts.get("c", accepts["v"]) if arg.constant is not None else accepts["v"]
     if arg.type is not None:
@@ -686,7 +693,7 @@ def _verdict(accepts: Accepts | None, arg: Argument) -> str:
         or (FUTURE_BINDS in accepts and arg.awaited is not None and arg.text is not None)
         or (
             arg.elements is not None
-            and arg.elements[0] in accepts.get("of", {})
+            and arg.elements[0] in accepts.get(ELEMENT_OF, {})
             and (_NESTED not in accepts or _nested(accepts, arg) is not None)
         )
         or (_RETURNED in accepts and arg.returns is not None)
@@ -718,7 +725,7 @@ def _nested(accepts: Accepts, arg: Argument) -> tuple[str, tuple[str, ...]] | No
       container's type argument it reads isn't its first.
 
     """
-    of: dict[str, int] = accepts.get("of", {})
+    of: dict[str, int] = accepts.get(ELEMENT_OF, {})
     inner: tuple[str, tuple[str, ...]] | None = arg.inner
     first: bool = arg.elements is not None and of.get(arg.elements[0]) == 0
     return inner if first and inner is not None and inner[0] in accepts.get(_NESTED, {}) else None

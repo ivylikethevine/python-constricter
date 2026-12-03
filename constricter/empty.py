@@ -1,10 +1,11 @@
 """An empty mapping nothing can change: a record's default, where a `{}` is a dict every record shares."""
 
 from collections.abc import Iterator, Mapping
-from typing import NoReturn, TypeVar
+from typing import Final, NoReturn, TypeVar
 
 from constricter.overrides import override
 
+_REPR: Final = "Empty()"
 _K = TypeVar("_K")
 _V = TypeVar("_V")
 
@@ -62,4 +63,4 @@ class Empty(Mapping[_K, _V]):
           `Empty()`.
 
         """
-        return "Empty()"
+        return _REPR

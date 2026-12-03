@@ -3,6 +3,7 @@
 import ast
 import copy
 from collections.abc import Iterator, Mapping, Sequence
+from enum import StrEnum
 from typing import Final, TypeAlias, cast
 
 from constricter.fix.core.known import PARAM, Inference, Known, stood
@@ -41,6 +42,7 @@ from constricter.offences import CONSTRUCTOR, MEMBER
 from constricter.source.annotations import dotted
 from constricter.source.walked import children
 
+_PARAM: Final = "param"
 # Builtins whose call is certain (when the module doesn't rebind the name): see `_is_guess`.
 # a node's field, but a constant's value; a list holds `None` for a `**` key or a required keyword's default
 _Field: TypeAlias = ast.AST | list[ast.AST | str | None] | str | int | None
@@ -50,6 +52,12 @@ _UNKNOWN: Final = "_constricter_unknown"  # a name no scope binds: a value of no
 _CERTAIN_BUILTINS: Final = frozenset(
     BUILTIN_RETURNS.keys() | CONTAINER_BUILDERS.keys() | ITERATORS | {"type", "getattr"},
 )
+
+
+class _Text(StrEnum):
+    """The strings this module's `case`s match: a pattern reads a bare name as a capture."""
+
+    PARAM = _PARAM
 
 
 def guessed(
@@ -441,7 +449,7 @@ def _read(node: ast.AST) -> str:
     match node:
         case ast.Name(id=name):
             return name
-        case ast.Attribute(value=ast.Name(id=name), attr="param"):
+        case ast.Attribute(value=ast.Name(id=name), attr=_Text.PARAM):
             return f"{name}{PARAM}"
         case _:
             return ""

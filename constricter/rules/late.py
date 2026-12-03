@@ -50,6 +50,7 @@ from constricter.source.walked import children
 
 if TYPE_CHECKING:
     from constricter.rules.scoped import Late, Plain
+from constricter.source.words import EVAL
 
 _DISCARD: Final = "_"
 _OPTIONAL: Final = "optional"  # the fix kind of a `None` default rebound to one type
@@ -315,7 +316,7 @@ def _contained(annotation: str) -> tuple[str, list[str]] | None:
       Them, or `None` for any other annotation.
 
     """
-    node: ast.expr = ast.parse(annotation, mode="eval").body
+    node: ast.expr = ast.parse(annotation, mode=EVAL).body
     kind: str
     key: ast.expr
     value: ast.expr
@@ -658,7 +659,7 @@ def _is_final(annotation: str, aliases: frozenset[str]) -> bool:
 
     """
     # `annotation` is always `ast.unparse`'s own output, so it's always valid Python to parse back.
-    root: ast.expr = ast.parse(annotation, mode="eval").body
+    root: ast.expr = ast.parse(annotation, mode=EVAL).body
     return node_name(root.value if isinstance(root, ast.Subscript) else root) in aliases | {_FINAL}
 
 

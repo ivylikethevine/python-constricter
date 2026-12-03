@@ -8,7 +8,7 @@ to read them with; one from an sdist, which carries them, asks for nothing.
 import importlib
 import sys
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Final, Protocol, cast
 
 from hatchling.builders.config import BuilderConfig
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
@@ -25,6 +25,9 @@ else:
 
         """
         return func
+
+
+_GENERATOR: Final = "stdlib_tables.generate"
 
 
 class _Generator(Protocol):  # pylint: disable=too-few-public-methods  # a module's functions
@@ -57,7 +60,7 @@ class TablesHook(BuildHookInterface[BuilderConfig]):
         """
         if self.root not in sys.path:
             sys.path.insert(0, self.root)
-        return _typed(importlib.import_module("stdlib_tables.generate"))
+        return _typed(importlib.import_module(_GENERATOR))
 
     @override
     def dependencies(self) -> list[str]:

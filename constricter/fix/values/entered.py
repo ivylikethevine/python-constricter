@@ -23,6 +23,7 @@ from constricter.source.declarations import defined_type_vars
 from constricter.source.syntax import FunctionDef, Start
 from constricter.source.walked import of_type
 
+_MOCK_REASON: Final = "`unittest.mock.patch`'s mock, given no other"
 ENTER: Final = "__enter__"
 _AENTER: Final = "__aenter__"
 _NONE: Final = "None"
@@ -161,7 +162,7 @@ def _patched(manager: ast.expr, known: Known) -> Inference | None:
                 if None in spelled
                 else Inference(
                     " | ".join(name for name in spelled if name is not None),
-                    "`unittest.mock.patch`'s mock, given no other",
+                    _MOCK_REASON,
                     frozenset({_STDLIB}),
                 )
             )

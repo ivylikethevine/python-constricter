@@ -1,11 +1,18 @@
 """Return types the language fixes: builtins', and `str`, `bytes`, `list`, `set` and `dict` methods'."""
 
 import ast
+from enum import StrEnum
 from typing import Final, TypeAlias, cast
 
 from constricter.fix.values.targets import sole
 from constricter.source.annotations import dotted
+from constricter.source.words import Word
 
+_INT: Final = "int"
+_GET: Final = "get"
+_POPITEM: Final = "popitem"
+_POP: Final = "pop"
+_SETDEFAULT: Final = "setdefault"
 # Builtins whose return type is fixed by the language, whatever their argument: safe to infer, not
 # a guess (unlike a capitalised call, which could really be a generic class or a factory function).
 BUILTIN_RETURNS: Final = {
@@ -190,6 +197,15 @@ _Kind: TypeAlias = type[ast.expr]
 _DISPLAYS: Final[dict[_Kind, str]] = {ast.List: "list", ast.Tuple: "tuple", ast.Set: "set", ast.Dict: "dict"}
 
 
+class _Method(StrEnum):
+    """The strings this module's `case`s match: a pattern reads a bare name as a capture."""
+
+    GET = _GET
+    POP = _POP
+    POPITEM = _POPITEM
+    SETDEFAULT = _SETDEFAULT
+
+
 def element_method(root: ast.expr, receiver: str, call: ast.Call, method: str) -> str | None:
     """Infer a `list`, `set` or `dict` method call's type from the receiver's own type parameters.
 
@@ -209,18 +225,26 @@ def element_method(root: ast.expr, receiver: str, call: ast.Call, method: str) -
     element: ast.expr
     key: ast.expr
     match root:
-        case ast.Subscript(value=ast.Name(id="list" | "List" | "set" | "Set" | "dict" | "Dict")) if (
-            call_shape == ("copy", 0)
-        ):
+        case ast.Subscript(
+            value=ast.Name(
+                id=Word.LIST | Word.TYPING_LIST | Word.SET | Word.TYPING_SET | Word.DICT | Word.TYPING_DICT,
+            ),
+        ) if call_shape == ("copy", 0):
             return receiver
-        case ast.Subscript(value=ast.Name(id="list" | "List"), slice=element) if call_shape in {
+        case ast.Subscript(value=ast.Name(id=Word.LIST | Word.TYPING_LIST), slice=element) if call_shape in {
             ("pop", 0),
             ("pop", 1),
         }:
             return ast.unparse(sole(element))
-        case ast.Subscript(value=ast.Name(id="set" | "Set"), slice=element) if call_shape == ("pop", 0):
+        case ast.Subscript(value=ast.Name(id=Word.SET | Word.TYPING_SET), slice=element) if call_shape == (
+            "pop",
+            0,
+        ):
             return ast.unparse(sole(element))
-        case ast.Subscript(value=ast.Name(id="dict" | "Dict"), slice=ast.Tuple(elts=[key, element])):
+        case ast.Subscript(
+            value=ast.Name(id=Word.DICT | Word.TYPING_DICT),
+            slice=ast.Tuple(elts=[key, element]),
+        ):
             return _dict_method(call_shape, key, element) or _defaulted(call_shape, element, call.args)
         case _:
             return None
@@ -237,11 +261,13 @@ def uniform_method(root: ast.expr, receiver: str, method: str) -> str | None:
 
     """
     match root:
-        case ast.Subscript(value=ast.Name(id="list" | "List" | "tuple" | "Tuple")) if method in _COUNTS:
-            return "int"
-        case ast.Subscript(value=ast.Name(id="set" | "Set" | "frozenset" | "FrozenSet")) if (
-            method in _SET_METHODS
-        ):
+        case ast.Subscript(
+            value=ast.Name(id=Word.LIST | Word.TYPING_LIST | Word.TUPLE | Word.TYPING_TUPLE),
+        ) if method in _COUNTS:
+            return _INT
+        case ast.Subscript(
+            value=ast.Name(id=Word.SET | Word.TYPING_SET | Word.FROZENSET | Word.TYPING_FROZENSET),
+        ) if method in _SET_METHODS:
             return "bool" if method in _SET_TESTS else receiver
         case _:
             return None
@@ -354,13 +380,13 @@ def _dict_method(call_shape: tuple[str, int | None], key: ast.expr, value: ast.e
 
     """
     match call_shape:
-        case ("pop", 1) | ("setdefault", 2):
+        case (_Method.POP, 1) | (_Method.SETDEFAULT, 2):
             return ast.unparse(value)
-        case ("get", 1) if not any(
+        case (_Method.GET, 1) if not any(
             isinstance(node, ast.Constant) and isinstance(node.value, str) for node in ast.walk(value)
         ):  # a string (forward-reference) value type can't take `| None` where it's evaluated
             return f"{ast.unparse(value)} | None"
-        case ("popitem", 0):
+        case (_Method.POPITEM, 0):
             return f"tuple[{ast.unparse(key)}, {ast.unparse(value)}]"
         case _:
             return None

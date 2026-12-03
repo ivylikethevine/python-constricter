@@ -14,6 +14,7 @@ from constricter.source.declarations import defined_type_vars
 from constricter.source.quoted import written
 from constricter.source.syntax import top_level
 from constricter.source.walked import classes
+from constricter.source.words import EVAL, Word
 
 # Builtins that iterate over their (first) argument's elements, one to one.
 SAME_ELEMENTS: Final = frozenset({"reversed", "sorted"})
@@ -224,7 +225,7 @@ def element_type(container: str, reason: str, kinds: frozenset[str]) -> Inferenc
 
     """
     # `container` is always `ast.unparse`'s own output, so it's always valid Python to parse back.
-    root: ast.expr = ast.parse(container, mode="eval").body
+    root: ast.expr = ast.parse(container, mode=EVAL).body
     name: str
     head: ast.expr
     item: ast.expr
@@ -244,7 +245,10 @@ def element_type(container: str, reason: str, kinds: frozenset[str]) -> Inferenc
             return Inference(ast.unparse(item), reason, kinds)
         case ast.Subscript(value=head, slice=ast.Tuple(elts=[key, _])) if node_name(head) in _MAPPINGS:
             return Inference(ast.unparse(key), reason, kinds)
-        case ast.Subscript(value=ast.Name(id="tuple" | "Tuple"), slice=ast.Tuple(elts=[item, *others])) if (
+        case ast.Subscript(
+            value=ast.Name(id=Word.TUPLE | Word.TYPING_TUPLE),
+            slice=ast.Tuple(elts=[item, *others]),
+        ) if (
             # `tuple[T, ...]`, or one whose parts agree (`("a", "b")`): whichever it is, a `T`.
             all(_is_ellipsis(other) or ast.unparse(other) == ast.unparse(item) for other in others)
         ):
@@ -264,7 +268,7 @@ def dict_parts(annotation: str) -> tuple[str, str] | None:
     head: ast.expr
     key: ast.expr
     value: ast.expr
-    match ast.parse(annotation, mode="eval").body:
+    match ast.parse(annotation, mode=EVAL).body:
         case ast.Subscript(value=head, slice=ast.Tuple(elts=[key, value])) if node_name(head) in _MAPPINGS:
             return ast.unparse(key), ast.unparse(value)
         case _:
@@ -351,10 +355,11 @@ def _parts(annotation: str | None, targets: Sequence[ast.expr]) -> list[str | No
         None,
     )
     elements: list[ast.expr]
-    match ast.parse(annotation, mode="eval").body:
-        case ast.Subscript(value=ast.Name(id="tuple" | "Tuple"), slice=ast.Tuple(elts=elements)) if not (
-            len(elements) == _ANY_LENGTH and _is_ellipsis(elements[-1])
-        ):
+    match ast.parse(annotation, mode=EVAL).body:
+        case ast.Subscript(
+            value=ast.Name(id=Word.TUPLE | Word.TYPING_TUPLE),
+            slice=ast.Tuple(elts=elements),
+        ) if not (len(elements) == _ANY_LENGTH and _is_ellipsis(elements[-1])):
             return _fixed([ast.unparse(element) for element in elements], len(targets), star) or unknown
         case _:
             found: Inference | None

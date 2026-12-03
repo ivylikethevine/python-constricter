@@ -17,11 +17,9 @@ measure before building.
 
 ## Where it stands
 
-2026-12-02, at `1c1428c` on `main` and `dev`, both pushed: PR #98's merge, tagged v0.4.8 and
-released 2026-11-29; LVA017 (13) and item 6's first tests are uncommitted on it. Past `b2fa80d` (v0.4.7) by item 3's last two steps, trio's
-`at-once = 7` (14), the flag refusal (10), the staged super run (1), the mutation script with its
-whole run's list and its rerun of named mutants (6, 15), and the suites' AWS settings; nothing
-committed waits on a release.
+2026-12-02, at `99f2946` on `dev`, pushed: past `535dce3` on `main` (PR #100, shared CI files) and
+`1c1428c` (tagged v0.4.8, the last release, 2026-11-29) by `0accb7e`, LVA017 (13) and item 6's
+first tests; not released. constricter's own strings named for LVA017 are uncommitted on it.
 
 - The latest mega run is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
   16CPU/60GB, no step failed): the suites' new type errors 663 from `mega-11-27-2026-1715`'s 694,
@@ -35,21 +33,20 @@ committed waits on a release.
   4.7, 19% over, trio's chain starting 65 seconds late; closed so. Items 17 to 20, added and closed
   2026-11-29, are there too; a new item is 21. Item 13 is done 2026-12-02
   ([COMPLETED.md](COMPLETED.md#rules)): LVA017, opt-in, 197,138 offences on the seven corpora and
-  481 on constricter's own package.
-- Verified: CI, CodeQL and Security green on `main` at `1c1428c`, and v0.4.8's Release run (GitHub,
-  2026-11-29); CI, CodeQL, Security, Scorecard and Corpus coverage green on PR #98 at `5341fff`,
-  whose tree `1c1428c`'s is; the test matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux,
-  3.11 to 3.14 on macOS and Windows, and the compiled builds included. The scheduled Scorecard,
-  CodeQL, Security, Link check and Tool versions runs are green on it through 2026-12-02. Local
-  runs are of earlier trees (16CPU/60GB): the whole suite and lint outside the sandbox and
-  `tests/corpus` on Python 3.11 on `28c1bb6`, 2026-11-22. In the sandbox, on `1c1428c` with LVA017
-  (13) and item 6's first tests uncommitted, 2026-12-02: `tests/ci_local.py lint docs test` but
-  what the sandbox fails (13 `@jobs` tests, flake8's workers, `reuse lint`, `uv lock --check`, and
-  `pre-commit try-repo`, which copies no untracked module), coverage short only in what those
-  tests run; the unit suite on Python 3.11 in one process but 8 `distutils` cases of
-  `test_every_table_function_exists`, as that venv's runs of 2026-11-17 and 2026-11-20 failed them;
-  and the seven corpora checked with LVA017 selected (`literals-12-02-2026-2028`). Not run on it:
-  anything outside the sandbox, a corpus run of the fixes.
+  481 on constricter's own package, since named: none is left outside `tests/` (3,293).
+- Verified: CI, CodeQL and Security green on `main` at `535dce3` (GitHub, 2026-12-02), the test
+  matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows,
+  and the compiled builds included; v0.4.8's Release run green at `1c1428c`. No run of GitHub's
+  is on `0accb7e` or `99f2946`: `dev` has no pull request open. Local runs are of earlier trees
+  (16CPU/60GB): the whole suite and lint outside the sandbox and `tests/corpus` on Python 3.11 on
+  `28c1bb6`, 2026-11-22. In the sandbox, on `99f2946` with the naming uncommitted, 2026-12-02:
+  `tests/ci_local.py lint docs test` but what the sandbox fails (13 `@jobs` tests, flake8's
+  workers, `reuse lint`, `uv lock --check`, and `pre-commit try-repo`, which copies no untracked
+  module), coverage short only in what those tests run; the unit suite on Python 3.11 in one
+  process but 8 `distutils` cases of `test_every_table_function_exists`, as that venv's runs of
+  2026-11-17 and 2026-11-20 failed them; pydantic's whole output the same as before the naming.
+  Before the naming, the seven corpora checked with LVA017 selected
+  (`literals-12-02-2026-2028`). Not run on it: anything outside the sandbox, a corpus run.
 - What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
   (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 78 to
   97 minutes; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone

@@ -14,7 +14,11 @@ from constricter.fix.core.known import Checking, Guarded, ImportPlan, Origin, Re
 from constricter.source.annotations import dotted, roots
 from constricter.source.syntax import FunctionDef, Start, generic_named, import_bindings
 from constricter.source.walked import classes, of_type
+from constricter.source.words import DUNDER
 
+_IMPORTING: Final = " import "
+_FROM: Final = "from "
+_IMPORT: Final = "import "
 _TYPE_CHECKING: Final = "TYPE_CHECKING"
 _QUOTES: Final = ("'", '"')  # what starts a string in an annotation: a name in one isn't a class's
 _STDLIB: Final = sys.stdlib_module_names
@@ -131,8 +135,8 @@ def _private(statement: str) -> bool:
     """
     module: str
     name: str
-    module, _, name = statement.removeprefix("from ").rpartition(" import ")
-    return name.startswith("_") and not name.startswith("__") and module.partition(".")[0] not in _STDLIB
+    module, _, name = statement.removeprefix(_FROM).rpartition(_IMPORTING)
+    return name.startswith("_") and not name.startswith(DUNDER) and module.partition(".")[0] not in _STDLIB
 
 
 def unwritable(annotation: str, planned: ImportPlan, nested: Mapping[str, str]) -> bool:
@@ -164,7 +168,7 @@ def added_origin(statement: str) -> Origin:
     """
     module: str
     name: str
-    module, _, name = statement.removeprefix("from ").removeprefix("import ").partition(" import ")
+    module, _, name = statement.removeprefix(_FROM).removeprefix(_IMPORT).partition(_IMPORTING)
     return (module, name) if name else (module.partition(_DOT)[0], None)
 
 

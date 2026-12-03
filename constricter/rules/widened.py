@@ -25,6 +25,8 @@ from constricter.source.annotations import dotted, node_name
 from constricter.source.syntax import FUNCTION_DEFS, FunctionDef
 from constricter.source.walked import children, classes, walk
 
+_LIST: Final = "list"
+_SET: Final = "set"
 ANY: Final = "typing.Any"
 _RECEIVERS: Final = frozenset({"self", "cls"})
 # The decorators that leave a method's call its own `return`s.
@@ -142,7 +144,7 @@ def container(value: ast.expr, plan: ImportPlan, kinds: Collection[str]) -> Infe
         case ast.Dict(keys=keys) if keys:
             texts: bool = all(isinstance(key, ast.Constant) and isinstance(key.value, str) for key in keys)
             annotation = f"dict[{'str' if texts else spelled}, {spelled}]"
-        case _ if empty in {"list", "set"}:
+        case _ if empty in {_LIST, _SET}:
             annotation = f"{empty}[{spelled}]"
         case _:
             annotation = f"dict[{spelled}, {spelled}]" if empty else None

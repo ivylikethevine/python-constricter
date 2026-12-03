@@ -19,6 +19,9 @@ from constricter.source.flow import members
 from constricter.source.syntax import NESTED_SCOPES, FunctionDef
 from constricter.source.walked import walk
 
+_DICT: Final = "dict"
+_LIST: Final = "list"
+_TUPLE: Final = "tuple"
 # The arms a binding is in: each branching statement around it (by `id()`), and which of its arms.
 _Arms: TypeAlias = tuple[tuple[int, int], ...]
 
@@ -147,11 +150,11 @@ def _empty(value: ast.expr) -> str | None:
     name: str
     match value:
         case ast.Dict(keys=[]):
-            return "dict"
+            return _DICT
         case ast.List(elts=[]):
-            return "list"
+            return _LIST
         case ast.Tuple(elts=[]):
-            return "tuple"
+            return _TUPLE
         case ast.Call(func=ast.Name(id=name), args=[], keywords=[]) if name in _EMPTY:
             return name
         case _:

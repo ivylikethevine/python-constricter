@@ -26,6 +26,8 @@ from constricter.offences import (
     Offence,
 )
 
+_NAME: Final = "name"
+_NAMED: Final = "`name`"
 _WHY: Final = {
     UNANNOTATED: (
         "A local's type should be written where it's first bound, not left to inference.\n"
@@ -138,12 +140,12 @@ def explain(code: str) -> str:
     """
     if code == TRACED:
         return f"{code}: {_TRACED_MESSAGE}\n\n{_TRACED_WHY}\n\n{_TRACED_BY}\n"
-    offence: Offence = Offence(1, 0, "name", code)
+    offence: Offence = Offence(1, 0, _NAME, code)
     levels: list[str] = [
         f"{level.name.lower()}: {'error' if offence.is_error(level) else 'warning'}"
         for level in Level
         if offence.is_reported(level)
     ]
-    message: str = MESSAGES[code].format(name="`name`", detail="T")
+    message: str = MESSAGES[code].format(name=_NAMED, detail="T")
     selected: str = " (only when selected)" if code in OPT_IN else ""
     return f"{code}: {message}\n\n{_WHY[code]}\n\n{', '.join(levels)}{selected}\n"

@@ -9,6 +9,7 @@ from typing import Final, NamedTuple, TypeAlias
 
 from constricter.offences import MARK, UNANNOTATED_PARAMETER, WIDEN_KINDS, Edit, Fix, Offence
 
+_LINE_ENDS: Final = "\r\n"
 _HEADER: Final = 2  # a file's shebang and coding lines come first, if it has them
 # The last lines `_missing` read, stripped each way (see there): the lines, their count, and the set.
 _Present: TypeAlias = tuple[Sequence[str], int, frozenset[str]]
@@ -75,7 +76,7 @@ def replacement(lines: Sequence[str], offence: Offence) -> Replacement | None:
         if fix.edit is Edit.DECLARE:
             statement: str = lines[fix.span[0] - 1]
             indent: str = statement[: len(statement) - len(statement.lstrip())]
-            ending: str = statement.removeprefix(statement.rstrip("\r\n")) or "\n"
+            ending: str = statement.removeprefix(statement.rstrip(_LINE_ENDS)) or "\n"
             mark: str = f"  {MARK}" if fix.kinds & WIDEN_KINDS else ""
             return Replacement(fix.span[0], "", "", f"{indent}{offence.name}: {fix.annotation}{mark}{ending}")
         if fix.edit is Edit.SIGNATURE:
@@ -151,7 +152,7 @@ def marked(lines: Sequence[str], offence: Offence) -> Replacement | None:
     if fix is None or fix.edit is not Edit.ANNOTATE or not fix.kinds & WIDEN_KINDS:
         return None
     line: int = fix.mark or offence.line
-    return Replacement(line, lines[line - 1].rstrip("\r\n"), "", f"  {MARK}")
+    return Replacement(line, lines[line - 1].rstrip(_LINE_ENDS), "", f"  {MARK}")
 
 
 def replacements(lines: Sequence[str], offence: Offence) -> tuple[Replacement, ...]:
@@ -204,7 +205,7 @@ def _imported(lines: Sequence[str], offences: Sequence[Offence]) -> list["_Run"]
     if not (fixes := [o.edit for o in offences if o.edit and (o.edit.imports or o.edit.guarded)]):
         return []
     ending: str = _ending(lines)
-    statements: list[str] = _missing(lines, sorted({s for fix in fixes for s in fix.imports}), "\r\n")
+    statements: list[str] = _missing(lines, sorted({s for fix in fixes for s in fix.imports}), _LINE_ENDS)
     guarded: list[str] = _missing(lines, sorted({s for fix in fixes for s in fix.guarded}), None)
     line: int = _import_line(lines, next((fix.after for fix in fixes if fix.imports), fixes[0].after))
     runs: list[_Run] = []
@@ -264,7 +265,7 @@ def _ending(lines: Sequence[str]) -> str:
       It (a newline for an empty file).
 
     """
-    return next((line.removeprefix(line.rstrip("\r\n")) for line in lines[:1]), "") or "\n"
+    return next((line.removeprefix(line.rstrip(_LINE_ENDS)) for line in lines[:1]), "") or "\n"
 
 
 def apply(lines: Sequence[str], offences: Sequence[Offence]) -> list[str]:

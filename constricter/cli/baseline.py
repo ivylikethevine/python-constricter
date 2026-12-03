@@ -8,15 +8,26 @@ import json
 import os
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from enum import StrEnum
 from pathlib import Path
 from typing import Final, TypeAlias, cast
 
 from constricter import jsonc
 from constricter.offences import Offence
+from constricter.source.words import UTF8
 
+_VERSION_KEY: Final = "version"
+_OFFENCES: Final = "offences"
 VERSION: Final = 1
 Entries: TypeAlias = dict[str, dict[str, int]]  # file -> "CODE name" -> count
 _Json: TypeAlias = "str | int | float | bool | list[_Json] | dict[str, _Json] | None"
+
+
+class _Key(StrEnum):
+    """The strings this module's `case`s match: a pattern reads a bare name as a capture."""
+
+    OFFENCES = _OFFENCES
+    VERSION = _VERSION_KEY
 
 
 def key(path: Path, baseline: Path) -> str:
@@ -53,7 +64,7 @@ def read(baseline: Path) -> Entries:
     files: dict[str, _Json]
     entries: Entries = {}
     match document:
-        case {"version": 1, "offences": dict() as files}:
+        case {_Key.VERSION: 1, _Key.OFFENCES: dict() as files}:
             path: str
             counts: _Json
             for path, counts in files.items():
@@ -82,7 +93,7 @@ def write(baseline: Path, found: Mapping[str, Sequence[Offence]]) -> int:
     }
     _ = baseline.write_text(
         json.dumps({"version": VERSION, "offences": files}, indent=2) + "\n",
-        encoding="utf-8",
+        encoding=UTF8,
         newline="\n",
     )
     return sum(len(offences) for offences in found.values())

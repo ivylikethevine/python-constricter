@@ -35,6 +35,18 @@ What constricter does today and what was measured on the way, by scope. What's n
   5,718 files, beside 252,606 of every other code: the standard library 101,247, pandas 57,785,
   twisted 11,738, django 9,051, sqlalchemy 7,697, pip 7,685, pydantic 1,935. On constricter itself
   481 in its package's 159 files, and 3,810 in the 351 its own lint checks, most in its tests.
+- **constricter's own strings named, but its tests'**: the 517 LVA017 offences of `constricter/`,
+  `stdlib_tables/` and `hatch_build.py` are none; `tests/` keeps its 3,293. A string many modules
+  write is `constricter/source/words.py`'s (`EVAL`, `UTF8`, `ASCII`, `DUNDER`, `is_dunder`, and
+  `Word`, an enum of the builtins' names for a `case` to match: a bare name in a pattern captures),
+  the tables' keys `fix/core/signatures.py`'s, a trace's `recording.py`'s, and the command's flags,
+  help texts and metavars three enums in `cli/options.py`; the rest are their module's `Final`
+  constants, or a small enum of its own where a pattern matches them
+  (`scripts/scratch/name_literals.py` wrote them from a list of names). Nothing a run prints
+  changed: on pydantic 2.14.0, every code selected and `--show-fixes`, the 9,311 lines are the
+  same before and after; the generator writes the 21 tables byte for byte
+  (`scripts/scratch/tables_unchanged.py`). A check of pydantic in one process took 3.17 to 3.18
+  seconds after and 3.00 to 3.17 before, four and three runs on 16CPU/60GB.
 - **Levels**, **per-path levels**, `select` / `ignore` / `extend-select`, per-file ignores, and
   settings from `[tool.constricter]`.
 

@@ -26,6 +26,7 @@ from functools import lru_cache
 from typing import Final, TypeAlias
 
 from constricter.source.walked import classes as defined_classes
+from constricter.source.words import EVAL
 
 # Each named type's directly wider types.
 Parents: TypeAlias = Mapping[str, frozenset[str]]
@@ -298,7 +299,7 @@ def members(annotation: str) -> frozenset[str] | None:
 
     """
     try:
-        root: ast.expr | None = _unwrapped(ast.parse(annotation, mode="eval").body)
+        root: ast.expr | None = _unwrapped(ast.parse(annotation, mode=EVAL).body)
     except SyntaxError:
         return None
     return None if root is None else _members(root)

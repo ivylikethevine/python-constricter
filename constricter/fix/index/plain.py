@@ -19,6 +19,7 @@ from constricter.source import inert
 if TYPE_CHECKING:
     from constricter.fix.core.known import Origin
 
+_CALLED: Final = "()"
 _DOT: Final = "."
 _Members: TypeAlias = dict[str, Mapping[str, str]]  # a module's classes' variables' types, by class
 # The bases no class's binding of a name can hide: one a class above another binds is in sight.
@@ -223,7 +224,7 @@ def _inert(modules: Mapping[str, Module], module: Module, mark: str) -> bool:
         return judged
     first: str
     rest: str
-    first, _, rest = mark.removeprefix(inert.METACLASS).removesuffix("()").partition(_DOT)
+    first, _, rest = mark.removeprefix(inert.METACLASS).removesuffix(_CALLED).partition(_DOT)
     origin: Origin | None
     if (origin := module.names.get(first)) is None:
         return False

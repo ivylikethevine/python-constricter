@@ -3,9 +3,12 @@
 import io
 import re
 from collections.abc import Sequence
+from typing import Final
 
 from constricter.offences import Offence
 
+_CODES: Final = "codes"
+_SEPARATORS: Final = r"[,\s]+"
 _NOQA: re.Pattern[str] = re.compile(
     r"#\s*noqa(?::\s*(?P<codes>[A-Z]+[0-9]+(?:[,\s]+[A-Z]+[0-9]+)*))?",
     re.IGNORECASE,
@@ -32,8 +35,8 @@ def suppressed(line: str, code: str) -> bool:
     match_: re.Match[str] | None
     if (match_ := _NOQA.search(line)) is None:
         return False
-    codes: str | None = match_.group("codes")
-    return codes is None or code in re.split(r"[,\s]+", codes.upper())
+    codes: str | None = match_.group(_CODES)
+    return codes is None or code in re.split(_SEPARATORS, codes.upper())
 
 
 def unsuppressed(offences: Sequence[Offence], source: Sequence[str]) -> list[Offence]:

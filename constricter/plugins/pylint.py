@@ -1,6 +1,6 @@
 """The rules as a pylint plugin (C9101-C9115, C9117); reports the codes the level makes errors."""
 
-from typing import IO, NamedTuple, Protocol, cast, final
+from typing import IO, Final, NamedTuple, Protocol, cast, final
 
 from pylint.checkers import BaseRawFileChecker
 from pylint.lint import PyLinter
@@ -37,6 +37,9 @@ from constricter.plugins.options import CHOICES, OPTIONS, Option
 from constricter.rules.checker import check_source
 from constricter.source import parsed
 from constricter.source.flow import parse_narrower
+
+_NAME_PLACE: Final = "%r"
+_DETAIL_PLACE: Final = "%s"
 
 
 class Message(NamedTuple):
@@ -114,7 +117,7 @@ class ConstricterChecker(BaseRawFileChecker):
         # An opt-in code's message is off until enabled (`enable = could-be-final`).
         self.msgs = {
             message.msg_id: (
-                MESSAGES[code].format(name="%r", detail="%s"),
+                MESSAGES[code].format(name=_NAME_PLACE, detail=_DETAIL_PLACE),
                 message.symbol,
                 f"See constricter's {code}.",
                 {"default_enabled": code not in OPT_IN},

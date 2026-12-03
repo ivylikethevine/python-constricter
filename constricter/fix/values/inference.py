@@ -2,6 +2,7 @@
 
 import ast
 from collections.abc import Mapping
+from enum import StrEnum
 from typing import TYPE_CHECKING, Final, TypeAlias
 
 from constricter.fix.core import asked
@@ -43,6 +44,24 @@ from constricter.source.flow import members
 if TYPE_CHECKING:
     from types import EllipsisType
 
+_F_STRING_REASON: Final = "an f-string"
+_NOT_REASON: Final = "`not`, always a `bool`"
+_IN_REASON: Final = "`in` or `is`, always a `bool`"
+_LITERAL_REASON: Final = "a literal"
+_CONDITIONAL_REASON: Final = "both sides of a conditional"
+_ARITHMETIC: Final = "arithmetic"
+_PATH_REASON: Final = "a path joined by `/`"
+_BOOL: Final = "bool"
+_COMPARE_REASON: Final = "a comparison of builtin values"
+_STR: Final = "str"
+_CONTAINER: Final = "container"
+_PARAM: Final = "param"
+_PARAMS_REASON: Final = "its fixture's `params`"
+_KEYS: Final = "keys"
+_CONDITIONAL: Final = "conditional"
+_COMPARE: Final = "compare"
+_BUILDER: Final = "builder"
+_COMPREHENSION: Final = "comprehension"
 # Comparisons whose result is always a real `bool`, whatever the operands: `in` converts `__contains__`'s
 # result, and identity can't be overridden (`==` and `<` can return anything, as numpy's do).
 _BOOLEAN_TESTS: Final = (ast.In, ast.NotIn, ast.Is, ast.IsNot)
@@ -86,6 +105,13 @@ CONTAINER_BUILDERS: Final = {
     "frozenset": "frozenset[{}]",
     "tuple": "tuple[{}, ...]",
 }
+
+
+class _Text(StrEnum):
+    """The strings this module's `case`s match: a pattern reads a bare name as a capture."""
+
+    KEYS = _KEYS
+    PARAM = _PARAM
 
 
 def inferred(value: ast.expr, known: Known, declared: Mapping[str, str]) -> str | None:
@@ -150,8 +176,8 @@ def _from_local(value: ast.expr, known: Known, declared: Mapping[str, str]) -> I
     match value:
         case ast.Name(id=name) if name in declared:
             return Inference(declared[name], f"a copy of `{name}`", frozenset({"copy"}))
-        case ast.Attribute(value=ast.Name(id=name), attr="param") if f"{name}{PARAM}" in declared:
-            return Inference(declared[f"{name}{PARAM}"], "its fixture's `params`", frozenset({"copy"}))
+        case ast.Attribute(value=ast.Name(id=name), attr=_Text.PARAM) if f"{name}{PARAM}" in declared:
+            return Inference(declared[f"{name}{PARAM}"], _PARAMS_REASON, frozenset({"copy"}))
         case (
             ast.Attribute(value=receiver, attr=attr) | ast.Call(func=ast.Attribute(value=receiver, attr=attr))
         ):
@@ -326,13 +352,13 @@ def _scalar_reason(value: ast.expr) -> str:
     """
     match value:
         case ast.JoinedStr():
-            return "an f-string"
+            return _F_STRING_REASON
         case ast.UnaryOp(op=ast.Not()):
-            return "`not`, always a `bool`"
+            return _NOT_REASON
         case ast.Compare():
-            return "`in` or `is`, always a `bool`"
+            return _IN_REASON
         case _:
-            return "a literal"
+            return _LITERAL_REASON
 
 
 def _from_value(value: ast.expr, known: Known, declared: Mapping[str, str]) -> Inference | None:
@@ -448,7 +474,7 @@ def _computed(value: ast.expr, known: Known, declared: Mapping[str, str]) -> Inf
                 else Inference(
                     built.format(found.annotation),
                     f"`{name}` of {found.reason}",
-                    kinds_of(found, kind="builder"),
+                    kinds_of(found, kind=_BUILDER),
                 )
             )
         case _:
@@ -492,8 +518,8 @@ def _joined(value: ast.IfExp | ast.BoolOp, known: Known, declared: Mapping[str, 
     if sides[0] and sides[1] and sides[0].annotation == sides[1].annotation:
         return Inference(
             sides[0].annotation,
-            "both sides of a conditional",
-            kinds_of(*sides, kind="conditional"),
+            _CONDITIONAL_REASON,
+            kinds_of(*sides, kind=_CONDITIONAL),
         )
     infer: shapes.Infer = inferring(known, declared)
     return shapes.optional(value, infer) or shapes.emptied(value, infer)
@@ -514,9 +540,9 @@ def _arithmetic(value: ast.BinOp, known: Known, declared: Mapping[str, str]) -> 
     )
     left: str | None = None if sides[0] is None else sides[0].annotation
     right: str | None = None if sides[1] is None else sides[1].annotation
-    kinds: frozenset[str] = kinds_of(*sides, kind="arithmetic")
+    kinds: frozenset[str] = kinds_of(*sides, kind=_ARITHMETIC)
     if isinstance(value.op, ast.Div) and left is not None and stdlib.joins_path(left, right, known):
-        return Inference(left, "a path joined by `/`", kinds)
+        return Inference(left, _PATH_REASON, kinds)
     text: str | None = operated.operated(value, left, right, known.limits.max_length)
     builtin: str = "arithmetic on builtin types"
     if text is not None:
@@ -570,8 +596,8 @@ def _keys(value: ast.expr, known: Known, declared: Mapping[str, str]) -> Inferen
     """
     receiver: ast.expr
     match value:
-        case ast.Call(func=ast.Attribute(value=receiver, attr="keys"), args=[], keywords=[]):
-            found: Inference | None = dict_view(receiver, "keys", known, declared, inference)
+        case ast.Call(func=ast.Attribute(value=receiver, attr=_Text.KEYS), args=[], keywords=[]):
+            found: Inference | None = dict_view(receiver, _KEYS, known, declared, inference)
             return None if found is None else found._replace(annotation=f"set[{found.annotation}]")
         case _:
             return None
@@ -598,11 +624,7 @@ def _compared(value: ast.Compare, known: Known, declared: Mapping[str, str]) -> 
         )
         for part in parts
     )
-    return (
-        Inference("bool", "a comparison of builtin values", kinds_of(*parts, kind="compare"))
-        if builtin
-        else None
-    )
+    return Inference(_BOOL, _COMPARE_REASON, kinds_of(*parts, kind=_COMPARE)) if builtin else None
 
 
 def _root(annotation: str) -> str:
@@ -640,7 +662,7 @@ def _comprehension(
                 Inference(
                     f"dict[{key.annotation}, {item.annotation}]",
                     reason,
-                    kinds_of(key, item, *loops, kind="comprehension"),
+                    kinds_of(key, item, *loops, kind=_COMPREHENSION),
                 )
                 if key and item
                 else None
@@ -653,7 +675,7 @@ def _comprehension(
                 Inference(
                     f"{kind}[{element.annotation}]",
                     reason,
-                    kinds_of(element, *loops, kind="comprehension"),
+                    kinds_of(element, *loops, kind=_COMPREHENSION),
                 )
                 if element
                 else None
@@ -678,11 +700,11 @@ def scalar(value: ast.expr) -> str | None:
         ) and not isinstance(constant, bool):
             return type(constant).__name__
         case ast.UnaryOp(op=ast.Not()):  # `not x` always yields a real `bool`, unlike a comparison
-            return "bool"
+            return _BOOL
         case ast.Compare(ops=ops) if all(isinstance(op, _BOOLEAN_TESTS) for op in ops):
-            return "bool"
+            return _BOOL
         case ast.JoinedStr():
-            return "str"
+            return _STR
         case _:
             return None
 
@@ -728,7 +750,7 @@ def _container(value: ast.expr, known: Known, declared: Mapping[str, str]) -> In
             pass
     if found is None:
         return None
-    kinds: frozenset[str] = kinds_of(*parts, kind="container")
+    kinds: frozenset[str] = kinds_of(*parts, kind=_CONTAINER)
     built: str = _root(found)
     if mixed:
         return Inference(found, f"a {built} of its elements' types, joined", kinds | {displays.JOINED})

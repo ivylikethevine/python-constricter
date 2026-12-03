@@ -23,7 +23,15 @@ from constricter.fix.values.members import keyed, may_miss, parsed, partial_meth
 from constricter.fix.values.narrowed import READS
 from constricter.source.annotations import dotted
 from constricter.source.flow import members
+from constricter.source.words import DUNDER, EVAL, Word
 
+_OPTIONAL_REASON: Final = "one side of a conditional, or `None`"
+_EMPTIED_REASON: Final = "one side of a conditional, the other an empty display"
+_GETATTR_REASON: Final = "`getattr`'s return type"
+_CAST_REASON: Final = "`cast`'s target type"
+_LIST: Final = "list"
+_DICT: Final = "dict"
+_STR: Final = "str"
 Infer: TypeAlias = Callable[[ast.expr], Inference | None]
 Comprehension: TypeAlias = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 COMPREHENSIONS: Final = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
@@ -105,7 +113,7 @@ def optional(value: ast.IfExp, infer: Infer) -> Inference | None:
         return None
     return Inference(
         annotation,
-        "one side of a conditional, or `None`",
+        _OPTIONAL_REASON,
         found.kinds | {_CONDITIONAL},
         found.reads,
     )
@@ -218,7 +226,7 @@ def _instance_of(tests: list[ast.expr], name: str) -> list[ast.expr]:
     test: ast.expr
     for test in _held(tests):
         match test:
-            case ast.Call(func=ast.Name(id="isinstance"), args=[ast.Name(id=checked), found]) if (
+            case ast.Call(func=ast.Name(id=Word.ISINSTANCE), args=[ast.Name(id=checked), found]) if (
                 checked == name
             ):
                 classes.append(found)
@@ -241,7 +249,7 @@ def _instance_checked(tests: list[ast.expr], name: str) -> int:
     for test in tests:
         for node in ast.walk(test):
             match node:
-                case ast.Call(func=ast.Name(id="isinstance"), args=[ast.Name(id=checked), *_]) if (
+                case ast.Call(func=ast.Name(id=Word.ISINSTANCE), args=[ast.Name(id=checked), *_]) if (
                     checked == name
                 ):
                     count += 1
@@ -295,9 +303,9 @@ def _empty(node: ast.expr) -> str | None:
     """
     match node:
         case ast.List(elts=[]):
-            return "list"
+            return _LIST
         case ast.Dict(keys=[]):
-            return "dict"
+            return _DICT
         case _:
             return None
 
@@ -335,7 +343,7 @@ def emptied(value: ast.IfExp, infer: Infer) -> Inference | None:
         annotation = container
     return Inference(
         annotation,
-        "one side of a conditional, the other an empty display",
+        _EMPTIED_REASON,
         found.kinds | {_CONDITIONAL},
         found.reads,
     )
@@ -353,7 +361,7 @@ def module_text(value: ast.expr, known: Known) -> Inference | None:
         case ast.Name(id=name) if name in _MODULE_TEXTS and (
             known.names.plan is None or name not in known.names.plan.taken
         ):
-            return Inference("str", f"the module's own `{name}`", frozenset({_BUILTIN}))
+            return Inference(_STR, f"the module's own `{name}`", frozenset({_BUILTIN}))
         case _:
             return None
 
@@ -367,7 +375,7 @@ def _classed(value: ast.expr, known: Known) -> ast.expr | None:
     """
     arg: ast.expr
     match value:
-        case ast.Call(func=ast.Name(id="type"), args=[arg], keywords=[]) if known.is_builtin(
+        case ast.Call(func=ast.Name(id=Word.TYPE), args=[arg], keywords=[]) if known.is_builtin(
             _TYPE,
         ) and not isinstance(arg, ast.Starred):
             return arg
@@ -390,7 +398,7 @@ def class_text(value: ast.expr, known: Known) -> Inference | None:
     attr: str
     match value:
         case ast.Attribute(value=owner, attr=attr) if attr in _CLASS_TEXTS and _classed(owner, known):
-            return Inference("str", f"a class's `{attr}`", frozenset({_BUILTIN}))
+            return Inference(_STR, f"a class's `{attr}`", frozenset({_BUILTIN}))
         case _:
             return None
 
@@ -444,7 +452,10 @@ def defaulted(receiver: str, call: ast.Call, infer: Infer, known: Known) -> Infe
     text: str
     reason: str
     match parsed(receiver):
-        case ast.Subscript(value=ast.Name(id="dict" | "Dict"), slice=ast.Tuple(elts=[_, item])) if rest:
+        case ast.Subscript(
+            value=ast.Name(id=Word.DICT | Word.TYPING_DICT),
+            slice=ast.Tuple(elts=[_, item]),
+        ) if rest:
             text, reason = ast.unparse(item), "`dict.get` with a default of its values' type"
         case _:
             key: Inference | None
@@ -507,7 +518,7 @@ def _getattr_args(value: ast.expr, known: Known) -> list[ast.expr] | None:
     """
     args: list[ast.expr]
     match value:
-        case ast.Call(func=ast.Name(id="getattr"), args=args, keywords=[]) if (
+        case ast.Call(func=ast.Name(id=Word.GETATTR), args=args, keywords=[]) if (
             _WITH_DEFAULT <= len(args) <= _WITH_DEFAULT + 1
             and known.is_builtin(_GETATTR)
             and not any(isinstance(arg, ast.Starred) for arg in args)
@@ -532,7 +543,7 @@ def named_read(value: ast.expr, known: Known) -> ast.Attribute | None:
         case [obj, ast.Constant(value=str() as name), *_] if (
             name.isidentifier()
             and not keyword.iskeyword(name)
-            and not (name.startswith("__") and not name.endswith("__"))
+            and not (name.startswith(DUNDER) and not name.endswith(DUNDER))
         ):
             return ast.copy_location(ast.Attribute(obj, name, ast.Load()), value)
         case _:
@@ -615,7 +626,7 @@ def attribute_of(value: ast.expr, known: Known, infer: Infer) -> Inference | Non
     )
     return Inference(
         union,
-        "`getattr`'s return type",
+        _GETATTR_REASON,
         frozenset({_BUILTIN}) | (default.kinds if default else frozenset()),
     )
 
@@ -633,7 +644,7 @@ def environment(value: ast.expr, known: Known) -> Inference | None:
         case ast.Subscript(value=ast.Name() | ast.Attribute() as mapping, slice=index) if (
             not isinstance(index, ast.Slice) and stdlib.resolved(mapping, known.names.stdlib) == _ENVIRON
         ):
-            return Inference("str", f"`{_ENVIRON}`'s values", frozenset({_STDLIB}))
+            return Inference(_STR, f"`{_ENVIRON}`'s values", frozenset({_STDLIB}))
         case _:
             return None
 
@@ -658,7 +669,7 @@ def cast(value: ast.expr, spellings: frozenset[str]) -> Inference | None:
         else ast.unparse(target)
     )
     try:
-        written: ast.expr = ast.parse(text, mode="eval").body
+        written: ast.expr = ast.parse(text, mode=EVAL).body
     except SyntaxError:
         return None
-    return Inference(ast.unparse(written), "`cast`'s target type", frozenset({"cast"}))
+    return Inference(ast.unparse(written), _CAST_REASON, frozenset({"cast"}))

@@ -19,7 +19,10 @@ from typing import Final, NamedTuple, TypeAlias, cast
 
 from constricter.source.syntax import NESTED_SCOPES
 from constricter.source.walked import walk
+from constricter.source.words import Word
 
+_LINENO: Final = "lineno"
+_TEST: Final = "test"
 # What a test leaves of a union's members: those it keeps (by class, `None` for all of them), less
 # those it drops; `None` where it narrows otherwise (a comparison, a `TypeGuard`, a `match`).
 Left: TypeAlias = tuple[frozenset[str] | None, frozenset[str]]
@@ -117,7 +120,7 @@ def narrowed_to(
 
     """
     left: list[str] = list(members)
-    first: int = getattr(function, "lineno", 0)
+    first: int = getattr(function, _LINENO, 0)
     stores: list[int] = [
         at for text, lines in _stores(function).items() if _under(read, text) for at in lines
     ]
@@ -177,7 +180,7 @@ def _stores(function: ast.AST) -> Mapping[str, tuple[int, ...]]:
     for node in walk(function):
         names: list[str]
         if names := _stored(node):
-            at: int = 0 if id(node) in inside else getattr(node, "lineno", 0)
+            at: int = 0 if id(node) in inside else getattr(node, _LINENO, 0)
             name: str
             for name in names:
                 found.setdefault(name, set()).add(at)
@@ -284,7 +287,7 @@ def _block(body: Sequence[ast.stmt]) -> Iterator[tuple[str, Region]]:
             span: tuple[int, int]
             passed: bool | None
             for span, passed in _governed(stmt, rest):
-                test: ast.expr | None = getattr(stmt, "test", None)
+                test: ast.expr | None = getattr(stmt, _TEST, None)
                 left: Left | None = (
                     None if passed is None or test is None else _left(test, text, passed=passed)
                 )
@@ -399,7 +402,7 @@ def _left(test: ast.expr, text: str, *, passed: bool) -> Left | None:
             found = _joined([_left(value, text, passed=passed) for value in values])
         case ast.Compare():
             found = _compared(test, passed=passed)
-        case ast.Call(func=ast.Name(id="isinstance"), args=[left, classes]) if passed:
+        case ast.Call(func=ast.Name(id=Word.ISINSTANCE), args=[left, classes]) if passed:
             found = _checked(left, classes, text)
         case _:
             pass

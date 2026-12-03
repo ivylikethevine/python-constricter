@@ -3,6 +3,7 @@
 import re
 import tomllib
 from collections.abc import Callable, Sequence
+from enum import StrEnum
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, TypeAlias, cast
@@ -15,8 +16,20 @@ if TYPE_CHECKING:
     from datetime import date, datetime, time
     from io import BufferedReader
 
+_TOOL: Final = "tool"
+_PROJECT: Final = "project"
+_BINARY: Final = "rb"
+_TABLE: Final = "constricter"
+_REQUIRES_PYTHON: Final = "requires-python"
 _Toml: TypeAlias = "str | int | float | bool | datetime | date | time | list[_Toml] | dict[str, _Toml]"
 Default: TypeAlias = str | int | float | bool | list[str] | dict[str, str] | dict[str, list[str]]
+
+
+class _Key(StrEnum):
+    """The strings this module's `case`s match: a pattern reads a bare name as a capture."""
+
+    REQUIRES_PYTHON = _REQUIRES_PYTHON
+    TABLE = _TABLE
 
 
 def unknown_codes(codes: Sequence[str]) -> list[str]:
@@ -74,7 +87,7 @@ def _document(path: Path) -> dict[str, _Toml]:
 
     """
     file: BufferedReader
-    with path.open("rb") as file:
+    with path.open(_BINARY) as file:
         try:
             return tomllib.load(file)
         except tomllib.TOMLDecodeError as error:
@@ -93,10 +106,10 @@ def _table(path: Path, document: dict[str, _Toml]) -> dict[str, _Toml]:
 
     """
     table: dict[str, _Toml]
-    match document.get("tool"):
-        case {"constricter": dict() as table}:
+    match document.get(_TOOL):
+        case {_Key.TABLE: dict() as table}:
             return table
-        case {"constricter": _}:
+        case {_Key.TABLE: _}:
             message: str = f"{path}: [tool.constricter] isn't a table"
             raise ValueError(message)
         case _:
@@ -111,8 +124,8 @@ def _required(document: dict[str, _Toml]) -> str | None:
 
     """
     required: str
-    match document.get("project"):
-        case {"requires-python": str() as required}:
+    match document.get(_PROJECT):
+        case {_Key.REQUIRES_PYTHON: str() as required}:
             pass
         case _:
             return None
