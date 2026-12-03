@@ -64,6 +64,11 @@ jobs to run only those (`tests/ci_local.py lint docs interpreters`), and add `--
 run it before every `git push`. Run it before every push: a draft pull request runs no CI, so what
 it misses surfaces on the next pull request into the branch, such as a sync of the shared CI files.
 
+`scripts/check.sh --fast` is the quick lint between two such runs: `ruff check`, `ruff format --check`,
+`validate-pyproject`, typos, the Markdown checks, the workflow audit (zizmor offline) and the plan
+scan, each over the files it reads among those changed since the last push, in under a second. With
+no argument it reads every file.
+
 Three things pass on Python 3.14 and fail on 3.11, CI's oldest, and no linter says so. A quoted
 alias (`Record: TypeAlias = "dict[str, object]"`) in a signature's `Record | None` is `str | None`
 there, a `TypeError` at import, since only 3.14 leaves annotations unevaluated when a function is
