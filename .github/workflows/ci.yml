@@ -186,12 +186,25 @@ jobs:
       - run: npm ci --prefix .github
       - run: git ls-files -z '*.md' | xargs -0 .github/node_modules/.bin/markdownlint-cli2
       - run: git ls-files -z '*.md' | xargs -0 .github/node_modules/.bin/prettier --check
-      # the tools.txt pin, the same binary link-check.yml's weekly external sweep runs
+      # the tools.txt pins: lychee, the same binary link-check.yml's weekly external sweep runs, and
+      # rg and gitleaks for the scan below
       - uses: ./.github/actions/setup-tools
         with:
-          tools: lychee
+          tools: lychee rg gitleaks
       # Relative links and #fragments only; link-check.yml checks external links.
       - run: git ls-files -z '*.md' | xargs -0 lychee --offline --include-fragments --no-progress
+      # The committed plans and agent rules, read for a developer's paths, addresses and names, and
+      # for secrets. A developer's machine reads its own lists; the runner's login is nobody's, so
+      # the job allows it from a data folder of its own.
+      - env:
+          PLAN_SCAN_DIR: ${{ runner.temp }}/plan-scan
+        run: |
+          rg --pcre2-version # the scan's patterns need PCRE2
+          if [ "${CI:-}" = true ]; then
+            mkdir -p "$PLAN_SCAN_DIR"
+            printf 'runner\n' >"$PLAN_SCAN_DIR/allow"
+          fi
+          .claude/plan-scan
 
   action:
     name: Action

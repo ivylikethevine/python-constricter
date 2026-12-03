@@ -52,6 +52,8 @@ Notable changes, newest first. Each release's full notes are generated from its 
   imports changed. Each round that changes a file asks about every file once more.
 - The corpus runner sizes a hinted step no run has measured by a fit to its checker's measured
   steps, for the corpus's files and the packages they import, not a third of the run's memory.
+- CI's Docs job runs `.claude/plan-scan` over the committed plans and agent rules, and
+  `tests/ci_local.py docs` with it.
 - CI runs only its Docs job on a tree whose code it already passed, where only `docs/` and
   `corpus-runs/` differ (a corpus run's records and the docs written from them); a passing run
   records its tree's code beside the tree (`tested-code`). `ruff format --check`, `typos` and

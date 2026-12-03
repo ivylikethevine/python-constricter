@@ -54,8 +54,10 @@ zizmor, actionlint, `lint_workflows.sh`) and Secrets (`secrets`: gitleaks over t
 from `.github/workflows/security.yml` (so it can't fall behind either), fails a step by its exit
 status alone (pylint still rates a run with one finding 10.00/10), and prints each failing step's
 output in full. A tool CI installs from `.github/actions/setup-tool/tools.txt` (zizmor, actionlint,
-gitleaks, lychee, osv-scanner) is the one on `PATH`, its step skipped without one; zizmor runs
-`--offline` without a `GH_TOKEN`. It also runs the tests on each other
+gitleaks, lychee, osv-scanner, rg) is the one on `PATH`, its step skipped without one; zizmor runs
+`--offline` without a `GH_TOKEN`. The Docs job's last step, `.claude/plan-scan`, reads the committed
+plans and agent rules for a developer's paths, addresses and names, and for secrets where gitleaks
+is installed; it needs `rg` built with PCRE2, and `jq`. It also runs the tests on each other
 Python in the Test job's matrix (PyPy and free-threaded builds included), each in its own
 `local/.venv-<python>` that uv creates, so what only one interpreter breaks fails before CI. Name
 jobs to run only those (`tests/ci_local.py lint docs interpreters`), and add `--install-hook` once to

@@ -13,9 +13,10 @@ finding 10.00/10), and every failing step's output is printed in full at the end
 exits 1 if any failed. A passing step's warnings (the `::warning` commands it prints for the
 runner: a module past 800 lines) are listed after. What only makes sense on a runner is adapted:
 `npm ci` runs only when `.github/node_modules` is missing, a tool CI installs from
-`.github/actions/setup-tool/tools.txt` (zizmor, actionlint, gitleaks, lychee, osv-scanner) is the
-one on `PATH` (the step is skipped without it), a step's `${{ ... }}` environment takes the shell's
-variable of the same name (`GH_TOKEN`; without one zizmor runs `--offline`), and the Test job's
+`.github/actions/setup-tool/tools.txt` (zizmor, actionlint, gitleaks, lychee, osv-scanner, rg) is
+the one on `PATH` (the step is skipped without it), a step's `${{ ... }}` environment takes the
+shell's variable of the same name (`GH_TOKEN`; without one zizmor runs `--offline`; `PLAN_SCAN_DIR`,
+so the scan of the plans and agent rules reads this machine's own lists), and the Test job's
 `COVERAGE` is `--cov`. The Dependency audit's steps pass a file on, so they run as one command, less
 any step whose tool is missing.
 
