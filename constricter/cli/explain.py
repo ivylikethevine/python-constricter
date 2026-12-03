@@ -18,6 +18,7 @@ from constricter.offences import (
     UNANNOTATED_MEMBER,
     UNANNOTATED_PARAMETER,
     UNANNOTATED_RETURN,
+    UNNAMED_LITERAL,
     UNTYPED_TARGET,
     UNUSED_UNION_MEMBER,
     VAGUE_TYPE,
@@ -25,6 +26,8 @@ from constricter.offences import (
     Offence,
 )
 
+_NAME: Final = "name"
+_NAMED: Final = "`name`"
 _WHY: Final = {
     UNANNOTATED: (
         "A local's type should be written where it's first bound, not left to inference.\n"
@@ -104,6 +107,16 @@ _WHY: Final = {
         "the one type the checked files annotate its name with. Off unless selected by its full code\n"
         "(`--extend-select LVA015`): ruff's ANN001 reports it too; this is for the fix."
     ),
+    UNNAMED_LITERAL: (
+        "A string literal written where it's used (compared by `==` or `in`, matched by a `case`,\n"
+        "passed to a call, subscripted with, returned, or joined by `+` or `%`) is a value with no\n"
+        "name: each copy is typed again by hand, and no type checker holds them to each other. Name\n"
+        "it once, as a `Final` constant, an enum's member or a module's constant (an upper-case name\n"
+        "bound once), and use the name. Left alone: annotations' strings, what makes a type\n"
+        '(`TypeVar("T")`), dunder names, a `%` format\'s template, and a string of one character or\n'
+        "none. Off unless selected by its full code (`--extend-select LVA017`). It has no `--fix`,\n"
+        "which would have to name the constant."
+    ),
 }
 
 
@@ -127,12 +140,12 @@ def explain(code: str) -> str:
     """
     if code == TRACED:
         return f"{code}: {_TRACED_MESSAGE}\n\n{_TRACED_WHY}\n\n{_TRACED_BY}\n"
-    offence: Offence = Offence(1, 0, "name", code)
+    offence: Offence = Offence(1, 0, _NAME, code)
     levels: list[str] = [
         f"{level.name.lower()}: {'error' if offence.is_error(level) else 'warning'}"
         for level in Level
         if offence.is_reported(level)
     ]
-    message: str = MESSAGES[code].format(name="`name`", detail="T")
+    message: str = MESSAGES[code].format(name=_NAMED, detail="T")
     selected: str = " (only when selected)" if code in OPT_IN else ""
     return f"{code}: {message}\n\n{_WHY[code]}\n\n{', '.join(levels)}{selected}\n"

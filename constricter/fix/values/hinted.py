@@ -57,6 +57,7 @@ from typing import Final, NamedTuple, TypeAlias
 from constricter.fix.core.known import Hints, ImportPlan, Inference, Known, Offered
 from constricter.fix.libraries import stdlib
 from constricter.source.annotations import ABSTRACT, depth, dotted, length, vague_fits
+from constricter.source.words import EVAL, Word
 
 KIND: Final = "checker"  # the fix kind, and what the guess rests on
 TRACED: Final = "traced"  # the same, for a traced run's types (`--infer-from`)
@@ -130,6 +131,11 @@ _FORMS: Final = frozenset(
 )
 # ty prints a class object as `<class 'Point'>`: that's `type[Point]`.
 _CLASS_OBJECT: Final = re.compile(r"<class '(\w+)'>")
+_CLASS_OF_GROUP: Final = r"type[\1]"  # what it's written as
+_FIRST_GROUP: Final = r"\1"
+_WORD: Final = re.compile(r"(?<![\w.])(\w+)")  # a name that isn't an attribute's
+_TRACED_REASON: Final = "what a traced run bound it to"
+_INT: Final = "int"
 # ty prints a type variable with the function or class that declares it: `Model@create_model`.
 _SCOPED: Final = re.compile(r"\b(?!Self@)(\w+)@\w+")
 # What ty intersects a type with where a truth test narrowed it: `str & ~AlwaysFalsy`.
@@ -230,7 +236,7 @@ def inference(annotation: str, found: Hints, agreeing: int = 1) -> Inference:
 
     """
     if found.kind == TRACED:
-        return Inference(annotation, "what a traced run bound it to", frozenset({TRACED}))
+        return Inference(annotation, _TRACED_REASON, frozenset({TRACED}))
     if agreeing > 1:
         reason: str = f"{found.checker}'s inferred type, which {agreeing} type checkers agree on"
         return Inference(annotation, reason, frozenset({found.kind, AGREED}))
@@ -286,7 +292,7 @@ def flagged(text: str) -> bool:
     if not any(flag in text for flag in _FLAGS):
         return False
     try:
-        root: ast.expr = ast.parse(_plain(text), mode="eval").body
+        root: ast.expr = ast.parse(_plain(text), mode=EVAL).body
     except SyntaxError:
         return False
     parts: list[ast.expr] = _members(root)
@@ -344,7 +350,7 @@ def _heads(text: str) -> list[ast.expr]:
       Them.
 
     """
-    root: ast.expr = ast.parse(_plain(text), mode="eval").body
+    root: ast.expr = ast.parse(_plain(text), mode=EVAL).body
     return [node.value for node in ast.walk(root) if isinstance(node, ast.Subscript)]
 
 
@@ -357,7 +363,7 @@ def _spelled(text: str, known: Known, imports: tuple[str, ...], site: Site) -> s
     """
     plan: ImportPlan | None = known.names.plan
     try:
-        parsed: ast.expr = ast.parse(_plain(text), mode="eval").body
+        parsed: ast.expr = ast.parse(_plain(text), mode=EVAL).body
     except SyntaxError:
         return None
     root: ast.expr | None = _widened(parsed)
@@ -397,11 +403,7 @@ def _spelled(text: str, known: Known, imports: tuple[str, ...], site: Site) -> s
         spelled[name] = found
     # The annotation holds no strings (its only constants are `None` and `...`): a name is a word
     # that isn't an attribute's.
-    return re.sub(
-        r"(?<![\w.])(\w+)",
-        lambda word: spelled.get(word[1], word[1]),
-        ast.unparse(root),
-    )
+    return _WORD.sub(lambda word: spelled.get(word[1], word[1]), ast.unparse(root))
 
 
 def _unstarred(root: ast.expr, plan: ImportPlan) -> ast.expr | None:
@@ -636,7 +638,7 @@ def _plain(text: str) -> str:
       It: `<class 'Point'>` as `type[Point]`, `Model@create_model` as `Model`.
 
     """
-    return _SCOPED.sub(r"\1", _CLASS_OBJECT.sub(r"type[\1]", text))
+    return _SCOPED.sub(_FIRST_GROUP, _CLASS_OBJECT.sub(_CLASS_OF_GROUP, text))
 
 
 def _lone(root: ast.expr) -> set[str]:
@@ -821,7 +823,7 @@ def _variadic(node: ast.expr) -> ast.expr | None:
     element: ast.expr
     match node:
         case ast.Subscript(
-            value=ast.Name(id="tuple"),
+            value=ast.Name(id=Word.TUPLE),
             slice=ast.Tuple(elts=[element, ast.Constant(value=builtins.Ellipsis)]),
         ):
             return element
@@ -942,7 +944,7 @@ def _literal_type(member: ast.expr) -> ast.expr | None:
         case ast.Constant(value=bool() | int() | str() | bytes() as value):
             return ast.Name(type(value).__name__)
         case ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=int())):
-            return ast.Name("int")
+            return ast.Name(_INT)
         case ast.Attribute(value=owner):
             return owner
         case _:

@@ -5,6 +5,7 @@ from functools import lru_cache
 from typing import Final
 
 from constricter.offences import BUILTIN_GENERICS, UNION_SYNTAX
+from constricter.source.words import EVAL
 
 _LITERAL: Final = "Literal"  # its strings are values, not quoted types
 _ANNOTATED: Final = "Annotated"  # its first argument alone is a type
@@ -34,7 +35,7 @@ def parsed(annotation: ast.expr) -> ast.expr:
     """
     if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
         try:
-            return ast.parse(annotation.value, mode="eval").body
+            return ast.parse(annotation.value, mode=EVAL).body
         except SyntaxError:
             return annotation
     return annotation
@@ -136,5 +137,5 @@ def newer(annotation: str, oldest: tuple[int, int] | None) -> bool:
     return any(
         (isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr))
         or (oldest < BUILTIN_GENERICS and isinstance(node, ast.Subscript))
-        for node in ast.walk(ast.parse(annotation, mode="eval"))
+        for node in ast.walk(ast.parse(annotation, mode=EVAL))
     )

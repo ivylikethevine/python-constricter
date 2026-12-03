@@ -12,6 +12,7 @@ from typing import Final, NamedTuple, TypeAlias
 
 from constricter.offences import MAX_LENGTH, NESTING
 from constricter.source.annotations import depth, is_vague
+from constricter.source.words import EVAL
 
 STR: Final = "str"
 _BYTES: Final = "bytes"
@@ -178,7 +179,7 @@ def substituted(template: str, names: dict[str, str]) -> str:
       The template.
 
     """
-    return ast.unparse(_replaced(ast.parse(template, mode="eval").body, names))
+    return ast.unparse(_replaced(ast.parse(template, mode=EVAL).body, names))
 
 
 def _replaced(node: ast.expr, names: dict[str, str]) -> ast.expr:
@@ -191,7 +192,7 @@ def _replaced(node: ast.expr, names: dict[str, str]) -> ast.expr:
     name: str
     match node:
         case ast.Name(id=name) if name in names:
-            return ast.parse(names[name], mode="eval").body
+            return ast.parse(names[name], mode=EVAL).body
         case ast.Subscript():
             node.value, node.slice = _replaced(node.value, names), _replaced(node.slice, names)
         case ast.Tuple():
@@ -211,7 +212,7 @@ def usable(text: str) -> bool:
       Whether it is.
 
     """
-    expr: ast.expr = ast.parse(text, mode="eval").body
+    expr: ast.expr = ast.parse(text, mode=EVAL).body
     long: bool = any(
         isinstance(node, ast.Subscript)
         and isinstance(node.slice, ast.Tuple)

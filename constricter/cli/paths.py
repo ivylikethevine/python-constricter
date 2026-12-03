@@ -10,6 +10,7 @@ from typing import Final
 
 from constricter import notebook
 
+_GIT: Final = "git"
 # Skipped in a directory walk unless `--exclude` says otherwise: hidden directories, and common
 # tool/vendor ones. Merged with `exclude`'s globs (matched per directory name), not replaced by them.
 DEFAULT_EXCLUDES: Final = (".*", "__pycache__", "node_modules", "venv", "site-packages", "build", "dist")
@@ -70,7 +71,7 @@ def _listed(top: Path) -> list[Path] | None:
 
     """
     git: str | None
-    if (git := shutil.which("git")) is None:
+    if (git := shutil.which(_GIT)) is None:
         return None
     asking: list[str] = [git, "-C", str(top), "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
     try:

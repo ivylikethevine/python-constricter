@@ -21,7 +21,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from constricter.fix.values.tables import Tables
+from constricter.source.words import ASCII
 
+_IGNORE: Final = "ignore"
+_SYSCONF: Final = "sysconf"
+_PAGES: Final = "SC_PHYS_PAGES"
+_PAGE_SIZE: Final = "SC_PAGE_SIZE"
 _FLOOR: Final = 40 << 20  # bytes of source whose trees any run may keep (about 1 GB of them)
 _TREE: Final = 26  # bytes of memory a tree takes for each byte of its source
 _SHARE: Final = 4  # the kept trees' part of the machine's memory: a quarter
@@ -38,14 +43,14 @@ def memory() -> int | None:
     """
     # Looked up, not named: mypyc's mypy pass on Windows rejects `os.sysconf`.
     sysconf: Callable[[str], int] | None
-    if (sysconf := getattr(os, "sysconf", None)) is None:
+    if (sysconf := getattr(os, _SYSCONF, None)) is None:
         return None
     try:
-        total: int = sysconf("SC_PHYS_PAGES") * sysconf("SC_PAGE_SIZE")
+        total: int = sysconf(_PAGES) * sysconf(_PAGE_SIZE)
     except (ValueError, OSError):
         return None
     try:
-        return min(total, int(_GROUP_LIMIT.read_text(encoding="ascii")))
+        return min(total, int(_GROUP_LIMIT.read_text(encoding=ASCII)))
     except (OSError, ValueError):  # no control group, or no limit in it
         return total
 
@@ -94,8 +99,8 @@ def parse(source: str | bytes, filename: str = "<unknown>") -> ast.Module:
 
     """
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", SyntaxWarning)
-        warnings.simplefilter("ignore", DeprecationWarning)  # what Python 3.11 warns about them with
+        warnings.simplefilter(_IGNORE, SyntaxWarning)
+        warnings.simplefilter(_IGNORE, DeprecationWarning)  # what Python 3.11 warns about them with
         try:
             return ast.parse(source, filename, type_comments=True)
         except SyntaxError:  # a misplaced `# type:` comment, or a real error raised again here

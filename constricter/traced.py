@@ -32,6 +32,8 @@ from constricter.fix.core.known import Hints, Offered
 from constricter.fix.values.bodies import terminates
 from constricter.fix.values.hinted import TRACED
 
+_VERSION: Final = "version"
+_SECOND_GROUP: Final = r"\2"
 _LABEL: Final = "a traced run"
 _SUFFIX: Final = ".py"
 _MEMBERS: Final = 3  # how many types seen make a union
@@ -81,7 +83,7 @@ def _read(found: Mapping[str, object]) -> Trace:
       ValueError: It isn't a trace this version reads.
 
     """
-    if found.get("version") != recording.VERSION:
+    if found.get(_VERSION) != recording.VERSION:
         message: str = f"not a trace `python -m constricter.trace` version {recording.VERSION} wrote"
         raise ValueError(message)
     return Trace(
@@ -92,12 +94,16 @@ def _read(found: Mapping[str, object]) -> Trace:
                     for name, types in _table(held).items()
                     if isinstance(types, list)
                 }
-                for line, held in _table(_table(entry).get("bindings")).items()
+                for line, held in _table(_table(entry).get(recording.BINDINGS)).items()
                 if line.isdecimal()
             }
-            for digest, entry in _table(found.get("files")).items()
+            for digest, entry in _table(found.get(recording.FILES)).items()
         },
-        {name: digest for name, digest in _table(found.get("modules")).items() if isinstance(digest, str)},
+        {
+            name: digest
+            for name, digest in _table(found.get(recording.MODULES)).items()
+            if isinstance(digest, str)
+        },
     )
 
 
@@ -236,7 +242,7 @@ def _typed(spellings: Sequence[str], modules: Mapping[str, str], digest: str) ->
                 return None
     return Offered(
         " | ".join(
-            _CLASS.sub(r"\2", spelling)
+            _CLASS.sub(_SECOND_GROUP, spelling)
             for spelling in sorted(spellings, key=lambda text: (text == recording.NONE, text))
         ),
         tuple(

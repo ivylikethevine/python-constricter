@@ -38,6 +38,21 @@ from typing import Final, NamedTuple, Protocol, TypeAlias, cast
 from constricter import witness
 from constricter.recording import Found, Recorder, merged, write
 
+_OUTPUT_FLAG: Final = "--output"
+_CHECK_FLAG: Final = "--check"
+_ROOT_FLAG: Final = "--root"
+_PROG: Final = "python -m constricter.trace"
+_USAGE: Final = "%(prog)s [--output FILE] [--root DIR] [--check] (-m MODULE | -c CODE | SCRIPT) [ARG ...]"
+_DESCRIPTION: Final = "Record the types a run binds its functions' locals to, for `constricter --infer-from`."
+_FILE: Final = "FILE"
+_STORE_TRUE: Final = "store_true"
+_CHECK_HELP: Final = (
+    "hold the run's values to the annotations its functions declare, and list those that differ"
+)
+_DIR: Final = "DIR"
+_ROOT_HELP: Final = "whose files to record"
+_NOTHING_TO_RUN: Final = "nothing to run: name a script, a module after -m, or code after -c"
+_EXEC: Final = "exec"
 DEFAULT: Final = "constricter-trace.json"
 # What tells a pytest process a traced run started it: the run's process, its root, where to write,
 # and whether it's to hold its values to their annotations (`--check`).
@@ -401,7 +416,7 @@ def _run(name: str, kind: str) -> None:
         _ = runpy.run_module(name, run_name=_MAIN, alter_sys=True)
     elif kind == _CODE:
         sys.path[0] = ""  # the working directory, as `python -c` has it
-        code: CodeType = compile(name, _STRING, "exec")
+        code: CodeType = compile(name, _STRING, _EXEC)
         # pylint: disable-next=exec-used
         exec(code, {"__name__": _MAIN, "__builtins__": __builtins__})  # ruff: ignore[exec-builtin]
     else:
@@ -427,24 +442,24 @@ def _asked(argv: Sequence[str] | None) -> _Asked:
 
     """
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
-        prog="python -m constricter.trace",
-        usage="%(prog)s [--output FILE] [--root DIR] [--check] (-m MODULE | -c CODE | SCRIPT) [ARG ...]",
-        description="Record the types a run binds its functions' locals to, for `constricter --infer-from`.",
+        prog=_PROG,
+        usage=_USAGE,
+        description=_DESCRIPTION,
     )
-    _ = parser.add_argument("--output", type=Path, metavar="FILE", help=f"where to write ({DEFAULT})")
+    _ = parser.add_argument(_OUTPUT_FLAG, type=Path, metavar=_FILE, help=f"where to write ({DEFAULT})")
     _ = parser.add_argument(
-        "--check",
-        action="store_true",
-        help="hold the run's values to the annotations its functions declare, and list those that differ",
+        _CHECK_FLAG,
+        action=_STORE_TRUE,
+        help=_CHECK_HELP,
     )
-    _ = parser.add_argument("--root", type=Path, default=Path(), metavar="DIR", help="whose files to record")
+    _ = parser.add_argument(_ROOT_FLAG, type=Path, default=Path(), metavar=_DIR, help=_ROOT_HELP)
     own: list[str]
     target: list[str]
     own, target = _split(sys.argv[1:] if argv is None else argv)
     args: argparse.Namespace = parser.parse_args(own)
     kind: str = target[0] if target[:1] in ([_MODULE], [_CODE]) else ""
     if len(target) <= bool(kind):
-        parser.error("nothing to run: name a script, a module after -m, or code after -c")
+        parser.error(_NOTHING_TO_RUN)
     name: str = target[bool(kind)]
     sys.argv = [_CODE if kind == _CODE else name, *target[bool(kind) + 1 :]]
     check: bool = cast("bool", args.check)

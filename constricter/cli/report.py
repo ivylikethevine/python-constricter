@@ -14,6 +14,16 @@ from constricter.cli.explain import explain
 from constricter.fix.core.fixes import Replacement
 from constricter.offences import MESSAGES, Level, Offence
 
+_LINE_FEED: Final = "%0A"
+_COMMA: Final = "%2C"
+_REGION: Final = "region"
+_FIXES: Final = "fixes"
+_CARRIAGE_RETURN: Final = "%0D"
+_IGNORE: Final = "ignore"
+_SUGGESTIONS: Final = "suggestions"
+_COLON: Final = "%3A"
+_PERCENT: Final = "%25"
+_NAMED: Final = "`name`"
 _URL: Final = "https://github.com/ivylikethevine/python-constricter"
 _Json: TypeAlias = "str | int | bool | list[_Json] | dict[str, _Json]"
 
@@ -59,8 +69,8 @@ class Result(NamedTuple):
 
 
 def _github_escape(text: str, *, prop: bool = False) -> str:
-    text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    return text.replace(":", "%3A").replace(",", "%2C") if prop else text
+    text = text.replace("%", _PERCENT).replace("\r", _CARRIAGE_RETURN).replace("\n", _LINE_FEED)
+    return text.replace(":", _COLON).replace(",", _COMMA) if prop else text
 
 
 def _where(result: Result) -> dict[str, _Json]:
@@ -72,7 +82,7 @@ def _where(result: Result) -> dict[str, _Json]:
     """
     where: dict[str, _Json] = {"artifactLocation": {"uri": result.path.as_posix()}}
     if result.offence.cell is None:
-        where["region"] = {"startLine": result.offence.line, "startColumn": _column(result) + 1}
+        where[_REGION] = {"startLine": result.offence.line, "startColumn": _column(result) + 1}
     return where
 
 
@@ -83,7 +93,7 @@ def _column(result: Result) -> int:
       It, from 0.
 
     """
-    return len(result.source.encode()[: result.offence.col].decode(errors="ignore"))
+    return len(result.source.encode()[: result.offence.col].decode(errors=_IGNORE))
 
 
 def _sarif_result(result: Result) -> dict[str, _Json]:
@@ -107,7 +117,7 @@ def _sarif_result(result: Result) -> dict[str, _Json]:
                 {"deletedRegion": _region(edit), "insertedContent": {"text": edit.text}} for edit in edits
             ],
         }
-        found["fixes"] = [{"description": {"text": _described(result.offence)}, "artifactChanges": [change]}]
+        found[_FIXES] = [{"description": {"text": _described(result.offence)}, "artifactChanges": [change]}]
     return found
 
 
@@ -142,7 +152,7 @@ def _sarif(results: Sequence[Result]) -> dict[str, _Json]:
     rules: list[_Json] = [
         {
             "id": code,
-            "shortDescription": {"text": message.format(name="`name`", detail="T")},
+            "shortDescription": {"text": message.format(name=_NAMED, detail="T")},
             "help": {"text": explain(code)},
             "helpUri": f"{_URL}#rules",
         }
@@ -329,7 +339,7 @@ def _rdjson(results: Sequence[Result]) -> Iterator[str]:
         }
         edits: tuple[Replacement, ...]
         if edits := r.suggestions:
-            diagnostic["suggestions"] = [{"range": _byte_range(edit), "text": edit.text} for edit in edits]
+            diagnostic[_SUGGESTIONS] = [{"range": _byte_range(edit), "text": edit.text} for edit in edits]
         diagnostics.append(diagnostic)
     yield json.dumps({"source": {"name": "constricter", "url": _URL}, "diagnostics": diagnostics}, indent=2)
 

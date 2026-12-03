@@ -38,7 +38,10 @@ if TYPE_CHECKING:  # slow to import, and only needed for `--infer-with`
     from types import ModuleType
 
     from constricter.cli.lsp import hints
+from constricter.source.words import UTF8
 
+_HINTING: Final = "constricter.cli.lsp.hints"
+_SENTENCE_END: Final = ".\n"
 EXIT_CLEAN: Final = 0
 EXIT_FOUND: Final = 1
 EXIT_ERROR: Final = 2
@@ -380,7 +383,7 @@ def _check_rounds(options: Options) -> tuple[list[Path], list[FileRun]]:
         return names, settled(paths, check, options, None)
     session: hints.Session
     # Imported only for `--infer-with`: it's slow to import, for every run's start.
-    hinting: ModuleType = importlib.import_module("constricter.cli.lsp.hints")
+    hinting: ModuleType = importlib.import_module(_HINTING)
     asking: hints.Asking = cast("type[hints.Asking]", hinting.Asking)(
         kept=not options.infer_fresh,
         in_turn=options.infer_in_turn,
@@ -443,7 +446,7 @@ def _report(options: Options, runs: Sequence[FileRun], files: int) -> int:
                 )
         if options.filter.baseline_file is not None:
             parts.append(f"{sum(run.baselined for run in checked)} baselined")
-        _ = sys.stdout.write("; ".join(parts) + ".\n")
+        _ = sys.stdout.write("; ".join(parts) + _SENTENCE_END)
     return EXIT_FOUND if errors else EXIT_CLEAN
 
 
@@ -561,9 +564,7 @@ def main(argv: Sequence[str] | None = None, *, leaving: bool = False) -> int:
     file: Path | None = options.output.output_file
     stream: TextIO
     with (
-        file.open("w", encoding="utf-8", newline="\n")
-        if file
-        else contextlib.nullcontext(sys.stdout) as stream,
+        file.open("w", encoding=UTF8, newline="\n") if file else contextlib.nullcontext(sys.stdout) as stream,
         contextlib.redirect_stdout(stream),
     ):
         status: int = _run(options, leaving=leaving)

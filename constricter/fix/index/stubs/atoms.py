@@ -9,6 +9,7 @@ other installed class.
 
 import ast
 from collections.abc import Iterator, Mapping, Sequence
+from enum import StrEnum
 from functools import lru_cache
 from types import EllipsisType
 from typing import Final, NamedTuple, TypeAlias
@@ -19,6 +20,7 @@ from constricter.fix.index.modules import Module
 from constricter.fix.index.stubs.declared import Alias, Declarations, Protocol, Variable
 from constricter.fix.libraries import stdlib
 from constricter.fix.libraries.overloads import CONTAINERS, SCALARS
+from constricter.source.words import EVAL
 
 YES: Final = "y"
 NO: Final = "n"
@@ -44,6 +46,16 @@ _BUILTIN_TYPES: Final = (*SCALARS, *CONTAINERS)  # the `scalars` table's columns
 _ELEMENT_OF: Final = frozenset({"list", "set", "frozenset"})  # one type argument: their elements'
 TUPLE: Final = "tuple"
 _HOMOGENEOUS: Final = 2  # `tuple[int, ...]`'s arguments
+
+
+class _Kind(StrEnum):
+    """The strings this module's `case`s match: a pattern reads a bare name as a capture."""
+
+    CLASS_OF = CLASS
+    LITERAL = LITERAL_ATOM
+    NONE = NONE_ATOM
+    TYPE_OF = TYPE
+    VARIABLE = VAR
 
 
 class Scope(NamedTuple):
@@ -185,17 +197,17 @@ def scalar_verdict(atom: Atom, scalar: str, *, constant: bool) -> str:
 
     """
     match atom.kind:
-        case "none":
+        case _Kind.NONE:
             return YES if scalar == NONE else NO
-        case "literal":
+        case _Kind.LITERAL:
             types: set[str] = {type(value).__name__ if value is not None else NONE for value in atom.values}
             matches: bool = scalar in types or (scalar == LITERAL_STRING and STR in types)
             return NO if constant or not matches else MAYBE
-        case "var":
+        case _Kind.VARIABLE:
             return _bound_verdict(atom, scalar)
-        case "type":
+        case _Kind.TYPE_OF:
             return NO
-        case "class":
+        case _Kind.CLASS_OF:
             return _class_takes(atom, scalar)
         case _:
             return MAYBE
@@ -289,15 +301,15 @@ def class_verdict(atom: Atom) -> str:
     """
     found: str = MAYBE
     match atom.kind:
-        case "none" | "literal":
+        case _Kind.NONE | _Kind.LITERAL:
             found = NO
-        case "type":  # a `type[T]` takes any class (bounds unchecked: a call outside one is an error)
+        case _Kind.TYPE_OF:  # a `type[T]` takes any class (bounds unchecked: a call outside one is an error)
             found = YES if all(inner.kind == VAR or _is_anything(inner) for inner in atom.inner) else MAYBE
-        case "var" if atom.bound is None:
+        case _Kind.VARIABLE if atom.bound is None:
             found = YES
-        case "var" if atom.bound != PARAM_SPEC:
+        case _Kind.VARIABLE if atom.bound != PARAM_SPEC:
             found = combined({class_verdict(inner) for inner in atom.inner})
-        case "class":
+        case _Kind.CLASS_OF:
             found = _class_takes_class(atom)
         case _:
             pass
@@ -425,7 +437,7 @@ def parse_text(text: str) -> ast.expr:
 
     """
     try:
-        return ast.parse(text, mode="eval").body
+        return ast.parse(text, mode=EVAL).body
     except SyntaxError:
         return ast.Constant(value=...)  # read as nothing it names
 

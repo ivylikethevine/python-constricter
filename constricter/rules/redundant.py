@@ -8,6 +8,7 @@ from constricter.offences import REDUNDANT_TYPE, Edit, Fix, FixPolicy, Offence, 
 from constricter.source.syntax import BRANCHING, child_statements
 from constricter.source.walked import classes, of_type
 
+_REASON: Final = "the type it already has"
 _KINDS: Final = frozenset({"redundant"})
 # The nodes with blocks of statements: all `_blocks` finds any in.
 _BLOCKED: Final = (
@@ -152,7 +153,7 @@ def _dropped(stmt: ast.AnnAssign) -> Fix | None:
         return None
     return Fix(
         "",
-        "the type it already has",
+        _REASON,
         edit=Edit.REPLACE,
         span=(stmt.target.end_col_offset or 0, stmt.annotation.end_col_offset or 0),
         kinds=_KINDS,

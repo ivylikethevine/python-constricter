@@ -10,6 +10,8 @@ from typing import Final, TypeAlias, cast
 
 from constricter.fix.core.known import Inference, Known
 from constricter.fix.core.signatures import (
+    RETURNS,
+    TAKES,
     Signature,
     Variant,
 )
@@ -93,14 +95,14 @@ def _answered(
     signature: Signature
     for signature in variant:
         takes: str | None
-        if (takes := signature.get("takes")) is None:
+        if (takes := signature.get(TAKES)) is None:
             return None
         taken: list[_Taken] = [taking(member) for member in members(parsed(takes))]
         if any(verdict == MAYBE for verdict, _ in taken):
             return None
         bound: dict[str, str] | None
         if (bound := next((binds for verdict, binds in taken if verdict == YES), None)) is not None:
-            template: str | None = signature["returns"]
+            template: str | None = signature[RETURNS]
             written: str | None = (
                 None if template is None else write((template, {**method.types, **bound}), known)
             )

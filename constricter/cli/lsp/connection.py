@@ -23,6 +23,20 @@ from constricter.cli.lsp import edits, guard, protocol
 from constricter.cli.lsp.protocol import ExitedError, HintError, HungError
 from constricter.fix.core.known import Offered
 
+_INITIALIZE: Final = "initialize"
+_INITIALIZED: Final = "initialized"
+_SHUTDOWN: Final = "shutdown"
+_EXIT: Final = "exit"
+_DID_OPEN: Final = "textDocument/didOpen"
+_DID_CHANGE: Final = "textDocument/didChange"
+_IGNORE: Final = "ignore"
+_RESULT: Final = "result"
+_POSITION_ENCODING: Final = "positionEncoding"
+_REGISTER: Final = "client/registerCapability"
+_PROGRESS: Final = "window/workDoneProgress/create"
+_CODE: Final = "code"
+_MESSAGE: Final = "message"
+_SECTION: Final = "section"
 _Json: TypeAlias = protocol.Json
 _Object: TypeAlias = protocol.Object
 # A file's hints, by where each name ends: its text, and what its edits would write (see `edits`).
@@ -138,7 +152,7 @@ class Connection:
         """Initialize the server, with `root` as its workspace folder, and learn how it counts positions."""
         uri: str = root.resolve().as_uri()
         result: _Json = self.request(
-            "initialize",
+            _INITIALIZE,
             {
                 "processId": os.getpid(),
                 "rootUri": uri,
@@ -153,8 +167,8 @@ class Connection:
             },
         )
         capabilities: _Object = cast("_Object", cast("_Object", result)["capabilities"])
-        self.encoding = str(capabilities.get("positionEncoding") or _UTF16)
-        self.notify("initialized", {})
+        self.encoding = str(capabilities.get(_POSITION_ENCODING) or _UTF16)
+        self.notify(_INITIALIZED, {})
 
     def close(self, *, graceful: bool = True) -> None:
         """Shut the server down (or, not `graceful`, stop it); stop it anyway if it won't shut down.
@@ -181,8 +195,8 @@ class Connection:
 
         """
         with contextlib.suppress(HintError):  # it's gone, or won't answer: waiting says which
-            _ = self.request("shutdown", None)
-            self.notify("exit", None)
+            _ = self.request(_SHUTDOWN, None)
+            self.notify(_EXIT, None)
         try:
             _ = self.process.wait(timeout=guard.GRACE)
         except subprocess.TimeoutExpired:
@@ -259,12 +273,12 @@ class Connection:
         version: int
         if (version := self.documents.versions.get(uri, 0) + 1) == 1:
             self.notify(
-                "textDocument/didOpen",
+                _DID_OPEN,
                 {"textDocument": {"uri": uri, "languageId": "python", "version": version, "text": text}},
             )
         else:
             self.notify(
-                "textDocument/didChange",
+                _DID_CHANGE,
                 {"textDocument": {"uri": uri, "version": version}, "contentChanges": [{"text": text}]},
             )
         self.documents.versions[uri] = version
@@ -307,7 +321,7 @@ class Connection:
         if self.encoding == _UTF8:
             return line + 1, character
         # The first `character` UTF-16 code units, two bytes each.
-        before: str = text.encode(_UTF16_UNITS)[: 2 * character].decode(_UTF16_UNITS, errors="ignore")
+        before: str = text.encode(_UTF16_UNITS)[: 2 * character].decode(_UTF16_UNITS, errors=_IGNORE)
         return line + 1, len(before.encode())
 
     def request(self, method: str, params: _Json) -> _Json:
@@ -365,11 +379,11 @@ class Connection:
         )
         if _ERROR in answer:
             failure: _Object = cast("_Object", answer[_ERROR])
-            if method == _HINTS and failure.get("code") in _DROPPED:
+            if method == _HINTS and failure.get(_CODE) in _DROPPED:
                 return cast("int", answer[_ID]), _MODIFIED
-            error: str = f"{self.name} failed `{method}`: {failure.get('message')}"
+            error: str = f"{self.name} failed `{method}`: {failure.get(_MESSAGE)}"
             raise HintError(error)
-        return cast("int", answer[_ID]), answer.get("result")
+        return cast("int", answer[_ID]), answer.get(_RESULT)
 
     def _wanted(self, message: _Object, numbers: set[int]) -> bool:
         """Check whether `message` answers one of requests `numbers`, keeping it if it answers another.
@@ -446,9 +460,9 @@ class Connection:
         reply: _Object = {_ID: message[_ID]}
         if method == _CONFIGURATION:
             items: list[_Json] = cast("list[_Json]", cast("_Object", message["params"])["items"])
-            reply["result"] = [protocol.settings(cast("_Object", item).get("section")) for item in items]
-        elif method in {"client/registerCapability", "window/workDoneProgress/create"}:
-            reply["result"] = None
+            reply[_RESULT] = [protocol.settings(cast("_Object", item).get(_SECTION)) for item in items]
+        elif method in {_REGISTER, _PROGRESS}:
+            reply[_RESULT] = None
         else:
             reply[_ERROR] = {"code": _METHOD_NOT_FOUND, "message": f"not supported: {method}"}
         self._send(reply)

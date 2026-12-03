@@ -77,6 +77,17 @@ from stdlib_tables.stubs import (
 )
 from stdlib_tables.written import inherited, platform_only
 
+_CLOSE: Final = "\n}\n"
+_TABLE_FILES: Final = "*.json"
+_IF_STALE: Final = "--if-stale"
+_OPEN: Final = "{\n"
+_PROG: Final = "python -m stdlib_tables"
+_STORE_TRUE: Final = "store_true"
+_IF_STALE_HELP: Final = "only if they're missing or stale"
+_VERSION: Final = "version"
+_UTF8: Final = "utf-8"
+_PACKAGE: Final = "package"
+_NAME: Final = "name"
 ROOT: Final = Path(__file__).parents[1]
 OUTPUT: Final = ROOT / "constricter" / "fix" / "tables"  # one JSON file per table
 # Where each function or class only some platforms and Python versions have is (the tests' alone).
@@ -99,6 +110,7 @@ INPUTS: Final = (
     "constricter/source/quoted.py",
     "constricter/source/syntax.py",
     "constricter/source/walked.py",
+    "constricter/source/words.py",
 )
 _SOURCE: Final = OUTPUT / "source.json"  # what the tables were generated from: `stamp`, and more
 _LOCK: Final = ROOT / "uv.lock"
@@ -346,7 +358,7 @@ def pinned(package: str = STUBS) -> str:
         "dict[str, list[_Locked]]",
         tomllib.loads(_LOCK.read_text(encoding="utf-8")),
     )
-    return next((locked["version"] for locked in lock["package"] if locked["name"] == package), "")
+    return next((locked[_VERSION] for locked in lock[_PACKAGE] if locked[_NAME] == package), "")
 
 
 def digest() -> str:
@@ -470,7 +482,7 @@ def generate(stubs_root: Path | None = None) -> dict[Path, str]:
     source: dict[str, str | list[str]] = {
         **stamp(),
         _TABLES_KEY: sorted(document),
-        "typeshed": (root / "commit.txt").read_text(encoding="utf-8").strip(),
+        "typeshed": (root / "commit.txt").read_text(encoding=_UTF8).strip(),
     }
     files: dict[Path, str] = {OUTPUT / f"{name}.json": write(table) for name, table in document.items()}
     files[_SOURCE] = json.dumps(source, indent=0, sort_keys=True) + "\n"
@@ -489,7 +501,7 @@ def write(table: _Json) -> str:
         f"{json.dumps(key)}: {json.dumps(value, separators=(',', ':'), sort_keys=True)}"
         for key, value in sorted(table.items())
     ]
-    return "{\n" + ",\n".join(entries) + "\n}\n"
+    return _OPEN + ",\n".join(entries) + _CLOSE
 
 
 def _partial(each: list[Tables]) -> dict[str, list[str]]:
@@ -526,13 +538,13 @@ def _write(files: dict[Path, str]) -> None:
     """Write the tables, and remove any other there."""
     OUTPUT.mkdir(exist_ok=True)
     stale: Path
-    for stale in OUTPUT.glob("*.json"):
+    for stale in OUTPUT.glob(_TABLE_FILES):
         if stale not in files:
             stale.unlink()
     path: Path
     text: str
     for path, text in files.items():
-        _ = path.write_text(text, encoding="utf-8", newline="\n")
+        _ = path.write_text(text, encoding=_UTF8, newline="\n")
 
 
 def main(argv: Sequence[str]) -> int:
@@ -542,8 +554,8 @@ def main(argv: Sequence[str]) -> int:
       The exit status.
 
     """
-    parser: argparse.ArgumentParser = argparse.ArgumentParser(prog="python -m stdlib_tables")
-    _ = parser.add_argument("--if-stale", action="store_true", help="only if they're missing or stale")
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(prog=_PROG)
+    _ = parser.add_argument(_IF_STALE, action=_STORE_TRUE, help=_IF_STALE_HELP)
     options: argparse.Namespace = parser.parse_args(argv)
     if not cast("bool", options.if_stale):
         _write(generate())

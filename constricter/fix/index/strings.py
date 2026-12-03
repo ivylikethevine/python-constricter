@@ -5,6 +5,7 @@ from functools import lru_cache
 from typing import Final
 
 from constricter.source.annotations import node_name
+from constricter.source.words import EVAL
 
 _LITERAL: Final = "Literal"
 
@@ -20,7 +21,7 @@ def quoted(annotation: str) -> frozenset[str]:
       The names.
 
     """
-    tree: ast.expr = ast.parse(annotation, mode="eval").body
+    tree: ast.expr = ast.parse(annotation, mode=EVAL).body
     found: set[str] = set()
     waiting: list[ast.AST | None] = [None, tree]  # `None` at its bottom ends it
     node: ast.AST
@@ -40,6 +41,6 @@ def _names_in(text: str) -> set[str]:
 
     """
     try:
-        return {node.id for node in ast.walk(ast.parse(text, mode="eval")) if isinstance(node, ast.Name)}
+        return {node.id for node in ast.walk(ast.parse(text, mode=EVAL)) if isinstance(node, ast.Name)}
     except SyntaxError:
         return set()

@@ -6,6 +6,11 @@ from typing import Final
 from constricter.fix.core.known import ImportPlan, Inference, Known
 from constricter.fix.libraries import stdlib
 
+_TEXT_WRAPPER: Final = "TextIOWrapper"
+_BUFFERED_RANDOM: Final = "BufferedRandom"
+_SHELF_CLASS: Final = "shelve.Shelf"
+_TYPING_ANY: Final = "typing.Any"
+_MODE: Final = "mode"
 _OPEN: Final = "open"  # the builtin, and the fix kind of what it gives
 # The standard library's functions that open a file as the builtin does, by the mode after their
 # first argument.
@@ -66,7 +71,7 @@ def _by_opener(origin: str, mode: str | None, plan: ImportPlan) -> Inference | N
     """
     spelled: str | None = None
     if origin == _SHELF:
-        parts: tuple[str | None, str | None] = (plan.spell("shelve.Shelf"), plan.spell("typing.Any"))
+        parts: tuple[str | None, str | None] = (plan.spell(_SHELF_CLASS), plan.spell(_TYPING_ANY))
         spelled = None if None in parts else f"{parts[0]}[{parts[1]}]"
     elif origin in _READERS:
         spelled = plan.spell(_TEXT_FILE)
@@ -107,7 +112,7 @@ def _mode(args: list[ast.expr], keywords: list[ast.keyword]) -> str | None:
     """
     named: dict[str | None, ast.expr] = {keyword.arg: keyword.value for keyword in keywords}
     mode: ast.expr | None
-    if (mode := args[0] if args else named.get("mode")) is None:
+    if (mode := args[0] if args else named.get(_MODE)) is None:
         return _READ
     return mode.value if isinstance(mode, ast.Constant) and isinstance(mode.value, str) else None
 
@@ -138,9 +143,9 @@ def _file_class(mode: str) -> str | None:
     if not set(mode) <= set(_MODE_CHARACTERS) or len(actions) != 1 or len(set(mode)) != len(mode):
         return None
     if _BINARY not in mode:
-        return "TextIOWrapper"
+        return _TEXT_WRAPPER
     if _TEXT in mode:
         return None
     if _UPDATE in mode:
-        return "BufferedRandom"
+        return _BUFFERED_RANDOM
     return "BufferedReader" if _READ in actions else "BufferedWriter"

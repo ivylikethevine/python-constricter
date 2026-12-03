@@ -82,6 +82,7 @@ class bodies too. Statements are read in source order, and only a name's first b
 | `LVA014` | opt-in: a plain function that declares no return type                                     | `def f(...) -> T:`                             |
 | `LVA015` | opt-in: a parameter with no annotation                                                    | `def f(x: T):`                                 |
 | `LVA016` | with `python -m constricter.trace --check`: an annotation a traced value differed from    | fix the value, or the annotation               |
+| `LVA017` | opt-in: a string literal written as an operand, where a name declared once belongs        | a `Final` constant, or an enum's member        |
 
 Exempt: comprehensions, `except ... as`, imports, `def`/`class`, `type` aliases, parameters,
 `global`/`nonlocal`, and `_`; in module and class bodies, dunder names (`__all__`, `__slots__`) and
@@ -153,23 +154,36 @@ written whole or not at all: a return on bare parameters, or one parameter's typ
 is an error to a checker held to complete signatures where none was. A signature `--fix` writes
 reaches the other files in the same run.
 
+`LVA017` is opt-in as `LVA012` is (pylint's `enable = unnamed-string-literal`), reported at every
+level and an error only at `suffocate`; `--max` doesn't select it. It reports a string literal
+written as an operand: compared by `==`, `!=`, `in` or `not in` (or an element of the tuple, list
+or set display something is sought in), matched by a `case`, passed to a call, subscripted with,
+returned, or joined by `+` or given to `%`. Left alone: a string in an annotation (a `cast`'s type,
+a `Literal`'s members, a `TypeAlias`'s value), what makes a type (`TypeVar("T")`, `NewType`, a
+functional `NamedTuple` or `Enum`), a dunder name (`"__main__"`) and what binds one (`__all__`), a
+`%` format's template, and a string of one character or none; an f-string's text is no literal.
+Clean, whatever it holds, is the value of a `Final` constant, of an enum's member and of a module's
+constant (an upper-case name the module binds once): where a string is named. A parameter typed
+`Literal` doesn't exempt what's passed to it. It has no `--fix`, which would have to name the
+constant.
+
 Python 3.11+, no runtime dependencies.
 
 ## Use
 
-| Tool   | Setup                                                 | Reports                         | Suppress                                         |
-| ------ | ----------------------------------------------------- | ------------------------------- | ------------------------------------------------ |
-| CLI    | `constricter [PATH...] [--level L] [--format F] [-q]` | `LVA001`–`LVA015`               | `# noqa: LVA001`                                 |
-| flake8 | install it (on by default)                            | `LVA001`–`LVA015`               | `# noqa: LVA001`                                 |
-| pylint | `load-plugins = ["constricter.plugins.pylint"]`       | `C9101`–`C9115` (symbols below) | `# noqa: LVA001` or `# pylint: disable=<symbol>` |
-| ruff   | run the CLI after ruff; set `lint.external = ["LVA"]` | `LVA001`–`LVA015`               | `# noqa: LVA001`                                 |
+| Tool   | Setup                                                 | Reports                                  | Suppress                                         |
+| ------ | ----------------------------------------------------- | ---------------------------------------- | ------------------------------------------------ |
+| CLI    | `constricter [PATH...] [--level L] [--format F] [-q]` | `LVA001`–`LVA015`, `LVA017`              | `# noqa: LVA001`                                 |
+| flake8 | install it (on by default)                            | `LVA001`–`LVA015`, `LVA017`              | `# noqa: LVA001`                                 |
+| pylint | `load-plugins = ["constricter.plugins.pylint"]`       | `C9101`–`C9115`, `C9117` (symbols below) | `# noqa: LVA001` or `# pylint: disable=<symbol>` |
+| ruff   | run the CLI after ruff; set `lint.external = ["LVA"]` | `LVA001`–`LVA015`, `LVA017`              | `# noqa: LVA001`                                 |
 
 pylint symbols: `unannotated-local-variable`, `untyped-for-or-match-variable`,
 `comment-typed-for-variable`, `unannotated-module-or-class-variable`, `vague-annotation`,
 `deeply-nested-annotation`, `redundant-annotation`, `narrowable-annotation`,
 `mismatched-value-type`, `unused-union-member`, `long-tuple-annotation`, and, off until enabled,
-`could-be-final`, `unannotated-instance-attribute`, `missing-return-type` and
-`missing-parameter-type`.
+`could-be-final`, `unannotated-instance-attribute`, `missing-return-type`,
+`missing-parameter-type` and `unnamed-string-literal`.
 
 Options:
 

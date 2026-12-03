@@ -30,7 +30,14 @@ from constricter.cli.lsp import connection, edits, protocol, remembered
 from constricter.cli.lsp.connection import FileHints, Found
 from constricter.fix.core.known import Offered
 from constricter.fix.index.stubs.installed import cache_directory, search_path
+from constricter.source.words import UTF8
 
+_REPLACE: Final = "replace"
+_HINTS: Final = "hints"
+_SITE_PACKAGES: Final = "lib/python3*/site-packages"
+_DISTRIBUTIONS: Final = "*.dist-info"
+_FOUND: Final = "found"
+_HUNG: Final = "hung"
 _KEPT: Final = 14 * 24 * 3600.0  # seconds an entry is kept unused
 # A workspace's files that set how a checker reads it.
 _SETTINGS: Final = frozenset(
@@ -72,9 +79,9 @@ def key(checker: str, command: Sequence[str], root: Path, files: Mapping[Path, s
         texts += [name, asked[name]]
     for name in sorted(_SETTINGS):
         with contextlib.suppress(OSError):
-            parts += [name.encode("utf-8"), (root / name).read_bytes()]
+            parts += [name.encode(UTF8), (root / name).read_bytes()]
     texts += _distributions(root)
-    parts += [each.encode("utf-8", "replace") for each in texts]
+    parts += [each.encode(UTF8, _REPLACE) for each in texts]
     return hashlib.sha256(b"\0".join(f"{len(part)}:".encode() + part for part in parts)).hexdigest()
 
 
@@ -108,7 +115,7 @@ def store(name: str, root: Path, found: Found, hung: frozenset[Path]) -> None:
     with contextlib.suppress(OSError):
         entry.parent.mkdir(parents=True, exist_ok=True)
         written: Path = entry.with_name(f"{entry.name}.{os.getpid()}")
-        _ = written.write_text(json.dumps(kept), encoding="utf-8")
+        _ = written.write_text(json.dumps(kept), encoding=UTF8)
         _ = written.replace(entry)  # whole, or not at all: another run may read it meanwhile
         now: float = time.time()
         old: Path
@@ -126,8 +133,8 @@ def _read(entry: Path, named: Mapping[str, Path]) -> tuple[Found, frozenset[Path
 
     """
     kept: _Round = cast("_Round", json.loads(entry.read_text(encoding="utf-8")))
-    found: Found = {path: _hints(kept["found"].get(each, {})) for each, path in named.items()}
-    return found, frozenset(named[each] for each in kept["hung"])
+    found: Found = {path: _hints(kept[_FOUND].get(each, {})) for each, path in named.items()}
+    return found, frozenset(named[each] for each in kept[_HUNG])
 
 
 def _entry(name: str) -> Path:
@@ -137,7 +144,7 @@ def _entry(name: str) -> Path:
       Its path in the cache.
 
     """
-    return cache_directory().with_name("hints") / f"{name}{_SUFFIX}"
+    return cache_directory().with_name(_HINTS) / f"{name}{_SUFFIX}"
 
 
 def _relative(path: Path, root: Path) -> str:
@@ -162,8 +169,8 @@ def _distributions(root: Path) -> list[str]:
     """
     folders: list[Path] = list(search_path())
     local: Path = root / _LOCAL_ENVIRONMENT
-    folders += [*sorted(local.glob("lib/python3*/site-packages")), local / "Lib" / "site-packages"]
-    return [str(found) for folder in folders for found in sorted(folder.glob("*.dist-info"))]
+    folders += [*sorted(local.glob(_SITE_PACKAGES)), local / "Lib" / "site-packages"]
+    return [str(found) for folder in folders for found in sorted(folder.glob(_DISTRIBUTIONS))]
 
 
 def _entry_of(hints: FileHints) -> _Entry:

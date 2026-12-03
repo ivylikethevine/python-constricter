@@ -34,7 +34,7 @@ from constricter.offences import (
     Checks,
     Offence,
 )
-from constricter.rules import attributes, late, parameters, recorded, returning, signatures
+from constricter.rules import attributes, late, literals, parameters, recorded, returning, signatures
 from constricter.rules.calls import keyed, observed
 from constricter.rules.narrowing import flow_offences, module_flow
 from constricter.rules.redundant import redundant
@@ -50,6 +50,7 @@ from constricter.source.syntax import (
     child_statements,
 )
 
+_UNKNOWN: Final = "<unknown>"
 _KEPT: Final = "_constricter_kept"  # the attribute a tree holds its last check in
 _ROUNDS: Final = 5  # how many times to re-check what calls an unannotated function, at most
 
@@ -192,6 +193,7 @@ def checked_tree(
                 *finals,
                 *_attributes(tree, checks, done),
                 *signatures.whole(tree, _signatures(tree, checks, done, lines, outside)),
+                *(literals.unnamed(tree) if checks.literals else []),
             ],
         ),
         exported._replace(names=imports.exported_names(exported, guarded, plan.added)),
@@ -418,7 +420,7 @@ def annotation_coverage(source: str | bytes, checks: Checks = DEFAULT_CHECKS) ->
       The counts; `# noqa` comments don't make a binding typed. Raises `SyntaxError`.
 
     """
-    tree: ast.Module = _parse(source, "<unknown>")[0]
+    tree: ast.Module = _parse(source, _UNKNOWN)[0]
     settings: Settings = module_settings(tree, checks, as_text(source).splitlines(), module_tables(tree))
     scopes: list[Scope] = module_scopes(tree, settings)
     total: int = sum(len(scope.bound()) for scope in scopes)

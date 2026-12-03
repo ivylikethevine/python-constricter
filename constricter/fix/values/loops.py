@@ -34,6 +34,12 @@ from constricter.fix.values.targets import (
 from constricter.offences import CONSTRUCTOR
 from constricter.source.flow import members
 
+_GENERATOR_REASON: Final = "a generator expression's elements"
+_INT: Final = "int"
+_RANGE_REASON: Final = "`range`, which yields `int`s"
+_LOOP: Final = "loop"
+_COMPREHENSION: Final = "comprehension"
+_ENUMERATE_REASON: Final = "`enumerate`'s index"
 _GENERIC: Final = "["  # in a type's text: its arguments
 _UNION: Final = re.compile(r"\||\b(?:None|Optional|Union)\b")  # an annotation with a union in it
 _NONE: Final = "None"
@@ -145,7 +151,7 @@ def looped(iterable: ast.expr, known: Known, declared: Mapping[str, str], infer:
             found: Inference | None
             if (found := infer(iterable, known, declared)) is None:
                 return walks.walked(iterable, known, lambda top: infer(top, known, declared))
-            kinds: frozenset[str] = kinds_of(found, kind="loop")
+            kinds: frozenset[str] = kinds_of(found, kind=_LOOP)
             # Of an `X | None`, the `X`'s: `None` has none. A builtin container's or an
             # `Iterable[T]`'s, else a standard-library class's own.
             held: str = rebased(present(found.annotation, ""), "__iter__", known)
@@ -169,7 +175,7 @@ def _iterator(
 
     """
     if name == RANGE:
-        return Inference("int", "`range`, which yields `int`s", frozenset({"loop"}))
+        return Inference(_INT, _RANGE_REASON, frozenset({"loop"}))
     if name == MAP:
         return _mapped(args[0], known)
     if name == FILTER:
@@ -181,7 +187,7 @@ def _iterator(
     if len(found) != len(parts):
         return None
     annotations: list[str] = ["int"] * (name == ENUMERATE) + [part.annotation for part in found]
-    return Inference(f"tuple[{', '.join(annotations)}]", f"`{name}`'s tuples", kinds_of(*found, kind="loop"))
+    return Inference(f"tuple[{', '.join(annotations)}]", f"`{name}`'s tuples", kinds_of(*found, kind=_LOOP))
 
 
 def _filtered(
@@ -209,7 +215,7 @@ def _filtered(
         if not (rest := sorted((types or frozenset()) - {_NONE})):
             return None
         annotation = annotation if types == frozenset(rest) else " | ".join(rest)
-    return Inference(annotation, f"`filter`, which keeps {found.reason}", kinds_of(found, kind="loop"))
+    return Inference(annotation, f"`filter`, which keeps {found.reason}", kinds_of(found, kind=_LOOP))
 
 
 def _keeps(predicate: ast.expr, known: Known) -> bool:
@@ -263,8 +269,8 @@ def _generated(
     loops: list[Inference | None] = [looped(g.iter, known, declared, infer) for g in value.generators]
     return Inference(
         found.annotation,
-        "a generator expression's elements",
-        kinds_of(found, *loops, kind="comprehension"),
+        _GENERATOR_REASON,
+        kinds_of(found, *loops, kind=_COMPREHENSION),
     )
 
 
@@ -280,7 +286,7 @@ def _mapped(function: ast.expr, known: Known) -> Inference | None:
     found: Inference | None = called.typed_call(call, known)
     if found is None or CONSTRUCTOR in found.kinds:
         return None
-    return Inference(found.annotation, f"`map`, which yields {found.reason}", kinds_of(found, kind="loop"))
+    return Inference(found.annotation, f"`map`, which yields {found.reason}", kinds_of(found, kind=_LOOP))
 
 
 def looped_parts(
@@ -302,7 +308,7 @@ def looped_parts(
     if call is None or call[0] not in {ENUMERATE, ZIP} or not known.is_builtin(call[0]):
         return None
     index: list[LoopPart] = (
-        [(Inference("int", "`enumerate`'s index", frozenset({"loop"})), [])] if call[0] == ENUMERATE else []
+        [(Inference(_INT, _ENUMERATE_REASON, frozenset({"loop"})), [])] if call[0] == ENUMERATE else []
     )
     return index + [(looped(arg, known, declared, infer), iterated(arg)) for arg in counted(*call)]
 
@@ -329,4 +335,4 @@ def dict_view(
         "values": types[1],
         "items": f"tuple[{types[0]}, {types[1]}]",
     }
-    return Inference(by_view[view], f"a `dict`'s `.{view}()`", kinds_of(found, kind="loop"))
+    return Inference(by_view[view], f"a `dict`'s `.{view}()`", kinds_of(found, kind=_LOOP))

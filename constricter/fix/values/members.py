@@ -25,6 +25,7 @@ from constricter.source.quoted import unqualified
 
 if TYPE_CHECKING:
     from constricter.fix.core.inherited import Lineage
+from constricter.source.words import DUNDER, EVAL, Word
 
 _ATTRIBUTE: Final = "attribute"  # the fix kind of an attribute's annotation
 _METHOD: Final = "method"  # the fix kind of a method's return type
@@ -63,7 +64,7 @@ def parsed(annotation: str) -> ast.expr:
       Its expression.
 
     """
-    return ast.parse(annotation, mode="eval").body
+    return ast.parse(annotation, mode=EVAL).body
 
 
 @lru_cache(maxsize=4096)  # a module's fixes are a few types, each asked again and again
@@ -86,7 +87,7 @@ def class_of(receiver: str) -> str | None:
     """
     name: str
     match parsed(receiver):
-        case ast.Subscript(value=ast.Name(id="type"), slice=ast.Name(id=name)):
+        case ast.Subscript(value=ast.Name(id=Word.TYPE), slice=ast.Name(id=name)):
             return name
         case _:
             return None
@@ -105,7 +106,7 @@ def present(receiver: str, attr: str) -> str:
     kept: ast.expr
     head: ast.expr
     match parsed(receiver):
-        case _ if attr.startswith("__"):
+        case _ if attr.startswith(DUNDER):
             return receiver
         case (
             ast.BinOp(left=kept, op=ast.BitOr(), right=ast.Constant(value=None))
@@ -737,22 +738,22 @@ def subscripted(container: str, node: ast.Subscript, index: str | None) -> str |
     last: ast.expr
     name: str
     match parsed(container):
-        case ast.Name(id="str" | "bytes" as name):
+        case ast.Name(id=Word.STR | Word.BYTES as name):
             # A `bytes`'s plain index is one byte's `int`; an index of unknown type may be a slice.
             return container if sliced or name == _STR else _INT if index == _INT else None
-        case ast.Subscript(value=ast.Name(id="list" | "List"), slice=element):
+        case ast.Subscript(value=ast.Name(id=Word.LIST | Word.TYPING_LIST), slice=element):
             return container if sliced else ast.unparse(sole(element)) if index == _INT else None
         case ast.Subscript(
-            value=ast.Name(id="dict" | "Dict"),
+            value=ast.Name(id=Word.DICT | Word.TYPING_DICT),
             slice=ast.Tuple(elts=[_, element]),
         ) if not sliced:
             return ast.unparse(element)
         case ast.Subscript(
-            value=ast.Name(id="tuple" | "Tuple"),
+            value=ast.Name(id=Word.TUPLE | Word.TYPING_TUPLE),
             slice=ast.Tuple(elts=[element, last]),
         ) if isinstance(last, ast.Constant) and last.value is Ellipsis:
             return container if sliced else ast.unparse(element) if index == _INT else None
-        case ast.Subscript(value=ast.Name(id="tuple" | "Tuple"), slice=element) if not sliced:
+        case ast.Subscript(value=ast.Name(id=Word.TUPLE | Word.TYPING_TUPLE), slice=element) if not sliced:
             return _part(element.elts if isinstance(element, ast.Tuple) else [element], node.slice)
         case _:
             return None

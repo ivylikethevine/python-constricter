@@ -17,7 +17,10 @@ from constricter.fix.values.shapes import Infer, is_none, or_none, typed
 from constricter.fix.values.targets import dict_parts, iterator_call
 from constricter.source.annotations import dotted
 from constricter.source.flow import members
+from constricter.source.words import EVAL, Word
 
+_ARITHMETIC_REASON: Final = "arithmetic on builtin types"
+_UNBOUNDED: Final = ", ...]"
 _KIND: Final = "builtin"  # the fix kind
 _INT: Final = "int"
 _FLOAT: Final = "float"
@@ -170,7 +173,7 @@ def _empty_of(start: ast.expr, annotation: str) -> bool:
     """
     head: str = annotation.partition("[")[0]
     return (isinstance(start, ast.List) and not start.elts and head == _LIST) or (
-        isinstance(start, ast.Tuple) and not start.elts and head == _TUPLE and annotation.endswith(", ...]")
+        isinstance(start, ast.Tuple) and not start.elts and head == _TUPLE and annotation.endswith(_UNBOUNDED)
     )
 
 
@@ -266,10 +269,11 @@ def _pair(annotation: str) -> tuple[str, str] | None:
     key: ast.expr
     value: ast.expr
     # `annotation` is always `ast.unparse`'s own output, so it's always valid Python to parse back.
-    match ast.parse(annotation, mode="eval").body:
-        case ast.Subscript(value=ast.Name(id="tuple" | "Tuple"), slice=ast.Tuple(elts=[key, value])) if (
-            ast.unparse(value) != _ANY_LENGTH
-        ):
+    match ast.parse(annotation, mode=EVAL).body:
+        case ast.Subscript(
+            value=ast.Name(id=Word.TUPLE | Word.TYPING_TUPLE),
+            slice=ast.Tuple(elts=[key, value]),
+        ) if ast.unparse(value) != _ANY_LENGTH:
             return ast.unparse(key), ast.unparse(value)
         case _:
             return None
@@ -423,6 +427,6 @@ def unary(value: ast.UnaryOp, infer: Infer) -> Inference | None:
         return None
     return Inference(
         _INT if found.annotation in _INTEGERS else found.annotation,
-        "arithmetic on builtin types",
+        _ARITHMETIC_REASON,
         found.kinds | {"arithmetic"},
     )

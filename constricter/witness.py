@@ -49,7 +49,10 @@ from unittest import mock
 from constricter import noqa, recording
 from constricter.offences import TRACED
 from constricter.overrides import override
+from constricter.source.words import UTF8
 
+_TEST_PREFIX: Final = "test_"
+_TEST_SUFFIX: Final = "_test"
 CODE: Final = TRACED  # what `report` lists a differing binding under
 FIT: Final = 0
 DIFFER: Final = 1
@@ -285,7 +288,8 @@ def _in_memory(kind: type, hint: type) -> bool:
 def _testing(module: str) -> bool:
     # Whether a part of a module's name is a test package's, or a test file's (`test_x`, `x_test`).
     return any(
-        part in _TESTS or part.startswith("test_") or part.endswith("_test") for part in module.split(".")
+        part in _TESTS or part.startswith(_TEST_PREFIX) or part.endswith(_TEST_SUFFIX)
+        for part in module.split(".")
     )
 
 
@@ -577,7 +581,7 @@ class Witness(recording.Recorder):
     def write(self, output: Path) -> None:
         """Write what was recorded to `output`, and this process's verdicts beside it."""
         super().write(output)
-        _ = output.with_suffix(VERDICTS).write_text(json.dumps(self.judged()), encoding="utf-8")
+        _ = output.with_suffix(VERDICTS).write_text(json.dumps(self.judged()), encoding=UTF8)
 
     def judged(self) -> list[_Judged]:
         """List this process's verdicts, as they're written: the modules' and classes' variables held first.
@@ -788,7 +792,7 @@ def _passed_over(key: Key, root: Path, sources: dict[str, list[str]]) -> bool:
     """
     if key[0] not in sources:
         try:
-            sources[key[0]] = noqa.lines((root / key[0]).read_text(encoding="utf-8"))
+            sources[key[0]] = noqa.lines((root / key[0]).read_text(encoding=UTF8))
         except (OSError, ValueError):
             sources[key[0]] = []
     found: list[str] = sources[key[0]]

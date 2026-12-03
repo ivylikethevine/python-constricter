@@ -14,6 +14,7 @@ from constricter.offences import (
     UNANNOTATED_ATTRIBUTE,
     UNANNOTATED_PARAMETER,
     UNANNOTATED_RETURN,
+    UNNAMED_LITERAL,
     VAGUE,
     Checks,
     Level,
@@ -27,6 +28,7 @@ from constricter.source.flow import Narrower, parse_narrower
 if TYPE_CHECKING:
     from flake8.options.manager import OptionManager
 
+_STORE_TRUE: Final = "store_true"
 _TYPE_COMMENT: Final = "type:"
 
 
@@ -47,6 +49,7 @@ class ConstricterChecker:
     attributes: ClassVar[bool] = False  # report LVA013
     returns: ClassVar[bool] = False  # report LVA014
     parameters: ClassVar[bool] = False  # report LVA015
+    literals: ClassVar[bool] = False  # report LVA017
 
     def __init__(self, tree: ast.Module, lines: Sequence[str]) -> None:
         """Take the file flake8 parsed, and its lines."""
@@ -79,6 +82,7 @@ class ConstricterChecker:
         cls.attributes = UNANNOTATED_ATTRIBUTE in chosen
         cls.returns = UNANNOTATED_RETURN in chosen
         cls.parameters = UNANNOTATED_PARAMETER in chosen
+        cls.literals = UNNAMED_LITERAL in chosen
 
     def run(self) -> Iterator[tuple[int, int, str, type["ConstricterChecker"]]]:
         """Check the file.
@@ -100,6 +104,7 @@ class ConstricterChecker:
             attributes=self.attributes,
             returns=self.returns,
             parameters=self.parameters,
+            literals=self.literals,
         )
         offences: list[Offence] = (
             check_source(source, checks=checks)
@@ -126,7 +131,7 @@ def _added(parser: "OptionManager", option: Option) -> None:
                 help=said,
             )
         case table.FLAG:
-            parser.add_option(flag, action="store_true", parse_from_config=True, help=said)
+            parser.add_option(flag, action=_STORE_TRUE, parse_from_config=True, help=said)
         case table.WHOLE:
             parser.add_option(flag, type=int, default=option.default, parse_from_config=True, help=said)
         case _:

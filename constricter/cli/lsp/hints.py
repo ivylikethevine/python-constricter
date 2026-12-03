@@ -31,7 +31,11 @@ from constricter.cli.lsp import protocol, remembered, stored
 from constricter.cli.lsp.connection import Connection, FileHints, Found, Sent
 from constricter.cli.lsp.protocol import SERVERS, ExitedError, HintError, HungError, Server
 from constricter.fix.core.known import Hints
+from constricter.source.words import ASCII
 
+_PAGES: Final = "SC_PHYS_PAGES"
+_PAGE_SIZE: Final = "SC_PAGE_SIZE"
+_AVAILABLE: Final = "MemAvailable:"
 _Task: TypeAlias = Callable[[], Found]  # one server's work: the hints of each file it's asked about
 
 
@@ -474,10 +478,10 @@ def available_memory() -> int | None:
 
     """
     with contextlib.suppress(OSError, ValueError, StopIteration):
-        lines: list[str] = _MEMINFO.read_text(encoding="ascii").splitlines()
-        return 1024 * int(next(line for line in lines if line.startswith("MemAvailable:")).split()[1])
+        lines: list[str] = _MEMINFO.read_text(encoding=ASCII).splitlines()
+        return 1024 * int(next(line for line in lines if line.startswith(_AVAILABLE)).split()[1])
     with contextlib.suppress(OSError, ValueError, AttributeError):
-        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 2
+        return os.sysconf(_PAGES) * os.sysconf(_PAGE_SIZE) // 2
     return None
 
 

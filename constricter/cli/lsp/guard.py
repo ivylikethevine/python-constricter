@@ -24,6 +24,7 @@ from pathlib import Path
 from types import FrameType
 from typing import IO, Final, cast
 
+_KILLPG: Final = "killpg"
 GRACE: Final = 5.0  # seconds a server has to exit once its input ends, by default
 _CHUNK: Final = 1 << 16
 # Windows' own `taskkill`, by its full path: never one earlier on `PATH`.
@@ -97,7 +98,7 @@ def kill(server: "subprocess.Popen[bytes]") -> None:
     starts `node`: `taskkill /T` ends them all, and if it can't be run, the server itself is killed.
     """
     killpg: Callable[[int, int], None] | None
-    if (killpg := getattr(os, "killpg", None)) is None:
+    if (killpg := getattr(os, _KILLPG, None)) is None:
         with contextlib.suppress(OSError):  # no `taskkill`: only the server itself goes
             _ = subprocess.run(
                 [_TASKKILL, "/F", "/T", "/PID", str(server.pid)],

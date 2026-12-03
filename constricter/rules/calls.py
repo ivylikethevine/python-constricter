@@ -12,6 +12,7 @@ A name the calling function binds itself isn't the module's function, whatever i
 import ast
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from enum import StrEnum
 from typing import Final, cast
 
 from constricter.fix.core.known import (
@@ -39,13 +40,21 @@ from constricter.source.decorators import spelled as decorated_as
 from constricter.source.flow import members
 from constricter.source.syntax import FunctionDef, Start, has_within, own_nodes
 from constricter.source.walked import classes, of_type
+from constricter.source.words import EVAL
 
+_PARAMETRIZE: Final = "parametrize"
 _TEST: Final = "test"  # how pytest's test functions' names start
 _NONE: Final = "None"  # says nothing of what the parameter's other callers pass, nor what it's for
 _DEFINED: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)  # what binds a name, inside
 _REQUEST: Final = "request"  # the parameter pytest gives a fixture its request by
 _DOT: Final = "."  # in a class's spelling: what the module imports it through (`t.Row`)
 _PARAMS: Final = "params"  # `pytest.fixture`'s keyword: the values `request.param` takes in turn
+
+
+class _Text(StrEnum):
+    """The strings this module's `case`s match: a pattern reads a bare name as a capture."""
+
+    PARAMETRIZE = _PARAMETRIZE
 
 
 def observed(
@@ -208,7 +217,7 @@ def plain(annotation: str, known: Known) -> bool:
       Whether it is.
 
     """
-    tree: ast.expr = ast.parse(annotation, mode="eval").body
+    tree: ast.expr = ast.parse(annotation, mode=EVAL).body
     return (
         annotation != _NONE
         and len(members(annotation) or ()) == 1
@@ -464,7 +473,7 @@ def _cases(decorator: ast.expr) -> tuple[list[str], list[list[ast.expr]]]:
     parts: list[ast.expr]
     text: str
     match decorator:
-        case ast.Call(func=ast.Attribute(attr="parametrize"), args=[names, ast.List(elts=cases), *_]):
+        case ast.Call(func=ast.Attribute(attr=_Text.PARAMETRIZE), args=[names, ast.List(elts=cases), *_]):
             pass
         case _:
             return [], []

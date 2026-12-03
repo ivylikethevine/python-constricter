@@ -5,7 +5,7 @@ import os
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import Enum, StrEnum
 from pathlib import Path
 from typing import Final, Self, cast
 
@@ -36,6 +36,7 @@ from constricter.offences import (
     UNANNOTATED_ATTRIBUTE,
     UNANNOTATED_PARAMETER,
     UNANNOTATED_RETURN,
+    UNNAMED_LITERAL,
     VAGUE,
     Checks,
     FixPolicy,
@@ -44,7 +45,129 @@ from constricter.offences import (
     Tier,
 )
 
+_PROG: Final = "constricter"
+_DESCRIPTION: Final = "Report local variables that aren't typed where they're first bound."
+_APPEND: Final = "append"
+_DEFAULT_LEVEL: Final = "strict"
+_STORE_TRUE: Final = "store_true"
+_VERSION: Final = "version"
+_COMBINED: Final = "--fix, --diff, --write-baseline and --coverage can't be combined"
+_ONLY_PATH: Final = "`-` (standard input) must be the only path"
 _ALL: Final = 100  # percent
+
+
+class _Flag(StrEnum):
+    """Each argument's name, as the command line spells it."""
+
+    PATHS = "paths"
+    EXCLUDE = "--exclude"
+    GITIGNORE = "--gitignore"
+    LEVEL = "--level"
+    MAX = "--max"
+    MAX_FIX = "--max-fix"
+    FORMAT = "--format"
+    TYPE_COMMENTS = "--type-comments"
+    ALL_SCOPES = "--all-scopes"
+    NESTING = "--nesting"
+    MAX_LENGTH = "--max-length"
+    VAGUE = "--vague"
+    MIN_PYTHON = "--min-python"
+    SELECT = "--select"
+    EXTEND_SELECT = "--extend-select"
+    IGNORE = "--ignore"
+    FIX = "--fix"
+    UNSAFE_FIXES = "--unsafe-fixes"
+    LIKELY = "--likely"
+    FIX_SELECT = "--fix-select"
+    FIX_IGNORE = "--fix-ignore"
+    UNSAFE_FIX_SELECT = "--unsafe-fix-select"
+    FIX_WIDEN = "--fix-widen"
+    FIX_PLAIN_BASES = "--fix-plain-bases"
+    INFER_WITH = "--infer-with"
+    INFER_MEMORY = "--infer-memory"
+    INFER_IN_TURN = "--infer-in-turn"
+    INFER_FRESH = "--infer-fresh"
+    INFER_FROM = "--infer-from"
+    DIFF = "--diff"
+    SHOW_FIXES = "--show-fixes"
+    STATISTICS = "--statistics"
+    COVERAGE = "--coverage"
+    FAIL_UNDER = "--fail-under"
+    BASELINE = "--baseline"
+    WRITE_BASELINE = "--write-baseline"
+    EXPLAIN = "--explain"
+    JOBS = "--jobs"
+    JOBS_SHORT = "-j"
+    STDIN_FILENAME = "--stdin-filename"
+    EXIT_ZERO = "--exit-zero"
+    OUTPUT_FILE = "--output-file"
+    QUIET = "--quiet"
+    QUIET_SHORT = "-q"
+    VERSION = "--version"
+
+
+class _Says(StrEnum):
+    """What `--help` says of each argument."""
+
+    PATHS = "files and directories (default: .); `-` reads standard input"
+    EXCLUDE = "skip a path, file or directory matching this glob (repeatable), e.g. 'tests/fixtures/*'"
+    GITIGNORE = "in a git checkout, skip what git ignores under a directory (--no-gitignore walks it whole)"
+    LEVEL = "which codes are errors rather than warnings (default: strict)"
+    MAX = "the strictest check: suffocate everywhere, all scopes, the opt-in codes (command line only)"
+    MAX_FIX = "--max, --fix --unsafe-fixes, and every installed checker's hints (command line only)"
+    FORMAT = "output format (default: text)"
+    TYPE_COMMENTS = "count `x = 1  # type: int` as annotated"
+    ALL_SCOPES = "also check module and class bodies (LVA004)"
+    MIN_PYTHON = "the oldest Python the code runs on, whose syntax --fix writes (default: requires-python's)"
+    SELECT = "report only these codes or prefixes (LVA001,LVA00)"
+    EXTEND_SELECT = "also report these codes (an opt-in one, like LVA012, by its full code)"
+    IGNORE = "don't report these codes or prefixes"
+    FIX = "add the annotations a value makes unambiguous, in place"
+    UNSAFE_FIXES = "with --fix or --diff: also apply guesses (a call to a class that may be generic)"
+    LIKELY = "with --fix or --diff: also apply the guesses measured to hold (see docs/LIKELY.md)"
+    FIX_SELECT = "offer only fixes these mechanisms decide (literal,copy,...; default: all)"
+    FIX_IGNORE = "never offer a fix one of these mechanisms decided"
+    UNSAFE_FIX_SELECT = "treat guesses from these mechanisms (constructor, narrow) as certain"
+    FIX_WIDEN = "also write these wider types, each marked (untyped-parameters, unions, ...; all: every one)"
+    FIX_PLAIN_BASES = "bases whose class bodies --fix annotates as a plain class's (pkg.Base,pkg,!pkg.Enum)"
+    INFER_WITH = "type what --fix can't with checkers' inferred types, as guesses (basedpyright,ty,pyrefly)"
+    INFER_MEMORY = "with --infer-with: the most memory each checker's servers use together (default: 8)"
+    INFER_IN_TURN = (
+        "with --infer-with: ask one checker at a time, each one's servers stopped before the next's"
+    )
+    INFER_FRESH = "with --infer-with: ask the checkers again, not for hints kept from an earlier run"
+    INFER_FROM = "type what --fix can't with the types `python -m constricter.trace` recorded, as guesses"
+    DIFF = "print what --fix would change, and change nothing"
+    SHOW_FIXES = "after the report, list each fix and how the value decided it; with --fix, those made too"
+    STATISTICS = "print counts per code instead of each offence (text)"
+    COVERAGE = "print the share of first bindings that are typed, per file"
+    FAIL_UNDER = "with --coverage (which it implies): exit 1 if the typed share is below PCT"
+    BASELINE = "don't report the offences recorded in this baseline file"
+    EXPLAIN = "explain a code and exit"
+    JOBS = "check N files at a time (0: one per CPU; default: 1)"
+    STDIN_FILENAME = (
+        "with `-` as the path: the name to report standard input under (a `.ipynb` is a notebook)"
+    )
+    EXIT_ZERO = "exit 0 even when offences are errors"
+    OUTPUT_FILE = "write the report to FILE, not stdout"
+    QUIET = "don't print the text summary line"
+
+
+class _Metavar(StrEnum):
+    """What `--help` calls an option's value."""
+
+    GLOB = "GLOB"
+    LEVEL = "LEVEL"
+    VERSION = "VERSION"
+    CODES = "CODES"
+    KINDS = "KINDS"
+    BASES = "BASES"
+    CHECKERS = "CHECKERS"
+    GB = "GB"
+    FILE = "FILE"
+    PCT = "PCT"
+    CODE = "CODE"
+    PATH = "PATH"
 
 
 def _at_least(minimum: int) -> Callable[[str], int]:
@@ -227,258 +350,258 @@ def _checkers(text: str) -> list[str]:
 
 def _parser() -> argparse.ArgumentParser:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
-        prog="constricter",
-        description="Report local variables that aren't typed where they're first bound.",
+        prog=_PROG,
+        description=_DESCRIPTION,
     )
     _ = parser.add_argument(
-        "paths",
+        _Flag.PATHS,
         nargs="*",
         type=Path,
-        help="files and directories (default: .); `-` reads standard input",
+        help=_Says.PATHS,
     )
     _ = parser.add_argument(
-        "--exclude",
-        action="append",
+        _Flag.EXCLUDE,
+        action=_APPEND,
         default=[],
-        metavar="GLOB",
-        help="skip a path, file or directory matching this glob (repeatable), e.g. 'tests/fixtures/*'",
+        metavar=_Metavar.GLOB,
+        help=_Says.EXCLUDE,
     )
     _ = parser.add_argument(
-        "--gitignore",
+        _Flag.GITIGNORE,
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="in a git checkout, skip what git ignores under a directory (--no-gitignore walks it whole)",
+        help=_Says.GITIGNORE,
     )
     _ = parser.add_argument(
-        "--level",
+        _Flag.LEVEL,
         choices=LEVELS,
-        default="strict",
-        help="which codes are errors rather than warnings (default: strict)",
+        default=_DEFAULT_LEVEL,
+        help=_Says.LEVEL,
     )
     _ = parser.add_argument(
-        "--max",
-        action="store_true",
-        help="the strictest check: suffocate everywhere, all scopes, the opt-in codes (command line only)",
+        _Flag.MAX,
+        action=_STORE_TRUE,
+        help=_Says.MAX,
     )
     _ = parser.add_argument(
-        "--max-fix",
-        action="store_true",
-        help="--max, --fix --unsafe-fixes, and every installed checker's hints (command line only)",
+        _Flag.MAX_FIX,
+        action=_STORE_TRUE,
+        help=_Says.MAX_FIX,
     )
     _ = parser.add_argument(
-        "--format",
+        _Flag.FORMAT,
         type=Format,
         choices=list(Format),
         default=Format.TEXT,
-        help="output format (default: text)",
+        help=_Says.FORMAT,
     )
     _ = parser.add_argument(
-        "--type-comments",
-        action="store_true",
-        help="count `x = 1  # type: int` as annotated",
+        _Flag.TYPE_COMMENTS,
+        action=_STORE_TRUE,
+        help=_Says.TYPE_COMMENTS,
     )
     _ = parser.add_argument(
-        "--all-scopes",
-        action="store_true",
-        help="also check module and class bodies (LVA004)",
+        _Flag.ALL_SCOPES,
+        action=_STORE_TRUE,
+        help=_Says.ALL_SCOPES,
     )
     _ = parser.add_argument(
-        "--nesting",
+        _Flag.NESTING,
         type=_at_least(1),
         default=NESTING,
         metavar="N",
         help=f"report an annotation nested N deep (LVA006; default: {NESTING})",
     )
     _ = parser.add_argument(
-        "--max-length",
+        _Flag.MAX_LENGTH,
         type=_at_least(1),
         default=MAX_LENGTH,
         metavar="N",
         help=f"report a fixed-length tuple annotation of more than N types (LVA011; default: {MAX_LENGTH})",
     )
     _ = parser.add_argument(
-        "--vague",
+        _Flag.VAGUE,
         type=_at_least(-1),
         default=VAGUE,
-        metavar="LEVEL",
+        metavar=_Metavar.LEVEL,
         help=(
             "how vague an annotation may be before it's LVA005 (and a fix isn't offered): -1 none, 0 one "
             f"Any inside a type that says the rest, N >= 1 N+1 of them, or one alone (default: {VAGUE})"
         ),
     )
     _ = parser.add_argument(
-        "--min-python",
+        _Flag.MIN_PYTHON,
         type=_version,
-        metavar="VERSION",
-        help="the oldest Python the code runs on, whose syntax --fix writes (default: requires-python's)",
+        metavar=_Metavar.VERSION,
+        help=_Says.MIN_PYTHON,
     )
     _ = parser.add_argument(
-        "--select",
+        _Flag.SELECT,
         type=_codes,
         default=[],
-        metavar="CODES",
-        help="report only these codes or prefixes (LVA001,LVA00)",
+        metavar=_Metavar.CODES,
+        help=_Says.SELECT,
     )
     _ = parser.add_argument(
-        "--extend-select",
+        _Flag.EXTEND_SELECT,
         type=_codes,
         default=[],
-        metavar="CODES",
-        help="also report these codes (an opt-in one, like LVA012, by its full code)",
+        metavar=_Metavar.CODES,
+        help=_Says.EXTEND_SELECT,
     )
     _ = parser.add_argument(
-        "--ignore",
+        _Flag.IGNORE,
         type=_codes,
         default=[],
-        metavar="CODES",
-        help="don't report these codes or prefixes",
+        metavar=_Metavar.CODES,
+        help=_Says.IGNORE,
     )
     _ = parser.add_argument(
-        "--fix",
-        action="store_true",
-        help="add the annotations a value makes unambiguous, in place",
+        _Flag.FIX,
+        action=_STORE_TRUE,
+        help=_Says.FIX,
     )
     _ = parser.add_argument(
-        "--unsafe-fixes",
-        action="store_true",
-        help="with --fix or --diff: also apply guesses (a call to a class that may be generic)",
+        _Flag.UNSAFE_FIXES,
+        action=_STORE_TRUE,
+        help=_Says.UNSAFE_FIXES,
     )
     _ = parser.add_argument(
-        "--likely",
-        action="store_true",
-        help="with --fix or --diff: also apply the guesses measured to hold (see docs/LIKELY.md)",
+        _Flag.LIKELY,
+        action=_STORE_TRUE,
+        help=_Says.LIKELY,
     )
     _ = parser.add_argument(
-        "--fix-select",
+        _Flag.FIX_SELECT,
         type=_fix_kinds,
         default=[],
-        metavar="KINDS",
-        help="offer only fixes these mechanisms decide (literal,copy,...; default: all)",
+        metavar=_Metavar.KINDS,
+        help=_Says.FIX_SELECT,
     )
     _ = parser.add_argument(
-        "--fix-ignore",
+        _Flag.FIX_IGNORE,
         type=_fix_kinds,
         default=[],
-        metavar="KINDS",
-        help="never offer a fix one of these mechanisms decided",
+        metavar=_Metavar.KINDS,
+        help=_Says.FIX_IGNORE,
     )
     _ = parser.add_argument(
-        "--unsafe-fix-select",
+        _Flag.UNSAFE_FIX_SELECT,
         type=_fix_kinds,
         default=[],
-        metavar="KINDS",
-        help="treat guesses from these mechanisms (constructor, narrow) as certain",
+        metavar=_Metavar.KINDS,
+        help=_Says.UNSAFE_FIX_SELECT,
     )
     _ = parser.add_argument(
-        "--fix-widen",
+        _Flag.FIX_WIDEN,
         type=_widen_kinds,
         default=[],
-        metavar="KINDS",
-        help="also write these wider types, each marked (untyped-parameters, unions, ...; all: every one)",
+        metavar=_Metavar.KINDS,
+        help=_Says.FIX_WIDEN,
     )
     _ = parser.add_argument(
-        "--fix-plain-bases",
+        _Flag.FIX_PLAIN_BASES,
         type=_listed,
         default=[],
-        metavar="BASES",
-        help="bases whose class bodies --fix annotates as a plain class's (pkg.Base,pkg,!pkg.Enum)",
+        metavar=_Metavar.BASES,
+        help=_Says.FIX_PLAIN_BASES,
     )
     _ = parser.add_argument(
-        "--infer-with",
+        _Flag.INFER_WITH,
         type=_checkers,
         default=[],
-        metavar="CHECKERS",
-        help="type what --fix can't with checkers' inferred types, as guesses (basedpyright,ty,pyrefly)",
+        metavar=_Metavar.CHECKERS,
+        help=_Says.INFER_WITH,
     )
     _ = parser.add_argument(
-        "--infer-memory",
+        _Flag.INFER_MEMORY,
         type=_gigabytes,
-        metavar="GB",
-        help="with --infer-with: the most memory each checker's servers use together (default: 8)",
+        metavar=_Metavar.GB,
+        help=_Says.INFER_MEMORY,
     )
     _ = parser.add_argument(
-        "--infer-in-turn",
-        action="store_true",
-        help="with --infer-with: ask one checker at a time, each one's servers stopped before the next's",
+        _Flag.INFER_IN_TURN,
+        action=_STORE_TRUE,
+        help=_Says.INFER_IN_TURN,
     )
     _ = parser.add_argument(
-        "--infer-fresh",
-        action="store_true",
-        help="with --infer-with: ask the checkers again, not for hints kept from an earlier run",
+        _Flag.INFER_FRESH,
+        action=_STORE_TRUE,
+        help=_Says.INFER_FRESH,
     )
     _ = parser.add_argument(
-        "--infer-from",
+        _Flag.INFER_FROM,
         type=Path,
-        metavar="FILE",
-        help="type what --fix can't with the types `python -m constricter.trace` recorded, as guesses",
+        metavar=_Metavar.FILE,
+        help=_Says.INFER_FROM,
     )
     _ = parser.add_argument(
-        "--diff",
-        action="store_true",
-        help="print what --fix would change, and change nothing",
+        _Flag.DIFF,
+        action=_STORE_TRUE,
+        help=_Says.DIFF,
     )
     _ = parser.add_argument(
-        "--show-fixes",
-        action="store_true",
-        help="after the report, list each fix and how the value decided it; with --fix, those made too",
+        _Flag.SHOW_FIXES,
+        action=_STORE_TRUE,
+        help=_Says.SHOW_FIXES,
     )
     _ = parser.add_argument(
-        "--statistics",
-        action="store_true",
-        help="print counts per code instead of each offence (text)",
+        _Flag.STATISTICS,
+        action=_STORE_TRUE,
+        help=_Says.STATISTICS,
     )
     _ = parser.add_argument(
-        "--coverage",
-        action="store_true",
-        help="print the share of first bindings that are typed, per file",
+        _Flag.COVERAGE,
+        action=_STORE_TRUE,
+        help=_Says.COVERAGE,
     )
     _ = parser.add_argument(
-        "--fail-under",
+        _Flag.FAIL_UNDER,
         type=_percent,
-        metavar="PCT",
-        help="with --coverage (which it implies): exit 1 if the typed share is below PCT",
+        metavar=_Metavar.PCT,
+        help=_Says.FAIL_UNDER,
     )
     _ = parser.add_argument(
-        "--baseline",
+        _Flag.BASELINE,
         type=Path,
-        metavar="FILE",
-        help="don't report the offences recorded in this baseline file",
+        metavar=_Metavar.FILE,
+        help=_Says.BASELINE,
     )
     _ = parser.add_argument(
-        "--write-baseline",
-        action="store_true",
+        _Flag.WRITE_BASELINE,
+        action=_STORE_TRUE,
         help=f"record every offence found in the baseline file (default: {DEFAULT_BASELINE}), and exit",
     )
     _ = parser.add_argument(
-        "--explain",
+        _Flag.EXPLAIN,
         choices=[*MESSAGES, TRACED],
-        metavar="CODE",
-        help="explain a code and exit",
+        metavar=_Metavar.CODE,
+        help=_Says.EXPLAIN,
     )
     _ = parser.add_argument(
-        "--jobs",
-        "-j",
+        _Flag.JOBS,
+        _Flag.JOBS_SHORT,
         type=_at_least(0),
         default=1,
         metavar="N",
-        help="check N files at a time (0: one per CPU; default: 1)",
+        help=_Says.JOBS,
     )
     _ = parser.add_argument(
-        "--stdin-filename",
+        _Flag.STDIN_FILENAME,
         type=Path,
         default=STDIN,
-        metavar="PATH",
-        help="with `-` as the path: the name to report standard input under (a `.ipynb` is a notebook)",
+        metavar=_Metavar.PATH,
+        help=_Says.STDIN_FILENAME,
     )
-    _ = parser.add_argument("--exit-zero", action="store_true", help="exit 0 even when offences are errors")
+    _ = parser.add_argument(_Flag.EXIT_ZERO, action=_STORE_TRUE, help=_Says.EXIT_ZERO)
     _ = parser.add_argument(
-        "--output-file",
+        _Flag.OUTPUT_FILE,
         type=Path,
-        metavar="FILE",
-        help="write the report to FILE, not stdout",
+        metavar=_Metavar.FILE,
+        help=_Says.OUTPUT_FILE,
     )
-    _ = parser.add_argument("--quiet", "-q", action="store_true", help="don't print the text summary line")
-    _ = parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    _ = parser.add_argument(_Flag.QUIET, _Flag.QUIET_SHORT, action=_STORE_TRUE, help=_Says.QUIET)
+    _ = parser.add_argument(_Flag.VERSION, action=_VERSION, version=f"%(prog)s {__version__}")
     return parser
 
 
@@ -658,7 +781,7 @@ class Options:  # pylint: disable=too-many-instance-attributes
             parser.exit()
         paths: list[Path] = cast("list[Path]", args.paths) or [Path()]
         if STDIN in paths and len(paths) > 1:
-            parser.error("`-` (standard input) must be the only path")
+            parser.error(_ONLY_PATH)
         mode: Mode = _mode(parser, args)
         return cls(
             input=Input(
@@ -682,6 +805,7 @@ class Options:  # pylint: disable=too-many-instance-attributes
                 attributes=UNANNOTATED_ATTRIBUTE in {*_select(args), *cast("list[str]", args.extend_select)},
                 returns=UNANNOTATED_RETURN in {*_select(args), *cast("list[str]", args.extend_select)},
                 parameters=UNANNOTATED_PARAMETER in {*_select(args), *cast("list[str]", args.extend_select)},
+                literals=UNNAMED_LITERAL in {*_select(args), *cast("list[str]", args.extend_select)},
                 fixes=FixPolicy(
                     frozenset(cast("list[str]", args.fix_select)),
                     frozenset(cast("list[str]", args.fix_ignore)),
@@ -746,10 +870,11 @@ def _maximal(args: argparse.Namespace) -> argparse.Namespace:
         args.level = Level.SUFFOCATE.name.lower()
         args.per_path_levels = {}
         args.all_scopes = True
-        # LVA014 only selected by itself: it's ruff's ANN201 again, for its fix.
+        # LVA014 only selected by itself: it's ruff's ANN201 again, for its fix. LVA017 too: it
+        # reports a style of writing strings, which no annotation settles.
         args.extend_select = [
             *cast("list[str]", args.extend_select),
-            *sorted(OPT_IN - {UNANNOTATED_RETURN, UNANNOTATED_PARAMETER}),
+            *sorted(OPT_IN - {UNANNOTATED_RETURN, UNANNOTATED_PARAMETER, UNNAMED_LITERAL}),
         ]
     return args
 
@@ -813,5 +938,5 @@ def _mode(parser: argparse.ArgumentParser, args: argparse.Namespace) -> Mode:
         if chosen
     ]
     if len(modes) > 1:
-        parser.error("--fix, --diff, --write-baseline and --coverage can't be combined")
+        parser.error(_COMBINED)
     return modes[0] if modes else Mode.CHECK

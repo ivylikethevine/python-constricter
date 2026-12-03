@@ -45,6 +45,7 @@ from constricter.fix.index.strings import quoted
 from constricter.fix.index.stubs.atoms import private_name
 from constricter.source.annotations import roots
 from constricter.source.declarations import GenericClass
+from constricter.source.words import EVAL
 
 _BUILTINS_MODULE: Final = "builtins"
 
@@ -384,7 +385,7 @@ def _unsubscripted(annotation: str) -> tuple[str, ...]:
       Them, in order.
 
     """
-    tree: ast.expr = ast.parse(annotation, mode="eval").body
+    tree: ast.expr = ast.parse(annotation, mode=EVAL).body
     subscripted: set[int] = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Subscript)}
     return tuple(
         node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and id(node) not in subscripted
@@ -604,7 +605,7 @@ def renamed(annotation: str, names: Mapping[str, str]) -> str:
       The annotation.
 
     """
-    tree: ast.expr = ast.parse(annotation, mode="eval").body
+    tree: ast.expr = ast.parse(annotation, mode=EVAL).body
     node: ast.AST
     for node in ast.walk(tree):  # a fresh tree: renamed in place
         if isinstance(node, ast.Name):

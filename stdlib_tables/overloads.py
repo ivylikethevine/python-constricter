@@ -20,12 +20,20 @@ from typing import Final, NamedTuple, TypeAlias
 
 from constricter.fix.core.signatures import (
     AWAIT,
+    BINDS,
     CLASS_BINDS,
     CLASS_TUPLE,
     CLASS_VERDICT,
+    ELEMENT_OF,
+    INSTANCE,
+    LITERALS,
+    NESTED,
+    RETURNS,
+    TAKES,
     Accepts,
     Signature,
 )
+from constricter.source.words import DUNDER
 from stdlib_tables.accepting import (
     MAYBE,
     SCALARS,
@@ -113,7 +121,7 @@ def parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[Param]:
     index: int
     arg: ast.arg
     for index, arg in enumerate(positional):
-        old: bool = arg.arg.startswith("__") and not arg.arg.endswith("__")
+        old: bool = arg.arg.startswith(DUNDER) and not arg.arg.endswith(DUNDER)
         kind: str = POSITIONAL if index < len(args.posonlyargs) or old else EITHER
         found.append(Param(arg.arg, kind, index >= defaults, arg.annotation))
     if args.vararg is not None:
@@ -234,9 +242,9 @@ class Overloads(Accepting):
             )
             instance: list[str] | None
             if index < len(selves) and (instance := self._instance(selves[index], module)) is not None:
-                signature["self"] = instance
+                signature[INSTANCE] = instance
             found.append(signature)
-        return found if any(signature["returns"] is not None for signature in found) else None
+        return found if any(signature[RETURNS] is not None for signature in found) else None
 
     def _params(
         self,
@@ -309,7 +317,7 @@ class Overloads(Accepting):
         declared: ast.FunctionDef | ast.AsyncFunctionDef
         for signature, declared in zip(signatures or [], function.defs if signatures else (), strict=True):
             if name == _INIT and _self(declared) is not None:
-                signature["returns"] = self.template(_self(declared), owner.module)
+                signature[RETURNS] = self.template(_self(declared), owner.module)
         return signatures
 
     def class_methods(self, klass: ClassRef) -> dict[str, list[Signature]]:
@@ -439,7 +447,7 @@ class Overloads(Accepting):
         node: ast.FunctionDef | ast.AsyncFunctionDef
         for signature, node in zip(signatures, defs, strict=True):
             operands: list[Param] = parameters(_unbound(node))
-            signature["takes"] = self.template(operands[0].annotation, module) if len(operands) == 1 else None
+            signature[TAKES] = self.template(operands[0].annotation, module) if len(operands) == 1 else None
 
     def _instance(self, annotation: ast.expr | None, module: str) -> list[str] | None:
         """Read the type arguments a method's `self` annotation gives its class (`Pattern[str]`'s `str`).
@@ -476,16 +484,16 @@ class Overloads(Accepting):
         if verdicts.constants is not None:
             found["c"] = verdicts.constants
         if verdicts.literals is not None:
-            found["lit"] = list(verdicts.literals)
+            found[LITERALS] = list(verdicts.literals)
         if verdicts.binds:
-            found["var"] = _binding(verdicts.binds)
+            found[BINDS] = _binding(verdicts.binds)
         anything: str | None
         if (anything := verdicts.anything or (verdicts.bounded if alone else None)) is not None:
             found["t"] = anything
         if verdicts.elements is not None:
-            found["e"], found["of"] = verdicts.elements
+            found["e"], found[ELEMENT_OF] = verdicts.elements
         if verdicts.nested is not None:
-            found["ei"] = verdicts.nested
+            found[NESTED] = verdicts.nested
         if verdicts.returned is not None:
             found["r"] = verdicts.returned
         if verdicts.awaited is not None:

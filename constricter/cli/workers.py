@@ -23,6 +23,8 @@ if TYPE_CHECKING:  # slow to import, and only needed for many files
     from concurrent.futures import Future, ProcessPoolExecutor
     from multiprocessing.context import BaseContext
 
+_BINARY: Final = "rb"
+_PREFIX: Final = "constricter-"
 # A worker's answers, one per file of its share: what it read (to index), and what it found.
 _Reading: TypeAlias = "Future[list[project.Module | None]]"
 _FIRST_COMPLETED: Final = "FIRST_COMPLETED"  # `concurrent.futures.FIRST_COMPLETED`
@@ -73,7 +75,7 @@ class Workers:
         """
         _preload()
         # Before the pools: they stop first, as the stack unwinds, and the directory goes after.
-        self.told = Path(self.stack.enter_context(tempfile.TemporaryDirectory(prefix="constricter-"))) / _TOLD
+        self.told = Path(self.stack.enter_context(tempfile.TemporaryDirectory(prefix=_PREFIX))) / _TOLD
         self.pools = [
             self.stack.enter_context(
                 cast(
@@ -250,7 +252,7 @@ def _mapped(function: Callable[[Told], None], told: Path) -> None:
     """Run `function` on the contents of the file `told`, mapped, in a worker (see `Workers.tell`)."""
     file: BinaryIO
     mapped: mmap.mmap
-    with told.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
+    with told.open(_BINARY) as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
         function(mapped)
 
 

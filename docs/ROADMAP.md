@@ -17,10 +17,9 @@ measure before building.
 
 ## Where it stands
 
-2026-11-29, at `01fbccc` on `dev`, pushed, PR #98 open and mergeable: past `56f50af` on `main`
-(PR #97, shared CI files) by trio's `at-once = 7` (14), the flag refusal (10), the staged super run
-(1) and the mutation script with its whole run's list (6), and past `b2fa80d` (tagged v0.4.7, the
-last release) by item 3's last two steps too; not released.
+2026-12-02, at `99f2946` on `dev`, pushed: past `535dce3` on `main` (PR #100, shared CI files) and
+`1c1428c` (tagged v0.4.8, the last release, 2026-11-29) by `0accb7e`, LVA017 (13) and item 6's
+first tests; not released. constricter's own strings named for LVA017 are uncommitted on it.
 
 - The latest mega run is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
   16CPU/60GB, no step failed): the suites' new type errors 663 from `mega-11-27-2026-1715`'s 694,
@@ -31,18 +30,23 @@ last release) by item 3's last two steps too; not released.
   [COMPLETED.md](COMPLETED.md#corpus); the others are read here and in the items.
 - Items 1, 3 (with 3a and 3b), 4 and 14 are done ([COMPLETED.md](COMPLETED.md#corpus)): trio's
   fixed tests 7 at once took `alt-fresh-11-28-2026-1023` (`d848774`) to 5.6 minutes for a proved
-  4.7, 19% over, trio's chain starting 65 seconds late; closed so.
-- Verified: CI, CodeQL, Security, Scorecard and Corpus coverage green on PR #98 at `01fbccc`
-  (GitHub, 2026-11-29), the test matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11
-  to 3.14 on macOS and Windows, and the compiled builds included; v0.4.7's Release run green. Local
-  runs are of earlier trees (16CPU/60GB): the whole suite and lint outside the sandbox and
-  `tests/corpus` on Python 3.11 on `28c1bb6`, 2026-11-22; the suite and lint in the sandbox on
-  `22f7a6f`, 2026-11-28, but what the sandbox fails (13 `@jobs` tests, flake8's workers,
-  `uv lock --check`). On `01fbccc` and the uncommitted work after it (items 15, 17, 18, 19 and 20,
-  and the suites' AWS settings), 2026-11-29, in the sandbox: `tests/ci_local.py lint docs test` with
-  the same 13 `@jobs` tests, flake8's workers, `reuse lint` and `uv lock --check` failing, and
-  coverage short only in what those tests run. Not run on it: anything outside the sandbox, Python
-  3.11, a corpus run.
+  4.7, 19% over, trio's chain starting 65 seconds late; closed so. Items 17 to 20, added and closed
+  2026-11-29, are there too; a new item is 21. Item 13 is done 2026-12-02
+  ([COMPLETED.md](COMPLETED.md#rules)): LVA017, opt-in, 197,138 offences on the seven corpora and
+  481 on constricter's own package, since named: none is left outside `tests/` (3,293).
+- Verified: CI, CodeQL and Security green on `main` at `535dce3` (GitHub, 2026-12-02), the test
+  matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows,
+  and the compiled builds included; v0.4.8's Release run green at `1c1428c`. No run of GitHub's
+  is on `0accb7e` or `99f2946`: `dev` has no pull request open. Local runs are of earlier trees
+  (16CPU/60GB): the whole suite and lint outside the sandbox and `tests/corpus` on Python 3.11 on
+  `28c1bb6`, 2026-11-22. In the sandbox, on `99f2946` with the naming uncommitted, 2026-12-02:
+  `tests/ci_local.py lint docs test` but what the sandbox fails (13 `@jobs` tests, flake8's
+  workers, `reuse lint`, `uv lock --check`, and `pre-commit try-repo`, which copies no untracked
+  module), coverage short only in what those tests run; the unit suite on Python 3.11 in one
+  process but 8 `distutils` cases of `test_every_table_function_exists`, as that venv's runs of
+  2026-11-17 and 2026-11-20 failed them; pydantic's whole output the same as before the naming.
+  Before the naming, the seven corpora checked with LVA017 selected
+  (`literals-12-02-2026-2028`). Not run on it: anything outside the sandbox, a corpus run.
 - What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
   (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 78 to
   97 minutes; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone
@@ -55,8 +59,11 @@ last release) by item 3's last two steps too; not released.
   ([COMPLETED.md](COMPLETED.md#corpus)). botocore's released tests run afresh without them
   (`botocore-11-29-2026-1704`) fail none, the record later runs take; the earlier runs' 7 failures,
   on the same checkout, are still among the samples a fix's failures are weighed against.
-- Not done or not run: the mutation run's triage (6: 5,886 of 42,613 survived); the peak and
-  parallel timings again, which predate 2026-10-28 (7, 8).
+- Not done or not run: the mutation run's triage, begun and deferred 2026-12-02 (6: of 5,886
+  survivors 1,626 settled by a rule, 44 killed by the suite in fresh processes, 24 read with 21
+  killed, 4,192 left, about 40 hours), which the rerun of named mutants waits on (15, built); the
+  two modules mutmut can't reach (16); the peak and parallel timings again, which predate
+  2026-10-28 (7, 8).
 - Open questions, not looked into: the 41 a second pass still fixes after the hints on
   `mega-11-27-2026-1715` (the standard library's 4, 6 and 9, celery's 6, dask's 5 after
   basedpyright's where they were after pyrefly's), and twisted's 12 of `mega-11-16-2026-1443`;
@@ -65,34 +72,18 @@ last release) by item 3's last two steps too; not released.
   a run that read them so, pip's `infer-basedpyright` held 4.1 GB given 0.64 on
   `mega-11-11-2026-1113`, which took 95 minutes for 80).
 - Decided 2026-11-28: a hint widening a declared `Literal` refused
-  (10), and item 13's operands, exemptions, declarations and no fix. Nothing waits on a decision;
-  items 9 and 11 are in Later.
+  (10), and item 13's operands, exemptions, declarations and no fix. Decided 2026-12-02: item 6's
+  triage deferred, on hold. Nothing waits on a decision; items 9 and 11 are in Later.
 
 ## Order of work
 
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1, on
-  `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four fail.
-- 6: the triage, 15's rerun of the survivors tested, then 16 for what mutmut can't reach.
-- 13: about 10 hours, a new code.
+  `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four
+  fail. Both wait on the next mega run, a quarter hour each to read.
+- 16: about 5 hours, what mutmut can't reach; 6's triage is on hold, and 15's rerun waits on it.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
 ## Now
-
-### Approved, to build
-
-#### 13. An opt-in code for a string literal used in an operation
-
-An opt-in code, as `LVA012` to `LVA015` are: a string literal written as an operand where it should
-be a name declared once. Wanted to keep a codebase's strings named and typed once, as this
-project's own `Final` constants are. Decided 2026-11-28: the operands are a comparison's (`==`,
-`in`, a `match` case), a call's argument, a subscript, a `return`'s value and `+` or `%`'s; exempt
-are docstrings, annotations' strings and a `TypeVar` or `NewType` name, `__all__` and dunder names,
-an f-string's or format template's text, and an empty or one-character string; the literal is clean
-where it's written as a `Final` constant, an enum member or a module constant (an upper-case name
-bound once), and a `Literal`-typed parameter doesn't exempt what's passed to it; the code reports
-only, with no fix, since a fix would have to name the constant. Done when the code reports, with `--explain`, the flake8, pylint and ruff wiring
-and the README's rules table, and its count on the seven corpora and on constricter itself is in
-COMPLETED.md. More than 8 hours: about 10; coverage unchanged (a new code, not a fix).
 
 ### Built, waiting on a run
 
@@ -125,8 +116,6 @@ on `mega-11-17-2026-1924`, `mega-11-20-2026-1208`, `mega-11-27-2026-1715`, `mega
 and `super-11-28-2026-1231`, with 11 workers, so it's still to see). A quarter hour to read
 the run that shows it; coverage unchanged.
 
-### Small: under 4 hours
-
 #### 15. Rerun named mutants
 
 Item 6's survivors, once a test is written for each worth killing, are run again to show the tests
@@ -142,43 +131,6 @@ made-up name was reported. The tests it runs are HEAD's, so a new one is committ
 a rerun of item 6's tested survivors gives each one killed. Minutes a rerun; coverage unchanged.
 
 ### Medium: 4 to 8 hours
-
-#### 6. Mutation testing
-
-Line coverage is held at 100% (`fail_under`), so it no longer says which lines run without a test
-checking what they do; a mutant the suite survives does. How: `mutmut` over `constricter/`, its
-tests run without the corpus suites, in a `scripts/scratch/` script with its output under `local/`; triage
-the survivors and write tests for those worth killing. Done when a full run's survivors are each
-killed or recorded as equivalent. `scripts/scratch/mutation.py`: mutmut 3.8 on a worktree of HEAD
-under `local/mutation/`, the unit tests alone, `--only` for a first pass. Its
-copy takes `stdlib_tables/` (and the generated `partial.json`) and `.pre-commit-hooks.yaml`, which
-the tests read; its pytest arguments go one a line, as mutmut reads them; and it deselects the two
-tests that read the package's source as text, which mutmut rewrites; and it leaves unmutated a
-`case` pattern's negative number (`unchecked.py`'s `conversion=-1`), which mutmut 3.8 turns into an
-invalid `+1`. So all 160 files mutate to valid Python, 43,411 mutants. It leaves two modules
-unmutated: the language servers' guard, run on the interpreter a venv is made from, which has no
-mutmut; and `trace.py`, whose `sys.monitoring` callbacks read the frame one up, where mutmut's
-trampolines put theirs. It deselects the two trace tests whose subprocesses import `constricter`
-from a temporary directory, where mutmut finds no `setup.cfg`. It mutates every line but those
-`pragma: no cover` names, rather than only the covered ones: at 100% line coverage that's the same
-mutants, and the coverage run took `sys.monitoring` from the trace tests. A function run only as
-its module is imported (`classvars._builtin_bases`, the pylint plugin's `_option`) survives every
-mutant, since mutmut forks each test run from a process that imported it unmutated: those are
-recorded as such, not tested. With all of it, on a copy of `7867225` in the sandbox, every setup
-step passed (42,613 mutants). mutmut runs pytest twice in one
-process, so `test_trace.py`'s forked-child test now keeps `PYTEST_PLUGINS` it left set to itself. On
-a copy of `12215c4` with those, `hinted.py` alone, 2 workers in the sandbox (16CPU/60GB): 764
-mutants, 716 killed, 48 survived, 12 minutes in all. The whole run started 2026-11-29 11:54 on
-`7867225` with 14 workers (16CPU/60GB) and ended at 16:25, 4 hours 31 minutes in all, mutmut exiting
-0: of 42,613 mutants 36,691 killed (86.1%), 5,886 survived, 26 timed out and 10 had no test
-(`__main__`'s `run`). The most survivors by module: `cli.options` 363, `witness` 171,
-`fix.index.modules` 170, `rules.binding` 119, `fix.values.classvars` 116, `fix.libraries.overloads` 115. The list, as
-`mutmut results` gave it, is [mutation-11-29-2026-1154.txt](runs/mutation-11-29-2026-1154.txt):
-each line a mutant's name (`module.x_function__mutmut_N`) and how it ended. Left: the triage, the
-import-time functions first (found by which functions a module's top level calls), then the
-modules above. Item 15 makes the tree `mutmut show NAME` reads a mutant's change in, and reruns the
-survivors a test was written for; item 16 covers what mutmut can't. About 6 hours; coverage
-unchanged.
 
 #### 16. Mutation testing where mutmut can't reach
 
@@ -379,7 +331,85 @@ mega run, to come back once it passes, a quarter hour a run. Coverage unchanged.
 
 ## On hold
 
-Nothing waits on a decision.
+Item 6, deferred 2026-12-02 to a later date; item 15's rerun, built, waits on it.
+
+### Deferred
+
+#### 6. Mutation testing
+
+Line coverage is held at 100% (`fail_under`), so it no longer says which lines run without a test
+checking what they do; a mutant the suite survives does. How: `mutmut` over `constricter/`, its
+tests run without the corpus suites, in a `scripts/scratch/` script with its output under `local/`; triage
+the survivors and write tests for those worth killing. Done when a full run's survivors are each
+killed or recorded as equivalent. `scripts/scratch/mutation.py`: mutmut 3.8 on a worktree of HEAD
+under `local/mutation/`, the unit tests alone, `--only` for a first pass. Its
+copy takes `stdlib_tables/` (and the generated `partial.json`) and `.pre-commit-hooks.yaml`, which
+the tests read; its pytest arguments go one a line, as mutmut reads them; and it deselects the two
+tests that read the package's source as text, which mutmut rewrites; and it leaves unmutated a
+`case` pattern's negative number (`unchecked.py`'s `conversion=-1`), which mutmut 3.8 turns into an
+invalid `+1`. So all 160 files mutate to valid Python, 43,411 mutants. It leaves two modules
+unmutated: the language servers' guard, run on the interpreter a venv is made from, which has no
+mutmut; and `trace.py`, whose `sys.monitoring` callbacks read the frame one up, where mutmut's
+trampolines put theirs. It deselects the two trace tests whose subprocesses import `constricter`
+from a temporary directory, where mutmut finds no `setup.cfg`. It mutates every line but those
+`pragma: no cover` names, rather than only the covered ones: at 100% line coverage that's the same
+mutants, and the coverage run took `sys.monitoring` from the trace tests. A function run only as
+its module is imported (`classvars._builtin_bases`, the pylint plugin's `_option`) survives every
+mutant, since mutmut forks each test run from a process that imported it unmutated: those are
+recorded as such, not tested. With all of it, on a copy of `7867225` in the sandbox, every setup
+step passed (42,613 mutants). mutmut runs pytest twice in one
+process, so `test_trace.py`'s forked-child test now keeps `PYTEST_PLUGINS` it left set to itself. On
+a copy of `12215c4` with those, `hinted.py` alone, 2 workers in the sandbox (16CPU/60GB): 764
+mutants, 716 killed, 48 survived, 12 minutes in all. The whole run started 2026-11-29 11:54 on
+`7867225` with 14 workers (16CPU/60GB) and ended at 16:25, 4 hours 31 minutes in all, mutmut exiting
+0: of 42,613 mutants 36,691 killed (86.1%), 5,886 survived, 26 timed out and 10 had no test
+(`__main__`'s `run`). The most survivors by module, a class's methods counted: `cli.options` 498,
+`witness` 200, `cli.lsp.connection` 192, `fix.index.modules` 170, `fix.index.stubs.signatures` 151,
+`rules.binding` 119. The list, as `mutmut results` gave it, is
+[mutation-11-29-2026-1154.txt](runs/mutation-11-29-2026-1154.txt): each line a mutant's name
+(`module.x_function__mutmut_N`) and how it ended.
+
+The triage, begun 2026-12-02 on a tree kept at `1c1428c` (`mutation.py NAME --keep`), with two
+scripts. `scripts/scratch/mutants.py` reads each survivor's change from the tree's `mutants/` folder
+(seconds, no test run), names its kind and the call it's in, settles those a rule covers and writes
+the rest by module under `local/mutation/triage/`. `scripts/scratch/mutant_tests.py` runs tests
+against named mutants, each in a process of its own and the checkout's tests as they are, so a test
+counts before it's committed; a kill is believed only where the same tests pass with no mutant.
+
+- Settled by a rule, 1,626, none read one by one: 919 a `cast`'s type, which nothing reads at run
+  time; 114 `zip`'s `strict`, which raises only on lengths the caller rules out; 99 in four
+  functions run only as their module is imported, before mutmut forks a test run
+  (`plugins.pylint._option` 50, `classvars._builtin_bases` 27 and `_is_base` 7, `stdlib._table` 15);
+  57 a `match`'s last `case _: pass` left out; 30 an `encoding` that's the locale's (UTF-8 wherever
+  the tests run) or a codec's name in other case.
+- Wording, 407 of those 1,626, not equivalent: 273 a `--help` text (`help`, `metavar`,
+  `description`) and 134 a fix's reason as `--show-fixes` prints it (`Inference`'s second
+  argument), which no test holds word for word. To decide: a snapshot test of `--help` and one of
+  the reasons, or left.
+- Killed by the suite as it is, 44, in seven functions whose every mutant had survived
+  (`flow._unwrapped`, `_union` and `_head`, `overloads._parameter`, `strings._names_in`,
+  `walked._fields_of`, `stdlib.scalar_verdicts`): the tests mutmut mapped to them kill these in a
+  process of their own. mutmut forks each test run from the process that ran the whole suite, which
+  keeps what it cached, so a function behind a memo never ran mutated. Elsewhere its list is sound:
+  of 61 of the survivors left (every 70th) run again so, the 60 outside those functions survive (59)
+  or time out (1); 3 at once, 6 minutes on 16CPU/60GB, outside the sandbox. Inside it a `--jobs`
+  test fails with no mutant, and 26 read as killed: the script reports those as `unsound`.
+- Read one by one, 24 (`noqa`, `cli.baseline`, `source.quoted`, `cli.config`,
+  `cli.report._described`): 21 killed by 9 tests, 2 left (a `newline` that's LF on Linux either
+  way, which the same test tells apart on Windows), 1 equivalent. These and the 44 are in
+  [mutation-11-29-2026-1154-read.txt](runs/mutation-11-29-2026-1154-read.txt), a mutant a line.
+- Left to read, 4,192: 1,313 an operator (a condition forced true or false 467, `and` and `or`
+  swapped 328, a `not` added 85), 1,109 a value replaced by `None`, 811 an argument left out, 569 a
+  string, 298 a number, 92 other. The most by module: `fix.index.modules` 144,
+  `fix.index.stubs.signatures` 131, `cli.lsp.connection` 124, `witness` 114.
+
+At the 24's rate, about 100 an hour with their tests, the 4,192 are about 40 hours, not the 6 first
+written here. Deferred 2026-12-02, as not worth that time now: the scripts, the 9 tests and the
+record stay, and the kept tree is removed (`mutation.py NAME --keep` makes it again, 3 minutes with
+2 workers on 16CPU/60GB). Left: the modules in that order, each survivor killed, or recorded in
+that file as equivalent or left with its reason; the wording's decision. Item 15 reruns under
+mutmut the survivors a test was written for; item 16 covers what mutmut can't. About 40 hours;
+coverage unchanged.
 
 ## Later
 
@@ -505,6 +535,8 @@ untyped, `validate`'s parameters being unannotated). About an hour a pass.
   `+` or `%`; exempts docstrings, annotations, dunder names, format text and strings of 0 or 1
   characters; is satisfied by a `Final` constant, an enum member or a module constant, not a
   `Literal` parameter; and only reports (13).
+- 2026-12-02: the mutation run's triage deferred to a later date, not worth about 40 hours for its
+  4,192 survivors now; its wording survivors' snapshot tests left undecided with it (6).
 
 ## Done
 

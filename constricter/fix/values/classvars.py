@@ -46,7 +46,9 @@ from constricter.source.flow import members as union
 from constricter.source.inert import inert, judged, marks
 from constricter.source.syntax import import_bindings
 from constricter.source.walked import classes, of_type
+from constricter.source.words import EVAL
 
+_ANY_LENGTH: Final = ", ...]"
 OBJECT: Final = "object"
 # The standard library's test cases: their subclasses' variables are only ever their own.
 _TEST_CASES: Final = frozenset(
@@ -655,7 +657,7 @@ def promoted(annotation: str, held: frozenset[str]) -> bool:
     return (
         annotation in _TOWER
         and any(each in _TOWER and _TOWER.index(each) > _TOWER.index(annotation) for each in held)
-    ) or any(each.endswith(", ...]") and _tupled({annotation, each}) == each for each in held)
+    ) or any(each.endswith(_ANY_LENGTH) and _tupled({annotation, each}) == each for each in held)
 
 
 def _tupled(atoms: set[str]) -> str | None:
@@ -668,7 +670,7 @@ def _tupled(atoms: set[str]) -> str | None:
     elements: set[str] = set()
     atom: str
     for atom in atoms:  # annotations `--fix` wrote: each parses
-        node: ast.expr = ast.parse(atom, mode="eval").body
+        node: ast.expr = ast.parse(atom, mode=EVAL).body
         if not (
             isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id == _TUPLE
         ):

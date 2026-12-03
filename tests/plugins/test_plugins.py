@@ -59,6 +59,7 @@ def _flake8_fixture(
     monkeypatch.setattr(ConstricterChecker, "max_length", MAX_LENGTH)
     monkeypatch.setattr(ConstricterChecker, "vague", VAGUE)
     monkeypatch.setattr(ConstricterChecker, "can_be_final", False)
+    monkeypatch.setattr(ConstricterChecker, "literals", False)
 
     def _run(*args: str) -> list[str]:
         application: Application = Application()
@@ -121,6 +122,7 @@ def _pylint(path: Path, *args: str) -> list[str]:
             "--disable=unannotated-instance-attribute",
             "--disable=missing-return-type",
             "--disable=missing-parameter-type",
+            "--disable=unnamed-string-literal",
             "--msg-template={line}:{column}: {msg_id} {symbol} {msg}",
             "--score=n",
             *args,
@@ -309,4 +311,25 @@ def test_lva015_only_when_selected_by_its_full_code(
     assert flake8("--extend-select=LVA015", str(path)) == [f"{path}:2:21: LVA015 {message}"]
     assert _pylint(path, "--enable=missing-parameter-type") == [
         f"2:20: C9115 missing-parameter-type {message}",
+    ]
+
+
+def test_lva017_only_when_selected_by_its_full_code(
+    tmp_path: Path,
+    flake8: Callable[..., list[str]],
+) -> None:
+    """LVA017 is opt-in as LVA012 is, an error at `suffocate` alone; pylint's is C9117."""
+    path: Path = tmp_path / "named.py"
+    _ = path.write_text('def f(kind: str) -> bool:\n    return kind == "plain"\n', encoding="utf-8")
+    message: str = (
+        "string literal 'plain' is written where it's used; name it once (a `Final` constant, an enum member)"
+    )
+    assert flake8("--constricter-level=suffocate", str(path)) == []
+    assert flake8("--extend-select=LVA017", str(path)) == []  # a warning below `suffocate`
+    assert flake8("--constricter-level=suffocate", "--extend-select=LVA017", str(path)) == [
+        f"{path}:2:20: LVA017 {message}",
+    ]
+    assert _pylint(path, "--constricter-level=suffocate") == []
+    assert _pylint(path, "--constricter-level=suffocate", "--enable=unnamed-string-literal") == [
+        f"2:19: C9117 unnamed-string-literal {message}",
     ]

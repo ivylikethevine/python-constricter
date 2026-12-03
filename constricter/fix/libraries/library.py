@@ -20,6 +20,7 @@ from constricter.source.annotations import dotted, vague_fits
 if TYPE_CHECKING:
     from constricter.fix.core.signatures import Expansion
 
+_OPTIONAL_STR: Final = "str | None"
 _STDLIB: Final = "stdlib"  # the fix kind
 _STR: Final = "str"
 _DOT: Final = "."
@@ -453,6 +454,6 @@ def library_call(
         return None
     parts: list[Inference | None] = [infer(arg) for arg in args]
     if len(args) == 1:
-        return Inference("str | None", reason, kinds)
+        return Inference(_OPTIONAL_STR, reason, kinds)
     default: Inference | None = parts[1] if len(args) == _WITH_DEFAULT else None
     return Inference(_STR, reason, kinds | default.kinds) if default and default.annotation == _STR else None

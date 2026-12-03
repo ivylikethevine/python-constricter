@@ -11,7 +11,13 @@ from constricter.offences import at
 from constricter.source.annotations import GENERIC_HOMES, GENERICS, node_name
 from constricter.source.walked import children as child_nodes
 from constricter.source.walked import classes, of_type
+from constricter.source.words import EVAL
 
+_LINENO: Final = "lineno"
+_COL_OFFSET: Final = "col_offset"
+_END_LINENO: Final = "end_lineno"
+_END_COL_OFFSET: Final = "end_col_offset"
+_FUNC_TYPE: Final = "func_type"
 # A `# type:` comment, as an assignment or a loop or `with` header writes one.
 _TYPE_COMMENT: Final = re.compile(rb"#\s*type:")
 
@@ -268,8 +274,8 @@ def _bounds(starts: Sequence[Start], node: ast.AST, begin: Start | None) -> tupl
       The first index within it, and the first past it.
 
     """
-    first: Start = begin or (getattr(node, "lineno", 0), getattr(node, "col_offset", 0))
-    end: Start = (getattr(node, "end_lineno", _END) or _END, getattr(node, "end_col_offset", 0) or 0)
+    first: Start = begin or (getattr(node, _LINENO, 0), getattr(node, _COL_OFFSET, 0))
+    end: Start = (getattr(node, _END_LINENO, _END) or _END, getattr(node, _END_COL_OFFSET, 0) or 0)
     return bisect.bisect_left(starts, first), bisect.bisect_left(starts, end)
 
 
@@ -506,7 +512,7 @@ def comment_type(comment: str) -> str | None:
     """
     text: str = comment.split("#", 1)[0].strip()  # a trailing comment (a noqa one, say) isn't part of it
     try:
-        parsed: ast.expr = ast.parse(text, mode="eval").body
+        parsed: ast.expr = ast.parse(text, mode=EVAL).body
     except SyntaxError:
         return None
     if isinstance(parsed, ast.Tuple):
@@ -526,7 +532,7 @@ def declared_return(func: FunctionDef) -> ast.expr | None:
     if func.returns is not None or not func.type_comment:
         return func.returns
     try:
-        return ast.parse(func.type_comment, mode="func_type").returns
+        return ast.parse(func.type_comment, mode=_FUNC_TYPE).returns
     except SyntaxError:
         return None
 

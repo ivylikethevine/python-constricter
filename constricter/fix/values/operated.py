@@ -14,6 +14,8 @@ have. A `set[T]`'s or a `frozenset[T]`'s `|`, `&`, `-` and `^` with another, and
 import ast
 from typing import Final, cast
 
+from constricter.source.words import EVAL
+
 _INT: Final = "int"
 _FLOAT: Final = "float"
 _BOOL: Final = "bool"
@@ -66,7 +68,7 @@ def _root(annotation: str) -> str:
     if _OPEN not in annotation:  # an unknown operand's has no text at all
         return ""
     # `annotation` is always `ast.unparse`'s own output, so it's always valid Python to parse back.
-    whole: ast.expr = ast.parse(annotation, mode="eval").body
+    whole: ast.expr = ast.parse(annotation, mode=EVAL).body
     return ast.unparse(whole.value) if isinstance(whole, ast.Subscript) else ""
 
 

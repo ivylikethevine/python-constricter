@@ -33,6 +33,7 @@ from constricter.source.flow import members
 from constricter.source.quoted import parsed
 from constricter.source.syntax import FunctionDef, Start, own_nodes, within
 from constricter.source.walked import classes, of_type, walk
+from constricter.source.words import EVAL, Word
 
 # What a copy, an attribute and a subscript of a narrowable union rest on, as guesses.
 _Read: TypeAlias = type[ast.expr]
@@ -387,7 +388,7 @@ def _sifted(value: Comprehension) -> bool:
 def _instance_checked(node: ast.AST) -> str:  # the `x` of `isinstance(x, C)`, else nothing
     name: str
     match node:
-        case ast.Call(func=ast.Name(id="isinstance"), args=[ast.Name(id=name), *_]):
+        case ast.Call(func=ast.Name(id=Word.ISINSTANCE), args=[ast.Name(id=name), *_]):
             return name
         case _:
             return ""
@@ -403,7 +404,7 @@ def _has_none(annotation: str) -> bool:
     # `annotation` is always `ast.unparse`'s own output, so it's always valid Python to parse back.
     return any(
         is_none(node) or (isinstance(node, ast.Name | ast.Attribute) and node_name(node) == _OPTIONAL)
-        for node in ast.walk(ast.parse(annotation, mode="eval"))
+        for node in ast.walk(ast.parse(annotation, mode=EVAL))
     )
 
 
@@ -530,7 +531,7 @@ def _narrowed(test: ast.expr) -> list[str]:
         case (
             ast.Name(id=name)
             | ast.Compare(left=ast.Name(id=name), comparators=[ast.Constant(value=None)])
-            | ast.Call(func=ast.Name(id="isinstance"), args=[ast.Name(id=name), *_])
+            | ast.Call(func=ast.Name(id=Word.ISINSTANCE), args=[ast.Name(id=name), *_])
         ):
             return [name]
         case _:
@@ -763,7 +764,7 @@ def _own(value: ast.expr, first: str) -> str | None:
         case ast.Name(id=name) if name == first:
             return _SELF_ITSELF
         case (
-            ast.Call(func=ast.Name(id="type"), args=[ast.Name(id=name)])
+            ast.Call(func=ast.Name(id=Word.TYPE), args=[ast.Name(id=name)])
             | ast.Attribute(value=ast.Name(id=name), attr="__class__")
         ) if name == first:
             return _CLASS_OF
@@ -802,7 +803,7 @@ def bare(annotation: str, generics: frozenset[str]) -> bool:
 @lru_cache(maxsize=4096)  # a module's fixes are a few types, each asked again and again
 def _bare(annotation: str, generics: frozenset[str]) -> bool:
     # `annotation` is always `ast.unparse`'s own output, so it's always valid Python to parse back.
-    tree: ast.expr = ast.parse(annotation, mode="eval").body
+    tree: ast.expr = ast.parse(annotation, mode=EVAL).body
     inner: set[int] = {
         id(node.value) for node in walk(tree) if isinstance(node, ast.Subscript | ast.Attribute)
     }
@@ -824,7 +825,7 @@ def _has_union(found: Inference) -> bool:
         (isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr))
         or (isinstance(node, ast.Name) and node.id in _UNIONS)
         or (isinstance(node, ast.Attribute) and node.attr in _UNIONS)
-        for node in ast.walk(ast.parse(found.annotation, mode="eval"))
+        for node in ast.walk(ast.parse(found.annotation, mode=EVAL))
     )
 
 

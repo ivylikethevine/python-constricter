@@ -24,10 +24,13 @@ UNANNOTATED_RETURN: Final = "LVA014"
 UNANNOTATED_PARAMETER: Final = "LVA015"
 # An annotation a traced run's value differed from: `python -m constricter.trace --check`'s, no check's.
 TRACED: Final = "LVA016"
+UNNAMED_LITERAL: Final = "LVA017"
 # The guessing mechanisms that type a parameter (LVA015 writes what they give on it).
 PARAMETER_KINDS: Final = frozenset({"callers", "reads", "fixture", "named"})
 # Codes reported only when selected by their full code (`--select LVA012`), never by a prefix.
-OPT_IN: Final = frozenset({CAN_BE_FINAL, UNANNOTATED_ATTRIBUTE, UNANNOTATED_RETURN, UNANNOTATED_PARAMETER})
+OPT_IN: Final = frozenset(
+    {CAN_BE_FINAL, UNANNOTATED_ATTRIBUTE, UNANNOTATED_RETURN, UNANNOTATED_PARAMETER, UNNAMED_LITERAL},
+)
 # Each way `--fix` can decide an annotation, by its stable id (`--show-fixes`, `fix-select`).
 FIX_KINDS: dict[str, str] = {
     "literal": "a literal, an f-string, `not x`, or `x in y` or `x is y`",
@@ -274,6 +277,10 @@ CODES: Final[dict[str, Code]] = {
         "parameter {name} is not annotated",
         Level.STRICT,
     ),
+    UNNAMED_LITERAL: Code(
+        "string literal {name} is written where it's used; name it once (a `Final` constant, an enum member)",
+        Level.SUFFOCATE,
+    ),
 }
 MESSAGES: Final = {code: each.message for code, each in CODES.items()}
 
@@ -485,6 +492,7 @@ class Checks(NamedTuple):
     attributes: bool = False  # look for LVA013 (opt-in)
     returns: bool = False  # look for LVA014 (opt-in)
     parameters: bool = False  # look for LVA015 (opt-in)
+    literals: bool = False  # look for LVA017 (opt-in)
     min_python: tuple[int, int] | None = None
     vague: int = VAGUE
     plain_bases: tuple[str, ...] = PLAIN_BASES

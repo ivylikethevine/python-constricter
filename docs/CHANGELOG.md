@@ -6,6 +6,15 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `LVA017`, opt-in (`--extend-select LVA017`, flake8's `extend-select = LVA017`, pylint's
+  `enable = unnamed-string-literal`, C9117): a string literal written as an operand, where a name
+  declared once belongs. It reports one compared by `==`, `!=`, `in` or `not in`, matched by a
+  `case`, passed to a call, subscripted with, returned, or joined by `+` or given to `%`; not an
+  annotation's string, what makes a type, a dunder name, a `%` template or a string of one
+  character or none, nor any in the value of a `Final` constant, an enum's member or a module's
+  constant. A warning below `suffocate`, with no fix; `--max` doesn't select it, and
+  `constricter --explain LVA017` explains it.
+
 - With `--infer-with`, no checker's hint types a name where one checker hints a union holding
   `Literal[True]` or `Literal[False]` beside another type (`str | Literal[True] | None`): widened
   to `bool`, the annotation let the other value in, so `if proxy is True` no longer narrowed it
@@ -43,6 +52,8 @@ Notable changes, newest first. Each release's full notes are generated from its 
   imports changed. Each round that changes a file asks about every file once more.
 - The corpus runner sizes a hinted step no run has measured by a fit to its checker's measured
   steps, for the corpus's files and the packages they import, not a third of the run's memory.
+- CI's Docs job runs `.claude/plan-scan` over the committed plans and agent rules, and
+  `tests/ci_local.py docs` with it.
 - CI runs only its Docs job on a tree whose code it already passed, where only `docs/` and
   `corpus-runs/` differ (a corpus run's records and the docs written from them); a passing run
   records its tree's code beside the tree (`tested-code`). `ruff format --check`, `typos` and

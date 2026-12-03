@@ -6,8 +6,11 @@ is still the original file's. What constricter writes stays plain JSON.
 
 import json
 import re
-from typing import TypeGuard, cast
+from typing import Final, TypeGuard, cast
 
+from constricter.source.words import UTF8
+
+_NOT_NEWLINE: Final = r"[^\n]"
 # A string (left alone), or a comment.
 _COMMENT: re.Pattern[str] = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.DOTALL)
 # A string (left alone), or a comma with only whitespace before the `]` or `}` it trails.
@@ -16,7 +19,7 @@ _TRAILING: re.Pattern[str] = re.compile(r'"(?:\\.|[^"\\])*"|,(?=\s*[\]}])')
 
 def _blank(match: re.Match[str]) -> str:
     text: str = match.group()
-    return text if text.startswith('"') else re.sub(r"[^\n]", " ", text)
+    return text if text.startswith('"') else re.sub(_NOT_NEWLINE, " ", text)
 
 
 def as_text(value: str | bytes) -> str:
@@ -26,7 +29,7 @@ def as_text(value: str | bytes) -> str:
       It, as text.
 
     """
-    return value.decode("utf-8") if isinstance(value, bytes) else value
+    return value.decode(UTF8) if isinstance(value, bytes) else value
 
 
 def is_int(value: object) -> TypeGuard[int]:

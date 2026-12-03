@@ -7,6 +7,7 @@ import ast
 from typing import Final, cast
 
 from constricter.source.walked import of_type
+from constricter.source.words import EVAL
 
 # A method's own: what each is follows from its class, not from the name.
 _UNNAMED: Final = frozenset({"self", "cls"})
@@ -46,7 +47,7 @@ def _add(found: dict[str, list[str]], name: str, annotation: ast.expr | None) ->
             return
         case ast.Constant(value=str() as text):
             try:
-                text = ast.unparse(ast.parse(text.strip(), mode="eval").body)
+                text = ast.unparse(ast.parse(text.strip(), mode=EVAL).body)
             except SyntaxError:
                 return
         case _:
