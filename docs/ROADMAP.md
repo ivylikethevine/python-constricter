@@ -81,6 +81,7 @@ first tests; not released. constricter's own strings named for LVA017 are uncomm
   `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four
   fail. Both wait on the next mega run, a quarter hour each to read.
 - 16: about 5 hours, what mutmut can't reach; 6's triage is on hold, and 15's rerun waits on it.
+- 17: about 6 hours, the scratch scripts in standing use; nothing waits on it.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
 ## Now
@@ -215,6 +216,19 @@ edges. What's left of that path is a recheck only where a binding with no fix wa
 now known, which a check's results don't name: their reasons are kinds (`member`, `receiver`), not
 the class and method. Each timing here predates the changes since 2026-10-28: time them again first.
 About 8 hours; coverage unchanged.
+
+#### 17. Scratch scripts in standing use
+
+`scripts/scratch/` is for one-offs, and these are named as tools to run again: `guess_report.py`
+(four docs), `retire_runs.py`, `compiled_compare.py`, `corpus_quadrants.py` and `mypyc_trial.py`
+(CONTRIBUTING.md), `mutation.py`, `mutants.py` and `mutant_tests.py` (items 6, 15 and 16), and,
+from `tests/corpus` code or run files, `check_sizes.py`, `hinted_sizes.py`, `start_order.py`,
+`compiled_venv.py`, `schedule_solve.py`, `version_diff.py` and `run_fixes_diff.py`. How: move each
+to `scripts/` with tests, and change every mention with it. Eight more are generic and named
+nowhere: `lint_changed.py`, `pythons_suite.sh`, `relocate_venvs.py`, `pack_run.py`, and the module
+moves `split_module.py`, `move_modules.py`, `retarget_imports.py` and `module_outline.py`; each is
+moved the same way or deleted. Done when nothing outside `scripts/scratch/` names a script in it and
+the eight are decided. About 6 hours; coverage unchanged.
 
 ### Measurement
 

@@ -42,7 +42,7 @@ What constricter does today and what was measured on the way, by scope. What's n
   the tables' keys `fix/core/signatures.py`'s, a trace's `recording.py`'s, and the command's flags,
   help texts and metavars three enums in `cli/options.py`; the rest are their module's `Final`
   constants, or a small enum of its own where a pattern matches them
-  (`scripts/scratch/name_literals.py` wrote them from a list of names). Nothing a run prints
+  (`name_literals.py`, since deleted, wrote them from a list of names). Nothing a run prints
   changed: on pydantic 2.14.0, every code selected and `--show-fixes`, the 9,311 lines are the
   same before and after; the generator writes the 21 tables byte for byte
   (`scripts/scratch/tables_unchanged.py`). A check of pydantic in one process took 3.17 to 3.18
@@ -756,7 +756,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   withdraw or change the fixes that rest on the last branch alone. The mega runs of 2026-10-29
   have one such fix, an error in each of six steps: optuna's `params: dict[str, int | float]`,
   filled from `param`, a `str` in its other branch. Measured on 2026-11-04
-  (`scripts/scratch/branch_copies.py` on `mega-10-30-2026-0857`): of 10,058 `copy` guesses on the 47
+  (`branch_copies.py`, since deleted, on `mega-10-30-2026-0857`): of 10,058 `copy` guesses on the 47
   corpora, 9 copy a name a statement before them binds in two or more of its arms (3 of them
   `rebound` too); 7 a test told of, 6 held, 1 differed once in 191 observations (zarr's
   `shard_dict: ShardMapping`), none blamed for an error. The optuna fix is a `dict` filled in
@@ -764,7 +764,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
 - **A `str` literal's `split()`.** `macros = """a b""".split()` was fixed `list[str]` (certain,
   `literal+method`), but typeshed's `LiteralString` overload gives a literal's `split()`
   `list[LiteralString]`, which basedpyright holds invariant against `list[str]` (5 of pygments'
-  errors with the class variables). Measured on `mega-11-06-2026-0949` (`scripts/scratch/literal_split.py`):
+  errors with the class variables). Measured on `mega-11-06-2026-0949` (`literal_split.py`, since deleted):
   33 of its 110,349 certain fixes are a one-line literal's `split()` with literal arguments, 31 in
   tests (django's `MONTHS`, `imaplib.Months`), and about 3 a literal spanning lines (textual's
   `DIGITS3X3`). Decided 2026-11-06, of writing `list[LiteralString]` or no fix: the former, though
@@ -779,7 +779,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   where it leaves it unbound (`classnames.as_module`, which the overloads' and installed classes'
   lookups take): `from dateutil import parser`, then `parser.parse(text)`, is a `datetime`. A plain
   function's call was already typed so (`spelling.resolved`). On `mega-11-06-2026-2039`
-  (`scripts/scratch/imported_reach.py`), 1,156 "imported" bindings with no fix call `sub.f()` after
+  (`imported_reach.py`, since deleted), 1,156 "imported" bindings with no fix call `sub.f()` after
   `from pkg import sub`, 96 of them where the package binds `sub` itself: 87 the corpora's own
   functions (networkx's `algorithms.bipartite`, optuna's `logging`), which this leaves as they
   were, and 9 third-party (numpy's `ma` and `linalg`, psycopg2's `extensions`), none an overload.
@@ -794,7 +794,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   typed as a function declaring that return (`tables._called_instances`, among the module's
   `returns`): typeshed's `tz.gettz(name)` is a `tzinfo | None`, an installed or a checked module's
   alike. Before it, the same module's `add(1)` was a guess and another's no fix. On
-  `mega-11-06-2026-2039` (`scripts/scratch/imported_reach.py`) 10 "imported" bindings with no fix call a
+  `mega-11-06-2026-2039` (`imported_reach.py`, since deleted) 10 "imported" bindings with no fix call a
   module-level instance whose class defines `__call__`: 9 declare no return (xarray's ufuncs,
   dask's `ufunc.sqrt`), 1 does (`dateutil.tz.gettz`). Not reached: an instance whose class is
   another module's, and a generic class's. `mega-fixes-11-08-2026-1051` (`686b2df`, 10 minutes on
@@ -829,9 +829,9 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   the source (`own_stubs`, in `modules._own`): its importers' calls are typed by the stub's declared
   returns and its classes' members, the names it imports read as imported for type checking, and
   the module's own calls where it can write the type as it is. In matplotlib 3.11.2's sdist
-  (`scripts/scratch/stub_pairs.py`) 78 of its 179 modules (tests aside) have one, their 4,325 functions
+  (`stub_pairs.py`, since deleted) 78 of its 179 modules (tests aside) have one, their 4,325 functions
   declaring 2 returns; of its 12,875 bindings with no fix, 3,553 call a function its stubs declare
-  by name (`scripts/scratch/stub_reach.py`). Its fixes went from 7,593 to 8,934 (5,379 to 6,528 certain),
+  by name (`stub_reach.py`, since deleted). Its fixes went from 7,593 to 8,934 (5,379 to 6,528 certain),
   and matplotlib's own mypy settings find no issue in its 108 checked files fixed either way (one
   process on 16CPU/60GB). matplotlib is a corpus, its sdist alone (its build needs meson and a C++
   toolchain), in `alt`; on `mega-fixes-11-08-2026-1354`, its first run, 6,252 certain fixes,
@@ -842,7 +842,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   never checked or fixed (`stubs.lone`, in `installed.with_installed`): under the nearest checked
   package above it, a stub-only subpackage's `__init__.pyi` too, or beside the checked files'
   top-level packages and modules. Measured first on matplotlib 3.11.2's sdist, matplotlib not
-  installed (`scripts/scratch/lone_stub_reach.py`): of its 11,567 bindings with no fix, 10 call straight
+  installed (`lone_stub_reach.py`, since deleted): of its 11,567 bindings with no fix, 10 call straight
   into one of its 9 lone stubs' modules, and 26 more had a fix already.
   With it (`scripts/scratch/fix_diff.py --source`, guesses included, 1 worker on 16CPU/60GB), its fixes
   went from 9,613 to 9,685: what `FT2Font`'s methods and attributes give (`glyph: Glyph`,
@@ -1246,7 +1246,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   `self._data.asfreq(freq, how)`, a `PeriodArray`'s: pyrefly read the `pandas-stubs` it bundles, not
   the copy (`[tool.pyrefly]` is in this project since `e633731`, 2026-10-15, and `[tool.ty]` since
   `4a20971`, 2026-10-16). Measured before the change, a single check in one process
-  (`scripts/scratch/hint_config_trial.py`): with an empty settings file of its own, pyrefly's 50,390 fixes
+  (`hint_config_trial.py`, since deleted): with an empty settings file of its own, pyrefly's 50,390 fixes
   on pandas lose 1,291, gain 1,628 and type 350 otherwise, ty's 48,238 lose 12 and gain 30, and
   basedpyright's 11,235 on matplotlib lose 32, gain 493 and type 5 otherwise. A checkout and a copy
   are given an empty `pyrightconfig.json`, `pyrefly.toml` and `ty.toml` where they have none of that
@@ -1254,7 +1254,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   environment's Python alone (`launch.environment`), and a round's stored hints rest on the `python`
   first on the path (`stored.key`). The environment's own directory isn't put there: six corpora
   install a `ty` or a `pyrefly` in it (sphinx, streamlink, fastapi, altair, narwhals, sqlmodel). By
-  `scripts/scratch/checker_roots.py` pyrefly's root is the copy on all 55 corpora and ty's on 54, tox's own
+  `checker_roots.py` (since deleted) pyrefly's root is the copy on all 55 corpora and ty's on 54, tox's own
   `[tool.ty]` naming a `typestubs` directory the copy lacks; each checker is tested under a project
   whose settings name another environment (`tests/corpus/test_launch.py`). The six corpora with no
   checkout (the standard library, twisted, pip, textual, stripe, matplotlib) had no environment
@@ -1306,7 +1306,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   of a method whose every `return` gives one parameter as it's given is what the call passes for it,
   a guess of its own kind (`echoed`: `returned._echo`, `fix/values/echoed.py`), not a method a class
   under its own defines again in the module, most often a hook (`Field.to_python`). Its reach is
-  small: by syntax alone (`scripts/scratch/echoed_reach.py`), the 55 corpora of `mega-11-10-2026-1742` have
+  small: by syntax alone (`echoed_reach.py`, since deleted), the 55 corpora of `mega-11-10-2026-1742` have
   365 such methods, 44 with a `self` call bound to a name, 71 bindings in all, and pydantic's fixes
   are the same 1,150 with it (`scripts/scratch/fix_diff.py`). The bar is met; the 0.3% isn't this
   mechanism's. On `mega-fixes-11-10-2026-2205` it made 20 fixes on the 55 corpora (matplotlib 5,
@@ -1316,7 +1316,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   at 2 errors in 20 fixes. On `mega-11-10-2026-2235` the suites' tests told of 3 of its guesses: 2
   held (`op`, 68 values, and pandas's `expected: pd.Series`, 26), and `npvalue` differed in all 251.
   The values themselves, measured 2026-11-11 on that run's census by syntax
-  (`scripts/scratch/method_returns.py`): its 55 corpora have 14,525 `self.method()` bindings with no fix
+  (`method_returns.py`, since deleted): its 55 corpora have 14,525 `self.method()` bindings with no fix
   (9,758 plain, 3,255 unpacked, 737 a `with`'s, 637 a loop's). The method is the class's own or a
   base's in the file for 9,107, somewhere else for 4,560 and a class attribute for 822. Of the
   9,107, 1,115 call a method that declares its return (`Self` 107, a vague one, a class the file
@@ -1336,7 +1336,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
 - **Framework plugins' types: measured, nothing to build.** django-stubs' and pydantic's mypy
   plugins type what the frameworks make at run time (a model's fields, a manager's querysets), but
   only inside a mypy run. About 0 calls in the corpora reach them. Measured 2026-11-11
-  (`scripts/scratch/plugin_types.py`, a minute in one process on 16CPU/60GB) on a dozen of django 5.2.18's
+  (`plugin_types.py`, since deleted, a minute in one process on 16CPU/60GB) on a dozen of django 5.2.18's
   own test apps (`basic`, `queries`, `aggregation` and nine more), where `--fix --unsafe-fixes`
   leaves 1,545 bindings with no fix, 1,473 of them plain assignments, with `reveal_type` written
   after each. mypy 2.4.1, checking unannotated bodies, reveals a type with no `Any` for 1,117 of
@@ -1365,7 +1365,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   and `StreamMask.shape`. Its calls are the ones `callers` then reads (`runs.merged` keeps the later
   check's), so `adjusted_figsize`'s `dpi` and `_gen_starting_points`'s `shape` have no type; they
   have one again once the file is indexed again, but `callers` is asked once a run
-  (`rounds._called_again`). Tried (`scripts/scratch/stub_kept_trial.py`: `checker._parse` patched to read
+  (`rounds._called_again`). Tried (`stub_kept_trial.py`, since deleted: `checker._parse` patched to read
   the stub again for such a text, as `_own` does): no second pass left, 74 checks of 62 files
   reading their stub again, and 5 of the hinted steps' fixes beside the 6 (on the roadmap). Since
   2026-11-11 a check of a text the index kept nothing for reads the module's stub again
@@ -1517,7 +1517,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   basedpyright reads no set. dateutil's `isoparse` and overloaded `parse` and six's `ensure_str`
   are typed in a probe; on dask in its own environment (`scripts/scratch/fix_diff.py --venv`, one process
   on 16CPU/60GB) 5,921 fixes both ways, its yaml calls `Any`. Reach measured on
-  `mega-10-30-2026-0857` (`scripts/scratch/typeshed_reach.py`): 135 of 7,381 third-party bindings with no
+  `mega-10-30-2026-0857` (`typeshed_reach.py`, since deleted): 135 of 7,381 third-party bindings with no
   fix, 69 of them "imported", mostly a submodule called through `from pkg import sub` (a roadmap
   finding). On the 47 corpora (`mega-fixes-11-04-2026-1801` against `mega-fixes-11-04-2026-0756`,
   10 minutes on 16CPU/60GB): certain fixes gained, botocore 5 (`datetime.datetime`, jmespath's
@@ -1788,7 +1788,7 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   [`--fix`](#--fix)). **Two checkers agreeing** (`scripts/scratch/guess_report.py --step infer-union`):
   `agreed+checker` passes [LIKELY.md](LIKELY.md)'s bars, 14,445 guesses, 97.9% of 9,149 told held, 8
   of 10,081 read blamed (0.08 in each 100); `checker` alone misses two, 88.4% of 6,434 held and 75 of
-  8,207 blamed (0.91). By name the two had held 86.2% and 73.7% (`scripts/scratch/agreed_seen.py`), the rest a
+  8,207 blamed (0.91). By name the two had held 86.2% and 73.7% (`agreed_seen.py`, since deleted), the rest a
   subclass or a protocol. The union's fixes, read against the verdicts as it's made: certain 99.3% of
   36,794 told held, likely 99.5% of 25,700, other guesses 95.0% of 21,388; 3,751 fixes, all but one
   guesses, have an annotation no step's tests were told (`unasked`). Its type check: 227 new errors,
@@ -2084,7 +2084,8 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   takes an `HH:MM` mark and a cap and stops on a `Traceback` or a new `problem:` line. Read and kept
   apart: `fix_diff` (two trees, live), `fixes_diff` (two saved listings), `run_fixes_diff` (two runs'
   records), `second_round` (a check's timing, despite its name), `hinted_second_pass` (a checkout's
-  layout) and `widen_census`.
+  layout) and `widen_census`. Since deleted: `watch_run`, `fixes_diff`, `widen_suites`, and
+  `hinted_second_pass`, whose layout `second_pass_copy` gives a copy for any option.
 - **`corpus-runs/` down to what's read**: HEAD tracks each release's folder and the latest mega and
   super, 41.5 MB in 7 files from 434 MB in 41; `scripts/scratch/retire_runs.py` takes out what a new run
   replaces, and the older folders stay on disk and in git's history. Later runs read every folder on
