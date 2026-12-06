@@ -20,6 +20,15 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import IO, Final, NamedTuple, NotRequired, TypeAlias, TypedDict, cast
 
+_ARCHIVE: Final = "archive"
+_PACKAGE: Final = "package"
+_RB: Final = "rb"
+_REQUIRES: Final = "requires"
+_SHA256: Final = "sha256"
+_URL: Final = "url"
+_VERSION: Final = "version"
+_WHERE: Final = "where"
+
 
 class Source(NamedTuple):
     """One pinned sdist: its version, where it is, its SHA-256, and the directory to check in it."""
@@ -57,7 +66,7 @@ def pinned(among: str | None = None) -> dict[str, Source]:
 
     """
     file: IO[bytes]
-    with CATALOG.open("rb") as file:
+    with CATALOG.open(_RB) as file:
         catalog: _Table = tomllib.load(file)
     entries: dict[str, _Table] = cast("dict[str, _Table]", catalog["corpus"])
     names: list[str] = cast("dict[str, list[str]]", catalog["sets"])[among] if among else list(entries)
@@ -68,11 +77,11 @@ def pinned(among: str | None = None) -> dict[str, Source]:
         if _SDIST in entry:
             sdist: _Sdist = cast("_Sdist", entry[_SDIST])
             found[name] = Source(
-                str(entry["version"]),
-                sdist.get("url") or f"{FILES}/{sdist.get('where', '')}/{sdist.get('archive', '')}",
-                sdist["sha256"],
-                sdist["package"],
-                tuple(sdist.get("requires", [])),
+                str(entry[_VERSION]),
+                sdist.get(_URL) or f"{FILES}/{sdist.get(_WHERE, '')}/{sdist.get(_ARCHIVE, '')}",
+                sdist[_SHA256],
+                sdist[_PACKAGE],
+                tuple(sdist.get(_REQUIRES, [])),
             )
     return found
 
@@ -117,7 +126,7 @@ def fetch(name: str, work: Path = WORK, sources: Mapping[str, Source] | None = N
         raise ValueError(message)
     tar: tarfile.TarFile
     with tarfile.open(archive) as tar:
-        tar.extractall(root, filter="data")
+        tar.extractall(root, filter="data")  # a literal, which the security lint reads
     return package
 
 

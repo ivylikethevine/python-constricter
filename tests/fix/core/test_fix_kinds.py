@@ -8,6 +8,7 @@ import pytest
 
 from constricter import FIX_KINDS, Checks, FixPolicy, Offence, check_source
 from constricter.cli import command as cli
+from constricter.source.words import UTF8
 
 # Each offence's fix, the mechanisms that decided it, and whether it's a guess.
 _Found: TypeAlias = tuple[str | None, frozenset[str], bool]
@@ -192,18 +193,18 @@ def test_the_command_takes_them_from_flags_and_pyproject(
     monkeypatch.chdir(tmp_path)
     path: Path = tmp_path / "demo.py"
     source: str = "def f() -> None:\n    a = 1\n    b = Box()\n"
-    _ = path.write_text(source, encoding="utf-8")
+    _ = path.write_text(source, encoding=UTF8)
     assert cli.main(
         ["--fix", "-q", "--fix-ignore=literal", "--unsafe-fix-select=constructor", "demo.py"],
     ) == (cli.EXIT_FOUND)
-    assert path.read_text(encoding="utf-8") == source.replace("b = Box()", "b: Box = Box()")
-    _ = path.write_text(source, encoding="utf-8")
+    assert path.read_text(encoding=UTF8) == source.replace("b = Box()", "b: Box = Box()")
+    _ = path.write_text(source, encoding=UTF8)
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.constricter]\nfix-select = ["literal"]\nunsafe-fix-select = ["constructor"]\n',
-        encoding="utf-8",
+        encoding=UTF8,
     )
     assert cli.main(["--fix", "-q", "demo.py"]) == cli.EXIT_FOUND
-    assert path.read_text(encoding="utf-8") == source.replace("a = 1", "a: int = 1")
+    assert path.read_text(encoding=UTF8) == source.replace("a = 1", "a: int = 1")
     _ = capsys.readouterr()
 
 
@@ -226,7 +227,7 @@ def test_an_unknown_mechanism_in_pyproject_exits_2(
     monkeypatch.chdir(tmp_path)
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.constricter]\nfix-ignore = ["nope"]\n',
-        encoding="utf-8",
+        encoding=UTF8,
     )
     exit_info: pytest.ExceptionInfo[SystemExit]
     with pytest.raises(SystemExit) as exit_info:

@@ -49,9 +49,42 @@ from filelock import FileLock
 from constricter import Level
 from constricter.cli import paths
 from constricter.offences import Tier, errs, reports
+from constricter.source.words import UTF8
 from tests.corpus import corpus_profile, corpus_table, corpus_untyped, jsonl, launch
 from tests.corpus.run_config import DEV, FIXES, UNSAFE, Run, directory, scrubbed
 from tests.corpus.trees import Tree
+
+_ANNOTATION: Final = "annotation"
+_CODE: Final = "code"
+_ERRORS: Final = "errors"
+_FIX: Final = "fix"
+_FIXED: Final = "fixed"
+_FIXES_JSONL_SUFFIX: Final = ".fixes.jsonl"
+_IMPORTS: Final = "imports"
+_INFER_FRESH_OPTION: Final = "--infer-fresh"
+_INFER_MEMORY_OPTION: Final = "--infer-memory"
+_INFER_WITH_OPTION: Final = "--infer-with"
+_INSTRUCTIONS: Final = "instructions"
+_KINDS: Final = "kinds"
+_LIKELY: Final = "likely"
+_LINE: Final = "line"
+_MD_SUFFIX: Final = ".md"
+_MECHANISMS: Final = "mechanisms"
+_MESSAGE: Final = "message"
+_OUTPUT: Final = "output"
+_PATCH_SUFFIX: Final = ".patch"
+_PATH: Final = "PATH"
+_PATH_2: Final = "path"
+_SECONDS: Final = "seconds"
+_SETS: Final = "sets"
+_SEVERITY: Final = "severity"
+_SHARED_CHECK: Final = "the check at suffocate"
+_STORED_2: Final = "stored"
+_SURROGATEESCAPE: Final = "surrogateescape"
+_TIERS: Final = "tiers"
+_TXT_SUFFIX: Final = ".txt"
+_UNSAFE: Final = "unsafe"
+_VALUE: Final = "value"
 
 Record: TypeAlias = dict[str, object]
 Measured: TypeAlias = dict[str, dict[str, float | None]]  # a run in `hyperfine --export-json`
@@ -138,7 +171,7 @@ class Store(NamedTuple):
         path.parent.mkdir(parents=True, exist_ok=True)
         written: Path = path.with_name(f".{path.name}.{os.getpid()}")
         text: str = scrubbed(json.dumps(record, indent=2, sort_keys=True))
-        _ = written.write_text(text + "\n", encoding="utf-8")
+        _ = written.write_text(text + "\n", encoding=UTF8)
         _ = written.replace(path)
 
     def logged(self, corpus: str, version: str, step: str) -> Path:
@@ -157,7 +190,7 @@ class Store(NamedTuple):
         if errors.strip():
             path: Path = self.logged(corpus, version, step)
             file: IO[str]
-            with path.open("a", encoding="utf-8") as file:
+            with path.open("a", encoding=UTF8) as file:
                 _ = file.write(errors)
 
 
@@ -191,7 +224,7 @@ def tier(offered: _Entry) -> str:
       `certain`, `likely` (a guess `--likely` applies) or `guess`.
 
     """
-    return Tier.of(unsafe=bool(offered.get("unsafe")), likely=bool(offered.get("likely"))).value
+    return Tier.of(unsafe=bool(offered.get(_UNSAFE)), likely=bool(offered.get(_LIKELY))).value
 
 
 def _entries(ran: launch.Ran) -> list[_Entry] | None:
@@ -250,14 +283,14 @@ def suffocated(job: Job) -> tuple[launch.Place, launch.Ran]:
         if kept.exists():
             had: _Entry = cast("_Entry", json.loads(kept.read_text(encoding="utf-8")))
             return where, launch.Ran(
-                str(had["output"]),
-                str(had["errors"]),
+                str(had[_OUTPUT]),
+                str(had[_ERRORS]),
                 cast("int", had["status"]),
                 cast("float", had["seconds"]),
             )
         ran: launch.Ran = launch.run(job.version, where, ["--format=json", _SUFFOCATE], job.run.jobs)
         if _entries(ran) is not None:
-            _ = kept.write_text(json.dumps(ran._asdict()), encoding="utf-8")
+            _ = kept.write_text(json.dumps(ran._asdict()), encoding=UTF8)
         return where, ran
 
 
@@ -302,10 +335,10 @@ def check(job: Job) -> Record:
             raise RuntimeError(message)
         entries = listed  # the last level's are `suffocate`'s: every code
         levels[level.name.lower()] = counted(entries, None if every else level)
-    fixes: list[_Entry] = [cast("_Entry", entry["fix"]) for entry in entries if entry.get("fix")]
+    fixes: list[_Entry] = [cast("_Entry", entry["fix"]) for entry in entries if entry.get(_FIX)]
     return {
         "files": sum(1 for _ in paths.python_files([job.tree.root])),
-        "codes": dict(Counter(str(entry["code"]) for entry in entries)),
+        "codes": dict(Counter(str(entry[_CODE]) for entry in entries)),
         "levels": levels,
         "offered": dict(Counter(tier(each) for each in fixes)),
         "seconds": round(max(ran.seconds for ran in runs), 1),
@@ -320,9 +353,9 @@ def counted(entries: Sequence[_Entry], level: Level | None) -> list[int]:
 
     """
     if level is None:
-        errors: int = sum(entry["severity"] == _ERROR for entry in entries)
+        errors: int = sum(entry[_SEVERITY] == _ERROR for entry in entries)
         return [errors, len(entries) - errors]
-    codes: list[str] = [str(entry["code"]) for entry in entries if reports(str(entry["code"]), level)]
+    codes: list[str] = [str(entry[_CODE]) for entry in entries if reports(str(entry[_CODE]), level)]
     return [sum(errs(code, level) for code in codes), sum(not errs(code, level) for code in codes)]
 
 
@@ -342,8 +375,8 @@ def _patch(tree: Tree, where: launch.Place) -> str:
         if before != after:
             lines.extend(
                 difflib.unified_diff(
-                    before.decode("utf-8", "surrogateescape").splitlines(keepends=True),
-                    after.decode("utf-8", "surrogateescape").splitlines(keepends=True),
+                    before.decode(UTF8, _SURROGATEESCAPE).splitlines(keepends=True),
+                    after.decode(UTF8, _SURROGATEESCAPE).splitlines(keepends=True),
                     f"a/{name}",
                     f"b/{name}",
                 ),
@@ -363,25 +396,25 @@ def _listed(job: Job, step: str, where: launch.Place, entries: list[_Entry]) -> 
     entry: _Entry
     for entry in entries:
         offered: _Entry | None = cast("_Entry | None", entry.get("fix"))
-        if offered and entry.get("fixed"):
-            named: re.Match[str] | None = _NAME.search(str(entry["message"]))
+        if offered and entry.get(_FIXED):
+            named: re.Match[str] | None = _NAME.search(str(entry[_MESSAGE]))
             made.append(offered)
             lines.append(
                 json.dumps(
                     {
-                        "path": (where.cwd / str(entry["path"])).relative_to(where.target).as_posix(),
-                        "line": entry["line"],
+                        "path": (where.cwd / str(entry[_PATH_2])).relative_to(where.target).as_posix(),
+                        "line": entry[_LINE],
                         "name": named[1] if named else "",
-                        "annotation": offered["annotation"],
+                        "annotation": offered[_ANNOTATION],
                         "tier": tier(offered),
-                        "kinds": offered["kinds"],
-                        "imports": offered.get("imports", []),
+                        "kinds": offered[_KINDS],
+                        "imports": offered.get(_IMPORTS, []),
                     },
                 ),
             )
-    _ = job.store.path(job.tree.name, job.recorded, step, ".fixes.jsonl").write_text(
+    _ = job.store.path(job.tree.name, job.recorded, step, _FIXES_JSONL_SUFFIX).write_text(
         "".join(f"{line}\n" for line in lines),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     return made
 
@@ -421,9 +454,11 @@ def _budgeted(version: str, extra: Sequence[str]) -> list[str]:
 
     """
     given: str = os.environ.get(INFER_MEMORY, "")
-    hinted: bool = any(each.startswith("--infer-with") for each in extra)
+    hinted: bool = any(each.startswith(_INFER_WITH_OPTION) for each in extra)
     return (
-        [f"--infer-memory={given}"] if given and hinted and launch.offered(version, "--infer-memory") else []
+        [f"--infer-memory={given}"]
+        if given and hinted and launch.offered(version, _INFER_MEMORY_OPTION)
+        else []
     )
 
 
@@ -435,8 +470,8 @@ def _fresh(job: Job, extra: Sequence[str]) -> list[str]:
       has the option; else nothing: rounds an earlier run asked are read from the store.
 
     """
-    hinted: bool = any(each.startswith("--infer-with") for each in extra)
-    return launch.offered(job.version, "--infer-fresh") if job.run.steps.infer_fresh and hinted else []
+    hinted: bool = any(each.startswith(_INFER_WITH_OPTION) for each in extra)
+    return launch.offered(job.version, _INFER_FRESH_OPTION) if job.run.steps.infer_fresh and hinted else []
 
 
 def fix(job: Job, step: str, extra: Sequence[str]) -> Record:
@@ -467,17 +502,17 @@ def fix(job: Job, step: str, extra: Sequence[str]) -> Record:
         entries: list[_Entry] | None = _entries(ran)
         made: list[_Entry] = _listed(job, step, where, entries or [])
         fixed = None if entries is None else len(made)
-        record["tiers"] = dict(Counter(tier(each) for each in made))
-        record["mechanisms"] = dict(Counter("+".join(cast("list[str]", each["kinds"])) for each in made))
-        record["sets"] = sets(made)
+        record[_TIERS] = dict(Counter(tier(each) for each in made))
+        record[_MECHANISMS] = dict(Counter("+".join(cast("list[str]", each["kinds"])) for each in made))
+        record[_SETS] = sets(made)
     else:
         ran = launch.run(job.version, where, ["--fix", *options], job.run.jobs)
         fixed = corpus_table.fixed_count(ran.output)
         job.store.log(job.tree.name, job.recorded, step, ran.errors)
-    record["seconds"] = round(ran.seconds, 1)
+    record[_SECONDS] = round(ran.seconds, 1)
     stored: dict[str, list[int]]
     if stored := _stored(ran.errors):
-        record["stored"] = stored  # its seconds measure less of the checker
+        record[_STORED_2] = stored  # its seconds measure less of the checker
     if fixed is not None:
         pool: ThreadPoolExecutor
         with ThreadPoolExecutor(2) as pool:  # both read the fixed copy
@@ -495,10 +530,10 @@ def fix(job: Job, step: str, extra: Sequence[str]) -> Record:
             "left": corpus_table.added(left.result().output),
             "typed": typed.result(),
         }
-        _ = job.store.path(job.tree.name, job.recorded, step, ".patch").write_text(
+        _ = job.store.path(job.tree.name, job.recorded, step, _PATCH_SUFFIX).write_text(
             _patch(job.tree, where),
-            encoding="utf-8",
-            errors="surrogateescape",
+            encoding=UTF8,
+            errors=_SURROGATEESCAPE,
         )
     shutil.rmtree(where.cwd, ignore_errors=True)
     return record
@@ -519,11 +554,11 @@ def census(job: Job) -> Record:
     ran: launch.Ran
     where, ran = suffocated(job)
     job.store.log(job.tree.name, job.recorded, CENSUS, ran.errors)
-    _crashed(ran, "the check at suffocate")
+    _crashed(ran, _SHARED_CHECK)
     entries: list[_Entry] = _entries(ran) or []
     entry: _Entry
     for entry in entries:
-        entry["path"] = os.path.normpath(where.cwd / str(entry["path"]))  # as the tree's root is: no `..`
+        entry[_PATH_2] = os.path.normpath(where.cwd / str(entry[_PATH_2]))  # as the tree's root is: no `..`
     bindings: list[corpus_untyped.Binding]
     unparsed: int
     bindings, unparsed = corpus_untyped.census(
@@ -532,7 +567,7 @@ def census(job: Job) -> Record:
     )
     _ = job.store.path(job.tree.name, job.recorded, CENSUS, ROWS).write_text(
         jsonl.text(binding._asdict() for binding in bindings),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     return {
         "untyped": len(bindings),
@@ -634,7 +669,7 @@ def timing(job: Job) -> Record:
     """
     where: launch.Place = launch.place(job.tree, job.work(TIMING))
     options: list[str] = list(_CHECKING)
-    hyperfine: str | None = shutil.which(_HYPERFINE, path=launch.environment(where)["PATH"])
+    hyperfine: str | None = shutil.which(_HYPERFINE, path=launch.environment(where)[_PATH])
     ways: dict[str, Timed] = (
         _looped(job, where, options) if hyperfine is None else _by_hyperfine(job, where, options, hyperfine)
     )
@@ -701,7 +736,7 @@ def hyperfined(exported: Record) -> Timed:
         return Timed([round(seconds, 2) for seconds in cast("list[float]", result["times"])], [])
     measured: list[Measured] = cast("list[Measured]", result[_MEASUREMENTS])
     seconds: list[float] = [round(cast("float", run["time_wall_clock"]["value"]), 2) for run in measured]
-    counts: list[float | None] = [run.get("instructions", {}).get("value") for run in measured]
+    counts: list[float | None] = [run.get(_INSTRUCTIONS, {}).get(_VALUE) for run in measured]
     instructions: list[int] = [int(count) for count in counts if count is not None]
     return Timed(seconds, instructions if len(instructions) == len(seconds) else [])
 
@@ -722,10 +757,10 @@ def profile(job: Job) -> Record:
     """
     where: launch.Place = launch.place(job.tree, job.work(PROFILE))
     spy: str | None
-    if (spy := shutil.which(_PY_SPY, path=launch.environment(where)["PATH"])) is None:
+    if (spy := shutil.which(_PY_SPY, path=launch.environment(where)[_PATH])) is None:
         missing: str = f"{_PY_SPY} isn't installed: uv sync --group dev --group corpus"
         raise RuntimeError(missing)
-    samples: Path = job.store.path(job.tree.name, job.recorded, PROFILE, ".txt")
+    samples: Path = job.store.path(job.tree.name, job.recorded, PROFILE, _TXT_SUFFIX)
     samples.unlink(missing_ok=True)
     recording: list[str] = [spy, "record", "--format", "raw", "--function", "--full-filenames"]
     recording += ["--subprocesses", "--rate", str(_RATE), "--output", str(samples), "--"]
@@ -744,9 +779,9 @@ def profile(job: Job) -> Record:
         failed: str = f"{_PY_SPY} wrote no samples ({done.returncode}): {done.stderr[-TAIL:]}"
         raise RuntimeError(failed)
     found: list[corpus_profile.Row] = corpus_profile.rows(samples)
-    _ = job.store.path(job.tree.name, job.recorded, PROFILE, ".md").write_text(
+    _ = job.store.path(job.tree.name, job.recorded, PROFILE, _MD_SUFFIX).write_text(
         corpus_profile.report(job.tree.name, seconds, found, _TOP),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     ours: list[corpus_profile.Row] = sorted((row for row in found if row.ours), key=lambda row: -row.own)
     return {

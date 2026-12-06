@@ -43,7 +43,19 @@ from typing import Final, NamedTuple, TypeAlias, cast
 
 from constricter import Level, __version__
 from constricter.cli import paths
+from constricter.source.words import UTF8
 from tests.corpus.run_config import ROOT, directory
+
+_ADDED_FILE: Final = "+++ "
+_CELL_END: Final = " |"
+_CELL_START: Final = "| "
+_CODE: Final = "code"
+_EXEC: Final = "exec"
+_IGNORE: Final = "ignore"
+_SEVERITY: Final = "severity"
+_TOTAL_ROW: Final = "**Total**"
+_UV: Final = "uv"
+_UV_2: Final = "UV"
 
 _Json: TypeAlias = "str | int | list[_Json] | dict[str, _Json] | None"
 RUNS: Final = ROOT / "docs" / "RUNS.md"
@@ -197,7 +209,7 @@ def interpreter(version: str) -> str:
     venv: Path = WORK / "venvs" / version
     python: Path = venv / ("Scripts/python.exe" if os.name == _WINDOWS else "bin/python")
     if not python.exists():
-        uv: str = os.environ.get("UV") or shutil.which("uv") or "uv"
+        uv: str = os.environ.get(_UV_2) or shutil.which(_UV) or "uv"
         _ = subprocess.run([uv, "venv", "-q", "--python", sys.executable, str(venv)], check=True)
         _ = subprocess.run(
             [uv, "pip", "install", "-q", "--python", str(python), f"python-constricter=={version}"],
@@ -222,7 +234,7 @@ def _run(python: str, args: Sequence[str]) -> str:
             [python, "-I", "-W", "ignore", "-m", "constricter", *args],
             capture_output=True,
             text=True,
-            encoding="utf-8",
+            encoding=UTF8,
             check=False,
             cwd=WORK,
             env={**os.environ, _VIRTUAL_ENV: sys.prefix},
@@ -250,9 +262,9 @@ def compiles(path: Path) -> bool:
 
     """
     source: bytes = path.read_bytes()
-    with warnings.catch_warnings(action="ignore"):  # the standard library's tests warn
+    with warnings.catch_warnings(action=_IGNORE):  # the standard library's tests warn
         try:
-            _ = compile(source, str(path), "exec", dont_inherit=True)
+            _ = compile(source, str(path), _EXEC, dont_inherit=True)
         except (SyntaxError, ValueError):
             return False
     return True
@@ -265,7 +277,7 @@ def added(diff: str) -> int:
       Them.
 
     """
-    return sum(line.startswith("+") and not line.startswith("+++ ") for line in diff.splitlines())
+    return sum(line.startswith("+") and not line.startswith(_ADDED_FILE) for line in diff.splitlines())
 
 
 def fixed_count(output: str) -> int | None:
@@ -339,9 +351,9 @@ def _checked(python: str, root: Path) -> _Levels:
     output: str
     for level, output in zip(Level, outputs, strict=True):
         results: list[dict[str, _Json]] = cast("list[dict[str, _Json]]", json.loads(output or "[]"))
-        errors: int = sum(r["severity"] == _ERROR for r in results)
+        errors: int = sum(r[_SEVERITY] == _ERROR for r in results)
         levels[level] = (errors, len(results) - errors)
-        codes = Counter(str(r["code"]) for r in results)  # the last level's is `suffocate`'s
+        codes = Counter(str(r[_CODE]) for r in results)  # the last level's is `suffocate`'s
     return codes, levels
 
 
@@ -519,9 +531,13 @@ def table(rows: Sequence[Sequence[object]], right: int) -> list[str]:
         padded: list[str] = [
             cell.ljust(widths[i]) if i < right else cell.rjust(widths[i]) for i, cell in enumerate(row)
         ]
-        return "| " + " | ".join(padded) + " |"
+        return _CELL_START + " | ".join(padded) + _CELL_END
 
-    return [line(cells[0]), "| " + " | ".join(separator) + " |", *(line(row) for row in cells[1:])]
+    return [
+        line(cells[0]),
+        _CELL_START + " | ".join(separator) + _CELL_END,
+        *(line(row) for row in cells[1:]),
+    ]
 
 
 def _number(count: int | None) -> str:
@@ -618,7 +634,7 @@ def _level_rows(rows: Sequence[Measured]) -> list[list[str]]:
             _number(sum(one.likely.left for one in m)) if _has_likely(m) else NONE,
         ]
 
-    return [*(row(m.corpus.name, [m]) for m in rows), row("**Total**", rows)]
+    return [*(row(m.corpus.name, [m]) for m in rows), row(_TOTAL_ROW, rows)]
 
 
 def _has_likely(rows: Sequence[Measured]) -> bool:  # whether every row's version has `--likely`
@@ -691,7 +707,7 @@ def _typed_rows(rows: Sequence[Measured]) -> list[list[str]]:
             _raised(before, guessed),
         ]
 
-    return [*(row(m.corpus.name, [m]) for m in rows), row("**Total**", rows)]
+    return [*(row(m.corpus.name, [m]) for m in rows), row(_TOTAL_ROW, rows)]
 
 
 def tables(measured: Sequence[Measured]) -> str:
@@ -773,8 +789,8 @@ def written(runs: Path, name: str, title: str, text: str) -> None:
     """Write a run's record to a file of its own beside the index `runs`, and link it from there once."""
     path: Path = run_file(runs, name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(f"# {title}\n\n{text.rstrip()}\n", encoding="utf-8")
-    index: str = runs.read_text(encoding="utf-8") if runs.exists() else _RUNS_HEADER
+    _ = path.write_text(f"# {title}\n\n{text.rstrip()}\n", encoding=UTF8)
+    index: str = runs.read_text(encoding=UTF8) if runs.exists() else _RUNS_HEADER
     head: str
     rest: str
     head, _, rest = index.partition(_LISTED)
@@ -782,7 +798,7 @@ def written(runs: Path, name: str, title: str, text: str) -> None:
     link: str
     if (link := f"- [{title}]({_RUNS_FOLDER}/{name}.md)") not in links:
         links.append(link)
-    _ = runs.write_text(f"{head.rstrip()}\n\n{_LISTED}\n\n" + "\n".join(links) + "\n", encoding="utf-8")
+    _ = runs.write_text(f"{head.rstrip()}\n\n{_LISTED}\n\n" + "\n".join(links) + "\n", encoding=UTF8)
 
 
 def run_file(runs: Path, name: str) -> Path:

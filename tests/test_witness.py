@@ -18,6 +18,14 @@ import pytest
 
 from constricter import recording, trace, witness
 from constricter.overrides import override
+from constricter.source.words import UTF8
+
+_PATH: Final = "path"
+_SPELLED: Final = "spelled"
+
+_ARGV: Final = "argv"
+_ATTRIBUTES_ATTRIBUTE: Final = "_attributes"
+_MOST_ATTRIBUTE: Final = "_MOST"
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -128,10 +136,10 @@ def _script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str) -> Pat
 
     """
     path: Path = tmp_path / "checked.py"
-    _ = path.write_text(source, encoding="utf-8", newline="\n")
+    _ = path.write_text(source, encoding=UTF8, newline="\n")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", [*sys.argv])
-    monkeypatch.setattr(sys, "path", [*sys.path])
+    monkeypatch.setattr(sys, _ARGV, [*sys.argv])
+    monkeypatch.setattr(sys, _PATH, [*sys.path])
     return path
 
 
@@ -262,7 +270,7 @@ class _Told:
     def __init__(self, tmp_path: Path) -> None:
         """Run `_TOLD` under `tmp_path`."""
         self.path: Path = tmp_path / "told.py"
-        _ = self.path.write_text(_TOLD, encoding="utf-8", newline="\n")
+        _ = self.path.write_text(_TOLD, encoding=UTF8, newline="\n")
         self.witness: witness.Witness = witness.Witness(tmp_path)
         self.functions: _Functions = cast("_Functions", runpy.run_path(str(self.path)))
         self.finished: bool = True  # what `leave` tells: a return (`sys.monitoring`), or any leaving
@@ -342,7 +350,7 @@ def test_a_binding_is_judged_a_few_times_and_told_of_by_its_first_values(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """As many times as `_MOST` (50), and of the first 3 types that differed, each once."""
-    monkeypatch.setattr(witness, "_MOST", 6)
+    monkeypatch.setattr(witness, _MOST_ATTRIBUTE, 6)
     told: _Told = _Told(tmp_path)
     value: str | bytes | float | list[int]
     for value in ("a", "b", b"b", 1.5, [1], 2, 3, 4):
@@ -453,7 +461,7 @@ def test_a_modules_and_its_classes_variables_are_held_as_the_run_ends(
     Not an instance attribute declared alone, a `NamedTuple`'s field, a method or an enum's member.
     """
     path: Path = tmp_path / "held_vars.py"
-    _ = path.write_text(_VARIABLES, encoding="utf-8", newline="\n")
+    _ = path.write_text(_VARIABLES, encoding=UTF8, newline="\n")
     spec: importlib.machinery.ModuleSpec = cast(
         "importlib.machinery.ModuleSpec",
         importlib.util.spec_from_file_location("held_vars", path),
@@ -625,7 +633,7 @@ def test_a_protocol_isinstance_cant_check_is_held_to_its_members_names(
     assert witness.holds(1, _Refusing("Refusing", (), {})) is None
     marked: _Refusing = _Refusing("Marked", (), {"_is_protocol": True, "name": ""})
     assert witness.holds(_Whole(), marked) is True  # as Python 3.11's protocols are read
-    monkeypatch.setattr(witness, "_attributes", None)
+    monkeypatch.setattr(witness, _ATTRIBUTES_ATTRIBUTE, None)
     assert witness.holds(_Whole(), marked) is None
 
 
@@ -640,14 +648,14 @@ def test_what_a_value_raises_of_being_asked_reaches_nothing(monkeypatch: pytest.
     def failing(_value: object) -> str:
         raise RuntimeError
 
-    monkeypatch.setattr(recording, "spelled", failing)
+    monkeypatch.setattr(recording, _SPELLED, failing)
     assert witness.seen(1) == witness.kind_of(1).replace(recording.SEPARATOR, ".")
 
 
 def test_a_runs_processes_verdicts_are_joined(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A pytest process a checked run started writes its own beside its trace; one cut short is left out."""
     script: Path = tmp_path / "many.py"
-    _ = script.write_text(_MANY, encoding="utf-8", newline="\n")
+    _ = script.write_text(_MANY, encoding=UTF8, newline="\n")
     monkeypatch.setenv(trace.ENVIRONMENT, json.dumps(["0", str(tmp_path), str(tmp_path), "check"]))
     trace.pytest_configure()
     try:
@@ -657,7 +665,7 @@ def test_a_runs_processes_verdicts_are_joined(tmp_path: Path, monkeypatch: pytes
     part: Path = tmp_path / f"{os.getpid()}{witness.VERDICTS}"
     key: list[str | int] = ["many.py", 2, 5, "held", "int"]
     assert [*key, [0, 1, 0], ["str"]] in cast("list[_Judged]", json.loads(part.read_text(encoding="utf-8")))
-    _ = (tmp_path / f"0{witness.VERDICTS}").write_text("[", encoding="utf-8")
+    _ = (tmp_path / f"0{witness.VERDICTS}").write_text("[", encoding=UTF8)
     other: list[_Judged] = [
         [*key, [1, 2, 0], ["str", "bytes", "float"]],
         [*key, [0, 1, 0], ["list[int]"]],
@@ -673,7 +681,7 @@ def test_a_binding_marked_noqa_is_passed_over_and_counted(tmp_path: Path) -> Non
     source: str = (
         "def f(value):\n    held: int = value  # noqa: LVA016\n    kept: int = value  # noqa: LVA001\n"
     )
-    _ = (tmp_path / "marked.py").write_text(source, encoding="utf-8")
+    _ = (tmp_path / "marked.py").write_text(source, encoding=UTF8)
     found: dict[witness.Key, _Counted] = {
         ("marked.py", 2, 5, "held", "int"): ([0, 1, 0], ["str"]),
         ("marked.py", 3, 5, "kept", "int"): ([0, 1, 0], ["str"]),

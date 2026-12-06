@@ -10,6 +10,9 @@ from constricter import Offence, check_source
 from constricter.cli import command as cli
 from constricter.fix.core.known import Classes, Guarded, Outside, Returns
 from constricter.fix.index import crossed, linked, project, spelling
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 # Each starts `--jobs` workers of its own: one at a time, where the tests run at once (`pytest -n`).
 JOBS: pytest.MarkDecorator = pytest.mark.xdist_group("jobs")
@@ -80,7 +83,7 @@ def run() -> None:
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -104,8 +107,8 @@ def test_fix_annotates_calls_to_other_modules(tmp_path: Path, jobs: str) -> None
     _package(tmp_path)
     main: Path = _write(tmp_path / "main.py", MAIN)
     assert cli.main(["--fix", "-q", f"--jobs={jobs}", str(tmp_path)]) == cli.EXIT_FOUND
-    assert main.read_text(encoding="utf-8") == FIXED
-    assert (tmp_path / "pkg" / "sub" / "deep.py").read_text(encoding="utf-8").endswith(DEEP)
+    assert main.read_text(encoding=UTF8) == FIXED
+    assert (tmp_path / "pkg" / "sub" / "deep.py").read_text(encoding=UTF8).endswith(DEEP)
 
 
 def test_module_names_follow_packages(tmp_path: Path) -> None:
@@ -164,11 +167,11 @@ def test_split_run_misses_what_the_serial_hook_fixes(tmp_path: Path) -> None:
     _package(tmp_path)
     main: Path = _write(tmp_path / "main.py", MAIN)
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_FOUND
-    assert main.read_text(encoding="utf-8") != FIXED
+    assert main.read_text(encoding=UTF8) != FIXED
     assert cli.main(["--fix", "-q", str(main), str(tmp_path / "pkg")]) == cli.EXIT_FOUND
-    assert main.read_text(encoding="utf-8") == FIXED
+    assert main.read_text(encoding=UTF8) == FIXED
     hooks: list[str] = (
-        (Path(__file__).parents[3] / ".pre-commit-hooks.yaml").read_text(encoding="utf-8").split("- id: ")
+        (Path(__file__).parents[3] / ".pre-commit-hooks.yaml").read_text(encoding=UTF8).split("- id: ")
     )
     fix: str = next(hook for hook in hooks if hook.startswith("constricter-fix\n"))
     assert SERIAL in fix
@@ -229,9 +232,9 @@ def test_imported_classes_type_their_members(tmp_path: Path) -> None:
     _ = _write(tmp_path / "pkg" / "types.py", "class Tag:\n    pass\n")
     _ = _write(tmp_path / "pkg" / "models.py", MODELS)
     main: Path = _write(tmp_path / "main.py", USES)
-    imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob("*.py"))), main)
+    imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob(_PY_GLOB))), main)
     offences: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=Outside(classes=imported.classes),
     )
     assert {o.name: o.fix for o in offences} == {
@@ -318,9 +321,9 @@ def test_a_class_takes_methods_from_another_files_base(tmp_path: Path) -> None:
     _ = _write(tmp_path / "pkg" / "__init__.py", "")
     _ = _write(tmp_path / "pkg" / "bases.py", BASES)
     main: Path = _write(tmp_path / "main.py", DERIVED)
-    imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob("*.py"))), main)
+    imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob(_PY_GLOB))), main)
     offences: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=Outside(classes=imported.classes),
     )
     assert {o.name: o.fix for o in offences} == {
@@ -373,7 +376,7 @@ def test_an_imported_type_variable_is_never_a_calls_type(tmp_path: Path) -> None
     _ = _write(tmp_path / "pkg" / "_typing.py", TYPING)
     generic: Path = _write(tmp_path / "pkg" / "generic.py", GENERIC)
     uses: Path = _write(tmp_path / "uses.py", USES_GENERIC)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert project.type_vars(catalog, generic) == {"T"}
     assert project.type_vars(catalog, uses) == set()
     assert project.type_vars(catalog, tmp_path / "missing.py") == set()
@@ -381,11 +384,11 @@ def test_an_imported_type_variable_is_never_a_calls_type(tmp_path: Path) -> None
     assert imported.calls == {}
     assert imported.classes.methods == {"Box": {}}
     inside: list[Offence] = check_source(
-        generic.read_text(encoding="utf-8"),
+        generic.read_text(encoding=UTF8),
         outside=Outside(type_vars=project.type_vars(catalog, generic)),
     )
     outside: list[Offence] = check_source(
-        uses.read_text(encoding="utf-8"),
+        uses.read_text(encoding=UTF8),
         outside=Outside(calls=imported.calls, classes=imported.classes),
     )
     assert {o.name: o.fix for o in (*inside, *outside)} == dict.fromkeys(("a", "b", "c", "d"))
@@ -415,7 +418,7 @@ def test_a_call_through_a_module_follows_its_reexports(tmp_path: Path) -> None:
         "class Thing:\n    pass\n\ndef make() -> Thing:\n    return Thing()\n\ndef bare():\n    return 1\n",
     )
     uses: Path = _write(tmp_path / "uses.py", USES_REEXPORTED)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     guarded: dict[str, Guarded] = {}
     assert spelling.calls(catalog, uses, guarded) == {"p.make": "Thing", "pkg.api.make": "Thing"}
     assert [needed.statement for needed in guarded.values()] == ["from pkg.impl import Thing"]
@@ -501,7 +504,7 @@ def test_a_class_a_package_exports_for_type_checking_alone_is_followed(tmp_path:
     _ = _write(tmp_path / "pkg" / "adapter.py", ADAPTER)
     user: Path = _write(tmp_path / "user.py", LAZY_USER)
     assert cli.main(["--fix", "-q", "--select=LVA001", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert user.read_text(encoding="utf-8") == textwrap.dedent(LAZY_FIXED)
+    assert user.read_text(encoding=UTF8) == textwrap.dedent(LAZY_FIXED)
 
 
 IMPL: Final = "class Thing:\n    pass\n\ndef make() -> Thing:\n    return Thing()\n"
@@ -559,7 +562,7 @@ def test_importorskip_binds_its_module_as_an_import_does(tmp_path: Path) -> None
     _ = _write(tmp_path / "pkg" / "api.py", "")
     _ = _write(tmp_path / "pkg" / "impl.py", IMPL)
     uses: Path = _write(tmp_path / "test_uses.py", SKIPPING)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     module: project.Module = catalog.modules["test_uses"]
     assert {name: module.names[name] for name in ("top", "m", "again")} == {
         "top": ("pkg.impl", None),
@@ -595,7 +598,7 @@ def test_a_type_from_a_skipped_module_is_imported_for_type_checking(tmp_path: Pa
         """,
     )
     _ = cli.main(["--fix", "-q", "--select=LVA001", str(tmp_path)])
-    assert uses.read_text(encoding="utf-8") == textwrap.dedent(
+    assert uses.read_text(encoding=UTF8) == textwrap.dedent(
         """\
         import pytest
         from typing import TYPE_CHECKING
@@ -661,7 +664,7 @@ def test_another_files_descriptor_is_read_by_its_get(tmp_path: Path, jobs: str) 
     _ = _write(tmp_path / "pkg" / "frame.py", FRAME)
     uses: Path = _write(tmp_path / "use.py", FRAME_READ.replace("a: Impl", "a").replace(GUARD, ""))
     _ = cli.main(["--fix", "-q", "--select=LVA001", f"--jobs={jobs}", str(tmp_path)])
-    assert uses.read_text(encoding="utf-8") == FRAME_READ
+    assert uses.read_text(encoding=UTF8) == FRAME_READ
 
 
 STARRED_UNARY: Final = """
@@ -724,8 +727,8 @@ def test_names_imported_by_a_chain_of_star_imports_are_followed(tmp_path: Path) 
     annotation: str
     for name, annotation in _STARRED_FIXES:
         written = written.replace(f"    {name} = ", f"    {name}: {annotation} = ")
-    assert uses.read_text(encoding="utf-8") == written
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    assert uses.read_text(encoding=UTF8) == written
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     package: project.Module = catalog.modules["pkg"]
     assert project.starred_origin(catalog.modules, package, "_hidden") is None
     assert project.starred_origin(catalog.modules, package, "Graph", hops=1) is None
@@ -751,7 +754,7 @@ def test_a_class_imported_for_type_checking_alone_gives_its_members(tmp_path: Pa
     _ = _write(tmp_path / "pkg" / "fields.py", "class Info:\n    name: str\n    def size(self) -> int: ...\n")
     uses: Path = _write(tmp_path / "pkg" / "sub" / "uses.py", GUARDED_USER)
     _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
-    assert uses.read_text(encoding="utf-8") == textwrap.dedent(GUARDED_USER).replace(
+    assert uses.read_text(encoding=UTF8) == textwrap.dedent(GUARDED_USER).replace(
         "    size = ",
         "    size: int = ",
     ).replace("    named = ", "    named: str = ")
@@ -777,4 +780,4 @@ def test_a_builtin_imported_as_another_modules_value_is_shadowed(tmp_path: Path)
     _ = _write(tmp_path / "pkg" / "messages.py", "class Warning:\n    pass\n")
     main: Path = _write(tmp_path / "main.py", SHADOWING)
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(tmp_path)]) == cli.EXIT_FOUND
-    assert main.read_text(encoding="utf-8") == SHADOWED
+    assert main.read_text(encoding=UTF8) == SHADOWED

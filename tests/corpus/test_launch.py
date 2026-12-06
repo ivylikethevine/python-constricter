@@ -10,9 +10,21 @@ from typing import Final
 import pytest
 
 from constricter.cli.lsp import protocol
+from constricter.source.words import UTF8
 from tests.corpus import catalog, checker_settings, corpus_suite, launch
 from tests.corpus.run_config import CHECKERS, DEV
 from tests.corpus.trees import Tree
+
+_AWS_CONFIG_FILE: Final = "AWS_CONFIG_FILE"
+_AWS_PROFILE: Final = "AWS_PROFILE"
+_COMPLETED: Final = "_completed"
+_UV: Final = "UV"
+
+_XDG_CACHE_HOME: Final = "XDG_CACHE_HOME"
+
+_NO_PACKAGE: Final = "no such package"
+_PATH: Final = "PATH"
+_PKG: Final = "pkg"
 
 _PYREFLY: Final = "pyrefly.toml"
 _PYRIGHT: Final = "pyrightconfig.json"
@@ -65,9 +77,9 @@ def test_a_checker_with_no_settings_of_its_own_is_given_empty_ones(
 ) -> None:
     """By the `pyproject.toml`'s tables, a table under a tool's too; once: its own file is left as it is."""
     if project is not None:
-        _ = (tmp_path / _PROJECT).write_text(project, encoding="utf-8")
+        _ = (tmp_path / _PROJECT).write_text(project, encoding=UTF8)
     assert checker_settings.own(tmp_path) == written
-    assert [(tmp_path / name).read_text(encoding="utf-8") for name in written if name != _PYRIGHT] == [
+    assert [(tmp_path / name).read_text(encoding=UTF8) for name in written if name != _PYRIGHT] == [
         "" for name in written if name != _PYRIGHT
     ]
     assert not checker_settings.own(tmp_path)
@@ -77,34 +89,34 @@ def test_a_copy_keeps_its_checkouts_settings_and_is_given_the_rest(tmp_path: Pat
     """A checkout's files are copied as they are; an sdist's copy, which has none, is given every one."""
     checkout: Path = tmp_path / "checkout"
     (checkout / "pkg").mkdir(parents=True)
-    _ = (checkout / "pkg" / "__init__.py").write_text("", encoding="utf-8")
-    _ = (checkout / _PROJECT).write_text("[tool.pyright]\n", encoding="utf-8")
-    _ = (checkout / _TY).write_text(_OWN, encoding="utf-8")
-    where: launch.Place = launch.copied(Tree("pkg", "1", checkout / "pkg", checkout), tmp_path / "copy")[0]
+    _ = (checkout / "pkg" / "__init__.py").write_text("", encoding=UTF8)
+    _ = (checkout / _PROJECT).write_text("[tool.pyright]\n", encoding=UTF8)
+    _ = (checkout / _TY).write_text(_OWN, encoding=UTF8)
+    where: launch.Place = launch.copied(Tree(_PKG, "1", checkout / "pkg", checkout), tmp_path / "copy")[0]
     assert sorted(path.name for path in where.cwd.iterdir()) == ["pkg", _PROJECT, _PYREFLY, _TY]
-    assert (where.cwd / _TY).read_text(encoding="utf-8") == _OWN
-    where = launch.copied(Tree("pkg", "1", checkout / "pkg"), tmp_path / "sdist")[0]
+    assert (where.cwd / _TY).read_text(encoding=UTF8) == _OWN
+    where = launch.copied(Tree(_PKG, "1", checkout / "pkg"), tmp_path / "sdist")[0]
     assert sorted(path.name for path in where.cwd.iterdir()) == ["pkg", *sorted(_EVERY)]
-    assert (where.cwd / _PYRIGHT).read_text(encoding="utf-8") == _EMPTY
+    assert (where.cwd / _PYRIGHT).read_text(encoding=UTF8) == _EMPTY
 
 
 def test_a_runs_path_starts_with_its_environments_python_alone(tmp_path: Path) -> None:
     """Then this Python's directory, where the checkers are: not the environment's own, with its tools."""
     place: launch.Place = launch.Place(tmp_path, tmp_path / "pkg", tmp_path / "env")
     tools: str = str(Path(launch.python(DEV)).parent)
-    assert launch.environment(place)["PATH"].split(os.pathsep)[0] == tools  # no Python there: not installed
+    assert launch.environment(place)[_PATH].split(os.pathsep)[0] == tools  # no Python there: not installed
     python: Path = tmp_path / "env" / "bin" / "python"
     python.parent.mkdir(parents=True)
-    _ = python.write_text("", encoding="utf-8")
-    _ = (python.parent / "ty").write_text("", encoding="utf-8")
+    _ = python.write_text("", encoding=UTF8)
+    _ = (python.parent / "ty").write_text("", encoding=UTF8)
     first: str
     second: str
-    first, second = launch.environment(place)["PATH"].split(os.pathsep)[:2]
+    first, second = launch.environment(place)[_PATH].split(os.pathsep)[:2]
     assert second == tools
     assert sorted(path.name for path in Path(first).iterdir()) == ["python", "python3"]
-    assert f"exec {shlex.quote(str(python))} " in (Path(first) / "python3").read_text(encoding="utf-8")
-    assert launch.environment(place)["PATH"].split(os.pathsep)[0] == first  # as it is: not written again
-    assert launch.environment(place._replace(environment=None))["PATH"].split(os.pathsep)[0] == tools
+    assert f"exec {shlex.quote(str(python))} " in (Path(first) / "python3").read_text(encoding=UTF8)
+    assert launch.environment(place)[_PATH].split(os.pathsep)[0] == first  # as it is: not written again
+    assert launch.environment(place._replace(environment=None))[_PATH].split(os.pathsep)[0] == tools
 
 
 def test_a_corpus_with_no_checkout_is_given_an_environment_once(
@@ -118,9 +130,9 @@ def test_a_corpus_with_no_checkout_is_given_an_environment_once(
     def completed(args: list[str], cwd: Path) -> SimpleNamespace:
         ran.append(args[1:])
         (cwd / ".venv").mkdir(exist_ok=True)
-        return SimpleNamespace(returncode=status[0], stdout="", stderr="no such package")
+        return SimpleNamespace(returncode=status[0], stdout="", stderr=_NO_PACKAGE)
 
-    monkeypatch.setattr(corpus_suite, "_completed", completed)
+    monkeypatch.setattr(corpus_suite, _COMPLETED, completed)
     assert corpus_suite.own_environment(tmp_path, ()) == tmp_path / ".venv"
     assert ran == [list(catalog.VENV)]
     assert corpus_suite.own_environment(tmp_path, ()) == tmp_path / ".venv"
@@ -128,7 +140,7 @@ def test_a_corpus_with_no_checkout_is_given_an_environment_once(
     _ = corpus_suite.own_environment(tmp_path, ("pkg==1", "other"))
     assert ran[1:] == [list(catalog.VENV), ["pip", "install", "-q", "pkg==1", "other"]]
     status[0] = 1
-    with pytest.raises(RuntimeError, match="no such package"):
+    with pytest.raises(RuntimeError, match=_NO_PACKAGE):
         _ = corpus_suite.own_environment(tmp_path, ("pkg==2",))
     status[0] = 0
     _ = corpus_suite.own_environment(tmp_path, ("pkg==2",))
@@ -141,15 +153,15 @@ def test_a_suites_commands_see_none_of_the_users_aws_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """No `AWS_` variable of theirs, and no file: botocore reads `~/.aws` where none is named."""
-    monkeypatch.setenv("AWS_PROFILE", "client")
-    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+    monkeypatch.setenv(_AWS_PROFILE, "client")
+    monkeypatch.setenv(_AWS_CONFIG_FILE, str(tmp_path / "config"))
     python: Path = tmp_path / ".venv" / "bin" / "python"
     python.parent.mkdir(parents=True)
-    _ = python.write_text("#!/bin/sh\nenv | grep ^AWS_ | sort > seen\n", encoding="utf-8")
+    _ = python.write_text("#!/bin/sh\nenv | grep ^AWS_ | sort > seen\n", encoding=UTF8)
     python.chmod(0o755)
-    monkeypatch.setenv("UV", str(python))
+    monkeypatch.setenv(_UV, str(python))
     _ = corpus_suite.installed(tmp_path)
-    seen: list[str] = (tmp_path / "seen").read_text(encoding="utf-8").splitlines()
+    seen: list[str] = (tmp_path / "seen").read_text(encoding=UTF8).splitlines()
     assert seen == [f"AWS_CONFIG_FILE={os.devnull}", f"AWS_SHARED_CREDENTIALS_FILE={os.devnull}"]
 
 
@@ -170,17 +182,17 @@ def test_a_checker_in_a_copy_reads_its_settings_and_its_environments_packages(
     above: Path = tmp_path / "above"
     checkout: Path = above / "checkout"
     (checkout / "pkg").mkdir(parents=True)
-    _ = (above / _PROJECT).write_text(_ABOVE, encoding="utf-8")
-    _ = (above / _PYRIGHT).write_text(_ABOVE_PYRIGHT, encoding="utf-8")
-    _ = (checkout / _PROJECT).write_text("[tool.mypy]\nstrict = true\n", encoding="utf-8")
-    _ = (checkout / "pkg" / "calling.py").write_text(_CALLING, encoding="utf-8")
+    _ = (above / _PROJECT).write_text(_ABOVE, encoding=UTF8)
+    _ = (above / _PYRIGHT).write_text(_ABOVE_PYRIGHT, encoding=UTF8)
+    _ = (checkout / _PROJECT).write_text("[tool.mypy]\nstrict = true\n", encoding=UTF8)
+    _ = (checkout / "pkg" / "calling.py").write_text(_CALLING, encoding=UTF8)
     venv.create(above / "elsewhere", symlinks=True)
     venv.create(checkout / ".venv", symlinks=True)
     package: Path = next((checkout / ".venv" / "lib").glob("*/site-packages")) / "onlythere"
     package.mkdir(parents=True)
-    _ = (package / "__init__.py").write_text(_PACKAGE, encoding="utf-8")
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
-    tree: Tree = Tree("pkg", "1", checkout / "pkg", checkout, checkout / ".venv")
+    _ = (package / "__init__.py").write_text(_PACKAGE, encoding=UTF8)
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
+    tree: Tree = Tree(_PKG, "1", checkout / "pkg", checkout, checkout / ".venv")
     where: launch.Place = launch.copied(tree, above / "copy")[0]
     ran: launch.Ran = launch.run(DEV, where, ["--diff", "--unsafe-fixes", f"--infer-with={checker}"], 1)
     assert _HINTED in ran.output, ran.errors

@@ -9,6 +9,7 @@ from constricter import LONG_TUPLE, Checks, Level, Offence, check_source
 from constricter.cli import command as cli
 from constricter.cli import config
 from constricter.source.annotations import length
+from constricter.source.words import EVAL, UTF8
 
 
 @pytest.mark.parametrize(
@@ -26,7 +27,7 @@ from constricter.source.annotations import length
 )
 def test_length_is_the_longest_fixed_length_tuple(annotation: str, expected: int) -> None:
     """One type per element counts; `tuple[T, ...]` (any length) doesn't."""
-    assert length(ast.parse(annotation, mode="eval").body) == expected
+    assert length(ast.parse(annotation, mode=EVAL).body) == expected
 
 
 def test_a_tuple_longer_than_max_length_is_lva011() -> None:
@@ -53,7 +54,7 @@ def test_max_length_on_the_cli_and_in_pyproject(tmp_path: Path, monkeypatch: pyt
     """`--max-length` and `max-length` in `[tool.constricter]` set it."""
     _ = (tmp_path / "m.py").write_text(
         "def f() -> None:\n    a: tuple[int, int, int] = t()\n",
-        encoding="utf-8",
+        encoding=UTF8,
     )
     monkeypatch.chdir(tmp_path)
     assert cli.main(["-q", "--select", "LVA011", "m.py"]) == cli.EXIT_CLEAN
@@ -61,5 +62,5 @@ def test_max_length_on_the_cli_and_in_pyproject(tmp_path: Path, monkeypatch: pyt
         cli.main(["-q", "--select", "LVA011", "--level=suffocate", "--max-length=2", "m.py"])
         == cli.EXIT_FOUND
     )
-    _ = (tmp_path / "pyproject.toml").write_text("[tool.constricter]\nmax-length = 2\n", encoding="utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text("[tool.constricter]\nmax-length = 2\n", encoding=UTF8)
     assert config.config_defaults(tmp_path) == {"max_length": 2}

@@ -346,7 +346,7 @@ What constricter does today and what was measured on the way, by scope. What's n
   display widened by a value a test narrows where it's added. On the 0.4.0-rc.3 mega run, after
   `--fix --unsafe-fixes`, the packages' own checkers find 22 new errors, 14 of them mypy's over
   `lxml` (an `etree.Element` its environment can't follow), and 20 of the 33,448 guesses a checker
-  read are blamed for one: under one in each hundred on every package (`scripts/scratch/guess_report.py`).
+  read are blamed for one: under one in each hundred on every package (`scripts/guess_report.py`).
 - **Safe by construction**: touches no class body but a plain class's, and that as a guess (no
   decorator, no metaclass, every base plain, a test case or a builtin exception or value class),
   keeps line endings and encodings, edits notebooks' cells in place, nothing broken on any corpus,
@@ -398,7 +398,7 @@ What constricter does today and what was measured on the way, by scope. What's n
   workers are sent pickle by their fields. The whole suite runs on it in CI (Compiled), but for the
   six tests that patch a compiled module's globals (`interpreted`). On every corpus
   (`tests/corpus/runs/compiled.toml`, the pure and the compiled wheel each beside the same packages,
-  `scripts/scratch/compiled_venv.py`) the findings and the fixes are the same, the check 1.37 times as fast
+  `scripts/compiled_venv.py`) the findings and the fixes are the same, the check 1.37 times as fast
   in one process and 1.26 times with 4 workers (the medians of 47 corpora, on 16CPU/60GB). A wheel
   beside other packages fixes by their types too: against `dev`'s venv, which has the dev group's,
   five corpora differed (docutils's types for sphinx, click's for uvicorn).
@@ -595,7 +595,7 @@ What constricter does today and what was measured on the way, by scope. What's n
   with one, parameterised (74 of them sqlalchemy's), and 246 a member of `self` in one's own
   method (sqlalchemy 136, the standard library 77, pandas 30), about 0.1%.
 - **The mechanisms above, counted.** Counted on the 0.4.3-rc.1 mega run (`tables/mechanisms.csv`, 47 corpora; held by
-  `scripts/scratch/guess_report.py --from` on 42 packages): `text` 785 guesses, 136 a test told of, 99.3%
+  `scripts/guess_report.py --from` on 42 packages): `text` 785 guesses, 136 a test told of, 99.3%
   held and none blamed for an error, so it passes; `comment` 31 certain; `tested` 66 certain;
   `filled` 575 likely and 580 guesses (`defaultdict` and `Counter` not told apart from the older
   fills); `named` 11 guesses, none told of; `reads` 10, 5 told of, 2 held. LVA013, in a run of its
@@ -610,7 +610,7 @@ What constricter does today and what was measured on the way, by scope. What's n
   class without its arguments is no LVA013 fix since, as it's none for a binding
   (`attributes.unannotated`). Traced on 2026-10-23 (`tests/corpus/runs/mega-lva013.toml`: the
   uncommitted tree past `15167da`, 51 minutes on 16CPU/60GB), held by
-  `scripts/scratch/guess_report.py --from` on 42 packages: `assigned`, LVA013's kind, 4,703 guesses, 867 a
+  `scripts/guess_report.py --from` on 42 packages: `assigned`, LVA013's kind, 4,703 guesses, 867 a
   test told of, 99.0% held and 2 blamed for an error (0.06 for each hundred), its set alone 3,147,
   134 told, 98.5% held and 1 blamed, so it passes [LIKELY.md](LIKELY.md)'s bars; `reads` 13, 5
   told, 2 held; `named` 6, none told. The two blamed: pydantic's
@@ -784,7 +784,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   functions (networkx's `algorithms.bipartite`, optuna's `logging`), which this leaves as they
   were, and 9 third-party (numpy's `ma` and `linalg`, psycopg2's `extensions`), none an overload.
   `mega-fixes-11-08-2026-0815` (`77fe292` with it, 11 minutes on 16CPU/60GB), against
-  `mega-11-06-2026-2039` (`scripts/scratch/run_fixes_diff.py`): no fix withdrawn or added on the 47
+  `mega-11-06-2026-2039` (`scripts/run_fixes_diff.py`): no fix withdrawn or added on the 47
   corpora, no new type error; the tier moves it shows are `77fe292`'s `documented+returned`
   (guesses now likely), and `multiprocessing/spawn.py`'s `opts`, a `returned` guess now certain,
   not this change's: the standard library is checked, not installed.
@@ -798,7 +798,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   module-level instance whose class defines `__call__`: 9 declare no return (xarray's ufuncs,
   dask's `ufunc.sqrt`), 1 does (`dateutil.tz.gettz`). Not reached: an instance whose class is
   another module's, and a generic class's. `mega-fixes-11-08-2026-1051` (`686b2df`, 10 minutes on
-  16CPU/60GB), against `mega-fixes-11-08-2026-0815` (`scripts/scratch/run_fixes_diff.py`): one guess now
+  16CPU/60GB), against `mega-fixes-11-08-2026-0815` (`scripts/run_fixes_diff.py`): one guess now
   certain, textual's `value_tokens: dict[str, list[Token]]` (`css/tokenize.py`, by
   `tokenize_value = ValueTokenizerState()`, whose `__call__` it inherits), no other fix withdrawn
   or added on the 47 corpora, and the type errors the same.
@@ -1040,7 +1040,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   `scripts/scratch/timing_noise.py`), so the timing table compares instructions across runs (its
   `beside other steps` column, RUNS.md's intro) and the checks run sized as measured, not held to
   the end (`sizing.held_last`). Replayed on the super run of 2026-10-26
-  (`scripts/scratch/schedule_sim.py --timing-beside`): 42.0 minutes from 43.5. On the mega runs of
+  (`scripts/schedule_sim.py --timing-beside`): 42.0 minutes from 43.5. On the mega runs of
   2026-10-26 and 2026-10-27 (16CPU/60GB) the 47 timed steps ran beside the suites and ended an hour
   before the run. The profile on the way (`py-spy`, `scripts/scratch/profile_diff.py`, 2026-10-23) took the
   standard library's check from 50.9s to 40.6s and pandas's from 57.5s to 46.9s in one process:
@@ -1263,7 +1263,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   step failed, every checker asked afresh but for 5 later rounds; basedpyright hung on one of
   pandas's test files), against `mega-11-10-2026-2235`: the hinted steps' fixes are 239,252 with
   basedpyright's hints (238,371), 234,121 with ty's (231,918), 247,731 with pyrefly's (235,977) and
-  162,299 with every source (161,736); by fix (`scripts/scratch/run_fixes_diff.py`) basedpyright's lose 193
+  162,299 with every source (161,736); by fix (`scripts/run_fixes_diff.py`) basedpyright's lose 193
   and gain 1,074 on 38 corpora, ty's 686 and 2,889 on 42, pyrefly's 2,511 and 14,265 on 42: xarray
   2,724 more, matplotlib 1,687, textual 1,036, twisted 811, stripe 706, pandas 1,976 fewer and 1,702
   more. The suites' own checks find 802 new errors from 870 (`scripts/scratch/type_errors_diff.py`), the
@@ -1376,7 +1376,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   fixes, 61 seconds with 1 worker on 16CPU/60GB), and a stubbed file in a cycle is tested
   (`tests/fix/index/test_own_stubs.py`). On `mega-fixes-11-11-2026-1033` (`565ac6c` with this change
   uncommitted, 14 minutes on 16CPU/60GB, no step failed), against `mega-11-10-2026-2235`
-  (`scripts/scratch/run_fixes_diff.py`, `scripts/scratch/type_errors_diff.py`): no fix step leaves a second pass a
+  (`scripts/run_fixes_diff.py`, `scripts/scratch/type_errors_diff.py`): no fix step leaves a second pass a
   fix on any of the 55 corpora, where matplotlib's likely fixes left 5 and its guesses 6. The
   certain fixes are the same 123,576, the likely ones 179,941 from 179,936 and those with guesses
   205,446 from 205,441, each change matplotlib's: `nx`, `ny`, `xlast` and `ylast` in
@@ -1391,7 +1391,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   stub's declared type. The copy takes the stubs in the directories a check walks (`launch.copied`;
   all 87 of matplotlib's), so a fix reads them as a check of the tree does, and so do the checkers a
   hinted step starts under the copy. On `mega-fixes-11-10-2026-2038` (`bcdc702`, 11 minutes on
-  16CPU/60GB, no step failed), against `mega-11-10-2026-1742` (`scripts/scratch/run_fixes_diff.py`):
+  16CPU/60GB, no step failed), against `mega-11-10-2026-1742` (`scripts/run_fixes_diff.py`):
   matplotlib's certain fixes went from 6,252 to 7,472, and from 8,751 to 10,245 with guesses;
   pandas's from 17,361 to 17,867 and from 43,213 to 43,348, 545 of its fixes a tier up, its own
   checks' new errors the same 3, 3 and 8 after each fix; no other corpus's fixes moved but one guess
@@ -1449,8 +1449,8 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   starts the one planned first; a step no run measured on its corpus is planned for what its like
   corpora took (`planning.like`), one no corpus ran keeps the rules (the longest chain first,
   `_PATIENCE`, backfilling), and a stage plans its own steps alone (`planning.ranks`'s `chosen`).
-  `scripts/scratch/run_timeline.py` lays a run out from its records, `scripts/scratch/schedule_sim.py` replays it,
-  and `scripts/scratch/schedule_solve.py` plans a finished run's steps the same way and proves how short any
+  `scripts/scratch/run_timeline.py` lays a run out from its records, `scripts/schedule_sim.py` replays it,
+  and `scripts/schedule_solve.py` plans a finished run's steps the same way and proves how short any
   schedule of them can be. Read against the solver with 16 CPUs and 36 GB: the 0.4.3-rc.1 mega run
   95.2 minutes against a shortest 85.2 (11.7% over), rc.5 81.3 against 66.0 (23%), rc.6 64.3 against
   55.6 (16%), rc.7 67.7 against 57.9 (17%), rc.8 69.6 against 58.9 (18%), and the 0.4.3-rc.1
@@ -1655,7 +1655,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
 - **Read on the mega runs of 2026-10-29** (`mega-10-29-2026-1139` on `f7d53b2`, 89 minutes,
   `mega-10-29-2026-1920` on `e793bc6`, 65 minutes, and `mega-10-29-2026-2241` on `d160aa8`, 76
   minutes, all on 16CPU/60GB), against `mega-10-28-2026-0826` and each other by
-  `scripts/scratch/type_errors_diff.py` and `scripts/scratch/guess_report.py --from`:
+  `scripts/scratch/type_errors_diff.py` and `scripts/guess_report.py --from`:
   - Bindings typed of 474,291 on `d160aa8`: `--fix` 164,036, `--likely` 217,161, `--unsafe-fixes`
     241,719 (161,113, 211,064 and 228,999 on 2026-10-28's `6b0ab18`); `infer-trace` 146,385 of
     292,568 (134,815). Bindings with no fix 232,959 from 245,708 on `f7d53b2`: pygments 2,313 from
@@ -1685,7 +1685,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   - basedpyright's servers aborted four times in dask's `infer-union` on `f7d53b2`, none on
     `e793bc6`.
 - **Read on `mega-10-30-2026-0857`** (`a8de20a`, 70 minutes, 16CPU/60GB), against the 22:41 run by
-  `scripts/scratch/type_errors_diff.py` and `scripts/scratch/run_fixes_diff.py`: new type errors 461 from 462, none
+  `scripts/scratch/type_errors_diff.py` and `scripts/run_fixes_diff.py`: new type errors 461 from 462, none
   gained (nibabel's `file_map`). `type[T]` and a `@classmethod`'s
   receiver hold. New failures: sphinx's `test_html5_rubric` in 4 steps of 8 with its fixes
   the same as the 22:41 run's, and nibabel's randomised `test_mult` and `test_euler_mat_2`, none blamed
@@ -1693,7 +1693,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   leaves the planning of an unmeasured step ("A run with no earlier run, held to the solver's shortest")
   ungated.
 - **A step no run measured, planned by its like corpora.** Replayed on 2026-10-30
-  (`scripts/scratch/schedule_sim.py --timing-beside --unmeasured`, 16 CPUs and 36 GB, each step's true seconds
+  (`scripts/schedule_sim.py --timing-beside --unmeasured`, 16 CPUs and 36 GB, each step's true seconds
   and use), the runner's rules with nothing measured, the waiting steps taken as they came, against its
   order on measured seconds (the longest chain first): the mega runs of 2026-10-29 at 22:41, 19:20 and
   11:39 in 75.3, 68.6 and 89.1 minutes against 65.0, 56.5 and 73.7 (16% to 21% over), and 67.3, 57.7
@@ -1708,7 +1708,7 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   group's seconds), on the same three runs: 1,187 minutes over the 18 replays against 1,213 unranked,
   pandas on the 22:41 run 67.5 against 72.5, the standard library and mypy on the 11:39 run 73.4 and
   74.0 against 78.7 and 79.6, the most lost 0.8 (the standard library on the 19:20 run).
-- **The solver, held to the waits the runner keeps.** `scripts/scratch/schedule_solve.py` takes each step's
+- **The solver, held to the waits the runner keeps.** `scripts/schedule_solve.py` takes each step's
   waits from `suite_steps.needs` of the run's own file, read against the runs before it alone, its
   locks from `suite_checkouts.checkouts` and its suite's port, and the timed steps as the run file's
   `timing-beside` says; the released tests an earlier run's record stood for are a step of no
@@ -1725,7 +1725,7 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   memory between its CPUs (`sizing._UNSIZED_SHARE`). `mega-11-06-2026-2039` breaks none of the
   model's waits or locks either, and took 85.9 minutes to the 74.3 the solver finds in 45 seconds
   (proved at least 36.8), 16% over.
-- **`method`'s two blamed guesses, read** (`scripts/scratch/guess_report.py --blamed method`, on
+- **`method`'s two blamed guesses, read** (`scripts/guess_report.py --blamed method`, on
   `mega-10-30-2026-0857`): nibabel's `magic_number: bytes` (`streamlines/tck.py`) is right, all 51 of
   its values `bytes`, and mypy's `str-bytes-safe` is on the package's own f-string, which only a true
   type shows. pandas's `subarr: Index` is the fix's: every one of its 650 values an `Index`, but a
@@ -1751,7 +1751,7 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   every fix step `manager`, a `ClassManager[_O]` then `manager.original_init(...)`, which the class
   declares `Optional`; the other three corpora with a type check at the mega run's errors exactly, and
   none of django's, sqlalchemy's, pydantic's or pandas's tests failing anew after any step. The
-  2026-11-04 run against `mega-10-30-2026-0857` (`scripts/scratch/run_fixes_diff.py`,
+  2026-11-04 run against `mega-10-30-2026-0857` (`scripts/run_fixes_diff.py`,
   `scripts/scratch/type_errors_diff.py`): new type errors over every step 440 from 461 (sqlalchemy's after each
   fix step 1 from 0, `manager`'s; pandas's and strawberry's hinted steps fewer), certain fixes gained
   on 19 corpora (textual 55, sqlalchemy 27, xarray 17, anyio 13), and two losses: pandas's 55 certain
@@ -1785,7 +1785,7 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   though it asked the checkers afresh on 138 of its 141 hinted steps where that run took stored hints
   on all 141), the changes since `mega-11-05-2026-0219`: the witness's verdict by annotation, the
   union's own verdicts and type check (`types-infer-union`), and a `__new__`'s `cls` (under
-  [`--fix`](#--fix)). **Two checkers agreeing** (`scripts/scratch/guess_report.py --step infer-union`):
+  [`--fix`](#--fix)). **Two checkers agreeing** (`scripts/guess_report.py --step infer-union`):
   `agreed+checker` passes [LIKELY.md](LIKELY.md)'s bars, 14,445 guesses, 97.9% of 9,149 told held, 8
   of 10,081 read blamed (0.08 in each 100); `checker` alone misses two, 88.4% of 6,434 held and 75 of
   8,207 blamed (0.91). By name the two had held 86.2% and 73.7% (`agreed_seen.py`, since deleted), the rest a
@@ -1795,7 +1795,7 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   blamed on 23 certain fixes (0.05 in each 100 read), 26 likely guesses and 99 others. `fix-unsafe`'s
   sets passing the bars: 62, 40,602 of 56,021 guesses (72.5%), `method` among them again and `call`
   not (2 of 544 read blamed, 0.37), both its blamed the `__new__` change's. Against
-  `mega-11-05-2026-0219` (`scripts/scratch/run_fixes_diff.py`, `scripts/scratch/type_errors_diff.py`): no certain fix
+  `mega-11-05-2026-0219` (`scripts/run_fixes_diff.py`, `scripts/scratch/type_errors_diff.py`): no certain fix
   withdrawn and 90 gained (the standard library's 69, `test/test_enum.py`'s enum members the most); the hinted steps' guesses down by up to 24 a corpus, asked afresh; new type
   errors outside the union's step 454 from 450, each of the 19 new the `__new__` change's (pandas's
   certain `result: MultiIndex` on all 7 steps, sphinx's `sentinel` and sqlalchemy's `self` on 6). Tests:
@@ -1824,14 +1824,14 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   default costs them little.
 - **A first run held to the solver's shortest.** A run with no earlier run in its output takes
   within a tenth of the shortest the solver proves on the runner's holds
-  (`scripts/scratch/schedule_solve.py --given`): `alt-fresh-11-22-2026-1703` (`28c1bb6`,
+  (`scripts/schedule_solve.py --given`): `alt-fresh-11-22-2026-1703` (`28c1bb6`,
   `tests/corpus/runs/alt-fresh.toml`, the 8 alt corpora, 218 steps, 16CPU/60GB, no step failed)
   took 8.0 minutes to a proved 7.7, 4% over, where `alt-11-08-2026-1133` took 7.2 to 6.0 and
   `alt-fresh-11-20-2026-1845` 6.8 to 4.9. Four changes, each read on an `alt-fresh` run: an
   unmeasured fix or check holds 0.3 GB and 450 bytes for each byte of the corpus's Python (250 for a
   check), from 1.25 GB for each of the run's jobs; a suite's unmeasured tests start once
   `_STEP_CPUS` (2) are free, not half the machine's; an unmeasured hinted step holds its largest
-  checker's fit (`tests/corpus/hinted_memory.py`, fitted by `scripts/scratch/hinted_sizes.py` to 121
+  checker's fit (`tests/corpus/hinted_memory.py`, fitted by `scripts/hinted_sizes.py` to 121
   hinted steps asked afresh, counting what the corpus imports), `_MARGIN` over; and of the steps no
   run measured, the one with the most of its corpus's steps behind it starts first
   (`planning.behind`), where they were taken as their threads woke and trio's fixed tests started
@@ -1855,7 +1855,7 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
 - **trio's fixed test runs side by side.** Its catalog entry takes `at-once = 7`, as anyio's and
   pint's do, so its 7 fixed test runs go on 7 checkouts, not one after another on one; its sockets
   bind port 0 alone. `alt-fresh-11-28-2026-1023` (`d848774`, 16CPU/60GB, no step failed, every
-  hinted step asked afresh) took 5.6 minutes to a proved 4.7 (`scripts/scratch/schedule_solve.py
+  hinted step asked afresh) took 5.6 minutes to a proved 4.7 (`scripts/schedule_solve.py
 --given`), from `alt-fresh-11-22-2026-1703`'s 8.0 to 7.7, with no new trio failure. It's 19% over:
   trio is still the last line, its `fix-unsafe`, first in the schedule, waiting 65 seconds for 2
   CPUs the hinted steps started at 0 held, and its chain 55 seconds behind the schedule to the end.
@@ -1997,7 +1997,7 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   packages' stub readers under `fix/index/stubs/`; docs in `docs/` (changelog, contributing,
   security, integrations, fixes, likely, runs), release notes grouped by `.github/release.yml`,
   issue and PR templates, CODEOWNERS.
-- **The mutation script, for a laptop and a readable log**: `scripts/scratch/mutation.py` takes as
+- **The mutation script, for a laptop and a readable log**: `scripts/mutation.py` takes as
   many workers as the CPUs less two or the memory free beyond a tenth of the machine's holds,
   whichever is fewer, at 1 GiB each. The heaviest worker held 0.66 GiB over 90 of `cli/lsp`'s and
   `fix/index`'s survivors, the whole run 7.3 GiB, and the machine had 76% free at the least (14
@@ -2086,8 +2086,26 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   records), `second_round` (a check's timing, despite its name), `hinted_second_pass` (a checkout's
   layout) and `widen_census`. Since deleted: `watch_run`, `fixes_diff`, `widen_suites`, and
   `hinted_second_pass`, whose layout `second_pass_copy` gives a copy for any option.
+- **The scratch scripts in standing use moved to `scripts/`** (2026-12-06): the fifteen named as
+  tools to run again (`guess_report`, `retire_runs`, `compiled_compare`, `corpus_quadrants`,
+  `mypyc_trial`, `mutation`, `mutants`, `mutant_tests`, `check_sizes`, `hinted_sizes`,
+  `start_order`, `compiled_venv`, `schedule_solve`, `version_diff`, `run_fixes_diff`) and
+  `schedule_sim`, which two of them import, each run from the root as `python -m scripts.NAME`,
+  typed through and held to every check CI runs, with 44 tests in `tests/scripts/`.
+  `schedule_solve` imports OR-Tools as it solves, as `tests/corpus/planning.py` does, and the run
+  file's holds (`Kept`) moved to `schedule_sim`, so the rest import where the `corpus` group isn't
+  installed. Deleted: `lint_changed.py` (`scripts/check.sh` and `tests/ci_local.py` cover it),
+  `pythons_suite.sh`, `relocate_venvs.py`, `pack_run.py`, and the module moves `split_module.py`,
+  `move_modules.py`, `retarget_imports.py` and `module_outline.py`. The other scratch scripts the
+  docs name are where a measurement came from, kept as one-offs. Each tool prints what it did, run
+  against its original from `45ff6aa` (`moved_compare.sh`, since deleted) on
+  `mega-11-28-2026-1105`: `run_fixes_diff` (against `mega-11-27-2026-1715`), `guess_report` three
+  ways, `corpus_quadrants`, `check_sizes` and `hinted_sizes` byte for byte. `schedule_sim` and
+  `start_order` break a tie between steps ending at once by `id(step)`, so before and after alike
+  they print other minutes from run to run (up to 3 outputs in 3 runs); with ties broken by a
+  step's place in the run instead (`scripts/scratch/stable_ids.py`) both print the same.
 - **`corpus-runs/` down to what's read**: HEAD tracks each release's folder and the latest mega and
-  super, 41.5 MB in 7 files from 434 MB in 41; `scripts/scratch/retire_runs.py` takes out what a new run
+  super, 41.5 MB in 7 files from 434 MB in 41; `scripts/retire_runs.py` takes out what a new run
   replaces, and the older folders stay on disk and in git's history. Later runs read every folder on
   disk (`suite_steps.earlier`, the released tests' samples), so a fresh clone has fewer samples of a
   suite's flaky tests than a machine that kept them, until its own runs add some.

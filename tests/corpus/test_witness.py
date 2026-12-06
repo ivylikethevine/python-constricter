@@ -16,7 +16,11 @@ from unittest import mock
 import pytest
 
 from constricter import trace, witness
+from constricter.source.words import UTF8
 from tests.corpus import blame, corpus_guesses
+
+_CHECKER: Final = "checker"
+_DJANGO_CONTRIB_HUMANIZE: Final = "django.contrib.humanize"
 
 _Holds: TypeAlias = Callable[[object, object], bool | None]
 _Patched: TypeAlias = Callable[[object, str], bool]
@@ -127,7 +131,7 @@ def test_a_packages_pytest_plugin_is_a_test_module(holds: _Holds) -> None:
 def test_typings_file_classes_take_what_reads_and_writes(holds: _Holds) -> None:
     """Nothing is an instance of `typing.IO`: a temporary file's wrapper is one all the same."""
     wrapped: typing.IO[str]
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8") as wrapped:
+    with tempfile.NamedTemporaryFile(mode="w", encoding=UTF8) as wrapped:
         assert holds(wrapped, typing.IO[str]) is True
         assert holds(wrapped, typing.TextIO) is True
     assert holds(io.BytesIO(), typing.BinaryIO) is True
@@ -150,10 +154,10 @@ def test_an_annotation_naming_a_tests_class_outside_the_tests_is_patched() -> No
             importlib.import_module("tests.corpus.witness.constricter_witness").patched,
         )
     stand_in: type[_Framed] = type("MockDateTime", (_Framed,), {"__module__": "humanize_tests.tests"})
-    assert patched(stand_in, "django.contrib.humanize")
+    assert patched(stand_in, _DJANGO_CONTRIB_HUMANIZE)
     assert not patched(stand_in, "humanize_tests.test_more")
-    assert not patched(int, "django.contrib.humanize")
-    assert not patched("datetime", "django.contrib.humanize")
+    assert not patched(int, _DJANGO_CONTRIB_HUMANIZE)
+    assert not patched("datetime", _DJANGO_CONTRIB_HUMANIZE)
 
 
 def test_only_a_builtin_containers_elements_are_read(holds: _Holds) -> None:
@@ -188,7 +192,7 @@ def test_a_verdict_tells_of_the_values_that_differed(tmp_path: Path) -> None:
     pid: int
     judged: list[_Judged]
     for pid, judged in enumerate(processes):
-        _ = (written / f"{pid}.json").write_text(json.dumps(judged), encoding="utf-8")
+        _ = (written / f"{pid}.json").write_text(json.dumps(judged), encoding=UTF8)
     verdicts: corpus_guesses.Verdicts = corpus_guesses.verdicts(tmp_path)
     assert verdicts["a.py"][1]["x"]["str"] == corpus_guesses.Verdict(
         3,
@@ -207,13 +211,13 @@ def test_the_witness_is_told_each_annotation_a_binding_is_given_once(tmp_path: P
     fixes: dict[str, list[blame.Fix]] = {
         "src/a.py": [
             blame.Fix("src/a.py", 1, "x", "str", "constructor", unsafe=True),
-            blame.Fix("src/a.py", 1, "x", "str", "checker", unsafe=True),
-            blame.Fix("src/a.py", 1, "x", "Path", "checker", unsafe=True, imports=(_IMPORT,)),
+            blame.Fix("src/a.py", 1, "x", "str", _CHECKER, unsafe=True),
+            blame.Fix("src/a.py", 1, "x", "Path", _CHECKER, unsafe=True, imports=(_IMPORT,)),
             blame.Fix("src/a.py", 2, "y", "int", "literal", unsafe=False),
         ],
     }
     told: list[str] = cast("list[str]", json.loads(corpus_guesses.expected(tmp_path, fixes)))
-    assert json.loads(Path(told[0]).read_text(encoding="utf-8")) == {
+    assert json.loads(Path(told[0]).read_text(encoding=UTF8)) == {
         "src/a.py": {"1": {"x": [["str"], ["Path", _IMPORT]]}, "2": {"y": [["int"]]}},
     }
     assert Path(told[1]).is_dir()

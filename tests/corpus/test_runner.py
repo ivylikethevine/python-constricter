@@ -15,13 +15,45 @@ from typing import Final, cast
 import pytest
 
 from constricter import Level, recording
+from constricter.source.words import UTF8
 from tests.corpus import __main__ as runner
 from tests.corpus import catalog, corpus_suite, launch, pipeline, resume, sizing, suite_steps, trees
 from tests.corpus.catalog import PYTEST, Suite
-from tests.corpus.pipeline import Record, Store
+from tests.corpus.pipeline import FIX_UNSAFE, INFER_TRACE, TESTS_RELEASED, Record, Store
 from tests.corpus.recorded import SHARE, USED
 from tests.corpus.run_config import CERTAIN, CSV, DEV, FACTS, LIKELY, Run, Steps, outside, parse, read_command
 from tests.corpus.trees import Tree
+
+_ASCII: Final = "ascii"
+_AVAILABLE: Final = "available"
+_CGROUPS: Final = "_CGROUPS"
+_CONSTRICTER_SOURCE_PARSED_MEMORY: Final = "constricter.source.parsed.memory"
+_FOUND: Final = "found"
+_GIT: Final = "_git"
+_OPTIONS_2: Final = "OPTIONS"
+_OS_CPU_COUNT: Final = "os.cpu_count"
+_PATIENCE: Final = "_PATIENCE"
+_PROC: Final = "_PROC"
+_RESET: Final = "reset"
+_STEP: Final = "step"
+_WHICH: Final = "which"
+
+_APP_SLICE_TERMINAL_SCOPE: Final = "app.slice/terminal.scope"
+_CELERY: Final = "celery"
+_COMPLETED: Final = "_completed"
+_INFER_TY: Final = "infer-ty"
+_LINUX: Final = "linux"
+_OPTIONS: Final = "options"
+_OUTPUT_OPTION: Final = "--output"
+_PANDAS: Final = "pandas"
+_RC_DEV: Final = "rc+dev"
+_RUN: Final = "run"
+_SHUTIL_WHICH: Final = "shutil.which"
+_SUBPROCESS_RUN: Final = "subprocess.run"
+_SYS_PLATFORM: Final = "sys.platform"
+_TAKEN: Final = "taken"
+_TESTS_FIX_CERTAIN: Final = "tests-fix-certain"
+_WORKERS: Final = "workers"
 
 _SLICED: Final = "--slice=constricter-corpus.slice"  # `systemd-run`'s, for a run with a share
 _SET: Final = "set-property"  # `systemctl`'s, setting the slice's limits
@@ -85,7 +117,7 @@ def test_a_runs_options_go_to_every_constricter_command(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A run file's `options` (`["--vague", "0"]`) follow a step's own, once the run is configured."""
-    monkeypatch.setattr(launch, "OPTIONS", [])
+    monkeypatch.setattr(launch, _OPTIONS_2, [])
     place: launch.Place = launch.Place(tmp_path, tmp_path / "pkg", None)
     vague: list[str] = ["--vague", "0"]
     assert vague[0] not in launch.command(DEV, place, ["--format=json"], 1)
@@ -168,8 +200,8 @@ def test_a_suites_parts_run_side_by_side(tmp_path: Path, monkeypatch: pytest.Mon
             _ = both.wait()
         return SimpleNamespace(stdout="1 passed in 0.1s", stderr="")
 
-    monkeypatch.setattr(corpus_suite, "workers", workers)
-    monkeypatch.setattr(corpus_suite, "_completed", completed)
+    monkeypatch.setattr(corpus_suite, _WORKERS, workers)
+    monkeypatch.setattr(corpus_suite, _COMPLETED, completed)
     assert corpus_suite.tested(tmp_path, suite, None, None).counts == {"passed": 3}
     assert sorted(command[-1] for command in ran) == ["a", "b", "c"]
     assert all(command[len(catalog.PYTEST) : len(catalog.PYTEST) + 2] == ["-n", "1"] for command in ran)
@@ -191,7 +223,7 @@ def test_a_suites_parts_are_traced_side_by_side(tmp_path: Path, monkeypatch: pyt
         ran.append(args)
         if len(ran) <= both.parties:
             _ = both.wait()
-        output: str = args[args.index("--output") + 1]
+        output: str = args[args.index(_OUTPUT_OPTION) + 1]
         if args[-1] != suite.parts[-1]:  # a part killed before it wrote its trace
             entry: recording.Entry = {"path": "m.py", "bindings": {"1": {"x": [args[-1]]}}}
             trace: recording.Found = {"version": recording.VERSION, "files": {"d": entry}, "modules": {}}
@@ -199,14 +231,14 @@ def test_a_suites_parts_are_traced_side_by_side(tmp_path: Path, monkeypatch: pyt
         return SimpleNamespace(stdout="1 passed in 0.1s", stderr="")
 
     monkeypatch.delenv(corpus_suite.TRACER_VARIABLE, raising=False)
-    monkeypatch.setattr(corpus_suite, "workers", workers)
-    monkeypatch.setattr(corpus_suite, "reset", reset)
-    monkeypatch.setattr(corpus_suite, "_completed", completed)
+    monkeypatch.setattr(corpus_suite, _WORKERS, workers)
+    monkeypatch.setattr(corpus_suite, _RESET, reset)
+    monkeypatch.setattr(corpus_suite, _COMPLETED, completed)
     assert corpus_suite.traced(tmp_path, suite) == (
         "3 passed",
         corpus_suite.Outcome({"passed": 3}, frozenset()),
     )
-    outputs: list[str] = sorted(command[command.index("--output") + 1] for command in ran)
+    outputs: list[str] = sorted(command[command.index(_OUTPUT_OPTION) + 1] for command in ran)
     assert len(set(outputs)) == len(suite.parts)
     merged: recording.Found = cast(
         "recording.Found",
@@ -226,12 +258,12 @@ def test_a_steps_record_says_when_it_started_and_how_long_it_waited(tmp_path: Pa
     plan: sizing.Plan = sizing.Plan(run, 8, 16 * sizing.GIB, {})
     slots: sizing.Slots = sizing.Slots(8, 16)
     running: runner.Running = runner.Running(run, store, plan, slots, None, {}, threading.Semaphore(), {})
-    job: pipeline.Job = pipeline.Job(run, store, Tree("celery", "1", tmp_path), DEV)
-    store.write("celery", job.recorded, pipeline.TESTS, {"scope": {"cpu": 30.0, "memory": 2 * sizing.GIB}})
+    job: pipeline.Job = pipeline.Job(run, store, Tree(_CELERY, "1", tmp_path), DEV)
+    store.write(_CELERY, job.recorded, pipeline.TESTS, {"scope": {"cpu": 30.0, "memory": 2 * sizing.GIB}})
     took: tuple[float, float] = (12.0, 60.0)
     before: float = time.time()
     assert running.recorded(job, pipeline.TESTS, sizing.Wanted(4, 8 * sizing.GIB), sizing.Used(1.0, 1), took)
-    record: Record | None = store.read("celery", job.recorded, pipeline.TESTS)
+    record: Record | None = store.read(_CELERY, job.recorded, pipeline.TESTS)
     assert record is not None
     assert sizing.SCOPE not in record
     used: Record = cast("Record", record["used"])
@@ -246,7 +278,7 @@ def test_a_steps_record_says_when_it_started_and_how_long_it_waited(tmp_path: Pa
         "alone": False,
         "workers": 4,
     }
-    said: str = (tmp_path / "runner.log").read_text(encoding="utf-8")
+    said: str = (tmp_path / "runner.log").read_text(encoding=UTF8)
     assert said.endswith(": tests: 60s, 30 CPU seconds, 2.0 GB (given 4 CPUs, 8.0 GB; waited 12s)\n")
 
 
@@ -266,11 +298,11 @@ def test_steps_on_one_checkout_take_one_lock(tmp_path: Path) -> None:
         {},
     )
     suite: Suite = Suite("https://example.invalid/a", "1", "src/a", (), PYTEST)
-    job: pipeline.Job = pipeline.Job(run, store, Tree("celery", "1", tmp_path, tmp_path, suite=suite), DEV)
-    entry: catalog.Entry = catalog.load().entry("celery")
-    first: list[threading.Lock] = running.locks(entry, job, "tests-fix-certain")
+    job: pipeline.Job = pipeline.Job(run, store, Tree(_CELERY, "1", tmp_path, tmp_path, suite=suite), DEV)
+    entry: catalog.Entry = catalog.load().entry(_CELERY)
+    first: list[threading.Lock] = running.locks(entry, job, _TESTS_FIX_CERTAIN)
     assert first
-    assert running.locks(entry, job, "tests-fix-certain") == first
+    assert running.locks(entry, job, _TESTS_FIX_CERTAIN) == first
 
 
 def test_a_fix_copies_a_trees_stubs_with_its_python_files(tmp_path: Path) -> None:
@@ -279,7 +311,7 @@ def test_a_fix_copies_a_trees_stubs_with_its_python_files(tmp_path: Path) -> Non
     name: str
     for name in ("__init__.py", "both.py", "both.pyi", "_fast.pyi", "ext/__init__.pyi", "build/left.pyi"):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        _ = (root / name).write_text("", encoding="utf-8")
+        _ = (root / name).write_text("", encoding=UTF8)
     where: launch.Place
     valid: list[Path]
     where, valid = launch.copied(Tree("pkg", "1", root), tmp_path / "copy")
@@ -324,11 +356,11 @@ def test_a_corpus_that_cant_be_had_is_said_as_it_fails(
     def found(_entry: catalog.Entry, **_options: bool) -> Tree:
         raise RuntimeError(failure)
 
-    monkeypatch.setattr(trees, "found", found)
+    monkeypatch.setattr(trees, _FOUND, found)
     why: str = f"pandas: not found: {failure}"
-    assert running.measured(catalog.load().entry("pandas")) == (None, [why])
+    assert running.measured(catalog.load().entry(_PANDAS)) == (None, [why])
     assert capsys.readouterr().err == f"{why}\n"
-    assert (tmp_path / "runner.log").read_text(encoding="utf-8").endswith(f" {why}\n")
+    assert (tmp_path / "runner.log").read_text(encoding=UTF8).endswith(f" {why}\n")
 
 
 def _waited(slots: sizing.Slots) -> bool:
@@ -347,7 +379,7 @@ def _waited(slots: sizing.Slots) -> bool:
 
 def test_a_step_that_waited_long_has_whats_free_kept_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
     """None after it starts, though it fits, but one whose last run took `_BESIDE` seconds at most."""
-    monkeypatch.setattr(sizing, "_PATIENCE", 0.0)
+    monkeypatch.setattr(sizing, _PATIENCE, 0.0)
     slots: sizing.Slots = sizing.Slots(4, 10)
     held: int = slots.take(sizing.Wanted(2, 0))
     started: list[str] = []
@@ -398,19 +430,19 @@ def _grouped(root: Path, process: str, group: str, counts: tuple[str, str] | Non
     """Put a process in a control group under `root`, which counts `cpu.stat` and `memory.peak`."""
     (root / "proc" / process).mkdir(parents=True)
     said: str = f"1:name=systemd:/other\n0::/{group}\n"  # a hybrid hierarchy's line first
-    _ = (root / "proc" / process / "cgroup").write_text(said, encoding="ascii")
+    _ = (root / "proc" / process / "cgroup").write_text(said, encoding=_ASCII)
     if counts is not None:
         folder: Path = root / "cgroup" / group
         folder.mkdir(parents=True)
-        _ = (folder / "cpu.stat").write_text(f"usage_usec {counts[0]}\nuser_usec 1\n", encoding="ascii")
-        _ = (folder / "memory.peak").write_text(f"{counts[1]}\n", encoding="ascii")
+        _ = (folder / "cpu.stat").write_text(f"usage_usec {counts[0]}\nuser_usec 1\n", encoding=_ASCII)
+        _ = (folder / "memory.peak").write_text(f"{counts[1]}\n", encoding=_ASCII)
 
 
 def test_a_scope_is_counted_by_its_control_group(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Its CPU seconds and peak memory, as it runs and once it ends; not the runner's group's."""
-    monkeypatch.setattr(sizing, "_PROC", tmp_path / "proc")
-    monkeypatch.setattr(sizing, "_CGROUPS", tmp_path / "cgroup")
-    _grouped(tmp_path, "self", "app.slice/terminal.scope", ("9000000", str(8 * sizing.GIB)))
+    monkeypatch.setattr(sizing, _PROC, tmp_path / "proc")
+    monkeypatch.setattr(sizing, _CGROUPS, tmp_path / "cgroup")
+    _grouped(tmp_path, "self", _APP_SLICE_TERMINAL_SCOPE, ("9000000", str(8 * sizing.GIB)))
     _grouped(tmp_path, "42", "app.slice/run-42.scope", ("2500000", str(sizing.GIB)))
     _grouped(tmp_path, "43", "app.slice/run-43.scope")
     assert sizing.counted(sizing.group(42)) == sizing.Used(2.5, sizing.GIB)
@@ -422,7 +454,7 @@ def test_a_scope_is_counted_by_its_control_group(tmp_path: Path, monkeypatch: py
     assert watched.seen(42) == sizing.Used(2.5, sizing.GIB)
     (tmp_path / "proc" / "42" / "cgroup").unlink()  # it ended: what was last read stands
     assert watched.used(42) == sizing.Used(2.5, sizing.GIB)
-    _grouped(tmp_path, "44", "app.slice/terminal.scope")  # not moved to a scope of its own yet
+    _grouped(tmp_path, "44", _APP_SLICE_TERMINAL_SCOPE)  # not moved to a scope of its own yet
     assert watched.used(44) == sizing.Used()
 
 
@@ -438,9 +470,9 @@ def test_a_step_starts_in_a_scope_only_where_one_is_counted(monkeypatch: pytest.
         started.append(command)
         return SimpleNamespace(returncode=len(started) - 1)  # the first probe's scope counts it
 
-    monkeypatch.setattr("sys.platform", "linux")
-    monkeypatch.setattr("shutil.which", which)
-    monkeypatch.setattr("subprocess.run", probed)
+    monkeypatch.setattr(_SYS_PLATFORM, _LINUX)
+    monkeypatch.setattr(_SHUTIL_WHICH, which)
+    monkeypatch.setattr(_SUBPROCESS_RUN, probed)
     assert not sizing.scope(Path())
     installed.append("systemd-run")
     scope: tuple[str, ...] = sizing.scope(Path())
@@ -452,9 +484,9 @@ def test_a_step_starts_in_a_scope_only_where_one_is_counted(monkeypatch: pytest.
 
 def test_a_run_takes_a_share_of_the_machine(monkeypatch: pytest.MonkeyPatch) -> None:
     """Its CPUs and its memory, no more than so much of what's free; refused past the whole of it."""
-    monkeypatch.setattr("os.cpu_count", lambda: 16)
-    monkeypatch.setattr(sizing, "available", lambda: 40 * sizing.GIB)
-    monkeypatch.setattr("constricter.source.parsed.memory", lambda: 60 * sizing.GIB)
+    monkeypatch.setattr(_OS_CPU_COUNT, lambda: 16)
+    monkeypatch.setattr(sizing, _AVAILABLE, lambda: 40 * sizing.GIB)
+    monkeypatch.setattr(_CONSTRICTER_SOURCE_PARSED_MEMORY, lambda: 60 * sizing.GIB)
     shared: Run = parse({"run": {"share": 75, "output": "."}})
     assert (
         runner.commanded(Run(), read_command(["--share", "75"], run_file=False)).share
@@ -487,9 +519,9 @@ def test_a_runs_steps_are_held_to_its_share_in_a_slice(monkeypatch: pytest.Monke
     def which(name: str) -> str:
         return f"/usr/bin/{name}"
 
-    monkeypatch.setattr("sys.platform", "linux")
-    monkeypatch.setattr("shutil.which", which)
-    monkeypatch.setattr("subprocess.run", run)
+    monkeypatch.setattr(_SYS_PLATFORM, _LINUX)
+    monkeypatch.setattr(_SHUTIL_WHICH, which)
+    monkeypatch.setattr(_SUBPROCESS_RUN, run)
     plan: sizing.Plan = sizing.Plan(parse({"run": {"share": 75}}), 12, 32 * sizing.GIB, {})
     scope: tuple[str, ...] = sizing.scope(Path(), plan)
     assert scope[-1] == _SLICED
@@ -527,24 +559,24 @@ def test_a_fix_whose_constricter_crashed_fails_its_step(
     """With its traceback logged and no patch; one without an option it was given still has a record."""
     root: Path = tmp_path / "pkg"
     root.mkdir()
-    _ = (root / "a.py").write_text("x = 1\n", encoding="utf-8")
-    job: pipeline.Job = pipeline.Job(parse({}), Store(tmp_path / "out"), Tree("pandas", "1", root), DEV)
+    _ = (root / "a.py").write_text("x = 1\n", encoding=UTF8)
+    job: pipeline.Job = pipeline.Job(parse({}), Store(tmp_path / "out"), Tree(_PANDAS, "1", root), DEV)
     crashed: str = "Traceback (most recent call last):\n  ...\nKeyError: PosixPath('a.py')\n"
     ran: list[launch.Ran] = [launch.Ran("", crashed, 1, 1.0)]
 
     def faked(_version: str, _where: launch.Place, _options: list[str], _jobs: int) -> launch.Ran:
         return ran[0]
 
-    monkeypatch.setattr(launch, "run", faked)
+    monkeypatch.setattr(launch, _RUN, faked)
     step: str = "infer-basedpyright"
     with pytest.raises(RuntimeError, match=f"{step} crashed \\(1\\): Traceback"):
         _ = pipeline.fix(job, step, ["--infer-with=basedpyright"])
-    assert job.store.logged("pandas", job.recorded, step).read_text(encoding="utf-8") == crashed
-    assert not job.store.path("pandas", job.recorded, step, ".patch").exists()
+    assert job.store.logged(_PANDAS, job.recorded, step).read_text(encoding=UTF8) == crashed
+    assert not job.store.path(_PANDAS, job.recorded, step, ".patch").exists()
     with pytest.raises(RuntimeError, match="the check at suffocate crashed"):
         _ = pipeline.census(job)
     ran[0] = launch.Ran("", "usage: constricter ...\nerror: unrecognized arguments\n", 2, 1.0)
-    job.store.path("pandas", job.recorded, step).parent.mkdir(parents=True)  # as the runner makes it
+    job.store.path(_PANDAS, job.recorded, step).parent.mkdir(parents=True)  # as the runner makes it
     assert pipeline.fix(job, step, ["--infer-with=basedpyright"])["fixed"] is None
 
 
@@ -555,26 +587,26 @@ def test_a_hinted_fix_started_short_gives_its_servers_its_memory(
     """`--infer-memory` from its environment, its fix and its second pass both; no other fix is given it."""
     root: Path = tmp_path / "pkg"
     root.mkdir()
-    _ = (root / "a.py").write_text("x = 1\n", encoding="utf-8")
-    job: pipeline.Job = pipeline.Job(parse({}), Store(tmp_path / "out"), Tree("pandas", "1", root), DEV)
-    job.store.path("pandas", job.recorded, "x").parent.mkdir(parents=True)
+    _ = (root / "a.py").write_text("x = 1\n", encoding=UTF8)
+    job: pipeline.Job = pipeline.Job(parse({}), Store(tmp_path / "out"), Tree(_PANDAS, "1", root), DEV)
+    job.store.path(_PANDAS, job.recorded, "x").parent.mkdir(parents=True)
     asked: list[list[str]] = []
 
     def faked(_version: str, _where: launch.Place, options: list[str], _jobs: int) -> launch.Ran:
         asked.append(options)
         return launch.Ran("[]", "", 0, 1.0)
 
-    monkeypatch.setattr(launch, "run", faked)
+    monkeypatch.setattr(launch, _RUN, faked)
     monkeypatch.setenv(pipeline.INFER_MEMORY, "2.50")
-    _ = pipeline.fix(job, "infer-ty", ["--unsafe-fixes", "--infer-with=ty"])
+    _ = pipeline.fix(job, _INFER_TY, ["--unsafe-fixes", "--infer-with=ty"])
     memory: str = "--infer-memory=2.50"
     assert [memory in options for options in asked] == [True, True, False]  # the fix, `--diff`, `--coverage`
     asked.clear()
-    _ = pipeline.fix(job, "fix-unsafe", ["--unsafe-fixes"])
+    _ = pipeline.fix(job, FIX_UNSAFE, ["--unsafe-fixes"])
     assert not any(memory in options for options in asked)
     monkeypatch.delenv(pipeline.INFER_MEMORY)
     asked.clear()
-    _ = pipeline.fix(job, "infer-ty", ["--unsafe-fixes", "--infer-with=ty"])
+    _ = pipeline.fix(job, _INFER_TY, ["--unsafe-fixes", "--infer-with=ty"])
     assert not any(memory in options for options in asked)
 
 
@@ -585,27 +617,27 @@ def test_infer_fresh_asks_a_hinted_fixs_checkers_again(
     """`infer-fresh` gives `--infer-fresh` to a hinted fix and its second pass, recorded; no other fix."""
     root: Path = tmp_path / "pkg"
     root.mkdir()
-    _ = (root / "a.py").write_text("x = 1\n", encoding="utf-8")
+    _ = (root / "a.py").write_text("x = 1\n", encoding=UTF8)
     run: Run = parse({"steps": {"infer-with": ["ty"], "infer-fresh": True}})
-    job: pipeline.Job = pipeline.Job(run, Store(tmp_path / "out"), Tree("pandas", "1", root), DEV)
-    job.store.path("pandas", job.recorded, "x").parent.mkdir(parents=True)
+    job: pipeline.Job = pipeline.Job(run, Store(tmp_path / "out"), Tree(_PANDAS, "1", root), DEV)
+    job.store.path(_PANDAS, job.recorded, "x").parent.mkdir(parents=True)
     asked: list[list[str]] = []
 
     def faked(_version: str, _where: launch.Place, options: list[str], _jobs: int) -> launch.Ran:
         asked.append(options)
         return launch.Ran("[]", "", 0, 1.0)
 
-    monkeypatch.setattr(launch, "run", faked)
+    monkeypatch.setattr(launch, _RUN, faked)
     fresh: str = "--infer-fresh"
-    hinted: Record = pipeline.fix(job, "infer-ty", ["--unsafe-fixes", "--infer-with=ty"])
+    hinted: Record = pipeline.fix(job, _INFER_TY, ["--unsafe-fixes", "--infer-with=ty"])
     assert [fresh in options for options in asked] == [True, True, False]  # the fix, `--diff`, `--coverage`
-    assert hinted["options"] == ["--fix", "--unsafe-fixes", "--infer-with=ty", fresh]
+    assert hinted[_OPTIONS] == ["--fix", "--unsafe-fixes", "--infer-with=ty", fresh]
     asked.clear()
-    assert pipeline.fix(job, "fix-unsafe", ["--unsafe-fixes"])["options"] == ["--fix", "--unsafe-fixes"]
+    assert pipeline.fix(job, FIX_UNSAFE, ["--unsafe-fixes"])[_OPTIONS] == ["--fix", "--unsafe-fixes"]
     assert not any(fresh in options for options in asked)
     asked.clear()
     stale: pipeline.Job = job._replace(run=parse({"steps": {"infer-with": ["ty"]}}))
-    _ = pipeline.fix(stale, "infer-ty", ["--infer-with=ty"])
+    _ = pipeline.fix(stale, _INFER_TY, ["--infer-with=ty"])
     assert not any(fresh in options for options in asked)
     assert not Steps().infer_fresh
     assert resume.run_facts(run, datetime(2026, 11, 22, tzinfo=UTC))["infer-fresh"] is True
@@ -621,9 +653,9 @@ def test_a_traced_run_finds_constricter_alone(tmp_path: Path) -> None:
 
 def test_a_suites_unmeasured_tests_start_on_a_steps_cpus(tmp_path: Path) -> None:
     """Where they'd wait for half the machine's; measured, if not by their workers, they still do."""
-    celery: catalog.Entry = catalog.load().entries["celery"]
+    celery: catalog.Entry = catalog.load().entries[_CELERY]
     assert celery.suite is not None
-    tree: Tree = Tree("celery", "1", tmp_path, tmp_path, suite=celery.suite)
+    tree: Tree = Tree(_CELERY, "1", tmp_path, tmp_path, suite=celery.suite)
     plan: sizing.Plan = sizing.Plan(parse({"run": {"jobs": 2}}), 8, 64 * sizing.GIB, {})
     assert plan.wanted(tree, pipeline.TESTS) == sizing.Wanted(6, int(6 * 4.6 * sizing.GIB), least=2)
     legacy: sizing.Plan = plan._replace(
@@ -635,18 +667,18 @@ def test_a_suites_unmeasured_tests_start_on_a_steps_cpus(tmp_path: Path) -> None
 def test_a_step_is_given_what_it_took_in_the_last_run(tmp_path: Path) -> None:
     """Its CPUs and its memory, a margin over; unmeasured, by what it is; the timed ones, every CPU."""
     known: catalog.Catalog = catalog.load()
-    celery: catalog.Entry = known.entries["celery"]
+    celery: catalog.Entry = known.entries[_CELERY]
     assert celery.suite is not None
     assert not celery.heavy
     assert (celery.suite.most, celery.suite.worker_memory) == (len(celery.suite.parts), 4.6)
-    tree: Tree = Tree("celery", "1", tmp_path, tmp_path, suite=celery.suite)
-    Store(tmp_path / "earlier").write("celery", "rc+dev", pipeline.TESTS, {"used": USED | {"workers": 2}})
-    Store(tmp_path / "earlier").write("celery", "rc+dev", pipeline.CHECK, {})
+    tree: Tree = Tree(_CELERY, "1", tmp_path, tmp_path, suite=celery.suite)
+    Store(tmp_path / "earlier").write(_CELERY, _RC_DEV, pipeline.TESTS, {"used": USED | {"workers": 2}})
+    Store(tmp_path / "earlier").write(_CELERY, _RC_DEV, pipeline.CHECK, {})
     # A part that read another's outcome ran no tests: it sizes nothing.
     Store(tmp_path / "earlier").write(
-        "celery",
-        "rc+dev",
-        "tests-fix-certain",
+        _CELERY,
+        _RC_DEV,
+        _TESTS_FIX_CERTAIN,
         {"implied": "infer-union", "used": USED | {"workers": 2}},
     )
     before: dict[tuple[str, str], sizing.Before] = sizing.before(tmp_path, tmp_path / "this")
@@ -722,17 +754,17 @@ def test_a_step_is_sized_by_a_run_of_its_own_label_first(tmp_path: Path) -> None
     Later by when each started, not by its files' times, which a checkout sets at once.
     """
     probe: Store = Store(tmp_path / "probe-10-13-2026-0900")
-    probe.write("celery", "rc+dev", pipeline.TESTS, {"used": USED | {"memory": 0.1}})
-    probe.write("celery", "rc+dev", pipeline.TYPES, {"used": USED})
-    Store(tmp_path / "full-10-12-2026-0800").write("celery", "rc+dev", pipeline.TESTS, {"used": USED})
+    probe.write(_CELERY, _RC_DEV, pipeline.TESTS, {"used": USED | {"memory": 0.1}})
+    probe.write(_CELERY, _RC_DEV, pipeline.TYPES, {"used": USED})
+    Store(tmp_path / "full-10-12-2026-0800").write(_CELERY, _RC_DEV, pipeline.TESTS, {"used": USED})
     os.utime(tmp_path / "full-10-12-2026-0800" / "records", (0, 0))
     older: Store = Store(tmp_path / "full-10-11-2026-0800")
-    older.write("celery", "rc+dev", pipeline.TESTS, {"used": USED | {"memory": 0.2}})
+    older.write(_CELERY, _RC_DEV, pipeline.TESTS, {"used": USED | {"memory": 0.2}})
     folder: str
     day: int
     for folder, day in (("full-10-12-2026-0800", 12), ("full-10-11-2026-0800", 11)):
         started: str = f'started = "2026-10-{day}T08:00:00-07:00"\n'
-        _ = (tmp_path / folder / FACTS).write_text(started, encoding="utf-8")
+        _ = (tmp_path / folder / FACTS).write_text(started, encoding=UTF8)
     labelled: dict[tuple[str, str], sizing.Before] = sizing.before(
         tmp_path,
         tmp_path / "full-10-13-2026-1000",
@@ -752,7 +784,7 @@ def test_the_runs_own_folders_are_no_change_to_the_tree(
         asked.append(args)
         return ""
 
-    monkeypatch.setattr(resume, "_git", git)
+    monkeypatch.setattr(resume, _GIT, git)
     root: Path = Path(runner.__file__).resolve().parents[2]
     assert not resume.changes(root / "runs")
     beside: tuple[str, ...] = ("--", ".", ":(exclude)runs")
@@ -774,8 +806,8 @@ def test_a_kept_record_names_nothing_of_the_machine(tmp_path: Path) -> None:
         "test": f"t.py::test[/tmp/pytest-of-{getpass.getuser()}/x]",
     }
     store: Store = Store(tmp_path)
-    store.write("a", "dev", "infer-trace", given)
-    assert store.read("a", "dev", "infer-trace") == {
+    store.write("a", DEV, INFER_TRACE, given)
+    assert store.read("a", DEV, INFER_TRACE) == {
         "options": [str(Path("local") / "trace.json")],
         "errors": [[str(Path("~") / "lib" / "a.py").replace("\\", "/", 1), "msg"]],
         "path": "/opt/a.py",
@@ -797,7 +829,7 @@ def test_a_resume_carries_on_under_its_runs_label(tmp_path: Path) -> None:
     assert resume.relabelled(run, read_command(argv), {}) == run
     earlier: Record = {"label": "0.4.0-rc.3", "started": "2026-10-18T10:10:35-07:00"}
     facts: str = 'label = "0.4.0-rc.3"\nstarted = "2026-10-18T10:10:35-07:00"\n'
-    _ = (tmp_path / "facts.toml").write_text(facts, encoding="utf-8")
+    _ = (tmp_path / "facts.toml").write_text(facts, encoding=UTF8)
     assert resume.resumed_facts(read_command(argv)) == earlier
     labelled: Run = run._replace(label="0.4.0-rc.3")
     assert resume.relabelled(run, read_command(argv), earlier) == labelled
@@ -858,8 +890,8 @@ def test_the_tests_as_released_are_an_earlier_runs_record_where_one_may_be_taken
         threading.Semaphore(),
         {},
     )
-    job: pipeline.Job = pipeline.Job(run, store, Tree("celery", "1", tmp_path), DEV)
-    entry: catalog.Entry = catalog.load().entry("celery")
+    job: pipeline.Job = pipeline.Job(run, store, Tree(_CELERY, "1", tmp_path), DEV)
+    entry: catalog.Entry = catalog.load().entry(_CELERY)
     ran: list[str] = []
     found: Record = {"counts": {"passed": 1}, "failed": [], "from": "old", "confirmed": "traced"}
 
@@ -879,14 +911,14 @@ def test_the_tests_as_released_are_an_earlier_runs_record_where_one_may_be_taken
     def some(_job: pipeline.Job) -> Record | None:
         return found
 
-    monkeypatch.setattr(runner.Running, "step", step)
-    monkeypatch.setattr(suite_steps, "taken", none)
+    monkeypatch.setattr(runner.Running, _STEP, step)
+    monkeypatch.setattr(suite_steps, _TAKEN, none)
     assert running.steps(entry, job, ["tests-released"]) == []
-    monkeypatch.setattr(suite_steps, "taken", some)
+    monkeypatch.setattr(suite_steps, _TAKEN, some)
     assert running.steps(entry, job, ["tests-fix-unsafe"]) == []
     assert ran == ["tests-released", "tests-fix-unsafe"]
     assert running.steps(entry, job, ["tests-released"]) == []
-    assert store.read("celery", job.recorded, "tests-released") == found
+    assert store.read(_CELERY, job.recorded, TESTS_RELEASED) == found
     assert ran == ["tests-released", "tests-fix-unsafe"]
 
 
@@ -900,13 +932,13 @@ def test_a_runs_facts_name_each_checkers_version_and_the_parsers(
     windows: bool = os.name == _WINDOWS
     fake: Path = tmp_path / (f"{_PYREFLY}.cmd" if windows else _PYREFLY)
     script: str = "@echo pyrefly 0.40.0\n" if windows else "#!/bin/sh\necho 'pyrefly 0.40.0'\n"
-    _ = fake.write_text(script, encoding="utf-8")
+    _ = fake.write_text(script, encoding=UTF8)
     fake.chmod(0o755)
 
     def which(name: str, **_kwargs: object) -> str | None:
         return str(fake) if name == _PYREFLY else None
 
-    monkeypatch.setattr(shutil, "which", which)
+    monkeypatch.setattr(shutil, _WHICH, which)
     assert resume.checkers(run) == ["ty (not found)", "pyrefly 0.40.0"]
     facts: Record = resume.run_facts(run, datetime(2026, 10, 16, tzinfo=UTC))
     assert facts["checkers"] == ["ty (not found)", "pyrefly 0.40.0"]

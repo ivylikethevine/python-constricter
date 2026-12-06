@@ -6,10 +6,18 @@ from typing import Final, TypeAlias, cast
 
 import pytest
 
+from constricter.source.words import UTF8
 from tests.corpus import __main__ as runner
 from tests.corpus import catalog, corpus_sources, corpus_suite, trees
 from tests.corpus.corpus_sources import Source
 from tests.corpus.run_config import Run, read_command
+
+_FETCH: Final = "fetch"
+_OWN_ENVIRONMENT: Final = "own_environment"
+
+_MATPLOTLIB: Final = "matplotlib"
+_PIP: Final = "pip"
+_STDLIB: Final = "standard library"
 
 _GROUPS: Final = ("fast-small", "fast-large", "slow-small", "slow-large")  # by size and time
 _PIN: Final = "=="  # a `corpus` group entry pinned to one version
@@ -25,7 +33,7 @@ def test_the_catalog_expands_sets_and_refuses_a_name_it_hasnt() -> None:
     assert all(name in known.entries for name in known.sets[catalog.ORIGINAL])
     here: catalog.Entry = known.entry(str(Path(__file__).parent))
     assert (here.name, here.suite, known.names([here.path])) == ("corpus", None, [here.path])
-    assert known.entry("pip") is known.entries["pip"]
+    assert known.entry(_PIP) is known.entries[_PIP]
     with pytest.raises(ValueError, match="'numpy' is no directory, and no corpus or set"):
         _ = known.names(["numpy"])
 
@@ -56,7 +64,7 @@ def test_a_command_leaves_out_a_corpus_a_set_or_a_run_files(tmp_path: Path) -> N
         catalog.ORIGINAL,
     )
     less: Path = tmp_path / "less.toml"
-    _ = less.write_text('[corpora]\ninclude = ["pip", "twisted"]\n', encoding="utf-8")
+    _ = less.write_text('[corpora]\ninclude = ["pip", "twisted"]\n', encoding=UTF8)
     run: Run = runner.commanded(
         Run(include=(catalog.SUPER,)),
         read_command(["--minus", str(less)], run_file=False),
@@ -70,7 +78,7 @@ def test_a_command_leaves_out_a_corpus_a_set_or_a_run_files(tmp_path: Path) -> N
 
 def test_the_standard_library_is_cpythons_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Its `Lib`, fetched as an sdist is: not the running Python's, which may lack its tests."""
-    entry: catalog.Entry = catalog.load().entry("standard library")
+    entry: catalog.Entry = catalog.load().entry(_STDLIB)
     source: Source = cast("Source", entry.source)
     assert source.url == f"https://www.python.org/ftp/python/{entry.version}/Python-{entry.version}.tar.xz"
     assert source.package == f"Python-{entry.version}/Lib"
@@ -86,8 +94,8 @@ def test_the_standard_library_is_cpythons_source(tmp_path: Path, monkeypatch: py
         made.append((root, requires))
         return root / ".venv"
 
-    monkeypatch.setattr(corpus_sources, "fetch", fetch)
-    monkeypatch.setattr(corpus_suite, "own_environment", environment)
+    monkeypatch.setattr(corpus_sources, _FETCH, fetch)
+    monkeypatch.setattr(corpus_suite, _OWN_ENVIRONMENT, environment)
     tree: trees.Tree = trees.found(entry)
     assert (tree.root, tree.version, tree.base, fetched) == (
         tmp_path / source.package,
@@ -95,7 +103,7 @@ def test_the_standard_library_is_cpythons_source(tmp_path: Path, monkeypatch: py
         None,
         [entry.name],
     )
-    assert corpus_sources.pinned()["pip"].url.startswith(corpus_sources.FILES)
+    assert corpus_sources.pinned()[_PIP].url.startswith(corpus_sources.FILES)
     # An environment of its own beside the unpacked source, with what it requires: nothing.
     unpacked: Path = corpus_sources.WORK / f"{entry.name}-{entry.version}"
     assert (tree.environment, made) == (unpacked / ".venv", [(unpacked, ())])
@@ -106,15 +114,15 @@ def test_the_standard_library_is_cpythons_source(tmp_path: Path, monkeypatch: py
 def test_a_corpus_with_no_checkout_requires_what_its_environment_installs() -> None:
     """Itself, where it installs on this Python, which brings what it depends on; else those alone."""
     pinned: dict[str, Source] = corpus_sources.pinned()
-    assert pinned["matplotlib"].requires == (f"matplotlib=={pinned['matplotlib'].version}",)
+    assert pinned[_MATPLOTLIB].requires == (f"matplotlib=={pinned[_MATPLOTLIB].version}",)
     assert pinned["twisted"].requires == ("zope.interface",)
-    assert pinned["pip"].requires == ()
+    assert pinned[_PIP].requires == ()
 
 
 def test_an_installed_corpus_is_the_version_the_corpus_group_pins() -> None:
     """`pyproject.toml`'s `corpus` group and the catalog name one version of each, the suite's tag too."""
     project: dict[str, dict[str, _Group]] = tomllib.loads(  # noqa: LVA016
-        (Path(__file__).parents[2] / "pyproject.toml").read_text(encoding="utf-8"),
+        (Path(__file__).parents[2] / "pyproject.toml").read_text(encoding=UTF8),
     )
     pinned: dict[str, str] = dict(
         cast("tuple[str, str]", tuple(each.split(_PIN)))

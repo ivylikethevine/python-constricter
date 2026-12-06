@@ -25,6 +25,10 @@ from tests.corpus.pipeline import Job, Store
 from tests.corpus.run_config import DEV, Run, directory
 from tests.corpus.trees import Tree
 
+_END: Final = "end"
+_ORTOOLS: Final = "ortools"
+_ORTOOLS_SAT_PYTHON_CP_MODEL: Final = "ortools.sat.python.cp_model"
+
 if TYPE_CHECKING:
     import types
 
@@ -67,7 +71,7 @@ def ranks(
       planned.
 
     """
-    if importlib.util.find_spec("ortools") is None:
+    if importlib.util.find_spec(_ORTOOLS) is None:
         return {}
     steps: list[_Step] = _measured(run, entries, plan, chosen or stages.every)
     return _solved(steps, plan.cpus, plan.memory, {entry.name: entry.port for entry in entries if entry.port})
@@ -130,7 +134,7 @@ def _solved(
       Each step's start in that schedule; none where it found none.
 
     """
-    sat: types.ModuleType = importlib.import_module("ortools.sat.python.cp_model")
+    sat: types.ModuleType = importlib.import_module(_ORTOOLS_SAT_PYTHON_CP_MODEL)
     model: cp_model.CpModel = cast("type[cp_model.CpModel]", sat.CpModel)()
     starts: dict[tuple[str, str], cp_model.IntVar] = _modelled(model, steps, (cpus, memory), ports)
     solver: cp_model.CpSolver = cast("type[cp_model.CpSolver]", sat.CpSolver)()
@@ -165,7 +169,7 @@ def _modelled(
         starts[key] = model.new_int_var(0, horizon, f"{key}")
         intervals[key] = model.new_fixed_size_interval_var(starts[key], step.seconds, f"{key}")
     seconds: dict[tuple[str, str], int] = {(step.corpus, step.name): step.seconds for step in steps}
-    end: cp_model.IntVar = model.new_int_var(0, horizon, "end")
+    end: cp_model.IntVar = model.new_int_var(0, horizon, _END)
     for step in steps:
         _ = model.add(end >= starts[step.corpus, step.name] + step.seconds)
         name: str
@@ -203,7 +207,7 @@ def behind(
     it. Of steps as long as each other by what was measured (a first run's, none), the runner starts
     the one with the most first (`sizing.Slots.take`). Replayed on `alt-fresh-11-20-2026-1845`,
     nothing measured, that order ends in 5.3 minutes where the run's took 6.4 and the solver's
-    shortest is 4.9 (`scripts/scratch/start_order.py`).
+    shortest is 4.9 (`scripts/start_order.py`).
 
     Returns:
       Each step's count, by its name.

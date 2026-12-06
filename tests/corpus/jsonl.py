@@ -5,6 +5,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TypeAlias, cast
 
+from constricter.source.words import UTF8
+
 Row: TypeAlias = dict[str, object]  # a line's value, as the steps write them
 
 
@@ -15,7 +17,7 @@ def read(path: Path) -> list[Row]:
       Each line's value, blank lines skipped; none where the file isn't there.
 
     """
-    written: str = path.read_text(encoding="utf-8") if path.exists() else ""
+    written: str = path.read_text(encoding=UTF8) if path.exists() else ""
     return [cast("Row", json.loads(line)) for line in written.splitlines() if line]
 
 

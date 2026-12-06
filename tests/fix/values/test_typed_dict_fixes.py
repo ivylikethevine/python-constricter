@@ -8,6 +8,9 @@ from typing import Final, TypeAlias
 from constricter import Offence, check_source
 from constricter.fix.index import across, crossed, project
 from constricter.source import declarations
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _Fixes: TypeAlias = dict[str, tuple[str | None, bool]]
 _LOCAL: Final = """
@@ -147,7 +150,7 @@ def test_a_typed_dicts_annotations_are_its_keys() -> None:
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -156,7 +159,7 @@ def test_another_files_typed_dict_is_keyed_too(tmp_path: Path) -> None:
     _ = _write(tmp_path / "pkg" / "__init__.py", "")
     _ = _write(tmp_path / "pkg" / "shapes.py", _SHAPES)
     main: Path = _write(tmp_path / "main.py", _MAIN)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     imported: project.Imported = crossed.imported(catalog, main)
     assert imported.classes.attributes["s.Shape"] == {
         "[kind]": "Literal['circle', 'square']",
@@ -170,7 +173,7 @@ def test_another_files_typed_dict_is_keyed_too(tmp_path: Path) -> None:
         "[inner]": "Shape",
     }
     found: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=across.outside(catalog, main, {}),
     )
     assert {o.name: o.fix for o in found} == {

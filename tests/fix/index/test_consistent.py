@@ -9,6 +9,9 @@ from typing import Final
 from constricter.cli import command as cli
 from constricter.fix.index import annotated, consistent, project
 from constricter.fix.index.modules import Index, Module
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 HTTP: Final = "class Request:\n    def path(self) -> str:\n        return ''\n"
 VIEWS: Final = """
@@ -66,7 +69,7 @@ UNFIXED: Final = (
 def _write(root: Path, name: str, source: str) -> Path:
     path: Path = root / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -88,16 +91,16 @@ def test_a_bare_parameter_takes_the_type_its_name_is_annotated_with_elsewhere(tm
     """A guess, by the commonest spelling, imported for type checking; not a parameter with a default."""
     plain: Path = _project(tmp_path)
     _ = cli.main(["--fix", "-q", str(tmp_path)])
-    assert FIXED[2] not in plain.read_text(encoding="utf-8")
+    assert FIXED[2] not in plain.read_text(encoding=UTF8)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    fixed: str = plain.read_text(encoding="utf-8")
+    fixed: str = plain.read_text(encoding=UTF8)
     assert all(line in fixed for line in (*FIXED, *UNFIXED)), fixed
 
 
 def test_agreement_is_kept_on_the_index(tmp_path: Path) -> None:
     """Worked out once for every file that asks."""
     plain: Path = _project(tmp_path)
-    catalog: Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     found: dict[str, tuple[str, str]] = {"request": ("pkg.views", "Request")}
     assert consistent.agreed(catalog) == found
     assert catalog.memo is not None
@@ -112,15 +115,15 @@ def test_a_file_the_index_doesnt_have_takes_nothing(tmp_path: Path) -> None:
     Nor one that can't write the type: its name means something else there.
     """
     plain: Path = _project(tmp_path)
-    catalog: Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert not consistent.visible(catalog, tmp_path / "notes.ipynb", {})
     assert not consistent.visible(catalog, tmp_path / "other.py", {})
     assert consistent.visible(catalog, plain, {}) == {"request": ("Request", frozenset({"named"}))}
     clash: Path = _write(tmp_path, "pkg/clash.py", CLASH)
-    assert not consistent.visible(project.index(sorted(tmp_path.rglob("*.py"))), clash, {})
+    assert not consistent.visible(project.index(sorted(tmp_path.rglob(_PY_GLOB))), clash, {})
     _ = _write(tmp_path, "other/pkg/__init__.py", "")
     _ = _write(tmp_path, "other/pkg/plain.py", "")
-    repeated: Index = project.index(sorted(tmp_path.rglob("*.py")))
+    repeated: Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert not consistent.visible(repeated, plain, {})
 
 

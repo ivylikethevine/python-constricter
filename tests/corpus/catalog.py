@@ -15,6 +15,10 @@ from typing import IO, Final, NamedTuple, TypeAlias, cast
 from tests.corpus import corpus_sources
 from tests.corpus.corpus_sources import CATALOG, Source
 
+_HEAVY: Final = "heavy"
+_RB: Final = "rb"
+_SUBMODULES: Final = "submodules"
+
 ORIGINAL: Final = "original"  # the set every released version is measured on
 SUPER: Final = "super"  # and it with every fast corpus
 MEGA: Final = "mega"  # and every corpus
@@ -113,7 +117,7 @@ def _suite(pinned: _Table) -> Suite:
         cast("str", pinned.get("left-out", "")),
         cast("int", pinned.get("most", len(parts) or (_MOST if WORKERS in tests else 1))),
         cast("float", pinned.get("worker-memory", 1.0)),
-        bool(pinned.get("submodules")),
+        bool(pinned.get(_SUBMODULES)),
         tuple(shlex.split(cast("str", pinned.get("script", "")))),
         tuple(cast("dict[str, str]", pinned.get("differs", {})).items()),
         parts,
@@ -207,7 +211,7 @@ def load() -> Catalog:
 
     """
     file: IO[bytes]
-    with CATALOG.open("rb") as file:
+    with CATALOG.open(_RB) as file:
         data: _Table = tomllib.load(file)
     sources: dict[str, Source] = corpus_sources.pinned()
     entries: dict[str, Entry] = {}
@@ -222,6 +226,6 @@ def load() -> Catalog:
             _suite(cast("_Table", pinned[_SUITE])) if _SUITE in pinned else None,
             cast("dict[str, str]", pinned.get("environment", {})),
             cast("str", pinned.get("port", "")),
-            heavy=bool(pinned.get("heavy")),
+            heavy=bool(pinned.get(_HEAVY)),
         )
     return Catalog(entries, cast("dict[str, list[str]]", data["sets"]))

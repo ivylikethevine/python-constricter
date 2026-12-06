@@ -13,6 +13,9 @@ from constricter.fix.index import decorated, project, spelling
 from constricter.fix.values import returned
 from constricter.source import decorators
 from constricter.source.decorators import Held, Pass
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _Fixes: TypeAlias = dict[str, str | None]
 _LOCAL: Final = """
@@ -415,7 +418,7 @@ def test_a_modules_own_decorators_are_read_by_their_signatures() -> None:
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -432,7 +435,7 @@ def _catalog(tmp_path: Path) -> project.Index:
     _ = _write(tmp_path / "pkg" / "_decorators.py", _DECORATORS)
     _ = _write(tmp_path / "pkg" / "api.py", _API)
     _ = _write(tmp_path / "main.py", _MAIN)
-    return decorated.passed(project.index(sorted(tmp_path.rglob("*.py"))))
+    return decorated.passed(project.index(sorted(tmp_path.rglob(_PY_GLOB))))
 
 
 def test_another_modules_decorator_is_vouched_for_by_the_index(
@@ -448,14 +451,14 @@ def test_another_modules_decorator_is_vouched_for_by_the_index(
     assert decorated.own(catalog, tmp_path / "missing.py") == {}
     assert decorated.own(catalog, tmp_path / "notebook.ipynb") == {}
     inside: list[Offence] = check_source(
-        api.read_text(encoding="utf-8"),
+        api.read_text(encoding=UTF8),
         outside=Outside(calls=decorated.own(catalog, api), type_vars=project.type_vars(catalog, api)),
     )
     # `echo` returns a type variable the module imports: its calls depend on their arguments.
     assert {o.name: o.fix for o in inside} == {"a": "Index", "b": "float", "c": None, "d": None}
     guarded: dict[str, Guarded] = {}
     outside: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=Outside(calls=spelling.calls(catalog, main, guarded), guarded=guarded),
     )
     assert {o.name: o.fix for o in outside} == {"a": "Index", "b": "float", "c": None}
@@ -464,7 +467,7 @@ def test_another_modules_decorator_is_vouched_for_by_the_index(
 def test_an_index_with_nothing_held_is_left_as_it_is(tmp_path: Path) -> None:
     """No module is replaced when no decorator is vouched for."""
     _ = _write(tmp_path / "plain.py", "import other\n\n\n@other.deco\ndef f() -> int:\n    return 1\n")
-    plain: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    plain: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert plain.modules["plain"].held == {"f": Held("int", ("other.deco",))}
     assert decorated.passed(plain) is plain
 
@@ -503,13 +506,12 @@ def test_another_modules_decorator_read_from_its_body_is_vouched_for(tmp_path: P
     _ = _write(tmp_path / "pkg" / "__init__.py", "")
     _ = _write(tmp_path / "pkg" / "support.py", _SUPPORT)
     helper: Path = _write(tmp_path / "pkg" / "helper.py", _HELPER)
-    catalog: project.Index = decorated.passed(project.index(sorted(tmp_path.rglob("*.py"))))
+    catalog: project.Index = decorated.passed(project.index(sorted(tmp_path.rglob(_PY_GLOB))))
     vouched: frozenset[str] = decorated.vouched(catalog, helper)
     assert vouched == {"support.requires_subprocess()", "support.requires_resource()"}
     assert decorated.vouched(catalog, tmp_path / "missing.py") == frozenset()
     assert catalog.modules["pkg.helper"].unannotated == {"run", "heavy"}
     fixes: _Fixes = {
-        o.name: o.fix
-        for o in check_source(helper.read_text(encoding="utf-8"), outside=Outside(vouched=vouched))
+        o.name: o.fix for o in check_source(helper.read_text(encoding=UTF8), outside=Outside(vouched=vouched))
     }
     assert {name: fixes.get(name) for name in "xyz"} == {"x": "int", "y": "str", "z": None}

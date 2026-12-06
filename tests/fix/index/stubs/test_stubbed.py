@@ -10,6 +10,11 @@ import pytest
 from constricter.cli import command as cli
 from constricter.fix.index import project
 from constricter.fix.index.stubs import installed, stubbed
+from constricter.source.words import UTF8
+
+_PATH: Final = "path"
+
+_XDG_CACHE_HOME: Final = "XDG_CACHE_HOME"
 
 if TYPE_CHECKING:
     from constricter.fix.core.signatures import ReadSignature
@@ -436,7 +441,7 @@ def _site(root: Path, files: dict[str, str]) -> Path:
     for name, text in files.items():
         path: Path = found / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(textwrap.dedent(text), encoding="utf-8", newline="\n")
+        _ = path.write_text(textwrap.dedent(text), encoding=UTF8, newline="\n")
     return found
 
 
@@ -449,8 +454,8 @@ def installed_site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     """
     found: Path = _site(tmp_path, SITE)
-    monkeypatch.setattr(sys, "path", [str(found), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(found), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     return found
 
 
@@ -458,10 +463,10 @@ def test_calls_are_typed_by_the_overload_their_arguments_match(tmp_path: Path, s
     """Each call typed as a type checker would pick among the overloads, or left alone."""
     assert site.is_dir()
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(textwrap.dedent(MAIN), encoding="utf-8")
+    _ = main.write_text(textwrap.dedent(MAIN), encoding=UTF8)
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_FOUND
-    missing: list[str] = [line for line in FIXED if line not in main.read_text(encoding="utf-8")]
-    assert not missing, main.read_text(encoding="utf-8")
+    missing: list[str] = [line for line in FIXED if line not in main.read_text(encoding=UTF8)]
+    assert not missing, main.read_text(encoding=UTF8)
 
 
 def test_a_package_imported_through_another_module_is_followed(tmp_path: Path, site: Path) -> None:
@@ -469,12 +474,12 @@ def test_a_package_imported_through_another_module_is_followed(tmp_path: Path, s
     assert site.is_dir()
     package: Path = tmp_path / "pkg"
     package.mkdir()
-    _ = (package / "__init__.py").write_text("", encoding="utf-8")
-    _ = (package / "_typing.py").write_text("import shapes as st\n", encoding="utf-8")
+    _ = (package / "__init__.py").write_text("", encoding=UTF8)
+    _ = (package / "_typing.py").write_text("import shapes as st\n", encoding=UTF8)
     main: Path = package / "main.py"
-    _ = main.write_text(THROUGH, encoding="utf-8")
+    _ = main.write_text(THROUGH, encoding=UTF8)
     _ = cli.main(["--fix", "-q", str(package)])
-    assert THROUGH_FIXED in main.read_text(encoding="utf-8")
+    assert THROUGH_FIXED in main.read_text(encoding=UTF8)
 
 
 def test_an_installed_class_extending_a_checked_protocol_has_a_gap_in_its_lineage(
@@ -486,22 +491,22 @@ def test_an_installed_class_extending_a_checked_protocol_has_a_gap_in_its_lineag
         "plug/py.typed": "",
         "plug/__init__.py": "from app.base import Base\n\nclass Sub(Base):\n    def size(self) -> int: ...\n",
     }
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, plugin)), str(tmp_path), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, plugin)), str(tmp_path), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     package: Path = tmp_path / "app"
     package.mkdir()
-    _ = (package / "__init__.py").write_text("", encoding="utf-8")
+    _ = (package / "__init__.py").write_text("", encoding=UTF8)
     _ = (package / "base.py").write_text(
         "from typing import Protocol\n\n\nclass Base(Protocol):\n    pass\n",
-        encoding="utf-8",
+        encoding=UTF8,
     )
     main: Path = package / "main.py"
     _ = main.write_text(
         "import plug\n\n\ndef f(s: plug.Sub) -> None:\n    a = s.size()\n    print(a)\n",
-        encoding="utf-8",
+        encoding=UTF8,
     )
     _ = cli.main(["--fix", "-q", str(package)])
-    assert PLUGIN_FIXED in main.read_text(encoding="utf-8")
+    assert PLUGIN_FIXED in main.read_text(encoding=UTF8)
 
 
 @pytest.mark.parametrize("binding", ["from dates import parser, other", "from . import parser, other"])
@@ -522,12 +527,12 @@ def test_a_submodule_its_package_binds_itself_is_called_through(
         "dates/moved.pyi": PARSE,
         "dates/_held.pyi": "held: int\n",
     }
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, dates)), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, dates)), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(textwrap.dedent(SUBMODULE), encoding="utf-8")
+    _ = main.write_text(textwrap.dedent(SUBMODULE), encoding=UTF8)
     _ = cli.main(["--fix", "-q", str(main)])
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert SUBMODULE_FIXED in fixed
     assert MOVED_UNFIXED in fixed  # `moved` is the package's `held`, not its submodule
 
@@ -535,7 +540,7 @@ def test_a_submodule_its_package_binds_itself_is_called_through(
 def test_signatures_are_read_once_per_index(tmp_path: Path, site: Path) -> None:
     """A second file calling the same function reads it from the memo; a file not indexed gets none."""
     main: Path = tmp_path / "main.py"
-    _ = main.write_text("import shapes\n\nshapes.make(1)\nshapes.make.x()\n", encoding="utf-8")
+    _ = main.write_text("import shapes\n\nshapes.make(1)\nshapes.make.x()\n", encoding=UTF8)
     catalog: project.Index = installed.with_installed(project.index([main]), installed.search_path())
     first: dict[str, tuple[ReadSignature, ...]] = stubbed.overloaded(catalog, main)
     assert stubbed.overloaded(catalog, main) == first
@@ -571,15 +576,15 @@ def test_type_parameters_of_their_own(tmp_path: Path, monkeypatch: pytest.Monkey
             """,
         },
     )
-    monkeypatch.setattr(sys, "path", [str(modern), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(modern), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     main: Path = tmp_path / "main.py"
     _ = main.write_text(
         "import modern\n\n\ndef f(n: int) -> None:\n    a = modern.empty(n, modern.Float)\n",
-        encoding="utf-8",
+        encoding=UTF8,
     )
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_CLEAN
-    assert MODERN_FIXED in main.read_text(encoding="utf-8")
+    assert MODERN_FIXED in main.read_text(encoding=UTF8)
 
 
 BOUNDED_FIXED: Final = "    a: bounded.Array[bounded.Float] = bounded.empty(n, bounded.Float)\n"
@@ -615,12 +620,12 @@ def test_a_builtin_class_may_be_outside_a_type_variables_bound(
             """,
         },
     )
-    monkeypatch.setattr(sys, "path", [str(bounded), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(bounded), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(BOUNDED_MAIN, encoding="utf-8")
+    _ = main.write_text(BOUNDED_MAIN, encoding=UTF8)
     _ = cli.main(["--fix", "-q", str(main)])
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert BOUNDED_FIXED in fixed
     assert BOUNDED_UNFIXED in fixed
 
@@ -660,12 +665,12 @@ def test_a_base_its_module_defines_twice_isnt_followed(
             """,
         },
     )
-    monkeypatch.setattr(sys, "path", [str(twice), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(twice), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(TWICE_MAIN, encoding="utf-8")
+    _ = main.write_text(TWICE_MAIN, encoding=UTF8)
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_CLEAN
-    assert TWICE_FIXED in main.read_text(encoding="utf-8")
+    assert TWICE_FIXED in main.read_text(encoding=UTF8)
 
 
 # A package whose function returns an alias of a generic class its public submodule names, as
@@ -724,13 +729,13 @@ def test_a_receiver_typed_by_an_import_the_fix_adds_has_its_methods(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The alias's methods are found as the file's own import names it: a second run changes nothing."""
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, GRIDS)), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, GRIDS)), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(ADDED, encoding="utf-8")
+    _ = main.write_text(ADDED, encoding=UTF8)
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_CLEAN
-    assert main.read_text(encoding="utf-8") == ADDED_FIXED
+    assert main.read_text(encoding=UTF8) == ADDED_FIXED
     # Where the file imports only names of the package, by the alias's own dotted path.
-    _ = main.write_text(NAMED, encoding="utf-8")
+    _ = main.write_text(NAMED, encoding=UTF8)
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_CLEAN
-    assert NAMED_FIXED in main.read_text(encoding="utf-8")
+    assert NAMED_FIXED in main.read_text(encoding=UTF8)

@@ -17,6 +17,20 @@ from pylint.reporters.text import TextReporter
 from constricter.offences import MAX_LENGTH, NESTING, VAGUE, Level
 from constricter.plugins.flake8 import ConstricterChecker
 from constricter.plugins.pylint import ConstricterChecker as PylintChecker
+from constricter.source.words import UTF8
+
+_ALL_SCOPES: Final = "all_scopes"
+_CAN_BE_FINAL: Final = "can_be_final"
+_LEVEL: Final = "level"
+_LITERALS: Final = "literals"
+_MAX_LENGTH: Final = "max_length"
+_NARROWER: Final = "narrower"
+_NESTING: Final = "nesting"
+_TYPE_COMMENTS: Final = "type_comments"
+_VAGUE: Final = "vague"
+
+_CONSTRICT_OPTION: Final = "--constricter-level=constrict"
+_SUFFOCATE_OPTION: Final = "--constricter-level=suffocate"
 
 SOURCE: Final = """
 def broken(items: list[int]) -> None:
@@ -36,7 +50,7 @@ COMMENTED: Final = "for variable 'commented' is typed only by a type comment; de
 
 def _write(tmp_path: Path) -> Path:
     path: Path = tmp_path / "broken.py"
-    _ = path.write_text(textwrap.dedent(SOURCE), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(SOURCE), encoding=UTF8, newline="\n")
     return path
 
 
@@ -51,15 +65,15 @@ def _flake8_fixture(
       Its output lines.
 
     """
-    monkeypatch.setattr(ConstricterChecker, "level", Level.STRICT)
-    monkeypatch.setattr(ConstricterChecker, "type_comments", False)
-    monkeypatch.setattr(ConstricterChecker, "all_scopes", False)
-    monkeypatch.setattr(ConstricterChecker, "nesting", NESTING)
-    monkeypatch.setattr(ConstricterChecker, "narrower", ())
-    monkeypatch.setattr(ConstricterChecker, "max_length", MAX_LENGTH)
-    monkeypatch.setattr(ConstricterChecker, "vague", VAGUE)
-    monkeypatch.setattr(ConstricterChecker, "can_be_final", False)
-    monkeypatch.setattr(ConstricterChecker, "literals", False)
+    monkeypatch.setattr(ConstricterChecker, _LEVEL, Level.STRICT)
+    monkeypatch.setattr(ConstricterChecker, _TYPE_COMMENTS, False)
+    monkeypatch.setattr(ConstricterChecker, _ALL_SCOPES, False)
+    monkeypatch.setattr(ConstricterChecker, _NESTING, NESTING)
+    monkeypatch.setattr(ConstricterChecker, _NARROWER, ())
+    monkeypatch.setattr(ConstricterChecker, _MAX_LENGTH, MAX_LENGTH)
+    monkeypatch.setattr(ConstricterChecker, _VAGUE, VAGUE)
+    monkeypatch.setattr(ConstricterChecker, _CAN_BE_FINAL, False)
+    monkeypatch.setattr(ConstricterChecker, _LITERALS, False)
 
     def _run(*args: str) -> list[str]:
         application: Application = Application()
@@ -85,7 +99,7 @@ def test_flake8_reports_errors_only_and_honours_noqa(
 def test_flake8_options(tmp_path: Path, flake8: Callable[..., list[str]]) -> None:
     """`--constricter-level` adds codes; `--constricter-type-comments` counts type comments."""
     path: Path = _write(tmp_path)
-    lines: list[str] = flake8("--constricter-level=suffocate", "--constricter-type-comments", str(path))
+    lines: list[str] = flake8(_SUFFOCATE_OPTION, "--constricter-type-comments", str(path))
     assert lines == [
         f"{path}:3:5: LVA001 {MESSAGE.format('plain')}",
         f"{path}:5:5: LVA001 {MESSAGE.format('third')}",
@@ -174,7 +188,7 @@ def test_pylint_checker_skips_a_module_without_source() -> None:
 def test_all_scopes_option(tmp_path: Path, flake8: Callable[..., list[str]]) -> None:
     """`all-scopes` makes both plugins report LVA004 / C9104 for module variables."""
     path: Path = tmp_path / "module.py"
-    _ = path.write_text("LIMIT = 1\n", encoding="utf-8", newline="\n")
+    _ = path.write_text("LIMIT = 1\n", encoding=UTF8, newline="\n")
     member: str = "module or class variable 'LIMIT' is not annotated where it's first bound"
     assert not flake8(str(path))
     assert flake8("--constricter-all-scopes", str(path)) == [f"{path}:1:1: LVA004 {member}"]
@@ -186,14 +200,14 @@ def test_all_scopes_option(tmp_path: Path, flake8: Callable[..., list[str]]) -> 
 def test_vague_and_nested_annotations_at_suffocate(tmp_path: Path, flake8: Callable[..., list[str]]) -> None:
     """At `suffocate`, both plugins report LVA005 / C9105 and, at the set nesting, LVA006 / C9106."""
     path: Path = tmp_path / "annotated.py"
-    _ = path.write_text("def f() -> None:\n  x: list[list[Any]] = []\n", encoding="utf-8", newline="\n")
+    _ = path.write_text("def f() -> None:\n  x: list[list[Any]] = []\n", encoding=UTF8, newline="\n")
     vague: str = "the annotation of 'x' is vague: Any, object, or a generic without its parameters"
     nested: str = "the annotation of 'x' nests too deeply; name a part of it with a `type` alias"
-    assert flake8("--constricter-level=suffocate", "--constricter-nesting=2", str(path)) == [
+    assert flake8(_SUFFOCATE_OPTION, "--constricter-nesting=2", str(path)) == [
         f"{path}:2:6: LVA005 {vague}",
         f"{path}:2:6: LVA006 {nested}",
     ]
-    assert _pylint(path, "--constricter-level=suffocate", "--constricter-nesting=2") == [
+    assert _pylint(path, _SUFFOCATE_OPTION, "--constricter-nesting=2") == [
         f"2:5: C9105 vague-annotation {vague}",
         f"2:5: C9106 deeply-nested-annotation {nested}",
     ]
@@ -202,24 +216,24 @@ def test_vague_and_nested_annotations_at_suffocate(tmp_path: Path, flake8: Calla
 def test_a_mismatched_value_at_constrict(tmp_path: Path, flake8: Callable[..., list[str]]) -> None:
     """At `constrict`, both plugins report LVA009 / C9109, naming the value's type."""
     path: Path = tmp_path / "mismatched.py"
-    _ = path.write_text("def f() -> None:\n  x: int = 0\n  x = 'a'\n", encoding="utf-8", newline="\n")
+    _ = path.write_text("def f() -> None:\n  x: int = 0\n  x = 'a'\n", encoding=UTF8, newline="\n")
     message: str = "'x' is bound to `str` here, which doesn't fit its annotation"
-    assert flake8("--constricter-level=constrict", str(path)) == [f"{path}:3:3: LVA009 {message}"]
-    assert _pylint(path, "--constricter-level=constrict") == [f"3:2: C9109 mismatched-value-type {message}"]
+    assert flake8(_CONSTRICT_OPTION, str(path)) == [f"{path}:3:3: LVA009 {message}"]
+    assert _pylint(path, _CONSTRICT_OPTION) == [f"3:2: C9109 mismatched-value-type {message}"]
 
 
 def test_narrowing_codes_at_suffocate(tmp_path: Path, flake8: Callable[..., list[str]]) -> None:
     """At `suffocate`, both plugins report LVA008 / C9108 and LVA010 / C9110."""
     path: Path = tmp_path / "narrowable.py"
     source: str = "def f() -> None:\n  total: float = 0\n  label: int | str = 3\n"
-    _ = path.write_text(source, encoding="utf-8", newline="\n")
+    _ = path.write_text(source, encoding=UTF8, newline="\n")
     narrowable: str = "'total' only ever holds `int`; its annotation could narrow to that"
     unused: str = "'label''s annotation allows `str`, which no value it's bound to ever is"
-    assert flake8("--constricter-level=suffocate", str(path)) == [
+    assert flake8(_SUFFOCATE_OPTION, str(path)) == [
         f"{path}:2:3: LVA008 {narrowable}",
         f"{path}:3:3: LVA010 {unused}",
     ]
-    assert _pylint(path, "--constricter-level=suffocate") == [
+    assert _pylint(path, _SUFFOCATE_OPTION) == [
         f"2:2: C9108 narrowable-annotation {narrowable}",
         f"3:2: C9110 unused-union-member {unused}",
     ]
@@ -228,12 +242,12 @@ def test_narrowing_codes_at_suffocate(tmp_path: Path, flake8: Callable[..., list
 def test_both_plugins_take_a_type_hierarchy(tmp_path: Path, flake8: Callable[..., list[str]]) -> None:
     """`constricter-narrower` (`int=`: an `int` no longer fits `float`) reaches both plugins."""
     path: Path = tmp_path / "hierarchy.py"
-    _ = path.write_text("def f() -> None:\n  total: float = 0\n", encoding="utf-8", newline="\n")
+    _ = path.write_text("def f() -> None:\n  total: float = 0\n", encoding=UTF8, newline="\n")
     message: str = "'total' is bound to `int` here, which doesn't fit its annotation"
-    assert flake8("--constricter-level=constrict", "--constricter-narrower=int=", str(path)) == [
+    assert flake8(_CONSTRICT_OPTION, "--constricter-narrower=int=", str(path)) == [
         f"{path}:2:3: LVA009 {message}",
     ]
-    assert _pylint(path, "--constricter-level=constrict", "--constricter-narrower=int=") == [
+    assert _pylint(path, _CONSTRICT_OPTION, "--constricter-narrower=int=") == [
         f"2:2: C9109 mismatched-value-type {message}",
     ]
 
@@ -241,12 +255,12 @@ def test_both_plugins_take_a_type_hierarchy(tmp_path: Path, flake8: Callable[...
 def test_both_plugins_take_a_max_length(tmp_path: Path, flake8: Callable[..., list[str]]) -> None:
     """`constricter-max-length` reaches both plugins (LVA011 / C9111, errors at `suffocate`)."""
     path: Path = tmp_path / "long.py"
-    _ = path.write_text("def f() -> None:\n  a: tuple[int, int, int] = t()\n", encoding="utf-8", newline="\n")
+    _ = path.write_text("def f() -> None:\n  a: tuple[int, int, int] = t()\n", encoding=UTF8, newline="\n")
     message: str = "the annotation of 'a' lists a tuple of 3 elements; name them (a NamedTuple)"
-    assert flake8("--constricter-level=suffocate", "--constricter-max-length=2", str(path)) == [
+    assert flake8(_SUFFOCATE_OPTION, "--constricter-max-length=2", str(path)) == [
         f"{path}:2:6: LVA011 {message}",
     ]
-    assert _pylint(path, "--constricter-level=suffocate", "--constricter-max-length=2") == [
+    assert _pylint(path, _SUFFOCATE_OPTION, "--constricter-max-length=2") == [
         f"2:5: C9111 long-tuple-annotation {message}",
     ]
 
@@ -255,12 +269,12 @@ def test_both_plugins_take_a_vague_level(tmp_path: Path, flake8: Callable[..., l
     """`constricter-vague` reaches both plugins: LVA005 / C9105 only past it."""
     path: Path = tmp_path / "vague.py"
     source: str = "from typing import Any\n\n\ndef f() -> None:\n  a: tuple[str, Any] = t()\n"
-    _ = path.write_text(source, encoding="utf-8", newline="\n")
+    _ = path.write_text(source, encoding=UTF8, newline="\n")
     message: str = "the annotation of 'a' is vague: Any, object, or a generic without its parameters"
-    assert flake8("--constricter-level=suffocate", str(path)) == [f"{path}:5:6: LVA005 {message}"]
-    assert flake8("--constricter-level=suffocate", "--constricter-vague=0", str(path)) == []
-    assert _pylint(path, "--constricter-level=suffocate") == [f"5:5: C9105 vague-annotation {message}"]
-    assert _pylint(path, "--constricter-level=suffocate", "--constricter-vague=0") == []
+    assert flake8(_SUFFOCATE_OPTION, str(path)) == [f"{path}:5:6: LVA005 {message}"]
+    assert flake8(_SUFFOCATE_OPTION, "--constricter-vague=0", str(path)) == []
+    assert _pylint(path, _SUFFOCATE_OPTION) == [f"5:5: C9105 vague-annotation {message}"]
+    assert _pylint(path, _SUFFOCATE_OPTION, "--constricter-vague=0") == []
 
 
 def test_lva012_only_when_selected_by_its_full_code(
@@ -269,14 +283,14 @@ def test_lva012_only_when_selected_by_its_full_code(
 ) -> None:
     """LVA012 is opt-in: flake8 reports it when `select`/`extend-select` names it in full; pylint, enabled."""
     path: Path = tmp_path / "once.py"
-    _ = path.write_text("def f() -> None:\n    limit: int = 3\n", encoding="utf-8")
+    _ = path.write_text("def f() -> None:\n    limit: int = 3\n", encoding=UTF8)
     final: str = "'limit' is bound once and never rebound; it could be `Final`"
-    assert flake8("--constricter-level=suffocate", str(path)) == []
-    assert flake8("--constricter-level=suffocate", "--extend-select=LVA012", str(path)) == [
+    assert flake8(_SUFFOCATE_OPTION, str(path)) == []
+    assert flake8(_SUFFOCATE_OPTION, "--extend-select=LVA012", str(path)) == [
         f"{path}:2:5: LVA012 {final}",
     ]
-    assert _pylint(path, "--constricter-level=suffocate", "--enable=unannotated-local-variable") == []
-    assert _pylint(path, "--constricter-level=suffocate", "--enable=could-be-final") == [
+    assert _pylint(path, _SUFFOCATE_OPTION, "--enable=unannotated-local-variable") == []
+    assert _pylint(path, _SUFFOCATE_OPTION, "--enable=could-be-final") == [
         f"2:4: C9112 could-be-final {final}",
     ]
 
@@ -287,7 +301,7 @@ def test_lva013_only_when_selected_by_its_full_code(
 ) -> None:
     """LVA013 is opt-in as LVA012 is, and neither selects the other."""
     path: Path = tmp_path / "box.py"
-    _ = path.write_text("class C:\n    def __init__(self) -> None:\n        self.x = 0\n", encoding="utf-8")
+    _ = path.write_text("class C:\n    def __init__(self) -> None:\n        self.x = 0\n", encoding=UTF8)
     message: str = "instance attribute 'self.x' is not annotated where it's first stored"
     assert flake8(str(path)) == []
     assert flake8("--extend-select=LVA012", str(path)) == []
@@ -303,7 +317,7 @@ def test_lva015_only_when_selected_by_its_full_code(
 ) -> None:
     """LVA015 is opt-in as LVA014 is, and a method's receiver is no parameter to annotate."""
     path: Path = tmp_path / "twice.py"
-    _ = path.write_text("class C:\n    def twice(self, n):\n        return n + n\n", encoding="utf-8")
+    _ = path.write_text("class C:\n    def twice(self, n):\n        return n + n\n", encoding=UTF8)
     message: str = "parameter 'n' is not annotated"
     returns: str = "function 'twice' declares no return type"
     assert flake8(str(path)) == []
@@ -320,16 +334,16 @@ def test_lva017_only_when_selected_by_its_full_code(
 ) -> None:
     """LVA017 is opt-in as LVA012 is, an error at `suffocate` alone; pylint's is C9117."""
     path: Path = tmp_path / "named.py"
-    _ = path.write_text('def f(kind: str) -> bool:\n    return kind == "plain"\n', encoding="utf-8")
+    _ = path.write_text('def f(kind: str) -> bool:\n    return kind == "plain"\n', encoding=UTF8)
     message: str = (
         "string literal 'plain' is written where it's used; name it once (a `Final` constant, an enum member)"
     )
-    assert flake8("--constricter-level=suffocate", str(path)) == []
+    assert flake8(_SUFFOCATE_OPTION, str(path)) == []
     assert flake8("--extend-select=LVA017", str(path)) == []  # a warning below `suffocate`
-    assert flake8("--constricter-level=suffocate", "--extend-select=LVA017", str(path)) == [
+    assert flake8(_SUFFOCATE_OPTION, "--extend-select=LVA017", str(path)) == [
         f"{path}:2:20: LVA017 {message}",
     ]
-    assert _pylint(path, "--constricter-level=suffocate") == []
-    assert _pylint(path, "--constricter-level=suffocate", "--enable=unnamed-string-literal") == [
+    assert _pylint(path, _SUFFOCATE_OPTION) == []
+    assert _pylint(path, _SUFFOCATE_OPTION, "--enable=unnamed-string-literal") == [
         f"2:19: C9117 unnamed-string-literal {message}",
     ]

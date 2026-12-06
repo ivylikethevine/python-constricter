@@ -10,6 +10,11 @@ import pytest
 from constricter.cli import command as cli
 from constricter.fix.index import beyond, project
 from constricter.fix.index.stubs import installed
+from constricter.source.words import UTF8
+
+_PATH: Final = "path"
+
+_PY_GLOB: Final = "*.py"
 
 _TESTING: Final = """
 import unittest
@@ -144,10 +149,10 @@ def _package(root: Path) -> Path:
     source: str
     for name, source in (("__init__", ""), ("testing", _TESTING), ("deep", deep)):
         (root / "pkg").mkdir(exist_ok=True)
-        _ = (root / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
-    _ = (root / "test_direct.py").write_text(textwrap.dedent(_DIRECT), encoding="utf-8", newline="\n")
+        _ = (root / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
+    _ = (root / "test_direct.py").write_text(textwrap.dedent(_DIRECT), encoding=UTF8, newline="\n")
     tests: Path = root / "test_it.py"
-    _ = tests.write_text(textwrap.dedent(_TESTS), encoding="utf-8", newline="\n")
+    _ = tests.write_text(textwrap.dedent(_TESTS), encoding=UTF8, newline="\n")
     return tests
 
 
@@ -155,7 +160,7 @@ def test_a_class_takes_a_library_bases_members_through_another_files(tmp_path: P
     """What no class on the way binds: not behind a class of two bases, one out of sight, or eight deep."""
     tests: Path = _package(tmp_path)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    fixed: str = tests.read_text(encoding="utf-8")
+    fixed: str = tests.read_text(encoding=UTF8)
     name: str
     typed: str
     for name, typed in _FIXED.items():
@@ -168,7 +173,7 @@ def test_a_class_takes_a_library_bases_members_through_another_files(tmp_path: P
 def test_each_base_another_file_defines_has_its_lines_end(tmp_path: Path) -> None:
     """The standard-library class, and the names bound on the way; nothing for a file not indexed."""
     tests: Path = _package(tmp_path)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert beyond.library_bases(catalog, tests) == {"Case": ("unittest.TestCase", _BASES)}
     assert not beyond.library_bases(catalog, tmp_path / "test_direct.py")  # in the file's own sight
     assert not beyond.library_bases(catalog, tmp_path / "notebook.ipynb")
@@ -178,9 +183,9 @@ def test_each_base_another_file_defines_has_its_lines_end(tmp_path: Path) -> Non
 def test_a_name_the_module_binds_isnt_the_library_class(tmp_path: Path) -> None:
     """A module with its own `unittest` can't mean the library's by it."""
     tests: Path = _package(tmp_path)
-    _ = tests.write_text(textwrap.dedent(_SHADOWED), encoding="utf-8", newline="\n")
+    _ = tests.write_text(textwrap.dedent(_SHADOWED), encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    assert _UNFIXED in tests.read_text(encoding="utf-8")
+    assert _UNFIXED in tests.read_text(encoding=UTF8)
 
 
 def test_an_installed_packages_class_is_followed_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -190,13 +195,13 @@ def test_an_installed_packages_class_is_followed_too(tmp_path: Path, monkeypatch
     name: str
     text: str
     for name, text in (("py.typed", ""), ("__init__.py", ""), ("testing.py", _INSTALLED)):
-        _ = (site / name).write_text(textwrap.dedent(text), encoding="utf-8", newline="\n")
-    monkeypatch.setattr(sys, "path", [str(site.parent), *sys.path])
+        _ = (site / name).write_text(textwrap.dedent(text), encoding=UTF8, newline="\n")
+    monkeypatch.setattr(sys, _PATH, [str(site.parent), *sys.path])
     tests: Path = tmp_path / "project" / "test_it.py"
     tests.parent.mkdir()
-    _ = tests.write_text(textwrap.dedent(_USING), encoding="utf-8", newline="\n")
+    _ = tests.write_text(textwrap.dedent(_USING), encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tests)])
-    fixed: list[str] = tests.read_text(encoding="utf-8").splitlines()
+    fixed: list[str] = tests.read_text(encoding=UTF8).splitlines()
     assert [line.strip() for line in fixed if _CALL in line] == [
         "name: str = self.id()",
         "short = self.shortDescription()",
@@ -287,11 +292,11 @@ class Tangled(Shared):
 def test_another_files_mixin_doesnt_end_a_class_order(tmp_path: Path) -> None:
     """What its line of bases doesn't bind is the next base's: the library class's, behind it."""
     (tmp_path / "pkg").mkdir()
-    _ = (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
-    _ = (tmp_path / "pkg" / "mixins.py").write_text(textwrap.dedent(_MIXINS), encoding="utf-8", newline="\n")
+    _ = (tmp_path / "pkg" / "__init__.py").write_text("", encoding=UTF8)
+    _ = (tmp_path / "pkg" / "mixins.py").write_text(textwrap.dedent(_MIXINS), encoding=UTF8, newline="\n")
     tests: Path = tmp_path / "test_mixed.py"
-    _ = tests.write_text(textwrap.dedent(_MIXED), encoding="utf-8", newline="\n")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    _ = tests.write_text(textwrap.dedent(_MIXED), encoding=UTF8, newline="\n")
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert beyond.library_bases(catalog, tests) == {
         "Named": ("", frozenset({"Named", "id", "Base", "name"})),
         "Plain": ("", frozenset({"Plain", "__init__", "Base", "name"})),
@@ -301,7 +306,7 @@ def test_another_files_mixin_doesnt_end_a_class_order(tmp_path: Path) -> None:
         "Threaded": ("threading.Thread,unittest.TestCase", frozenset({"Threaded"})),
     }
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    fixed: str = tests.read_text(encoding="utf-8")
+    fixed: str = tests.read_text(encoding=UTF8)
     line: str
     # `loud`: the mixin's own `id`.
     for line in ("quiet: str = self.id()", "name: str = self.name()", "level: int = self.level", _LOUD):
@@ -364,11 +369,11 @@ def test_a_package_declaring_no_types_is_followed_for_its_bases(
     name: str
     text: str
     for name, text in _UNTYPED_PACKAGE.items():
-        _ = (site / name).write_text(textwrap.dedent(text), encoding="utf-8", newline="\n")
-    monkeypatch.setattr(sys, "path", [str(site.parent), *sys.path])
+        _ = (site / name).write_text(textwrap.dedent(text), encoding=UTF8, newline="\n")
+    monkeypatch.setattr(sys, _PATH, [str(site.parent), *sys.path])
     tests: Path = tmp_path / "project" / "test_it.py"
     tests.parent.mkdir()
-    _ = tests.write_text(textwrap.dedent(_UNDER_UNTYPED), encoding="utf-8", newline="\n")
+    _ = tests.write_text(textwrap.dedent(_UNDER_UNTYPED), encoding=UTF8, newline="\n")
     catalog: project.Index = project.index([tests])
     assert beyond.library_bases(catalog, tests) == {
         "Case": ("unittest.TestCase", frozenset({"Case", "Simple", "helper", "shortDescription"})),
@@ -376,7 +381,7 @@ def test_a_package_declaring_no_types_is_followed_for_its_bases(
     assert installed.unseen("unittest.case") is None
     assert installed.unseen("web.missing") is None
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tests)])
-    fixed: list[str] = tests.read_text(encoding="utf-8").splitlines()
+    fixed: list[str] = tests.read_text(encoding=UTF8).splitlines()
     assert [line.strip() for line in fixed if _CALL in line] == [
         "name: str = self.id()",
         "short = self.shortDescription()",

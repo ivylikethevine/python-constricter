@@ -1,10 +1,10 @@
 # The survivors of mutation-11-29-2026-1154.txt read one by one: a mutant's name, then what settles it.
-# `killed TEST`: a test written for it kills it (`scripts/scratch/mutant_tests.py --tests`).
+# `killed TEST`: a test written for it kills it (`scripts/mutant_tests.py --tests`).
 # `equivalent: WHY`: no test can tell it from the original. `left: WHY`: it differs, and stays.
 # `fresh: ...`: the tests mutmut mapped to it kill it in a process of its own (`mutant_tests.py`
 # without `--tests`); mutmut's forked run kept what the suite had cached, and never ran it.
 # Those a rule settles (a `cast`'s type, `zip`'s `strict`, a function run at import) aren't listed:
-# `scripts/scratch/mutants.py` counts them, and leaves these out of what's still to read.
+# `scripts/mutants.py` counts them, and leaves these out of what's still to read.
 constricter.noqa.x_lines__mutmut_4: killed tests/test_noqa.py::test_lines_end_where_python_ends_them
 constricter.noqa.x_suppressed__mutmut_16: killed tests/test_noqa.py::test_a_noqa_covers_each_code_it_names
 constricter.cli.baseline.x_write__mutmut_16: killed tests/cli/test_baseline.py::test_a_baseline_is_indented_json_ending_each_line_in_lf

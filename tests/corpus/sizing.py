@@ -106,7 +106,7 @@ _MARGIN: Final = 1.25  # over the most a step was seen to hold: its readings are
 # What an unmeasured constricter step holds: a base, and a share of the corpus's Python bytes, more
 # for a fix (its checks again, and its copy) than a check. The mega corpora's steps hold at most
 # 0.3 GB on the smallest, and fixes 330 to 440 bytes for each byte on the largest (pandas,
-# matplotlib), checks under 300 (`scripts/scratch/check_sizes.py`).
+# matplotlib), checks under 300 (`scripts/check_sizes.py`).
 _BASE_MEMORY: Final = GIB * 3 // 10
 _FIX_PER_BYTE: Final = 450
 _CHECK_PER_BYTE: Final = 250

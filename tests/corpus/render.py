@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import IO, Final, TypeAlias, cast
 
 from constricter import Level
+from constricter.source.words import UTF8
 from tests.corpus import archive, corpus_table, corpus_untyped, jsonl
 from tests.corpus.corpus_table import Corpus, Likely, Measured, Typed
 from tests.corpus.pipeline import (
@@ -54,6 +55,29 @@ from tests.corpus.report_tables import (
 from tests.corpus.run_config import CERTAIN, CSV, JSON, LIKELY, MARKDOWN, REPORT, Run, scrubbed
 from tests.corpus.sizing import USED
 from tests.corpus.trees import Tree
+
+_ALONE: Final = "alone"
+_ANNOTATION: Final = "annotation"
+_BROKEN: Final = "broken"
+_COMMIT: Final = "commit"
+_CPUS: Final = "cpus"
+_FIX: Final = "fix"
+_FIXED: Final = "fixed"
+_FIXES_JSONL_SUFFIX: Final = ".fixes.jsonl"
+_GIGABYTES: Final = "gigabytes"
+_INDENT: Final = "  "
+_LEFT: Final = "left"
+_MEMORY: Final = "memory"
+_NAME: Final = "name"
+_PATH: Final = "path"
+_PYTHON: Final = "python"
+_ROWS_JSONL_SUFFIX: Final = ".rows.jsonl"
+_SEEN: Final = "seen"
+_STOPPED: Final = "stopped"
+_SYSTEM: Final = "system"
+_TIER: Final = "tier"
+_VERDICT: Final = "verdict"
+_VERDICTS_JSONL_SUFFIX: Final = ".verdicts.jsonl"
 
 _Key: TypeAlias = tuple[str, int, str]  # a fix's file, line and name
 _CONSTRICTER: Final = "constricter"  # a table's second column: the version
@@ -109,8 +133,8 @@ def measured(records: Records, tree: Tree, version: str) -> Measured:
     certain: Record = records.of(tree, version, f"{FIX}{CERTAIN}")
     likely: Record = records.of(tree, version, f"{FIX}{LIKELY}")
     unsafe: Record = records.of(tree, version, FIX_UNSAFE)
-    fixed: int | None = _count(certain, "fixed")
-    every: int | None = _count(unsafe, "fixed")
+    fixed: int | None = _count(certain, _FIXED)
+    every: int | None = _count(unsafe, _FIXED)
     levels: dict[str, list[int]] = cast("dict[str, list[int]]", checked.get("levels", {}))
     return Measured(
         Corpus(tree.name, tree.version, tree.root),
@@ -120,12 +144,12 @@ def measured(records: Records, tree: Tree, version: str) -> Measured:
         {level: cast("tuple[int, int]", tuple(levels.get(level.name.lower(), (0, 0)))) for level in Level},
         fixed,
         None if fixed is None or every is None else every - fixed,
-        _count(unsafe, "broken") or 0,
-        _count(unsafe, "left") or 0,
+        _count(unsafe, _BROKEN) or 0,
+        _count(unsafe, _LEFT) or 0,
         typed_share(certain),
         typed_share(unsafe),
         typed_share(records.of(tree, version, COVERAGE)) or Typed(0, 0),
-        Likely(_count(likely, "fixed"), _count(likely, "left") or 0, typed_share(likely)),
+        Likely(_count(likely, _FIXED), _count(likely, _LEFT) or 0, typed_share(likely)),
     )
 
 
@@ -157,8 +181,8 @@ def notes(records: Records) -> list[str]:
     record: Record
     for key, record in records.found.items():
         used: Record = cast("Record", record.get(USED, {}))
-        if cast("float", used.get("memory", 0.0)) > _HEAVY and not used.get("alone"):
-            found.append(f"{', '.join(key)}: held {used['memory']} GB beside other steps")
+        if cast("float", used.get("memory", 0.0)) > _HEAVY and not used.get(_ALONE):
+            found.append(f"{', '.join(key)}: held {used[_MEMORY]} GB beside other steps")
         name: str
         rounds: list[int]
         for name, rounds in cast("dict[str, list[int]]", record.get("stored", {})).items():
@@ -207,14 +231,14 @@ def problems(records: Records) -> list[str]:
     record: Record
     for key, record in records.found.items():
         where: str = f"{key[0]}, {key[1]}, {key[2]}"
-        if key[2].startswith(FIX) and record.get("broken"):
-            found.append(f"{where}: {record['broken']} file(s) no longer compile")
-        if key[2] in _CONVERGING and record.get("left"):
-            found.append(f"{where}: a second pass would still fix {record['left']}")
+        if key[2].startswith(FIX) and record.get(_BROKEN):
+            found.append(f"{where}: {record[_BROKEN]} file(s) no longer compile")
+        if key[2] in _CONVERGING and record.get(_LEFT):
+            found.append(f"{where}: a second pass would still fix {record[_LEFT]}")
         step: str
         ran: Record
         fixed: dict[str, Record] = cast("dict[str, Record]", record["fixed"] if key[2] in _SUITE else {})
-        if record.get("stopped"):
+        if record.get(_STOPPED):
             found.append(f"{where}: its tests were stopped as released: they ran too long")
         for step, ran in fixed.items():
             if _ERROR in ran:
@@ -239,12 +263,12 @@ def census_report(records: Records, store: Store) -> str:
         seen: list[str] = []
         tree: Tree
         for tree in records.trees:
-            rows: Path = store.path(tree.name, version, CENSUS, ".rows.jsonl")
+            rows: Path = store.path(tree.name, version, CENSUS, _ROWS_JSONL_SUFFIX)
             if rows.exists():
                 seen.append(tree.name)
                 bindings += [
                     corpus_untyped.Binding(**json.loads(line))
-                    for line in rows.read_text(encoding="utf-8").splitlines()
+                    for line in rows.read_text(encoding=UTF8).splitlines()
                 ]
         if seen:
             parts += [f"# What constricter {version} can't type", "", corpus_untyped.report(bindings, seen)]
@@ -252,7 +276,7 @@ def census_report(records: Records, store: Store) -> str:
 
 
 def _key(path: object, about: Record) -> _Key:
-    return str(path), cast("int", about["line"]), str(about["name"])
+    return str(path), cast("int", about["line"]), str(about[_NAME])
 
 
 def _blames(checked: Record) -> Counter[_Key]:
@@ -263,7 +287,7 @@ def _blames(checked: Record) -> Counter[_Key]:
 
     """
     new: list[Record] = cast("list[Record]", checked.get("new", []))
-    return Counter(_key(each["path"], cast("Record", each["fix"])) for each in new if each["fix"])
+    return Counter(_key(each[_PATH], cast("Record", each["fix"])) for each in new if each[_FIX])
 
 
 def guesses(records: Records, store: Store) -> list[Record]:
@@ -290,19 +314,19 @@ def guesses(records: Records, store: Store) -> list[Record]:
         fixed: Record = cast("Record", records.of(tree, version, TYPES).get("fixed", {}))
         checked: Record = cast("Record", fixed.get(step, {}))
         judged: list[Record] = jsonl.read(
-            store.path(tree.name, version, TRACED if step == FIX_UNSAFE else step, ".verdicts.jsonl"),
+            store.path(tree.name, version, TRACED if step == FIX_UNSAFE else step, _VERDICTS_JSONL_SUFFIX),
         )
         if tree.base is None or not (checked or judged):
             continue
         source: str = tree.root.relative_to(tree.base).as_posix()
         errors: Counter[_Key] = _blames(checked)
         told: dict[tuple[_Key, str], Record] = {
-            (_key(each["path"], each), str(each["annotation"])): each for each in judged
+            (_key(each[_PATH], each), str(each[_ANNOTATION])): each for each in judged
         }
         fix: Record
-        for fix in jsonl.read(store.path(tree.name, version, step, ".fixes.jsonl")):
-            key: _Key = _key(f"{source}/{fix['path']}", fix)
-            verdict: Record = told.get((key, str(fix["annotation"])), {})
+        for fix in jsonl.read(store.path(tree.name, version, step, _FIXES_JSONL_SUFFIX)):
+            key: _Key = _key(f"{source}/{fix[_PATH]}", fix)
+            verdict: Record = told.get((key, str(fix[_ANNOTATION])), {})
             found.append(
                 {
                     "package": tree.name,
@@ -311,14 +335,14 @@ def guesses(records: Records, store: Store) -> list[Record]:
                     "path": key[0],
                     "line": key[1],
                     "name": key[2],
-                    "annotation": fix["annotation"],
+                    "annotation": fix[_ANNOTATION],
                     "kinds": "+".join(cast("list[str]", fix["kinds"])),
-                    "unsafe": fix["tier"] != CERTAIN,
-                    "likely": fix["tier"] == LIKELY,
+                    "unsafe": fix[_TIER] != CERTAIN,
+                    "likely": fix[_TIER] == LIKELY,
                     "errors": errors[key],
                     "checked": bool(checked),
-                    "seen": verdict.get("seen") or None,
-                    "verdict": verdict.get("verdict", [0, 0, 0]),
+                    "seen": verdict.get(_SEEN) or None,
+                    "verdict": verdict.get(_VERDICT, [0, 0, 0]),
                 },
             )
     return found
@@ -374,9 +398,9 @@ def section(records: Records, facts: Record) -> str:
     took: str = f" The run took {facts[MINUTES]} minutes." if MINUTES in facts else ""
     intro: str = (
         f"The run `{records.run.label}` (`python -m tests.corpus`) on {', '.join(records.run.include)}: "
-        f"constricter {facts.get('constricter', '')} (`{facts.get('commit', '')}`), Python "
-        f"{facts.get('python', '')}, on {facts.get('cpus', '')}CPU/{facts.get('gigabytes', '')}GB "
-        f"({facts.get('system', '')}){_shared(facts)}: `--jobs={records.run.jobs}`, each "
+        f"constricter {facts.get(_CONSTRICTER, '')} (`{facts.get(_COMMIT, '')}`), Python "
+        f"{facts.get(_PYTHON, '')}, on {facts.get(_CPUS, '')}CPU/{facts.get(_GIGABYTES, '')}GB "
+        f"({facts.get(_SYSTEM, '')}){_shared(facts)}: `--jobs={records.run.jobs}`, each "
         f"step a process of its own, started once the CPUs it's expected to keep busy and the memory "
         f"it's expected to hold are free.{took}{staged(facts)} Timings don't compare across machines"
         f"{_beside(records)}."
@@ -389,7 +413,7 @@ def section(records: Records, facts: Record) -> str:
         corpus_table.tables(rows),
         "",
         *_more(records, version),
-        *(line for each in broke for line in corpus_table.filled(each, "  ")),
+        *(line for each in broke for line in corpus_table.filled(each, _INDENT)),
     ]
     return "\n".join(parts).rstrip() + "\n"
 
@@ -474,18 +498,18 @@ def write(records: Records, folder: Path, facts: Record) -> list[Path]:
     if JSON in records.run.formats:
         written.append(folder / REPORT)
         reported: str = scrubbed(json.dumps(report(records, facts, tables), indent=2))
-        _ = written[-1].write_text(reported + "\n", encoding="utf-8")
+        _ = written[-1].write_text(reported + "\n", encoding=UTF8)
         if guessed := guesses(records, Store(folder)):
             written.append(folder / "guesses.jsonl")
-            _ = written[-1].write_text(jsonl.text(guessed), encoding="utf-8")
+            _ = written[-1].write_text(jsonl.text(guessed), encoding=UTF8)
     if MARKDOWN in records.run.formats:
         written.append(folder / "report.md")
         made: str = staged(facts).strip()
-        _ = written[-1].write_text((f"{made}\n\n" if made else "") + markdown(records), encoding="utf-8")
+        _ = written[-1].write_text((f"{made}\n\n" if made else "") + markdown(records), encoding=UTF8)
         counted: str
         if counted := census_report(records, Store(folder)):
             written.append(folder / "census.md")
-            _ = written[-1].write_text(counted, encoding="utf-8")
+            _ = written[-1].write_text(counted, encoding=UTF8)
     if CSV in records.run.formats:
         (folder / "tables").mkdir(exist_ok=True)
         name: str
@@ -493,7 +517,7 @@ def write(records: Records, folder: Path, facts: Record) -> list[Path]:
         for name, table in tables.items():
             written.append(folder / "tables" / f"{name}.csv")
             file: IO[str]
-            with written[-1].open("w", encoding="utf-8", newline="") as file:
+            with written[-1].open("w", encoding=UTF8, newline="") as file:
                 csv.writer(file, lineterminator="\n").writerows(table)  # as git keeps text
     corpora: dict[tuple[str, str], None] = dict.fromkeys(
         (corpus, version) for corpus, version, _ in records.found

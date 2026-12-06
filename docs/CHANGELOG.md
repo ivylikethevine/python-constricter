@@ -732,7 +732,7 @@ sqlite`, `ArgumentError` from `ctypes`), and by a value typed `type[C]`, an
   `corpus.py`, `corpus_fix.py`, `corpus_timing.py` and `corpus_coverage.py` are gone, and
   `corpus_table.py` and `corpus_untyped.py` have no command line: the census's report is a run's
   `census.md`, and every fix a suite's checks or traced tests judged is its `guesses.jsonl`, which
-  `scripts/scratch/guess_report.py --from FOLDER` reads; with the run file copied into the folder; the other
+  `scripts/guess_report.py --from FOLDER` reads; with the run file copied into the folder; the other
   corpus scripts still run what it doesn't. A suite's install ignores the user's uv settings. Every
   corpus, its pinned sdist and its suite are in `tests/corpus/corpora.toml` (the seven's, and the
   mega corpora's 40 that `mega_packages.json` held), which each corpus script reads;

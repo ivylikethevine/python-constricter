@@ -4,6 +4,8 @@ import textwrap
 from pathlib import Path
 from typing import Final
 
+from constricter.source.words import UTF8
+
 BROKEN: Final = """
 def broken(items: list[int]) -> None:
     plain = 1
@@ -28,7 +30,7 @@ def written(path: Path, source: str) -> Path:
 
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 

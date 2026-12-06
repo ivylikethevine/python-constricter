@@ -11,6 +11,7 @@ from constricter.fix.core.known import Classes, Outside
 from constricter.fix.libraries import stdlib
 from constricter.fix.values import reads
 from constricter.offences import UNANNOTATED_PARAMETER
+from constricter.source.words import UTF8
 
 # Each offence's fix and whether it's a guess.
 _Fixed: TypeAlias = dict[str, tuple[str | None, bool]]
@@ -400,15 +401,15 @@ def test_the_cli_types_by_another_files_class(tmp_path: Path) -> None:
                     return []
             """,
         ),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     app: Path = tmp_path / "app.py"
     _ = app.write_text(
         "from rows import Row\n\n\ndef show(row):\n    shown = row.cells()\n    wide = row.width\n",
-        encoding="utf-8",
+        encoding=UTF8,
     )
     _ = cli.main(["--fix", "-q", "--unsafe-fix-select", "reads", str(tmp_path)])
-    fixed: str = app.read_text(encoding="utf-8")
+    fixed: str = app.read_text(encoding=UTF8)
     assert SHOWN in fixed
     assert WIDE in fixed
 
@@ -429,7 +430,7 @@ def test_the_cli_types_by_another_files_unannotated_class(tmp_path: Path) -> Non
                     return True
             """,
         ),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     app: Path = tmp_path / "app.py"
     _ = app.write_text(
@@ -450,10 +451,10 @@ def test_the_cli_types_by_another_files_unannotated_class(tmp_path: Path) -> Non
                 d = wide.cells()
             """,
         ),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--extend-select=LVA015", str(tmp_path)])
-    fixed: str = app.read_text(encoding="utf-8")
+    fixed: str = app.read_text(encoding=UTF8)
     assert _SHOW in fixed
 
 

@@ -11,6 +11,7 @@ from constricter import Checks, Offence, check_source
 from constricter.cli import command as cli
 from constricter.fix.libraries import stdlib
 from constricter.fix.values.documented import documented, writable
+from constricter.source.words import UTF8
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -442,7 +443,7 @@ def test_a_class_another_file_imports_is_named_by_a_docstring(
     name: str
     source: str
     for name, source in (("__init__", ""), ("shapes", _SHAPES), ("makers", _MAKERS), ("calls", _CALLS)):
-        _ = (tmp_path / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding="utf-8")
+        _ = (tmp_path / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding=UTF8)
     arguments: list[str] = ["--show-fixes", "--unsafe-fixes", "-q", f"--jobs={jobs}", str(tmp_path / "pkg")]
     assert cli.main(arguments) == cli.EXIT_FOUND
     shown: str = capsys.readouterr().out

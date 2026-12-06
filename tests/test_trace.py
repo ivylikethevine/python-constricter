@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Final, TypeAlias, cast
 import pytest
 
 from constricter import recording, trace
+from constricter.source.words import UTF8
 from tests.traces import (
     ONE,
     OUTPUT,
@@ -26,6 +27,22 @@ from tests.traces import (
     sha256_of,
     whole_files,
 )
+
+_FINALIZE: Final = "Finalize"
+_PATH: Final = "path"
+
+_ARGV: Final = "argv"
+_ENVIRON: Final = "environ"
+_FORK: Final = "fork"
+_GETPID: Final = "getpid"
+_MODULES: Final = "modules"
+_MONITORING_ATTRIBUTE: Final = "MONITORING"
+_PYTHONPATH: Final = "PYTHONPATH"
+_REGISTER: Final = "register"
+_REGISTER_AFTER_FORK: Final = "register_after_fork"
+_RUN_ATTRIBUTE: Final = "_run"
+_TEMPFILE_TEMPDIR: Final = "tempfile.tempdir"
+_XDIST: Final = "xdist"
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -109,10 +126,10 @@ def _module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     """
     path: Path = tmp_path / "traced_module.py"
-    _ = path.write_text(_MODULE, encoding="utf-8", newline="\n")
+    _ = path.write_text(_MODULE, encoding=UTF8, newline="\n")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "path", [str(tmp_path), *sys.path])
-    monkeypatch.setattr(sys, "argv", [*sys.argv])
+    monkeypatch.setattr(sys, _PATH, [str(tmp_path), *sys.path])
+    monkeypatch.setattr(sys, _ARGV, [*sys.argv])
     return path
 
 
@@ -129,7 +146,7 @@ def test_a_module_or_a_script_is_run_and_recorded(
     if monitored and trace.MONITORING is None:
         pytest.skip("no `sys.monitoring` before Python 3.12")
     if not monitored:
-        monkeypatch.setattr(trace, "MONITORING", None)
+        monkeypatch.setattr(trace, _MONITORING_ATTRIBUTE, None)
     path: Path = _module(tmp_path, monkeypatch)
     before: Tracing = (sys.gettrace(), threading.gettrace())
     exited: pytest.ExceptionInfo[SystemExit]
@@ -146,13 +163,13 @@ def test_a_module_or_a_script_is_run_and_recorded(
         line_of(_MODULE, "    count = str("): {"count": ["str"]},
         line_of(_MODULE, "    return made"): {recording.RETURN: ["__main__:Local"]},  # what it returned
     }
-    assert found["modules"] == {"__main__": sha256_of(path.read_text(encoding="utf-8"))}
+    assert found[_MODULES] == {"__main__": sha256_of(path.read_text(encoding=UTF8))}
 
 
 def test_what_ends_without_exiting_exits_0(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The default output is in the working directory."""
     path: Path = _module(tmp_path, monkeypatch)
-    _ = path.write_text("def f():\n    x = 1\n    return x\n\n\nf()\n", encoding="utf-8", newline="\n")
+    _ = path.write_text("def f():\n    x = 1\n    return x\n\n\nf()\n", encoding=UTF8, newline="\n")
     assert trace.main([path.name]) == 0
     assert (tmp_path / trace.DEFAULT).is_file()
 
@@ -160,7 +177,7 @@ def test_what_ends_without_exiting_exits_0(tmp_path: Path, monkeypatch: pytest.M
 def test_python_m_runs_the_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`python -m constricter.trace` reads the command line."""
     path: Path = _module(tmp_path, monkeypatch)
-    monkeypatch.setattr(sys, "argv", ["trace", f"--output={OUTPUT}", path.name])
+    monkeypatch.setattr(sys, _ARGV, ["trace", f"--output={OUTPUT}", path.name])
     monkeypatch.delitem(sys.modules, trace.__name__)  # run afresh, as `-m` does
     exited: pytest.ExceptionInfo[SystemExit]
     with pytest.raises(SystemExit) as exited:
@@ -183,7 +200,7 @@ def test_a_run_tells_its_pytest_processes_and_reads_what_they_wrote(
 ) -> None:
     """By the environment, as it was once the run ends; what one didn't finish writing is passed over."""
     path: Path = _module(tmp_path, monkeypatch)
-    _ = path.write_text(_CHILD, encoding="utf-8", newline="\n")
+    _ = path.write_text(_CHILD, encoding=UTF8, newline="\n")
     monkeypatch.setenv(_PLUGINS, "other")
     monkeypatch.delenv(trace.ENVIRONMENT, raising=False)
     assert trace.main([path.name]) == 0
@@ -192,7 +209,7 @@ def test_a_run_tells_its_pytest_processes_and_reads_what_they_wrote(
     assert told[3] == f"other,{trace.__name__}"
     assert not Path(told[2]).exists()
     assert (os.environ.get(trace.ENVIRONMENT), os.environ[_PLUGINS]) == (None, "other")
-    assert json.loads((tmp_path / trace.DEFAULT).read_text(encoding="utf-8")) == _WORKER
+    assert json.loads((tmp_path / trace.DEFAULT).read_text(encoding=UTF8)) == _WORKER
 
 
 def test_a_pytest_process_a_run_started_records_itself(
@@ -201,7 +218,7 @@ def test_a_pytest_process_a_run_started_records_itself(
 ) -> None:
     """From its first session to its last, when it writes where the run reads."""
     script: Path = tmp_path / "worked.py"
-    _ = script.write_text(_WORKED, encoding="utf-8", newline="\n")
+    _ = script.write_text(_WORKED, encoding=UTF8, newline="\n")
     monkeypatch.setenv(trace.ENVIRONMENT, json.dumps(["0", str(tmp_path), str(tmp_path)]))
     part: Path = tmp_path / f"{os.getpid()}.json"
     trace.pytest_configure()
@@ -243,13 +260,13 @@ def test_the_runs_own_process_isnt_recorded_again(
 
 def test_pytest_xdists_workers_are_recorded(tmp_path: Path) -> None:
     """Each records the tests it runs; the run's trace has them all."""
-    if importlib.util.find_spec("xdist") is None:
+    if importlib.util.find_spec(_XDIST) is None:
         pytest.skip("pytest-xdist isn't installed")
-    _ = (tmp_path / "test_double.py").write_text(_TESTS, encoding="utf-8", newline="\n")
+    _ = (tmp_path / "test_double.py").write_text(_TESTS, encoding=UTF8, newline="\n")
     environment: dict[str, str] = {
         name: value for name, value in os.environ.items() if not name.startswith(("PYTEST_", "COV_"))
     }
-    environment["PYTHONPATH"] = str(Path(trace.__file__).parent.parent)
+    environment[_PYTHONPATH] = str(Path(trace.__file__).parent.parent)
     command: list[str] = [sys.executable, "-m", trace.__name__, "--output", OUTPUT]
     ran: subprocess.CompletedProcess[str] = subprocess.run(
         [*command, "-m", "pytest", "-q", "-n", "2", "-p", "no:cacheprovider", "test_double.py"],
@@ -294,14 +311,14 @@ if __name__ == "__main__":
 
 def test_a_runs_forked_children_are_recorded(tmp_path: Path) -> None:
     """Each records on and writes where the run reads as it ends, cleaning up none of the run's."""
-    if not hasattr(os, "fork"):
+    if not hasattr(os, _FORK):
         pytest.skip("no `fork` on Windows")
     script: Path = tmp_path / "forks.py"
-    _ = script.write_text(_FORKS, encoding="utf-8", newline="\n")
+    _ = script.write_text(_FORKS, encoding=UTF8, newline="\n")
     environment: dict[str, str] = {
         name: value for name, value in os.environ.items() if not name.startswith(("PYTEST_", "COV_"))
     }
-    environment["PYTHONPATH"] = str(Path(trace.__file__).parent.parent)
+    environment[_PYTHONPATH] = str(Path(trace.__file__).parent.parent)
     code: str = "import runpy; runpy.run_path('forks.py', run_name='__main__')"  # as Django's suite runs
     ran: subprocess.CompletedProcess[str] = subprocess.run(
         [sys.executable, "-m", trace.__name__, "--output", OUTPUT, "-c", code],
@@ -351,10 +368,10 @@ def test_a_forked_child_writes_as_it_ends(tmp_path: Path, monkeypatch: pytest.Mo
     def child(_name: str, _kind: str) -> None:  # the run's code, as a forked child runs on in it
         trace.forked()
 
-    monkeypatch.setattr(atexit, "register", exit_with)
-    monkeypatch.setattr(multiprocessing_util, "register_after_fork", after_fork)
-    monkeypatch.setattr(multiprocessing_util, "Finalize", finalize)
-    monkeypatch.setattr(trace, "_run", child)
+    monkeypatch.setattr(atexit, _REGISTER, exit_with)
+    monkeypatch.setattr(multiprocessing_util, _REGISTER_AFTER_FORK, after_fork)
+    monkeypatch.setattr(multiprocessing_util, _FINALIZE, finalize)
+    monkeypatch.setattr(trace, _RUN_ATTRIBUTE, child)
     assert trace.main(["--output", OUTPUT, "traced_module.py"]) == 0
     trace.forked()  # past the run: nothing
     assert len(exiting) == len(after) == 1
@@ -383,11 +400,11 @@ def test_a_forked_child_leaving_through_the_run_leaves_the_run_alone(
         return real() + 1
 
     def child(_name: str, _kind: str) -> None:
-        monkeypatch.setattr(os, "getpid", other)
+        monkeypatch.setattr(os, _GETPID, other)
 
-    monkeypatch.setattr("tempfile.tempdir", str(temporary))
-    monkeypatch.setattr(os, "environ", os.environ.copy())  # what a child leaving the run leaves set
-    monkeypatch.setattr(trace, "_run", child)
+    monkeypatch.setattr(_TEMPFILE_TEMPDIR, str(temporary))
+    monkeypatch.setattr(os, _ENVIRON, os.environ.copy())  # what a child leaving the run leaves set
+    monkeypatch.setattr(trace, _RUN_ATTRIBUTE, child)
     assert trace.main(["--output", OUTPUT, "traced_module.py"]) == 0
     assert not (tmp_path / OUTPUT).exists()
     assert [path.name.startswith("constricter-trace-") for path in temporary.iterdir()] == [True]

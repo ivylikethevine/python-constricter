@@ -10,6 +10,9 @@ from constricter.cli import command as cli
 from constricter.fix.index import crossed, plain, project
 from constricter.fix.libraries import stdlib
 from constricter.fix.values import classvars
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 # Each offence's fix and whether it's a guess.
 _Fixed: TypeAlias = dict[str, tuple[str | None, bool]]
@@ -307,7 +310,7 @@ def _package(root: Path) -> list[Path]:
     for name, source in files.items():
         path: Path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
         paths.append(path)
     return paths
 
@@ -337,8 +340,8 @@ def test_one_run_fixes_the_class_and_what_reads_it(tmp_path: Path) -> None:
     arguments: list[str] = ["--fix", "--unsafe-fixes", "--all-scopes", "-q", "--jobs=1", str(tmp_path)]
     for _ in range(2):
         assert cli.main(arguments) == cli.EXIT_FOUND
-        assert paths[-1].read_text(encoding="utf-8") == USED
-        assert paths[1].read_text(encoding="utf-8") == FIXED_BASES
+        assert paths[-1].read_text(encoding=UTF8) == USED
+        assert paths[1].read_text(encoding=UTF8) == FIXED_BASES
 
 
 GENERIC: Final = """from typing import Generic, TypeVar
@@ -363,7 +366,7 @@ class Sub(Base[str]):
 def test_a_generic_bases_variable_is_read_through_its_arguments(tmp_path: Path) -> None:
     """`self.read1` under `Base[str]` is `Base`'s, as a plain base's is: a second pass changes nothing."""
     path: Path = tmp_path / "parser.py"
-    _ = path.write_text(GENERIC, encoding="utf-8")
+    _ = path.write_text(GENERIC, encoding=UTF8)
     arguments: list[str] = ["--fix", "--unsafe-fixes", "--all-scopes", "-q", "--jobs=1", str(tmp_path)]
     fixed: str = GENERIC.replace("read1 = Read1", "read1: type[Read1] = Read1").replace(
         "r = self.read1",
@@ -371,7 +374,7 @@ def test_a_generic_bases_variable_is_read_through_its_arguments(tmp_path: Path) 
     )
     for _ in range(2):
         assert cli.main(arguments) == cli.EXIT_CLEAN
-        assert path.read_text(encoding="utf-8") == fixed
+        assert path.read_text(encoding=UTF8) == fixed
 
 
 def test_a_class_with_no_typed_variable_has_none() -> None:
@@ -622,12 +625,12 @@ def test_another_file_reads_a_library_type_as_it_can_write_it(tmp_path: Path) ->
     source: str
     for name, source in files.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        _ = (tmp_path / name).write_text(source, encoding="utf-8")
+        _ = (tmp_path / name).write_text(source, encoding=UTF8)
     arguments: list[str] = ["--fix", "--unsafe-fixes", "--all-scopes", "-q", "--jobs=1", str(tmp_path)]
     for _ in range(2):
         assert cli.main(arguments) == cli.EXIT_FOUND
-        assert (tmp_path / "reading.py").read_text(encoding="utf-8") == READ
-        assert (tmp_path / "clashing.py").read_text(encoding="utf-8") == CLASHING.replace(
+        assert (tmp_path / "reading.py").read_text(encoding=UTF8) == READ
+        assert (tmp_path / "clashing.py").read_text(encoding=UTF8) == CLASHING.replace(
             "d = config.limit",
             "d: int = config.limit",
         )
@@ -703,7 +706,7 @@ def test_a_variable_bound_to_a_checked_files_class_is_its_type(tmp_path: Path) -
     source: str
     for name, source in files.items():
         (tmp_path / "pkg").mkdir(exist_ok=True)
-        _ = (tmp_path / name).write_text(source, encoding="utf-8")
+        _ = (tmp_path / name).write_text(source, encoding=UTF8)
     views: Path = tmp_path / "pkg" / "views.py"
     assert classvars.named(ast.parse(VIEWS)) == {
         "View": {
@@ -713,7 +716,7 @@ def test_a_variable_bound_to_a_checked_files_class_is_its_type(tmp_path: Path) -
             "maker": "make",
         },
     }
-    catalog: project.Index = plain.settled(project.index(sorted(tmp_path.rglob("*.py"))))
+    catalog: project.Index = plain.settled(project.index(sorted(tmp_path.rglob(_PY_GLOB))))
     assert plain.members(catalog, views) == {
         "View": {"form_class": "type[PasswordForm]", "local_class": "type[Local]"},
     }
@@ -721,4 +724,4 @@ def test_a_variable_bound_to_a_checked_files_class_is_its_type(tmp_path: Path) -
     arguments: list[str] = ["--fix", "--unsafe-fixes", "--all-scopes", "-q", "--jobs=1", str(tmp_path)]
     for _ in range(2):  # the second changes nothing
         _ = cli.main(arguments)
-        assert views.read_text(encoding="utf-8") == FIXED_VIEWS
+        assert views.read_text(encoding=UTF8) == FIXED_VIEWS

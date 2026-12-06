@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Final, NamedTuple, TypeAlias, cast
 import pytest
 
 from constricter import recording, trace
+from constricter.source.words import UTF8
 from tests.traces import (
     ONE,
     OUTPUT,
@@ -26,6 +27,11 @@ from tests.traces import (
     sha256_of,
     whole_files,
 )
+
+_GETFRAME: Final = "_getframe"
+_MODULES: Final = "modules"
+_QUIET_ATTRIBUTE: Final = "_QUIET"
+_READ_BYTES: Final = "read_bytes"
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -299,7 +305,7 @@ def _steps(path: Path) -> _Functions:
 
     """
     path.parent.mkdir(exist_ok=True)
-    _ = path.write_text(_STEPS, encoding="utf-8", newline="\n")
+    _ = path.write_text(_STEPS, encoding=UTF8, newline="\n")
     return cast("_Functions", runpy.run_path(str(path)))
 
 
@@ -340,7 +346,7 @@ def test_each_binding_has_what_its_statement_left(run: _Run) -> None:
             line_of(_STEPS, _FLAG): {"flag": ["bool"]},
         },
     }
-    assert found["modules"] == {_RUN_PATH: sha256_of(_STEPS)}
+    assert found[_MODULES] == {_RUN_PATH: sha256_of(_STEPS)}
 
 
 def test_a_loops_binding_has_every_type_it_held(run: _Run) -> None:
@@ -371,7 +377,7 @@ def test_a_function_that_runs_on_with_nothing_new_is_no_longer_looked_at(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """After enough lines in a row that add no type: one that loops and never returns."""
-    monkeypatch.setattr(recording, "_QUIET", 12)
+    monkeypatch.setattr(recording, _QUIET_ATTRIBUTE, 12)
     _ = run.functions["spun"](run.hooks.tell, run.hooks.leave, ["a"] + [1] * 20)
     assert _bindings(run.recorder)[line_of(_STEPS, _EACH)] == {"each": ONE}
     _ = run.functions["spun"](run.hooks.tell, run.hooks.leave, ["a"])
@@ -432,7 +438,7 @@ def test_a_file_that_cant_be_read_yet_is_asked_for_again(
             raise blocked.pop()
         return reading(path)
 
-    monkeypatch.setattr(Path, "read_bytes", read, raising=True)
+    monkeypatch.setattr(Path, _READ_BYTES, read, raising=True)
     _ = functions["bound"](hooks.tell, hooks.leave, 1)
     assert not bound_files(recorder.found())
     _ = functions["spun"](hooks.tell, hooks.leave, [1])
@@ -444,13 +450,13 @@ def test_a_file_is_read_as_its_module_runs(tmp_path: Path, monkeypatch: pytest.M
     recorder: recording.Recorder = recording.Recorder(tmp_path)
     hooks: _Hooks = _direct(recorder)
     path: Path = tmp_path / "imported.py"
-    _ = path.write_text(_IMPORTED, encoding="utf-8", newline="\n")
+    _ = path.write_text(_IMPORTED, encoding=UTF8, newline="\n")
     functions: _Functions = cast("_Functions", runpy.run_path(str(path), {"tell": hooks.tell}))
 
     def read(_path: Path) -> bytes:
         raise _BlockedError
 
-    monkeypatch.setattr(Path, "read_bytes", read)
+    monkeypatch.setattr(Path, _READ_BYTES, read)
     _ = functions["kept"](hooks.tell, hooks.leave)
     assert list(bound_files(recorder.found())) == [sha256_of(_IMPORTED)]
 
@@ -471,10 +477,10 @@ def test_only_the_roots_own_functions_are_recorded(run: _Run) -> None:
     for name in ("site-packages/installed.py", "gone.py", "broken.py"):
         functions: _Functions = _steps(run.root / name)
         (run.root / "gone.py").unlink(missing_ok=True)
-        _ = (run.root / "broken.py").write_text("def (", encoding="utf-8")
+        _ = (run.root / "broken.py").write_text("def (", encoding=UTF8)
         _ = functions["bound"](run.hooks.tell, run.hooks.leave, 1)
     assert not bound_files(run.recorder.found())
-    assert not run.recorder.found()["modules"]
+    assert not run.recorder.found()[_MODULES]
     assert set(run.recorder.functions.values()) == {None}
 
 
@@ -487,7 +493,7 @@ def test_a_functions_returns_are_recorded(tmp_path: Path, monkeypatch: pytest.Mo
     One that falls off its end returns `None` at its last line run.
     """
     path: Path = tmp_path / "returning.py"
-    _ = path.write_text(_RETURNING, encoding="utf-8", newline="\n")
+    _ = path.write_text(_RETURNING, encoding=UTF8, newline="\n")
     monkeypatch.chdir(tmp_path)
     assert trace.main(["--output", OUTPUT, f"--root={tmp_path}", str(path)]) == 0
     found: Found = cast("Found", json.loads((tmp_path / OUTPUT).read_text(encoding="utf-8")))
@@ -570,7 +576,7 @@ def test_a_monitor_finds_its_frames_without_sys(tmp_path: Path, monkeypatch: pyt
     monitoring: _Monitoring = _Monitoring()
     monitor: trace.Monitor = trace.Monitor(recording.Recorder(tmp_path), monitoring)
     functions: _Functions = _steps(tmp_path / "steps.py")
-    monkeypatch.delattr(sys, "_getframe")
+    monkeypatch.delattr(sys, _GETFRAME)
     assert functions["begun"](partial(monitor.line, _caller.__code__, 0)) is None
 
 

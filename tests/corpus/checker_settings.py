@@ -8,6 +8,10 @@ import tomllib
 from pathlib import Path
 from typing import IO, Final, TypeAlias, cast
 
+from constricter.source.words import UTF8
+
+_TOOL: Final = "tool"
+
 # Each checker: its settings file, what an empty one holds, and the `pyproject.toml` tables that
 # are its settings too.
 _CHECKERS: Final = (
@@ -39,7 +43,7 @@ def own(root: Path) -> list[str]:
     tables: tuple[str, ...]
     for name, empty, tables in _CHECKERS:
         if not (root / name).exists() and not tools.intersection(tables):
-            _ = (root / name).write_text(empty, encoding="utf-8")
+            _ = (root / name).write_text(empty, encoding=UTF8)
             written.append(name)
     return written
 
@@ -49,7 +53,7 @@ def settled(root: Path) -> None:
     name: str
     for name in own(root):
         stream: IO[str]
-        with (root / ".git" / "info" / "exclude").open("a", encoding="utf-8") as stream:
+        with (root / ".git" / "info" / "exclude").open("a", encoding=UTF8) as stream:
             _ = stream.write(f"/{name}\n")
 
 
@@ -61,12 +65,12 @@ def _tools(project: Path) -> frozenset[str]:
 
     """
     try:
-        text: str = project.read_text(encoding="utf-8")
+        text: str = project.read_text(encoding=UTF8)
     except (OSError, ValueError):  # a `UnicodeDecodeError` is a `ValueError`
         return frozenset()
     try:
         read: _Table = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         return frozenset()
-    tables: _Value = read.get("tool")  # a table, where the file is as TOML's tools write it
+    tables: _Value = read.get(_TOOL)  # a table, where the file is as TOML's tools write it
     return frozenset(cast("_Table", tables)) if isinstance(tables, dict) else frozenset()

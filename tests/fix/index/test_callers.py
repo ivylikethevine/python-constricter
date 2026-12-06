@@ -9,6 +9,7 @@ import pytest
 from constricter.cli import command as cli
 from constricter.fix.core.known import Call, Observed
 from constricter.fix.index import callers, project
+from constricter.source.words import UTF8
 
 LIB: Final = """
 def greet(name, times):
@@ -102,7 +103,7 @@ UNTYPED_W: Final = "    w = v\n"
 
 def _write(root: Path, name: str, source: str) -> Path:
     path: Path = root / name
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -112,7 +113,7 @@ def test_parameters_every_call_passes_one_type_type_the_function(tmp_path: Path)
     _ = _write(tmp_path, "app.py", APP)
     _ = cli.main(["--diff", "-q", str(tmp_path)])
     _ = cli.main(["--fix", "-q", "--unsafe-fix-select", "callers", str(tmp_path)])
-    fixed: str = lib.read_text(encoding="utf-8")
+    fixed: str = lib.read_text(encoding=UTF8)
     assert LINE in fixed
     assert COUNT in fixed
     assert OUTER in fixed
@@ -125,7 +126,7 @@ def test_arguments_that_disagree_or_are_unknown_type_nothing(tmp_path: Path) -> 
     lib: Path = _write(tmp_path, "lib.py", LIB)
     _ = _write(tmp_path, "app.py", APP)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    assert DISAGREED in lib.read_text(encoding="utf-8")
+    assert DISAGREED in lib.read_text(encoding=UTF8)
 
 
 def test_a_diff_is_the_second_rounds(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -144,7 +145,7 @@ def test_modules_of_one_name_arent_checked_again(tmp_path: Path) -> None:
     _ = _write(tmp_path / "b", "lib.py", LIB)
     _ = _write(tmp_path / "a", "app.py", APP)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    assert UNFIXED in lib.read_text(encoding="utf-8")
+    assert UNFIXED in lib.read_text(encoding=UTF8)
 
 
 def test_an_index_made_by_hand_keeps_no_resumable_modules() -> None:
@@ -184,11 +185,11 @@ def test_a_call_elsewhere_than_a_function_is_typed_by_its_value_alone(tmp_path: 
         "from lib import f\n\nX = f(1)\n\n\nclass C:\n    Y = f(2)\n    g = lambda: f(3)\n",
     )
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    assert TYPED_W in lib.read_text(encoding="utf-8")
+    assert TYPED_W in lib.read_text(encoding=UTF8)
     _ = _write(tmp_path, "app.py", "from lib import f\n\nX = 1\nY = f(X)\n")
     lib = _write(tmp_path, "lib.py", "def f(v):\n    w = v\n    return w\n")
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    assert UNTYPED_W in lib.read_text(encoding="utf-8")
+    assert UNTYPED_W in lib.read_text(encoding=UTF8)
 
 
 TWO: Final = "def f(v):\n    w = v\n    return w\n\n\ndef g(v):\n    w = v\n    return w\n"
@@ -222,7 +223,7 @@ def test_only_builtin_types_from_a_module_that_doesnt_rebind_them_count(tmp_path
     lib: Path = _write(tmp_path, "lib.py", TWO)
     _ = _write(tmp_path, "app.py", BOXED)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    assert lib.read_text(encoding="utf-8") == TWO
+    assert lib.read_text(encoding=UTF8) == TWO
 
 
 def test_an_unpacking_call_types_nothing(tmp_path: Path) -> None:
@@ -230,4 +231,4 @@ def test_an_unpacking_call_types_nothing(tmp_path: Path) -> None:
     lib: Path = _write(tmp_path, "lib.py", "def f(v):\n    w = v\n    return w\n")
     _ = _write(tmp_path, "app.py", UNPACKING)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--all-scopes", str(tmp_path)])
-    assert UNTYPED_W in lib.read_text(encoding="utf-8")
+    assert UNTYPED_W in lib.read_text(encoding=UTF8)

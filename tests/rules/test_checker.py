@@ -31,6 +31,9 @@ from constricter import (
 from constricter.cli.options import Guesses
 from constricter.offences import Fix, Tier, errs, reports
 from constricter.rules.checker import value_flow
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 EXEMPT: Final = """
 import os
@@ -260,12 +263,12 @@ def test_its_own_source_follows_the_rule() -> None:
     """The package and its tests pass every code, module and class bodies included."""
     root: Path = Path(__file__).resolve().parents[2]
     package: Path = root / "constricter"
-    sources: list[Path] = sorted(package.rglob("*.py")) + sorted((root / "tests").rglob("*.py"))
+    sources: list[Path] = sorted(package.rglob(_PY_GLOB)) + sorted((root / "tests").rglob(_PY_GLOB))
     assert package / "rules" / "checker.py" in sources
     offences: list[str] = [
         f"{p}:{o.line}: {o.code} {o.name}"
         for p in sources
-        for o in check_source(p.read_text(encoding="utf-8"), checks=Checks(all_scopes=True))
+        for o in check_source(p.read_text(encoding=UTF8), checks=Checks(all_scopes=True))
     ]
     assert offences == []
 

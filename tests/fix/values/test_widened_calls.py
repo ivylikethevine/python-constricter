@@ -14,6 +14,9 @@ from constricter.fix.index import across, linked, project
 from constricter.noqa import lines
 from constricter.offences import WIDEN_KINDS
 from constricter.rules.checker import Coverage
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 # Each offence's fix, whether it's a guess, and the mechanisms that decided it.
 _Found: TypeAlias = dict[str, tuple[str | None, bool, frozenset[str]]]
@@ -408,14 +411,14 @@ def test_another_checked_files_function_declaring_no_return_is_an_untyped_call(t
     Not one declaring a return, by a `# type:` comment either, an `async def`, a fixture, one the
     file never calls, nor a name its function binds.
     """
-    _ = (tmp_path / "util.py").write_text(textwrap.dedent(_UTIL), encoding="utf-8")
+    _ = (tmp_path / "util.py").write_text(textwrap.dedent(_UTIL), encoding=UTF8)
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(textwrap.dedent(_MAIN), encoding="utf-8")
-    catalog: project.Index = project.index(sorted(tmp_path.glob("*.py")))
+    _ = main.write_text(textwrap.dedent(_MAIN), encoding=UTF8)
+    catalog: project.Index = project.index(sorted(tmp_path.glob(_PY_GLOB)))
     assert linked.untyped(catalog, main) == {"helper", "util.helper"}
     assert not linked.untyped(catalog, tmp_path / "missing.py")
     found: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         checks=_CALLS,
         outside=across.outside(catalog, main, {}),
     )

@@ -6,6 +6,9 @@ from typing import Final
 
 from constricter.cli import command as cli
 from constricter.fix.index import beyond, project, taken
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _LIBRARY: Final = """
 class Row:
@@ -157,7 +160,7 @@ def _project(root: Path) -> Path:
     ):
         path: Path = root / "lib" / f"{name}.py"
         path.parent.mkdir(exist_ok=True)
-        _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+        _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return root / "lib" / "use.py"
 
 
@@ -165,16 +168,16 @@ def test_another_files_parameter_or_class_types_an_empty_container(tmp_path: Pat
     """Guesses, as what a function's own fills type is."""
     use: Path = _project(tmp_path)
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    assert not any(line in use.read_text(encoding="utf-8") for line in _FIXED)
+    assert not any(line in use.read_text(encoding=UTF8) for line in _FIXED)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    fixed: str = use.read_text(encoding="utf-8")
+    fixed: str = use.read_text(encoding=UTF8)
     assert all(line in fixed for line in (*_FIXED, *_UNFIXED)), fixed
 
 
 def test_the_index_has_each_files_takers_and_untouched_containers(tmp_path: Path) -> None:
     """A function's container parameters, as the calling file writes them; a class's, bound empty alone."""
     use: Path = _project(tmp_path)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert catalog.modules["lib.library"].emptied == {"Holder": {"rows": "list", "seen": "set"}}
     assert taken.calls(catalog, use, {}) == {
         "add": {"names": (0, True, "list[str]")},

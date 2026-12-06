@@ -8,6 +8,7 @@ import pytest
 
 from constricter import Checks, Offence, check_source
 from constricter.cli import command as cli
+from constricter.source.words import UTF8
 
 CAN_BE_FINAL: Final = "LVA012"
 SOURCE: Final = """
@@ -84,7 +85,7 @@ def test_the_command_reports_it_only_when_named(
 ) -> None:
     """`--select` or `--extend-select` must name LVA012 in full; it's an error only at `suffocate`."""
     path: Path = tmp_path / "once.py"
-    _ = path.write_text("def f() -> None:\n    limit: int = 3\n", encoding="utf-8")
+    _ = path.write_text("def f() -> None:\n    limit: int = 3\n", encoding=UTF8)
     assert cli.main(["-q", *args, str(path)]) == cli.EXIT_CLEAN
     assert (CAN_BE_FINAL in capsys.readouterr().out) == reported
     if reported:

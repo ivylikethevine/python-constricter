@@ -20,7 +20,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol, TypeAlias, cast
 
+from constricter.source.words import UTF8
 from tests.corpus import jsonl
+
+_JSON_GLOB: Final = "*.json"
 
 if TYPE_CHECKING:
     from tests.corpus.catalog import Suite
@@ -119,11 +122,11 @@ def expected(root: Path, fixes: Mapping[str, Sequence[Fixed]]) -> str:
             said: _Said = names.setdefault(fix.name, [])
             if all(each[0] != fix.annotation for each in said):
                 said.append([fix.annotation, *fix.imports])
-    _ = (root / _EXPECTED).write_text(json.dumps(told), encoding="utf-8")
+    _ = (root / _EXPECTED).write_text(json.dumps(told), encoding=UTF8)
     out: Path = root / _VERDICTS
     out.mkdir(exist_ok=True)
     stale: Path
-    for stale in out.glob("*.json"):
+    for stale in out.glob(_JSON_GLOB):
         stale.unlink()
     return json.dumps([str(root / _EXPECTED), str(out)])
 
@@ -138,7 +141,7 @@ def verdicts(root: Path) -> Verdicts:
     counts: dict[_Key, list[int]] = {}
     told: dict[_Key, list[str]] = {}
     part: Path
-    for part in sorted((root / _VERDICTS).glob("*.json")):
+    for part in sorted((root / _VERDICTS).glob(_JSON_GLOB)):
         written: _Written
         for written in cast("list[_Written]", json.loads(part.read_text(encoding="utf-8"))):  # noqa: LVA016
             judged: _Key = (written[0], written[1], written[2], written[3])
@@ -225,5 +228,5 @@ def kept(job: "Job", root: Path, trace: str) -> Seen:
         for name, types in names.items()
     ]
     written: Path = job.store.path(job.tree.name, job.recorded, _TRACED, SEEN)
-    _ = written.write_text(jsonl.text(rows), encoding="utf-8")
+    _ = written.write_text(jsonl.text(rows), encoding=UTF8)
     return found

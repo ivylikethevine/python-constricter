@@ -7,6 +7,9 @@ from typing import Final
 from constricter import Checks, Coverage, Offence, annotation_coverage, check_source
 from constricter.fix.core.known import Outside
 from constricter.fix.index import across, project
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _SOURCE: Final = """
 import collections
@@ -77,13 +80,13 @@ def test_a_factory_another_checked_file_re_exports_makes_a_type_too(tmp_path: Pa
     name: str
     text: str
     for name, text in written.items():
-        _ = (package / name).write_text(text, encoding="utf-8")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+        _ = (package / name).write_text(text, encoding=UTF8)
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     uses: Path = package / "uses.py"
     assert across.factories(catalog, uses) == {"TypeVarTuple"}
     assert across.factories(catalog, tmp_path / "missing.py") == set()
     found: list[Offence] = check_source(
-        uses.read_text(encoding="utf-8"),
+        uses.read_text(encoding=UTF8),
         checks=Checks(all_scopes=True),
         outside=Outside(factories=across.factories(catalog, uses)),
     )

@@ -188,7 +188,7 @@ Every other set has fewer than 20 guesses a test told of.
 ## Hints
 
 A checker's hint (`--infer-with`) is read on the union's step, where the witness is told each
-checker's annotation for a binding (`scripts/scratch/guess_report.py --step infer-union`). On the mega
+checker's annotation for a binding (`scripts/guess_report.py --step infer-union`). On the mega
 run of 2026-11-06 (`mega-11-06-2026-0441`) a hint two or more checkers give alike passed the three
 bars; on that of 2026-11-16 (`mega-11-16-2026-1443`), each checker reading the corpus's own
 environment, it fails the blamed one, and isn't in `LIKELY`. One checker's alone, or a traced type
@@ -206,6 +206,6 @@ environment, it fails the blamed one, and isn't in `LIKELY`. One checker's alone
 A super and a mega corpora run (`tests/corpus/runs/super.toml`, `mega.toml`) list, for each suite,
 every fix of its `fix-unsafe` step with its tier, the type errors traced to it, and what its traced
 tests saw of its binding (the run folder's `guesses.jsonl`); `docs/runs/`'s files give each package's
-fixes by tier with those told and those that held. `scripts/scratch/guess_report.py --from FOLDER` prints
+fixes by tier with those told and those that held. `scripts/guess_report.py --from FOLDER` prints
 these tables, and with `--likely` the sets that pass, as `LIKELY` is written. A set joins or leaves
 `LIKELY` by that listing alone.

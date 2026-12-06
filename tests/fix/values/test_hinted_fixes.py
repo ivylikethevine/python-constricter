@@ -12,6 +12,9 @@ from constricter.fix.core.known import Guarded, Hints, Known, Offered, Outside
 from constricter.fix.values.hinted import type_alias
 from constricter.offences import Edit, FixPolicy
 
+_PYREFLY: Final = "pyrefly"
+_TY: Final = "ty"
+
 _CHECKER: Final = "basedpyright"
 _AGREED_BY_THREE: Final = "ty's inferred type, which 3 type checkers agree on"
 _DEFAULT: Final = Checks()
@@ -958,9 +961,9 @@ def test_a_class_the_module_imports_for_type_checking_is_used_as_it_is() -> None
 def test_a_hint_two_checkers_agree_on_rests_on_their_agreement() -> None:
     """A set of its own, `checker` with `agreed`; a later checker's unusable hint or other type isn't."""
     source: str = "def f(q) -> None:\n    x = q.make()\n    y = q.make()\n    z = q.make()\n"
-    first: Hints = Hints("ty", {(2, 5): "int", (3, 5): "int", (4, 5): "Unknown"})
+    first: Hints = Hints(_TY, {(2, 5): "int", (3, 5): "int", (4, 5): "Unknown"})
     second: Hints = Hints(_CHECKER, {(2, 5): "int", (3, 5): "str", (4, 5): "bytes"})
-    third: Hints = Hints("pyrefly", {(2, 5): "int", (3, 5): "Unknown", (4, 5): "bytes"})
+    third: Hints = Hints(_PYREFLY, {(2, 5): "int", (3, 5): "Unknown", (4, 5): "bytes"})
     offences: list[Offence] = check_source(source, outside=Outside(hints=(first, second, third)))
     assert [(o.name, o.fix, sorted(o.edit.kinds) if o.edit else None) for o in offences] == [
         ("x", "int", ["agreed", "checker"]),
@@ -977,7 +980,7 @@ def test_a_hint_two_checkers_agree_on_rests_on_their_agreement() -> None:
 def test_the_first_checker_whose_hint_is_usable_wins() -> None:
     """With two checkers, the first named whose hint the file can use types the name."""
     source: str = "def f(q) -> None:\n    x = q.make()\n    y = q.make()\n"
-    first: Hints = Hints("ty", {(2, 5): "Unknown", (3, 5): "int"})
+    first: Hints = Hints(_TY, {(2, 5): "Unknown", (3, 5): "int"})
     second: Hints = Hints(_CHECKER, {(2, 5): "str", (3, 5): "bytes"})
     offences: list[Offence] = check_source(source, outside=Outside(hints=(first, second)))
     assert [(o.name, o.fix, o.edit.reason if o.edit else None) for o in offences] == [
