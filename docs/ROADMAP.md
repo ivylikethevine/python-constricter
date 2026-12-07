@@ -17,14 +17,23 @@ measure before building.
 
 ## Where it stands
 
-2026-12-06, at `45ff6aa` on `dev`, pushed: past `main` at tag `v0.4.10` (PR #102, the last
-release, 2026-12-04) by the deletion of 32 one-off scratch scripts alone. v0.4.10 holds LVA017
+2026-12-06, at `8601efa` on `dev`, unpushed (`origin/dev` is `45ff6aa`): past `main` at tag
+`v0.4.10` (PR #102, the last release, 2026-12-04) by the deletion of 32 one-off scratch scripts,
+item 21 and item 22's first pass. v0.4.10 holds LVA017
 (13), constricter's own strings named for it, item 6's first tests, plan-scan in the Docs job and
 `scripts/check.sh`. `v0.4.9` (PR #101) was tagged but never published: its Release run
 failed 2026-12-03 with two macOS compiled wheels (cp313, cp314) cancelled, so PyPI and the GitHub
 release were skipped; v0.4.10 shipped its code.
 
-- The latest mega run is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
+- The latest mega run is `mega-12-06-2026-1527` (`8601efa`, a clean tree, 102 minutes on
+  16CPU/60GB with every suite's released tests run again for the new tag, no step failed), the
+  first over the corpus runner since its strings were named: offences the same as
+  `mega-11-28-2026-1105`'s, and every fix's counts but the checker-inferred steps' (19 rows, each
+  by a few, where the two November runs differed in 31); the suites' new type errors the same 663,
+  two langchain-core errors blamed on each other's fix; the union step's guesses 91,668 for
+  91,697, `constructor` blamed 15 and `method` 1 as before; no new test failure but nibabel's
+  `infer-trace`, one test gone, and urllib3's `EADDRINUSE` error not seen.
+- The mega run before is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
   16CPU/60GB, no step failed): the suites' new type errors 663 from `mega-11-27-2026-1715`'s 694,
   the flag refusal's (10); agreement 13 blamed of 12,382, 0.105 per 100, one over its bar (10);
   sqlalchemy's four passed again (2); in the union step urllib3's one new test error (its dummy
@@ -35,8 +44,8 @@ release were skipped; v0.4.10 shipped its code.
   fixed tests 7 at once took `alt-fresh-11-28-2026-1023` (`d848774`) to 5.6 minutes for a proved
   4.7, 19% over, trio's chain starting 65 seconds late; closed so. Items 17 to 20, added and closed
   2026-11-29, are there too. Item 21, the scratch scripts in standing use, is done 2026-12-06
-  ([COMPLETED.md](COMPLETED.md#project)), uncommitted; item 22, LVA017 in the tests and the tools,
-  has had its first pass, uncommitted (3,713 to 1,699); a new item is 23. Item 13 is done 2026-12-02
+  ([COMPLETED.md](COMPLETED.md#project)), at `8601efa`; item 22, LVA017 in the tests and the tools,
+  has had its first pass, at `8601efa` (3,713 to 1,699); a new item is 23. Item 13 is done 2026-12-02
   ([COMPLETED.md](COMPLETED.md#rules)): LVA017, opt-in, 197,138 offences on the seven corpora and
   481 on constricter's own package, since named: none is left outside `tests/` (3,293).
 - Verified: CI, CodeQL and Security green on `main` at tag `v0.4.10` (GitHub, 2026-12-04), the
