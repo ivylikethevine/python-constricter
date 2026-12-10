@@ -16,6 +16,10 @@ import re
 from collections.abc import Sequence
 from typing import Final, NamedTuple
 
+_FUNCTION: Final = "function"
+_KEYWORD: Final = "keyword"
+_POSITION: Final = "position"
+
 
 class Complaint(NamedTuple):
     """One type checker error: its file (relative to the checkout), its line, and its message."""
@@ -134,7 +138,7 @@ def argument(complaint: Complaint, lines: Sequence[str]) -> str | None:
     if (found := next((each for each in matches if each is not None), None)) is None:
         return None
     named: dict[str, str | None] = found.groupdict()
-    function: str | None = (named.get("function") or "").rpartition(".")[2] or None
+    function: str | None = (named.get(_FUNCTION) or "").rpartition(".")[2] or None
     try:
         tree: ast.Module = ast.parse("\n".join(lines))
     except SyntaxError:
@@ -152,7 +156,7 @@ def argument(complaint: Complaint, lines: Sequence[str]) -> str | None:
     call: ast.Call
     passed: ast.expr | None
     for call in calls:
-        if (passed := _passed(call, named.get("keyword"), named.get("position"))) is not None:
+        if (passed := _passed(call, named.get(_KEYWORD), named.get(_POSITION))) is not None:
             return passed.id if isinstance(passed, ast.Name) else None
     return None
 

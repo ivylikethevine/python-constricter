@@ -11,6 +11,9 @@ from constricter import Offence, check_source
 from constricter.fix.index import across, decorated, project
 from constricter.source import declarations
 from constricter.source.decorators import Held
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _Fixes: TypeAlias = dict[str, str | None]
 _LOCAL: Final = """
@@ -300,7 +303,7 @@ def test_class_side_methods_under_other_decorators_are_held() -> None:
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -317,14 +320,14 @@ def _catalog(tmp_path: Path) -> project.Index:
     _ = _write(tmp_path / "pkg" / "models.py", _MODELS)
     _ = _write(tmp_path / "pkg" / "shadowed.py", _SHADOWED)
     _ = _write(tmp_path / "main.py", _MAIN)
-    return decorated.passed(project.index(sorted(tmp_path.rglob("*.py"))))
+    return decorated.passed(project.index(sorted(tmp_path.rglob(_PY_GLOB))))
 
 
 def test_another_files_class_side_method_types_its_calls(catalog: project.Index, tmp_path: Path) -> None:
     """Through imports and re-exports, however the class is spelled; not through a name bound as a value."""
     main: Path = tmp_path / "main.py"
     found: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=across.outside(catalog, main, {}),
     )
     assert {o.name: o.fix for o in found} == {
@@ -349,7 +352,7 @@ def test_the_index_vouches_for_a_class_side_methods_decorators(
     assert decorated.own(catalog, models) == {"Row.from_pairs": "Row"}
     assert decorated.own(catalog, tmp_path / "pkg" / "shadowed.py") == {}
     found: list[Offence] = check_source(
-        models.read_text(encoding="utf-8"),
+        models.read_text(encoding=UTF8),
         outside=across.outside(catalog, models, {}),
     )
     assert {o.name: o.fix for o in found} == {"made": "Row", "pairs": "Row", "boxed": None}

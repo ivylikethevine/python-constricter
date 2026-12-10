@@ -32,9 +32,18 @@ from pathlib import Path
 from typing import Final, NamedTuple, TextIO, TypeAlias, cast
 
 from constricter.fix.values.refused import REASONS
+from constricter.source.words import UTF8
 from tests.corpus import untyped_shapes
 from tests.corpus.corpus_table import ALL_SCOPES, WORK, Corpus, table
 from tests.corpus.untyped_shapes import Module, Names, binding_of, declares, names_in, origin_of, shape
+
+_CODE: Final = "code"
+_IGNORE: Final = "ignore"
+_MESSAGE: Final = "message"
+_PATH: Final = "path"
+_TOTAL_ROW: Final = "**Total**"
+_UNFIXED: Final = "unfixed"
+_UNSAFE: Final = "unsafe"
 
 _Json: TypeAlias = "str | int | bool | list[_Json] | dict[str, _Json] | None"
 _Result: TypeAlias = dict[str, _Json]
@@ -110,7 +119,7 @@ def _parsed(source: str, *, type_comments: bool) -> ast.Module | None:
       Its tree, or `None` if it doesn't parse.
 
     """
-    with warnings.catch_warnings(action="ignore"):
+    with warnings.catch_warnings(action=_IGNORE):
         try:
             return ast.parse(source, type_comments=type_comments)
         except SyntaxError:
@@ -177,7 +186,7 @@ def _classified(file: _File, result: _Result, scopes: dict[int, tuple[str, bool,
       It.
 
     """
-    found: re.Match[str] | None = _NAME.search(str(result["message"]))
+    found: re.Match[str] | None = _NAME.search(str(result[_MESSAGE]))
     name: str = found.group(1) if found else _UNKNOWN
     fix: _Result | None = cast("_Result | None", result["fix"])
     line: int = cast("int", result["line"])
@@ -192,11 +201,11 @@ def _classified(file: _File, result: _Result, scopes: dict[int, tuple[str, bool,
         str(file.path.relative_to(file.corpus.root)),
         line,
         name,
-        str(result["code"]),
+        str(result[_CODE]),
         fix is not None,
-        fix is not None and bool(fix["unsafe"]),
+        fix is not None and bool(fix[_UNSAFE]),
         *described,
-        str(result.get("unfixed") or ""),
+        str(result.get(_UNFIXED) or ""),
     )
 
 
@@ -267,15 +276,15 @@ def census(corpus: Corpus, output: str | None = None) -> tuple[list[Binding], in
             stderr=subprocess.DEVNULL,
             check=False,
             cwd=WORK,
-            encoding="utf-8",
+            encoding=UTF8,
         ).stdout
     results: list[_Result] = [
-        result for result in cast("list[_Result]", json.loads(output or "[]")) if result["code"] in _CODES
+        result for result in cast("list[_Result]", json.loads(output or "[]")) if result[_CODE] in _CODES
     ]
     by_path: dict[str, list[_Result]] = {}
     result: _Result
     for result in results:
-        by_path.setdefault(str(result["path"]), []).append(result)
+        by_path.setdefault(str(result[_PATH]), []).append(result)
     bindings: list[Binding] = []
     unparsed: int = 0
     path: str
@@ -337,7 +346,7 @@ def _totals(bindings: Sequence[Binding], corpora_seen: Sequence[str]) -> list[st
         ["Corpus", "Untyped", "No fix", "No fix, in a function with no annotations"],
         [
             *(row(name, [b for b in bindings if b.corpus == name]) for name in corpora_seen),
-            row("**Total**", bindings),
+            row(_TOTAL_ROW, bindings),
         ],
     )
 

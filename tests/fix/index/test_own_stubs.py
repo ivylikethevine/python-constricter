@@ -8,6 +8,7 @@ import pytest
 
 from constricter.cli import command as cli
 from constricter.rules.checker import check_source
+from constricter.source.words import UTF8
 
 SOURCE: Final = """
 class Axes:
@@ -75,7 +76,7 @@ UNSTUBBED: Final = "    other = gca()\n"  # with no stub, `gca` declares nothing
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -91,9 +92,9 @@ def test_a_modules_own_stub_types_its_importers_calls_and_its_own(tmp_path: Path
     _ = _write(tmp_path / "mpl" / "axes.pyi", STUB)
     user: Path = _write(tmp_path / "user.py", USER)
     _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
-    fixed: str = user.read_text(encoding="utf-8")
+    fixed: str = user.read_text(encoding=UTF8)
     assert all(line in fixed for line in USER_FIXED), fixed
-    assert LOCAL_FIXED in axes.read_text(encoding="utf-8")
+    assert LOCAL_FIXED in axes.read_text(encoding=UTF8)
 
 
 def test_a_module_without_a_stub_is_read_from_its_source_alone(tmp_path: Path) -> None:
@@ -102,7 +103,7 @@ def test_a_module_without_a_stub_is_read_from_its_source_alone(tmp_path: Path) -
     _ = _write(tmp_path / "mpl" / "axes.py", SOURCE)
     user: Path = _write(tmp_path / "user.py", USER)
     _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
-    assert UNSTUBBED in user.read_text(encoding="utf-8")
+    assert UNSTUBBED in user.read_text(encoding=UTF8)
 
 
 @pytest.mark.parametrize(
@@ -117,7 +118,7 @@ def test_a_stub_that_cant_be_read_is_left_out(tmp_path: Path, stub: bytes) -> No
     _ = (tmp_path / "mpl" / "axes.pyi").write_bytes(stub)
     user: Path = _write(tmp_path / "user.py", USER)
     _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
-    assert UNSTUBBED in user.read_text(encoding="utf-8")
+    assert UNSTUBBED in user.read_text(encoding=UTF8)
 
 
 LEGEND: Final = """
@@ -178,7 +179,7 @@ def test_a_name_only_the_stub_imports_is_imported_where_the_source_writes_it(tmp
     axes: Path = _write(tmp_path / "mpl" / "axes.py", MAKING)
     _ = _write(tmp_path / "mpl" / "axes.pyi", STUB)
     _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
-    assert axes.read_text(encoding="utf-8") == textwrap.dedent(MADE)
+    assert axes.read_text(encoding=UTF8) == textwrap.dedent(MADE)
 
 
 ANIMATION: Final = """
@@ -229,7 +230,7 @@ def test_a_file_checked_again_within_a_round_still_reads_its_stub(tmp_path: Path
     _ = _write(tmp_path / "mpl" / "animation.pyi", ANIMATION_STUB)
     _ = _write(tmp_path / "mpl" / "figure.py", FIGURE)
     _ = cli.main(["--fix", "--unsafe-fixes", "-q", "--jobs=1", "--all-scopes", str(tmp_path)])
-    fixed: str = animation.read_text(encoding="utf-8")
+    fixed: str = animation.read_text(encoding=UTF8)
     assert SHOWN in fixed  # known only once `figure.py` is checked
     assert ADJUSTED in fixed
 
@@ -238,7 +239,7 @@ def test_a_text_checked_with_no_index_reads_its_files_stub(tmp_path: Path) -> No
     """As a plugin checks it, or the command a second time: by the file's name, where it's a `.py` file's."""
     axes: Path = _write(tmp_path / "mpl" / "axes.py", SOURCE)
     _ = _write(tmp_path / "mpl" / "axes.pyi", STUB)
-    source: str = axes.read_text(encoding="utf-8")
+    source: str = axes.read_text(encoding=UTF8)
     assert _annotations(source, str(axes)) == ["Axes"]
     assert not _annotations(source, "<unknown>")
     assert not _annotations(source, str(axes.with_suffix(".txt")))

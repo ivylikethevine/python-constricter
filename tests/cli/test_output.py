@@ -15,7 +15,16 @@ import fastjsonschema
 import pytest
 
 from constricter.cli import command as cli
+from constricter.source.words import UTF8
 from tests.cli.sources import BROKEN, DEMO, DEMO_CODES, PLAIN, written
+
+_CI: Final = "CI"
+
+_DIAGNOSTICS: Final = "diagnostics"
+_RESULTS: Final = "results"
+_RUNS: Final = "runs"
+_SEVERITY: Final = "severity"
+_SUGGESTIONS: Final = "suggestions"
 
 _Json: TypeAlias = "str | int | float | bool | list[_Json] | dict[str, _Json] | None"
 _JsonObject: TypeAlias = dict[str, _Json]
@@ -56,7 +65,7 @@ def test_full_marks_an_annotations_start_with_one_caret(
 ) -> None:
     """An offence about an annotation (LVA011) sits at the annotation, not the name: one caret."""
     path: Path = tmp_path / "demo.py"
-    _ = path.write_text("def f() -> None:\n    r: tuple[int, int, int, int, int] = t()\n", encoding="utf-8")
+    _ = path.write_text("def f() -> None:\n    r: tuple[int, int, int, int, int] = t()\n", encoding=UTF8)
     assert cli.main(["-q", "--format=full", "--select=LVA011", str(path)]) == cli.EXIT_CLEAN
     assert capsys.readouterr().out.splitlines()[1:4] == [
         "  |",
@@ -77,7 +86,7 @@ def test_full_places_a_notebooks_offence_in_its_cell(
     }
     path: Path = tmp_path / "demo.ipynb"
     notebook: str = json.dumps({"cells": [cell], "metadata": {}, "nbformat": 4, "nbformat_minor": 5})
-    _ = path.write_text(notebook, encoding="utf-8")
+    _ = path.write_text(notebook, encoding=UTF8)
     assert cli.main(["-q", "--format=full", str(path)]) == cli.EXIT_FOUND
     assert capsys.readouterr().out.splitlines()[:4] == [
         f"{path}:cell 1:2:5: error: LVA001 local variable 'x' is not annotated where it's first bound",
@@ -90,7 +99,7 @@ def test_full_places_a_notebooks_offence_in_its_cell(
 def test_full_counts_as_text_for_the_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """The summary line (and `--statistics`, `--show-fixes`) treat `full` as text."""
     path: Path = tmp_path / "demo.py"
-    _ = path.write_text("def f() -> None:\n    x = 1\n", encoding="utf-8")
+    _ = path.write_text("def f() -> None:\n    x = 1\n", encoding=UTF8)
     assert cli.main(["--format=full", str(path)]) == cli.EXIT_FOUND
     assert capsys.readouterr().out.splitlines()[-1].startswith("Found 1 error(s)")
 
@@ -119,7 +128,7 @@ def test_json_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
         },
         "unfixed": None,
     }
-    assert [(r["code"], r["severity"]) for r in results] == [
+    assert [(r["code"], r[_SEVERITY]) for r in results] == [
         ("LVA001", "error"),
         ("LVA001", "error"),
         ("LVA002", "warning"),
@@ -147,7 +156,7 @@ def test_sarif_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     broken: Path = written(tmp_path / "broken.py", BROKEN)
     assert cli.main(["--format=sarif", str(broken)]) == cli.EXIT_FOUND
     sarif: _Sarif = cast("_Sarif", json.loads(capsys.readouterr().out))  # noqa: LVA016
-    results: list[dict[str, _Json]] = sarif["runs"][0]["results"]
+    results: list[dict[str, _Json]] = sarif[_RUNS][0][_RESULTS]
     assert [(r["ruleId"], r["level"]) for r in results] == [
         ("LVA001", "error"),
         ("LVA001", "error"),
@@ -178,7 +187,7 @@ def _sarif_schema() -> bytes:
         try:
             _ = urllib.request.urlretrieve(SARIF_SCHEMA_URL, SARIF_SCHEMA)  # a pinned https URL
         except OSError as error:  # URLError is one
-            if os.environ.get("CI"):
+            if os.environ.get(_CI):
                 raise
             pytest.skip(f"can't fetch the SARIF schema: {error}")
     schema: bytes = SARIF_SCHEMA.read_bytes()
@@ -245,7 +254,7 @@ def test_sarif_says_what_each_fix_does(tmp_path: Path, capsys: pytest.CaptureFix
     assert cli.main(["--format=sarif", "--level=suffocate", str(source)]) == cli.EXIT_FOUND
     sarif: _Sarif = cast("_Sarif", json.loads(capsys.readouterr().out))  # noqa: LVA016
     fixes: list[list[_JsonObject]] = [
-        cast("list[_JsonObject]", result[FIXES]) for result in sarif["runs"][0]["results"]
+        cast("list[_JsonObject]", result[FIXES]) for result in sarif[_RUNS][0][_RESULTS]
     ]
     assert [fix[0]["description"] for fix in fixes] == [
         {"text": "Annotate 'plain' as `int`"},
@@ -258,7 +267,7 @@ def test_gitlab_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
     demo: Path = written(tmp_path / "demo.py", DEMO + "  a = 2\n")
     assert cli.main(["--format=gitlab", str(demo)]) == cli.EXIT_FOUND
     issues: list[dict[str, _Json]] = cast("list[dict[str, _Json]]", json.loads(capsys.readouterr().out))
-    assert [(i["check_name"], i["severity"], i["location"]) for i in issues] == [
+    assert [(i["check_name"], i[_SEVERITY], i["location"]) for i in issues] == [
         ("LVA001", "major", {"path": demo.as_posix(), "lines": {"begin": 2}}),
         ("LVA001", "major", {"path": demo.as_posix(), "lines": {"begin": 3}}),
         ("LVA002", "minor", {"path": demo.as_posix(), "lines": {"begin": 4}}),
@@ -286,11 +295,11 @@ def test_rdjson_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
         "dict[str, list[_JsonObject]]",
         json.loads(capsys.readouterr().out),
     )
-    first: dict[str, _Json] = report["diagnostics"][0]
-    assert first["severity"] == RDJSON_ERROR
+    first: dict[str, _Json] = report[_DIAGNOSTICS][0]
+    assert first[_SEVERITY] == RDJSON_ERROR
     end: dict[str, int] = {"line": 2, "column": 4}
-    assert first["suggestions"] == [{"range": {"start": end, "end": end}, "text": ": int"}]
-    assert set(report["diagnostics"][1]) == set(first) - {"suggestions"}  # `b = []` has no fix
+    assert first[_SUGGESTIONS] == [{"range": {"start": end, "end": end}, "text": ": int"}]
+    assert set(report[_DIAGNOSTICS][1]) == set(first) - {"suggestions"}  # `b = []` has no fix
 
 
 def test_rdjson_declares_a_loop_target_on_a_line_of_its_own(
@@ -308,6 +317,6 @@ def test_rdjson_declares_a_loop_target_on_a_line_of_its_own(
         json.loads(capsys.readouterr().out),
     )
     start: dict[str, int] = {"line": 2, "column": 1}
-    assert report["diagnostics"][0]["suggestions"] == [
+    assert report[_DIAGNOSTICS][0][_SUGGESTIONS] == [
         {"range": {"start": start, "end": start}, "text": "    x: str\n"},
     ]

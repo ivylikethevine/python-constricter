@@ -17,7 +17,19 @@ import pytest
 from constricter.cli import collecting, config, paths
 from constricter.cli import command as cli
 from constricter.offences import WIDEN_KINDS
+from constricter.source.words import UTF8
 from tests.cli.sources import BROKEN, DEMO, DEMO_CODES, PLAIN, written
+
+_EXIT: Final = "_exit"
+_PROCESSPOOLEXECUTOR: Final = "ProcessPoolExecutor"
+_SCANDIR: Final = "scandir"
+_STDIN: Final = "stdin"
+_SWEEP: Final = "sweep"
+
+_ARGV: Final = "argv"
+
+_CONSTRICTER: Final = "constricter"
+_SEPARATOR: Final = ": "
 
 # Each starts `--jobs` workers of its own: one at a time, where the tests run at once (`pytest -n`).
 JOBS: pytest.MarkDecorator = pytest.mark.xdist_group("jobs")
@@ -105,7 +117,7 @@ def test_exclude_also_skips_a_directory_by_name(tmp_path: Path, monkeypatch: pyt
         entered.append(Path(directory))
         return scandir(directory)
 
-    monkeypatch.setattr(os, "scandir", listed)
+    monkeypatch.setattr(os, _SCANDIR, listed)
     found: list[Path] = list(paths.python_files([tmp_path], ["generated"]))
     assert found == [tmp_path / "a.py", tmp_path / "pkg" / "b.ipynb"]
     assert sorted(entered) == [tmp_path, tmp_path / "pkg"]
@@ -145,11 +157,11 @@ def test_runs_as_a_module(
 
     Nor is the collector turned on again for it (see `collecting.by_hand`).
     """
-    monkeypatch.setattr(sys, "argv", ["constricter", str(written(tmp_path / "clean.py", CLEAN))])
+    monkeypatch.setattr(sys, _ARGV, ["constricter", str(written(tmp_path / "clean.py", CLEAN))])
     left: list[int] = []
-    monkeypatch.setattr(os, "_exit", left.append)
+    monkeypatch.setattr(os, _EXIT, left.append)
     gc.enable()
-    _ = runpy.run_module("constricter", run_name="__main__")
+    _ = runpy.run_module(_CONSTRICTER, run_name="__main__")
     assert not gc.isenabled()
     assert left == [cli.EXIT_CLEAN]
     assert capsys.readouterr().out.startswith("Found 0")
@@ -164,7 +176,7 @@ def test_type_comments_flag(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
 
 
 def _pyproject(directory: Path, text: str) -> None:
-    _ = (directory / "pyproject.toml").write_text(text, encoding="utf-8", newline="\n")
+    _ = (directory / "pyproject.toml").write_text(text, encoding=UTF8, newline="\n")
 
 
 def test_pyproject_sets_the_defaults(
@@ -191,7 +203,7 @@ all-scopes = true
     monkeypatch.chdir(tmp_path / "pkg")
     assert cli.main(["."]) == cli.EXIT_FOUND
     out: str = capsys.readouterr().out
-    assert [(line.split(": ")[1], line.split(": ")[2][:6]) for line in out.splitlines()[:-1]] == [
+    assert [(line.split(_SEPARATOR)[1], line.split(_SEPARATOR)[2][:6]) for line in out.splitlines()[:-1]] == [
         ("error", "LVA004"),
         ("error", "LVA002"),
     ]
@@ -321,7 +333,7 @@ def test_fix_checks_a_file_again_after_a_fix_made_late(
     )
     path: Path = written(tmp_path / "late.py", source)
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(path)]) == cli.EXIT_CLEAN
-    fixed: str = path.read_text(encoding="utf-8")
+    fixed: str = path.read_text(encoding=UTF8)
     assert _LATE in fixed
     _ = capsys.readouterr()
     assert cli.main(["--diff", "--unsafe-fixes", "-q", str(path)]) == cli.EXIT_CLEAN
@@ -347,7 +359,7 @@ def test_fix_likely_checks_a_file_again_after_writing_a_guess(
     )
     path: Path = written(tmp_path / "likely.py", source)
     assert cli.main(["--fix", "--likely", "-q", str(path)]) == cli.EXIT_CLEAN
-    assert _RESTING in path.read_text(encoding="utf-8")
+    assert _RESTING in path.read_text(encoding=UTF8)
     _ = capsys.readouterr()
     assert cli.main(["--diff", "--likely", "-q", str(path)]) == cli.EXIT_CLEAN
     assert not capsys.readouterr().out
@@ -362,7 +374,8 @@ def test_relaxed_hides_vague_and_nested_annotations(
     assert cli.main(["-q", "--level=relaxed", str(path)]) == cli.EXIT_CLEAN
     assert not capsys.readouterr().out
     assert cli.main(["-q", "--nesting=2", str(path)]) == cli.EXIT_CLEAN
-    assert [line.split(": ")[2][:6] for line in capsys.readouterr().out.splitlines()] == ["LVA005", "LVA006"]
+    printed: list[str] = capsys.readouterr().out.splitlines()
+    assert [line.split(_SEPARATOR)[2][:6] for line in printed] == ["LVA005", "LVA006"]
 
 
 @pytest.mark.parametrize("nesting", ["0", "x", "-1"])
@@ -424,7 +437,7 @@ def test_select_and_ignore(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     """`--select` keeps only matching codes or prefixes; `--ignore` drops them."""
     path: Path = written(tmp_path / "demo.py", DEMO)
     assert cli.main(["-q", "--select", "lva002", str(path)]) == cli.EXIT_CLEAN
-    assert [line.split(": ")[2][:6] for line in capsys.readouterr().out.splitlines()] == ["LVA002"]
+    assert [line.split(_SEPARATOR)[2][:6] for line in capsys.readouterr().out.splitlines()] == ["LVA002"]
     assert cli.main(["-q", "--select", "LVA00", "--ignore", "LVA001,LVA002", str(path)]) == cli.EXIT_CLEAN
     assert not capsys.readouterr().out
 
@@ -456,7 +469,7 @@ def test_diff_prints_the_fixes_and_changes_nothing(
         " def f(items: list[int]) -> None:\n-  a = 1\n+  a: int = 1\n"
         "   b = []\n+  c: int\n   for c in items:\n     pass\n"
     )
-    assert path.read_text(encoding="utf-8") == DEMO
+    assert path.read_text(encoding=UTF8) == DEMO
     clean: Path = written(tmp_path / "clean.py", CLEAN)
     assert cli.main(["--diff", str(clean)]) == cli.EXIT_CLEAN
     assert not capsys.readouterr().out
@@ -567,8 +580,8 @@ def test_jobs_workers_index_and_check_their_own_shares(
     (tmp_path / "gone.py").symlink_to(tmp_path / "nowhere.py")  # no size to share it out by
     assert cli.main(["--jobs=1", "--diff", str(tmp_path)]) == cli.EXIT_ERROR
     serial: tuple[str, str] = capsys.readouterr()
-    monkeypatch.setattr(concurrent.futures, "ProcessPoolExecutor", ThreadPoolExecutor)
-    monkeypatch.setattr(collecting, "sweep", lambda: None)  # PyPy can't collect in two threads at once
+    monkeypatch.setattr(concurrent.futures, _PROCESSPOOLEXECUTOR, ThreadPoolExecutor)
+    monkeypatch.setattr(collecting, _SWEEP, lambda: None)  # PyPy can't collect in two threads at once
     assert cli.main(["--jobs=2", "--diff", str(tmp_path)]) == cli.EXIT_ERROR
     assert capsys.readouterr() == serial
 
@@ -584,7 +597,7 @@ def test_pyproject_jobs_and_per_path_levels(tmp_path: Path) -> None:
 
 def test_importing_the_main_module_doesnt_run_the_command() -> None:
     """`--jobs` workers import `constricter.__main__`; that mustn't run the command again."""
-    assert runpy.run_module("constricter", run_name="__mp_main__")["main"] is cli.main
+    assert runpy.run_module(_CONSTRICTER, run_name="__mp_main__")["main"] is cli.main
 
 
 def test_baseline_reports_only_new_offences(
@@ -597,17 +610,17 @@ def test_baseline_reports_only_new_offences(
     file: Path = tmp_path / "baseline.json"
     assert cli.main(["--baseline", str(file), "--write-baseline", str(path)]) == cli.EXIT_CLEAN
     assert capsys.readouterr().out == f"Wrote 3 offence(s) to {file}.\n"
-    assert json.loads(file.read_text(encoding="utf-8")) == {
+    assert json.loads(file.read_text(encoding=UTF8)) == {
         "version": 1,
         "offences": {"src/demo.py": {"LVA001 a": 1, "LVA001 b": 1, "LVA002 c": 1}},
     }
     assert cli.main(["--baseline", str(file), str(path)]) == cli.EXIT_CLEAN
     assert capsys.readouterr().out == ALL_BASELINED
     # Lines moving doesn't matter; a new offence, even of a baselined name, does.
-    _ = path.write_text("\n\n" + DEMO + "  a = 2\n  e = 3\n", encoding="utf-8", newline="\n")
+    _ = path.write_text("\n\n" + DEMO + "  a = 2\n  e = 3\n", encoding=UTF8, newline="\n")
     monkeypatch.chdir(tmp_path / "src")  # paths are relative to the baseline, not the directory
     assert cli.main(["-q", "--baseline", str(file), "demo.py"]) == cli.EXIT_FOUND
-    assert [line.split(": ")[2] for line in capsys.readouterr().out.splitlines()] == [
+    assert [line.split(_SEPARATOR)[2] for line in capsys.readouterr().out.splitlines()] == [
         "LVA001 local variable 'e' is not annotated where it's first bound",
     ]
 
@@ -645,10 +658,10 @@ def test_baseline_errors_exit_2(
     error: str,
 ) -> None:
     """A missing or malformed baseline, or `--write-baseline` without a file, exits 2."""
-    _ = (tmp_path / "bad.json").write_text('{"version": 2, "offences": {}}', encoding="utf-8")
+    _ = (tmp_path / "bad.json").write_text('{"version": 2, "offences": {}}', encoding=UTF8)
     _ = (tmp_path / "counts.json").write_text(
         '{"version": 1, "offences": {"a.py": {"LVA001 x": true}}}',
-        encoding="utf-8",
+        encoding=UTF8,
     )
     monkeypatch.chdir(tmp_path)
     exit_info: pytest.ExceptionInfo[SystemExit]
@@ -684,10 +697,10 @@ def test_a_baseline_can_have_comments(tmp_path: Path, capsys: pytest.CaptureFixt
             '{\n  "version": 1, // hand-edited\n'
             '  "offences": {"demo.py": {"LVA001 a": 1, "LVA001 b": 1,},},\n}\n'
         ),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     assert cli.main(["-q", "--baseline", str(file), str(path)]) == cli.EXIT_CLEAN
-    assert [line.split(": ")[2][:6] for line in capsys.readouterr().out.splitlines()] == ["LVA002"]
+    assert [line.split(_SEPARATOR)[2][:6] for line in capsys.readouterr().out.splitlines()] == ["LVA002"]
 
 
 def test_coverage_reports_the_typed_share(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -730,7 +743,7 @@ def test_a_bad_fail_under_exits_2(percent: str, capsys: pytest.CaptureFixture[st
 
 
 def _stdin(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
-    monkeypatch.setattr(sys, "stdin", io.StringIO(text))
+    monkeypatch.setattr(sys, _STDIN, io.StringIO(text))
 
 
 def test_stdin_is_checked_under_its_filename(
@@ -786,7 +799,7 @@ def test_exit_zero_and_output_file(tmp_path: Path, capsys: pytest.CaptureFixture
     report: Path = tmp_path / "report.txt"
     assert cli.main(["--exit-zero", "--output-file", str(report), str(demo)]) == cli.EXIT_CLEAN
     assert not capsys.readouterr().out
-    assert report.read_text(encoding="utf-8").endswith("Found 2 error(s) and 1 warning(s) in 1 file(s).\n")
+    assert report.read_text(encoding=UTF8).endswith("Found 2 error(s) and 1 warning(s) in 1 file(s).\n")
     bad: Path = written(tmp_path / "bad.py", "def (:\n")
     assert cli.main(["--exit-zero", str(bad)]) == cli.EXIT_ERROR
 

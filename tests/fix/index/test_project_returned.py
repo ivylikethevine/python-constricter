@@ -12,6 +12,9 @@ from constricter.cli.runs import CheckRun, FileRun
 from constricter.cli.workers import Again
 from constricter.fix.core.known import Outside, Returns
 from constricter.fix.index import linked, order, project
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 # Each starts `--jobs` workers of its own: one at a time, where the tests run at once (`pytest -n`).
 JOBS: pytest.MarkDecorator = pytest.mark.xdist_group("jobs")
@@ -98,7 +101,7 @@ PACKAGE_FUNCTION: Final = "    a: int = util()\n"
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -125,10 +128,10 @@ def test_calls_to_other_files_unannotated_functions_are_typed(tmp_path: Path, jo
     """
     main: Path = _package(tmp_path)
     assert cli.main(["--fix", "-q", f"--jobs={jobs}", str(tmp_path)]) == cli.EXIT_FOUND
-    assert main.read_text(encoding="utf-8") == FIXED
+    assert main.read_text(encoding=UTF8) == FIXED
     main = _package(tmp_path)
     assert cli.main(["--fix", "--unsafe-fixes", "-q", f"--jobs={jobs}", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert GUESSED in main.read_text(encoding="utf-8")
+    assert GUESSED in main.read_text(encoding=UTF8)
 
 
 def test_a_guess_is_shown_as_one(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -153,8 +156,8 @@ def test_files_calling_each_other_are_checked_again(tmp_path: Path, jobs: str) -
     first: Path = _write(tmp_path / "a.py", CYCLE_A)
     second: Path = _write(tmp_path / "b.py", CYCLE_B)
     assert cli.main(["--fix", f"--jobs={jobs}", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert CYCLE_FIXED in first.read_text(encoding="utf-8")
-    assert CYCLE_LEFT in second.read_text(encoding="utf-8")
+    assert CYCLE_FIXED in first.read_text(encoding=UTF8)
+    assert CYCLE_LEFT in second.read_text(encoding=UTF8)
 
 
 def test_a_diff_is_the_last_rounds(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -195,7 +198,7 @@ def test_a_package_function_is_not_taken_for_a_submodule(tmp_path: Path) -> None
         "from pkg import util\n\ndef run():\n    a = util()\n    return a\n",
     )
     assert cli.main(["--fix", "-q", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert PACKAGE_FUNCTION in main.read_text(encoding="utf-8")
+    assert PACKAGE_FUNCTION in main.read_text(encoding=UTF8)
 
 
 def test_returns_are_recorded_only_for_indexed_modules() -> None:
@@ -229,7 +232,7 @@ def test_a_return_typed_late_reaches_other_files(tmp_path: Path) -> None:
     _ = _write(tmp_path / "pkg" / "late.py", LATE)
     use: Path = _write(tmp_path / "use.py", LATE_USE)
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert TYPED_LATE in use.read_text(encoding="utf-8")
+    assert TYPED_LATE in use.read_text(encoding=UTF8)
 
 
 LIBRARY: Final = "import importlib\n\ndef load(name):\n    return importlib.import_module(name)\n"
@@ -261,7 +264,7 @@ def test_a_library_return_its_module_imports_types_calls_in_one_pass(
     _ = _write(tmp_path / "pkg" / "lib.py", source)
     use: Path = _write(tmp_path / "use.py", LIBRARY_USE)
     assert cli.main(["--fix", "-q", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert typed in use.read_text(encoding="utf-8")
+    assert typed in use.read_text(encoding=UTF8)
     assert cli.main(["--diff", "-q", str(tmp_path)]) == cli.EXIT_CLEAN
 
 
@@ -269,7 +272,7 @@ def test_a_worker_checks_again_only_what_imports_something_new(tmp_path: Path) -
     """Asked again with nothing new returned, a worker leaves the file as it was checked."""
     first: Path = _write(tmp_path / "a.py", CYCLE_A)
     _ = _write(tmp_path / "b.py", CYCLE_B)
-    schedule.know(schedule.sent(project.index(sorted(tmp_path.glob("*.py")))))
+    schedule.know(schedule.sent(project.index(sorted(tmp_path.glob(_PY_GLOB)))))
     seen: list[Path] = []
 
     def check(path: Path, _known: Outside) -> FileRun:
@@ -322,7 +325,7 @@ def test_fix_likely_checks_again_what_reads_a_guess_another_file_wrote(
     use: Path = _write(tmp_path / "use.py", "from lib import make\n\ndef f() -> None:\n    got = make()\n")
     _ = _write(tmp_path / "other.py", "def g() -> None:\n    n = 1\n")
     assert cli.main([f"--jobs={jobs}", "--fix", "--likely", "-q", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert GUESSED_RETURN in use.read_text(encoding="utf-8")
+    assert GUESSED_RETURN in use.read_text(encoding=UTF8)
     _ = capsys.readouterr()
     assert cli.main([f"--jobs={jobs}", "--diff", "--likely", "-q", str(tmp_path)]) == cli.EXIT_CLEAN
     assert not capsys.readouterr().out
@@ -350,7 +353,7 @@ def test_fix_unsafe_checks_again_what_reads_an_attribute_another_file_declared(
     )
     unsafe: list[str] = [f"--jobs={jobs}", "--unsafe-fixes", "--extend-select", "LVA013", "-q"]
     assert cli.main([*unsafe, "--fix", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert DECLARED_READ in use.read_text(encoding="utf-8")
+    assert DECLARED_READ in use.read_text(encoding=UTF8)
     _ = capsys.readouterr()
     assert cli.main([*unsafe, "--diff", str(tmp_path)]) == cli.EXIT_CLEAN
     assert not capsys.readouterr().out
@@ -375,7 +378,7 @@ def test_fix_unsafe_checks_again_what_reads_an_attribute_its_own_file_declared(
     path: Path = _write(tmp_path / "handler.py", READ_ABOVE)
     unsafe: list[str] = [f"--jobs={jobs}", "--unsafe-fixes", "--extend-select", "LVA013", "-q"]
     assert cli.main([*unsafe, "--fix", str(tmp_path)]) == cli.EXIT_CLEAN
-    assert READ_ABOVE_FIXED in path.read_text(encoding="utf-8")
+    assert READ_ABOVE_FIXED in path.read_text(encoding=UTF8)
     _ = capsys.readouterr()
     assert cli.main([*unsafe, "--diff", str(tmp_path)]) == cli.EXIT_CLEAN
     assert not capsys.readouterr().out

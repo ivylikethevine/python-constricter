@@ -3,10 +3,11 @@
 import ast
 
 from constricter.source import quoted
+from constricter.source.words import EVAL
 
 
 def _annotation(text: str) -> ast.expr:
-    return ast.parse(text, mode="eval").body
+    return ast.parse(text, mode=EVAL).body
 
 
 def test_a_literals_strings_stay_quoted_under_a_qualified_name() -> None:

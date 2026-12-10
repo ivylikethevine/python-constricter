@@ -60,6 +60,7 @@ from functools import partial
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Final, NamedTuple, TypeAlias, cast
 
+from constricter.source.words import UTF8
 from tests.corpus import (
     catalog,
     launch,
@@ -76,6 +77,11 @@ from tests.corpus import (
 )
 from tests.corpus.pipeline import Record
 from tests.corpus.run_config import FACTS, JOBS, LABEL, ROOT, Command, Run, percent, read, read_command
+
+_CLOCK: Final = "%H:%M:%S"
+_CPUS: Final = "cpus"
+_MEMORY: Final = "memory"
+_TOML_SUFFIX: Final = ".toml"
 
 if TYPE_CHECKING:
     import resource
@@ -167,7 +173,7 @@ class Running(NamedTuple):
         file: IO[str]
         process: subprocess.Popen[bytes]
         with (
-            self.store.logged(job.tree.name, job.recorded, name).open("a", encoding="utf-8") as file,
+            self.store.logged(job.tree.name, job.recorded, name).open("a", encoding=UTF8) as file,
             subprocess.Popen(
                 [*command, entry.name, job.version, name, *said],
                 stdout=file,
@@ -304,7 +310,7 @@ class Running(NamedTuple):
         said: str = (
             "failed" if record is None else f"{used.cpu:.0f} CPU seconds, {used.memory / sizing.GIB:.1f} GB"
         )
-        said += f" (given {given['cpus']} CPUs, {given['memory']} GB; waited {waited:.0f}s)"
+        said += f" (given {given[_CPUS]} CPUs, {given[_MEMORY]} GB; waited {waited:.0f}s)"
         self.said(f"{job.recorded} on {job.tree.name}: {name}: {seconds:.0f}s, {said}")
         return record is not None
 
@@ -312,7 +318,7 @@ class Running(NamedTuple):
         """Write a line to the run's output and, timed, to its `runner.log`."""
         _ = sys.stderr.write(f"{line}\n")
         file: IO[str]
-        with (self.store.root / resume.LOG).open("a", encoding="utf-8") as file:
+        with (self.store.root / resume.LOG).open("a", encoding=UTF8) as file:
             _ = file.write(f"{datetime.now().astimezone():%H:%M:%S} {line}\n")
 
     def steps(self, entry: catalog.Entry, job: pipeline.Job, names: Sequence[str]) -> list[str]:
@@ -547,8 +553,8 @@ def _queued(slots: sizing.Slots, log: Path, stop: threading.Event) -> None:
     for _tick in iter(partial(stop.wait, _LOOK), _DONE):
         if slots.waiting:
             lines: list[str] = slots.report()
-            stamp: str = datetime.now().astimezone().strftime("%H:%M:%S")
-            with log.open("a", encoding="utf-8") as file:
+            stamp: str = datetime.now().astimezone().strftime(_CLOCK)
+            with log.open("a", encoding=UTF8) as file:
                 _ = file.write("".join(f"{stamp} {line}\n" for line in lines) + "\n")
 
 
@@ -577,7 +583,7 @@ def commanded(run: Run, said: Command) -> Run:
     if said.only is not None:
         run = run._replace(include=(said.only,))
     if said.minus is not None:
-        less: Run | None = read(Path(said.minus)) if said.minus.endswith(".toml") else None
+        less: Run | None = read(Path(said.minus)) if said.minus.endswith(_TOML_SUFFIX) else None
         names: list[str] = [said.minus] if less is None else catalog.load().names(list(less.include))
         run = run._replace(minus=tuple(names))
     if said.label is not None:
@@ -661,7 +667,7 @@ def main(argv: Sequence[str]) -> int:
             run.stages,
             resume.missing(run, store, [tree for tree, _ in measured if tree]),
         )
-    _ = (folder / FACTS).write_text(resume.facts_toml(facts), encoding="utf-8")
+    _ = (folder / FACTS).write_text(resume.facts_toml(facts), encoding=UTF8)
     records: report_tables.Records = render.gathered(run, store, [tree for tree, _ in measured if tree])
     written: list[Path] = render.write(records, folder, facts)
     # A part of its corpora, or of its stages, isn't what its section is of.

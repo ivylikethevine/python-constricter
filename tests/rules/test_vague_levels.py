@@ -9,6 +9,7 @@ from constricter import VAGUE_TYPE, Checks, check_source
 from constricter.cli import command as cli
 from constricter.cli import config
 from constricter.source.annotations import vague_fits, vague_parts
+from constricter.source.words import EVAL, UTF8
 
 _SOURCE: str = """
 from typing import Any, Optional
@@ -42,7 +43,7 @@ def f() -> None:
 )
 def test_vague_parts_are_counted_and_one_alone_is_seen(annotation: str, parts: tuple[int, bool]) -> None:
     """Alone: the annotation, or a member of its outermost union; anywhere else, inside a type."""
-    assert vague_parts(ast.parse(annotation, mode="eval").body) == parts
+    assert vague_parts(ast.parse(annotation, mode=EVAL).body) == parts
 
 
 @pytest.mark.parametrize(
@@ -59,7 +60,7 @@ def test_vague_parts_are_counted_and_one_alone_is_seen(annotation: str, parts: t
 )
 def test_each_level_lets_more_through(annotation: str, levels: tuple[bool, bool, bool, bool]) -> None:
     """-1: none; 0: one inside a type; N from 1: N + 1, or one alone."""
-    node: ast.expr = ast.parse(annotation, mode="eval").body
+    node: ast.expr = ast.parse(annotation, mode=EVAL).body
     assert tuple(vague_fits(node, level) for level in (-1, 0, 1, 2)) == levels
 
 
@@ -76,7 +77,7 @@ def test_vague_on_the_cli_and_in_pyproject(tmp_path: Path, monkeypatch: pytest.M
     """`--vague` and `vague` in `[tool.constricter]` set it; below -1, or not a number, it's refused."""
     _ = (tmp_path / "m.py").write_text(
         "from typing import Any\n\n\ndef f() -> None:\n    a: tuple[str, Any] = g()\n",
-        encoding="utf-8",
+        encoding=UTF8,
     )
     monkeypatch.chdir(tmp_path)
     arguments: list[str] = ["-q", "--select", "LVA005", "--level=suffocate", "m.py"]
@@ -87,7 +88,7 @@ def test_vague_on_the_cli_and_in_pyproject(tmp_path: Path, monkeypatch: pytest.M
     for wrong in ("-2", "x"):
         with pytest.raises(SystemExit):
             _ = cli.main([*arguments, f"--vague={wrong}"])
-    _ = (tmp_path / "pyproject.toml").write_text("[tool.constricter]\nvague = 0\n", encoding="utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text("[tool.constricter]\nvague = 0\n", encoding=UTF8)
     assert config.config_defaults(tmp_path) == {"vague": 0}
     assert cli.main(arguments) == cli.EXIT_CLEAN
 

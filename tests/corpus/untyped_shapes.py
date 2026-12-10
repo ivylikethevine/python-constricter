@@ -18,6 +18,12 @@ import sysconfig
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Final, NamedTuple, TypeAlias, cast
 
+_BINOP_FORMAT: Final = "binop: literal % formatting"
+_BINOP_LITERAL: Final = "binop (one side literal)"
+_BINOP_UNKNOWN: Final = "binop (unknown operands)"
+_OTHER: Final = "other"
+_SUBSCRIPT_OTHER: Final = "subscript: other"
+
 _Shape: TypeAlias = tuple[str, str]  # a value's shape, and what it resolves to through an import
 Scopes: TypeAlias = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
 _Found: TypeAlias = tuple[str, ast.expr | None]  # a binding's statement kind, and its value
@@ -156,7 +162,7 @@ class Names(NamedTuple):
         for kind, names in kinds:
             if name in names:
                 return kind
-        return "other"
+        return _OTHER
 
     def is_module(self, name: str) -> bool:
         """Check that `name` is a module an `import` binds here (not shadowed by a parameter or local).
@@ -326,7 +332,7 @@ def _subscript(value: ast.Subscript, names: Names) -> str:
         case ast.Name(id=name):
             return f"subscript: {names.kind(name)}[...]"
         case _:
-            return "subscript: other"
+            return _SUBSCRIPT_OTHER
 
 
 def _copy(name: str, names: Names) -> str:
@@ -355,10 +361,10 @@ def _binop(value: ast.BinOp) -> str:
         and isinstance(left, ast.Constant)
         and isinstance(left.value, str | bytes)
     ):
-        return "binop: literal % formatting"
+        return _BINOP_FORMAT
     if isinstance(left, ast.Constant | ast.JoinedStr) or isinstance(value.right, ast.Constant):
-        return "binop (one side literal)"
-    return "binop (unknown operands)"
+        return _BINOP_LITERAL
+    return _BINOP_UNKNOWN
 
 
 def _attribute(value: ast.Attribute, names: Names) -> _Shape:

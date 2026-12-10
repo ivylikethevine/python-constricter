@@ -13,6 +13,7 @@ from constricter.fix.core import fixes
 from constricter.noqa import lines
 from constricter.rules import widened
 from constricter.rules.checker import Coverage
+from constricter.source.words import UTF8
 
 _WIDEN: Final = Checks(fixes=FixPolicy(widen=frozenset({"untyped-parameters"})))
 _ANY: Final = ("Any", False, frozenset({"untyped-parameters"}))
@@ -229,16 +230,16 @@ def test_the_command_takes_fix_widen_from_a_flag_and_pyproject(
     fixed: str = source.replace("a = reader", "a: Any = reader  # constricter: auto")
     setting: str
     for setting in ('["untyped-parameters"]', '"all"'):
-        _ = path.write_text(source, encoding="utf-8")
-        _ = (tmp_path / "pyproject.toml").write_text(f"[tool.constricter]\nfix-widen = {setting}\n", "utf-8")
+        _ = path.write_text(source, encoding=UTF8)
+        _ = (tmp_path / "pyproject.toml").write_text(f"[tool.constricter]\nfix-widen = {setting}\n", UTF8)
         assert cli.main(["--fix", "-q", "demo.py"]) == cli.EXIT_CLEAN
-        assert path.read_text(encoding="utf-8") == fixed
+        assert path.read_text(encoding=UTF8) == fixed
     (tmp_path / "pyproject.toml").unlink()
     flag: str
     for flag in ("--fix-widen=untyped-parameters", "--fix-widen=all"):
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
         assert cli.main(["--fix", "-q", flag, "demo.py"]) == cli.EXIT_CLEAN
-        assert path.read_text(encoding="utf-8") == fixed
+        assert path.read_text(encoding=UTF8) == fixed
     assert cli.main(["--coverage", "demo.py"]) == cli.EXIT_CLEAN
     assert capsys.readouterr().out.endswith("Total: 0/1 typed (0.0%), 1 widened in 1 file(s).\n")
     assert cli.main(["--coverage", "--format=json", "demo.py"]) == cli.EXIT_CLEAN
@@ -257,7 +258,7 @@ def test_an_unknown_widening_exits_2(
     assert exit_info.value.code == cli.EXIT_ERROR
     assert capsys.readouterr().err.endswith("no wider type is called literal (see docs/FIXES.md)\n")
     monkeypatch.chdir(tmp_path)
-    _ = (tmp_path / "pyproject.toml").write_text('[tool.constricter]\nfix-widen = ["nope"]\n', "utf-8")
+    _ = (tmp_path / "pyproject.toml").write_text('[tool.constricter]\nfix-widen = ["nope"]\n', UTF8)
     with pytest.raises(SystemExit) as exit_info:
         _ = cli.main([])
     assert exit_info.value.code == cli.EXIT_ERROR

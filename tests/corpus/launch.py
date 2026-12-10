@@ -21,9 +21,12 @@ from pathlib import Path
 from typing import IO, Final, NamedTuple, cast
 
 from constricter.cli import paths
+from constricter.source.words import UTF8
 from tests.corpus import checker_settings, corpus_table
 from tests.corpus.run_config import DEV, NAMED, ROOT
 from tests.corpus.trees import Tree
+
+_PATH: Final = "PATH"
 
 # In an environment: a directory with its Python alone, for a path (see `_interpreters`).
 _INTERPRETERS: Final = "corpus-suite-python"
@@ -175,7 +178,7 @@ def environment(where: Place) -> dict[str, str]:
     """
     first: list[str] = [] if where.environment is None else _interpreters(where.environment)
     path: str = os.pathsep.join(
-        (*first, str(Path(sys.executable).parent), os.environ.get("PATH", os.defpath)),
+        (*first, str(Path(sys.executable).parent), os.environ.get(_PATH, os.defpath)),
     )
     return {**os.environ, "VIRTUAL_ENV": str(where.environment or sys.prefix), "PATH": path}
 
@@ -198,14 +201,14 @@ def _interpreters(prefix: Path) -> list[str]:
     script: str = f'#!/bin/sh\nexec {shlex.quote(str(interpreter))} "$@"\n'
     name: str
     for name in _PYTHONS:
-        if not (folder / name).is_file() or (folder / name).read_text(encoding="utf-8") != script:
+        if not (folder / name).is_file() or (folder / name).read_text(encoding=UTF8) != script:
             folder.mkdir(parents=True, exist_ok=True)
             # Written whole, then named: another step of the run may be starting it.
             handle: int
             fresh: str
             handle, fresh = tempfile.mkstemp(dir=folder)
             stream: IO[str]
-            with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            with os.fdopen(handle, "w", encoding=UTF8) as stream:
                 _ = stream.write(script)
             Path(fresh).chmod(0o755)
             _ = Path(fresh).replace(folder / name)
@@ -224,7 +227,7 @@ def run(version: str, where: Place, options: Sequence[str], jobs: int) -> Ran:
         command(version, where, options, jobs),
         capture_output=True,
         text=True,
-        encoding="utf-8",
+        encoding=UTF8,
         check=False,
         cwd=where.cwd,
         env=environment(where),
@@ -254,7 +257,7 @@ def _helped(version: str) -> frozenset[str]:
         [python(version), "-I", "-m", "constricter", "--help"],
         capture_output=True,
         text=True,
-        encoding="utf-8",
+        encoding=UTF8,
         check=False,
     )
     return frozenset(done.stdout.split())
@@ -273,7 +276,7 @@ def lists_fixes(version: str) -> bool:
     scratch: str
     with tempfile.TemporaryDirectory() as scratch:
         probe: Path = Path(scratch) / "probe.py"
-        _ = probe.write_text(_PROBE, encoding="utf-8")
+        _ = probe.write_text(_PROBE, encoding=UTF8)
         options: list[str] = ["--fix", "--show-fixes", "--format=json", "--level=suffocate"]
         ran: Ran = run(version, Place(Path(scratch), probe), options, 1)
     return _FIXED in ran.output

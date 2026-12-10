@@ -6,6 +6,9 @@ from typing import Final, TypeAlias
 
 from constricter import Offence, check_source
 from constricter.fix.index import across, crossed, project
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 # Each offence's fix and whether it's a guess.
 _Fixes: TypeAlias = dict[str, tuple[str | None, bool]]
@@ -158,9 +161,9 @@ def test_another_files_class_is_called_by_its_declared_call(tmp_path: Path) -> N
     for name, source in {"pkg/__init__.py": "", "pkg/handlers.py": _HANDLERS, "using.py": _USING}.items():
         path: Path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
     using: Path = tmp_path / "using.py"
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert crossed.imported(catalog, using).classes.methods == {
         "Handler": {"__call__": "int", "__enter__": "bytes"},
     }
@@ -237,9 +240,9 @@ def test_a_call_of_a_new_type_gives_it(tmp_path: Path) -> None:
     }.items():
         path: Path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
     using: Path = tmp_path / "using.py"
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     found: list[Offence] = check_source(_USING_NEW_TYPES, outside=across.outside(catalog, using, {}))
     assert {o.name: (o.fix, o.unsafe) for o in found} == {"a": ("Ref", False), "b": ("refs.Count", False)}
 
@@ -355,9 +358,9 @@ def test_a_module_level_instance_is_called_by_its_class_call(tmp_path: Path) -> 
     }.items():
         path: Path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
     using: Path = tmp_path / "using.py"
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     found: list[Offence] = check_source(_USING_INSTANCES, outside=across.outside(catalog, using, {}))
     assert {o.name: (o.fix, o.unsafe) for o in found} == {
         "a": ("int", False),

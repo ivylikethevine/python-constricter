@@ -9,7 +9,11 @@ from typing import Final
 import pytest
 
 from constricter.cli import command, workers
+from constricter.source.words import UTF8
 from tests.cli import loaded
+
+_GET_CONTEXT: Final = "get_context"
+_PROCESSPOOLEXECUTOR: Final = "ProcessPoolExecutor"
 
 # Each starts `--jobs` workers of its own: one at a time, where the tests run at once (`pytest -n`).
 JOBS: pytest.MarkDecorator = pytest.mark.xdist_group("jobs")
@@ -21,7 +25,7 @@ def _files(root: Path, count: int) -> list[Path]:
     at: int
     for at in range(count):
         path: Path = root / f"m{at}.py"
-        _ = path.write_text(f"x{at}: int = {at}\n", encoding="utf-8")
+        _ = path.write_text(f"x{at}: int = {at}\n", encoding=UTF8)
         found.append(path)
     return found
 
@@ -69,8 +73,8 @@ def test_only_a_fork_server_is_told_to_preload_constricter(
 ) -> None:
     """A fork server imports constricter for its workers; a fork has it, and a spawned worker imports it."""
     context: _Context = _Context(method)
-    monkeypatch.setattr(multiprocessing, "get_context", lambda: context)
-    monkeypatch.setattr(concurrent.futures, "ProcessPoolExecutor", ThreadPoolExecutor)
+    monkeypatch.setattr(multiprocessing, _GET_CONTEXT, lambda: context)
+    monkeypatch.setattr(concurrent.futures, _PROCESSPOOLEXECUTOR, ThreadPoolExecutor)
     with workers.Workers(_files(tmp_path, 1), 1):
         pass
     assert context.preloaded == preloaded

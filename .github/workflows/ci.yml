@@ -129,14 +129,15 @@ jobs:
       - run: mypy
       - run: pyrefly check
       - run: ty check
-      - run: pylint constricter stdlib_tables tests hatch_build.py
+      # `scripts/*.py`: the kept tools, not `scripts/scratch/`'s one-offs, held to no standard.
+      - run: pylint constricter stdlib_tables tests scripts/*.py hatch_build.py
       # A warning for each module past 800 lines, which never fails: pylint's own limit, 1,000, does
       # (`too-many-lines`), and a module is easier to split before it's there.
       - run: >-
           pylint --disable=all --enable=too-many-lines --max-module-lines=800 --exit-zero
           --msg-template='::warning file={path},line=1,title=Long module::{msg}'
-          constricter stdlib_tables tests hatch_build.py
-      - run: flake8 constricter stdlib_tables tests hatch_build.py
+          constricter stdlib_tables tests scripts/*.py hatch_build.py
+      - run: flake8 constricter stdlib_tables tests scripts/*.py hatch_build.py
       - run: validate-pyproject pyproject.toml
       - run: lint-imports --cache-dir local/.import_linter_cache
       - run: deptry constricter
@@ -145,8 +146,8 @@ jobs:
           deptry . --ignore DEP002,DEP004
           --exclude '^(\.venv|venv|constricter|docs|local|scripts/scratch|\.github)/'
       - run: uv lock --check
-      - run: constricter --level=suffocate --all-scopes --format=github constricter stdlib_tables tests hatch_build.py
-      - run: constricter --coverage --all-scopes --fail-under=100 constricter stdlib_tables tests hatch_build.py
+      - run: constricter --level=suffocate --all-scopes --format=github constricter stdlib_tables tests scripts/*.py hatch_build.py
+      - run: constricter --coverage --all-scopes --fail-under=100 constricter stdlib_tables tests scripts/*.py hatch_build.py
       - run: pre-commit try-repo . constricter --all-files
 
   # Every check that reads docs/ or corpus-runs/: it runs where only they changed (see the reuse job).

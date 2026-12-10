@@ -8,6 +8,9 @@ from typing import Final, TypeAlias
 from constricter import Checks, Offence, check_source
 from constricter.fix.index import across, crossed, project
 from constricter.source import declarations
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _Fixes: TypeAlias = dict[str, tuple[str | None, bool]]
 _LOCAL: Final = """
@@ -220,7 +223,7 @@ def test_partial_returns_are_those_with_a_vague_part() -> None:
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -229,7 +232,7 @@ def test_another_files_partial_return_is_unpacked_too(tmp_path: Path) -> None:
     _ = _write(tmp_path / "pkg" / "__init__.py", "")
     _ = _write(tmp_path / "pkg" / "util.py", _UTIL)
     main: Path = _write(tmp_path / "main.py", _MAIN)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     imported: project.Imported = crossed.imported(catalog, main)
     assert imported.partial.calls == {
         "collect": "tuple[list[str], dict[str, Any]]",
@@ -240,7 +243,7 @@ def test_another_files_partial_return_is_unpacked_too(tmp_path: Path) -> None:
         "u.Schema": {"common": "tuple[int, dict[str, Any]]"},
     }
     found: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=across.outside(catalog, main, {}),
     )
     assert {o.name: o.fix for o in found} == {

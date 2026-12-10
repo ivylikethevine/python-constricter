@@ -12,6 +12,15 @@ from constricter.cli import command as cli
 from constricter.fix.core.known import Returns
 from constricter.fix.index import decorated, project
 from constricter.fix.index.stubs import installed
+from constricter.source.words import UTF8
+
+_CAP: Final = "_CAP"
+_LIMIT: Final = "LIMIT"
+_LOCALAPPDATA: Final = "LOCALAPPDATA"
+_PATH: Final = "path"
+_VIRTUAL_ENV: Final = "VIRTUAL_ENV"
+
+_XDG_CACHE_HOME: Final = "XDG_CACHE_HOME"
 
 # Each installed file, under the site directory: a typed package (its source and a stub), a stub
 # package for an untyped one, a lone stub module, an untyped package, and a broken stub.
@@ -74,7 +83,7 @@ def _site(root: Path, files: dict[str, str]) -> Path:
     for name, text in files.items():
         path: Path = site / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(textwrap.dedent(text), encoding="utf-8", newline="\n")
+        _ = path.write_text(textwrap.dedent(text), encoding=UTF8, newline="\n")
     return site
 
 
@@ -84,12 +93,12 @@ def test_calls_into_typed_installed_packages_are_typed(
 ) -> None:
     """As a checked file's are, by their declared returns; an untyped package's aren't."""
     site: Path = _site(tmp_path, SITE)
-    monkeypatch.setattr(sys, "path", [str(site), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(MAIN), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(MAIN), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_FOUND
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in FIXED), fixed
 
 
@@ -101,10 +110,10 @@ def test_the_virtual_environment_is_searched(tmp_path: Path, monkeypatch: pytest
     posix.mkdir(parents=True)
     pypy.mkdir(parents=True)
     windows.mkdir(parents=True)
-    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "venv"))
+    monkeypatch.setenv(_VIRTUAL_ENV, str(tmp_path / "venv"))
     found: tuple[Path, ...] = installed.search_path()
     assert found[:3] == (posix.resolve(), pypy.resolve(), windows.resolve())
-    monkeypatch.delenv("VIRTUAL_ENV")
+    monkeypatch.delenv(_VIRTUAL_ENV)
     assert posix.resolve() not in installed.search_path()
 
 
@@ -160,7 +169,7 @@ def test_at_most_the_limit_is_read(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     catalog: project.Index = project.indexed(
         [project.Module(name="main", returns={}, names={"typed": ("typed", None), "lone": ("lone", None)})],
     )
-    monkeypatch.setattr(installed, "LIMIT", 1)
+    monkeypatch.setattr(installed, _LIMIT, 1)
     assert sorted(installed.with_installed(catalog, (site,)).modules) == ["main", "typed"]
     assert installed.with_installed(catalog, ()) is catalog
 
@@ -180,12 +189,12 @@ def test_a_read_is_cached_until_its_file_changes(tmp_path: Path, monkeypatch: py
     first: project.Module | None = installed.cached(stub, "lone")
     assert installed.cached(stub, "lone") == first
     assert len(reads) == 1
-    _ = stub.write_text("def k() -> str: ...\n", encoding="utf-8", newline="\n")
+    _ = stub.write_text("def k() -> str: ...\n", encoding=UTF8, newline="\n")
     assert installed.cached(stub, "lone") != first
     entry: Path = next(installed.cache_directory().glob("*/*.pickle"))
     _ = entry.write_bytes(b"not a pickle")
     assert installed.cached(site / "missing.pyi", "missing") is None
-    monkeypatch.setenv("XDG_CACHE_HOME", str(stub))  # a file: nothing can be made under it
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(stub))  # a file: nothing can be made under it
     assert installed.cached(stub, "lone") is not None
 
 
@@ -243,25 +252,25 @@ def test_the_cache_is_swept_as_its_written_to(tmp_path: Path, monkeypatch: pytes
     os.utime(own / ".swept", long_ago)
     installed.swept.cache_clear()
     # Another size: a rewrite within the clock's tick keeps the mtime, and with it the entry's key.
-    _ = (site / "more.pyi").write_text("def m() -> bytes: ...\n", encoding="utf-8", newline="\n")
+    _ = (site / "more.pyi").write_text("def m() -> bytes: ...\n", encoding=UTF8, newline="\n")
     assert installed.cached(site / "more.pyi", "more") is not None
     assert not entry.exists()
     # And of the rest, the longest unread until what's left fits the cap.
     assert len(list(own.glob("*.pickle"))) > 1
-    monkeypatch.setattr(installed, "_CAP", 0)
+    monkeypatch.setattr(installed, _CAP, 0)
     os.utime(own / ".swept", long_ago)
     installed.swept.cache_clear()
-    _ = (site / "more.pyi").write_text("def m() -> None: ...\n", encoding="utf-8", newline="\n")
+    _ = (site / "more.pyi").write_text("def m() -> None: ...\n", encoding=UTF8, newline="\n")
     assert installed.cached(site / "more.pyi", "more") is not None
     assert not list(own.glob("*.pickle"))
 
 
 def test_the_cache_is_the_platforms(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """`$XDG_CACHE_HOME`, else Windows' `%LOCALAPPDATA%`, else `~/.cache`."""
-    monkeypatch.delenv("XDG_CACHE_HOME")
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.delenv(_XDG_CACHE_HOME)
+    monkeypatch.setenv(_LOCALAPPDATA, str(tmp_path))
     assert installed.cache_directory() == tmp_path / "constricter" / "installed"
-    monkeypatch.delenv("LOCALAPPDATA")
+    monkeypatch.delenv(_LOCALAPPDATA)
     assert installed.cache_directory() == Path.home() / ".cache" / "constricter" / "installed"
 
 
@@ -320,12 +329,12 @@ def test_a_generic_class_reexported_for_type_checking_isnt_written_bare(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A call taken to construct one has no fix, by either name: its class's arguments aren't known."""
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, _LAZY)), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, _LAZY)), *sys.path])
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(_BOXED), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(_BOXED), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(main)]) == cli.EXIT_FOUND
-    assert main.read_text(encoding="utf-8") == textwrap.dedent(_BOXED_FIXED)
+    assert main.read_text(encoding=UTF8) == textwrap.dedent(_BOXED_FIXED)
 
 
 # A package a test skips without (pandas's `pyarrow`), typed by its stub package, a module of it too.
@@ -367,12 +376,12 @@ def test_what_is_read_of_an_installed_module_importorskip_takes_is_typed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """`pa = pytest.importorskip("arrow")` is `import arrow as pa`: `pa.array(...)` is typed by its stub."""
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, _ARROW)), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, _ARROW)), *sys.path])
     main: Path = tmp_path / "project" / "test_main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(_SKIPPING), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(_SKIPPING), encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", "--select=LVA001", str(main)])
-    assert main.read_text(encoding="utf-8") == textwrap.dedent(_SKIPPING_FIXED)
+    assert main.read_text(encoding=UTF8) == textwrap.dedent(_SKIPPING_FIXED)
 
 
 # The same package, its class generic and its method overloaded on its argument (numpy's `ndarray.reshape`).
@@ -415,12 +424,12 @@ def test_a_method_of_what_importorskips_module_returns_is_typed_in_one_pass(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """`pa.array([1]).reshape(...)`: the receiver's class is named by the import `--fix` is adding for it."""
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, _CHAINED_ARROW)), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, _CHAINED_ARROW)), *sys.path])
     main: Path = tmp_path / "project" / "test_main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(_CHAINED), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(_CHAINED), encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", "--select=LVA001", str(main)])
-    assert main.read_text(encoding="utf-8") == textwrap.dedent(_CHAINED_FIXED)
+    assert main.read_text(encoding=UTF8) == textwrap.dedent(_CHAINED_FIXED)
 
 
 # A package that declares no types, read for its own annotations: what pyright reads, as guesses.
@@ -462,14 +471,14 @@ def test_an_untyped_packages_own_annotations_are_guesses(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Its declared returns type calls through its re-exports as `declared` guesses, with `--unsafe-fixes`."""
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, _UNTYPED)), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, _UNTYPED)), *sys.path])
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(_USING), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(_USING), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_FOUND
-    assert main.read_text(encoding="utf-8") == textwrap.dedent(_USING)  # guesses: nothing certain
+    assert main.read_text(encoding=UTF8) == textwrap.dedent(_USING)  # guesses: nothing certain
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(main)]) == cli.EXIT_FOUND
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in _USING_FIXED), fixed
     catalog: project.Index = installed.with_installed(project.index([main]), installed.search_path())
     core: project.Module = catalog.modules["plain.core"]
@@ -483,12 +492,12 @@ def test_an_untyped_packages_declared_returns_are_likely(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """`declared+returned` passes LIKELY.md's bars: `--likely` takes a function's, not a method's."""
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, _UNTYPED)), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, _UNTYPED)), *sys.path])
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(_USING), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(_USING), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "--likely", "-q", str(main)]) == cli.EXIT_FOUND
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in _USING_FIXED[:2]), fixed
     assert _METHOD_UNFIXED in fixed
 
@@ -511,10 +520,10 @@ def test_an_untyped_packages_decorated_returns_are_guesses(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Under a decorator the index vouches for, a declared return types its calls as a `declared` guess."""
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, _DECORATED)), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, _DECORATED)), *sys.path])
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(_MADE, encoding="utf-8", newline="\n")
+    _ = main.write_text(_MADE, encoding=UTF8, newline="\n")
     catalog: project.Index = installed.with_installed(project.index([main]), installed.search_path())
     assert _MADE_NAME not in catalog.modules["wrapped"].returned.calls
     wrapped: project.Module = decorated.passed(catalog).modules["wrapped"]
@@ -524,7 +533,7 @@ def test_an_untyped_packages_decorated_returns_are_guesses(
     )
     assert found == ("int", frozenset({"declared"}))
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(main)]) == cli.EXIT_CLEAN  # all fixed
-    assert _MADE_FIXED in main.read_text(encoding="utf-8")
+    assert _MADE_FIXED in main.read_text(encoding=UTF8)
 
 
 # `typing_extensions` installed as source with no `py.typed`: typeshed types it, so it's never read.
@@ -562,14 +571,14 @@ def test_a_typing_form_provider_without_py_typed_is_never_read_as_untyped(
     A module-scope binding (`--all-scopes`, as the corpus runs check) of a factory the project
     re-exports from `typing_extensions`: a type, not reported (`across.factories`), and left.
     """
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, _FORMS)), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, _FORMS)), *sys.path])
     project_: Path = tmp_path / "project"
     project_.mkdir()
-    _ = (project_ / "forms.py").write_text(textwrap.dedent(_FORMING), encoding="utf-8", newline="\n")
+    _ = (project_ / "forms.py").write_text(textwrap.dedent(_FORMING), encoding=UTF8, newline="\n")
     main: Path = project_ / "main.py"
-    _ = main.write_text(textwrap.dedent(_FORMED), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(_FORMED), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "--unsafe-fixes", "--all-scopes", "-q", str(project_)]) == cli.EXIT_CLEAN
-    assert main.read_text(encoding="utf-8") == textwrap.dedent(_FORMED)
+    assert main.read_text(encoding=UTF8) == textwrap.dedent(_FORMED)
     catalog: project.Index = installed.with_installed(
         project.index([project_ / "forms.py", main]),
         installed.search_path(),
@@ -612,12 +621,12 @@ def test_mypy_extensions_is_read_for_its_classes_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """`u8` is a class, so `tag: u8` is certain; its functions' declared returns type nothing."""
-    monkeypatch.setattr(sys, "path", [str(_site(tmp_path, _NATIVE)), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(_site(tmp_path, _NATIVE)), *sys.path])
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(_NATIVE_USING), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(_NATIVE_USING), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(main)]) == cli.EXIT_FOUND
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in _NATIVE_FIXED), fixed
     catalog: project.Index = installed.with_installed(project.index([main]), installed.search_path())
     native: project.Module = catalog.modules["mypy_extensions"]
@@ -729,15 +738,15 @@ def test_calls_into_a_package_typesheds_bundled_stubs_type_are_typed(
 ) -> None:
     """Certain where the installed version is the stubs', a guess where not; a partial set leaves a module."""
     site: Path = _site(tmp_path, BUNDLED)
-    monkeypatch.setattr(sys, "path", [str(site), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(USING), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(USING), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_FOUND
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in CERTAIN), fixed
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(main)]) == cli.EXIT_FOUND
-    fixed = main.read_text(encoding="utf-8")
+    fixed = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in GUESSED), fixed
 
 
@@ -778,13 +787,13 @@ def test_an_installed_instances_call_is_typed_by_its_class(
 ) -> None:
     """`tz.gettz(name)`, by typeshed's `gettz: _GetTZ`, is what `_GetTZ.__call__` declares."""
     site: Path = _site(tmp_path, ZONES)
-    monkeypatch.setattr(sys, "path", [str(site), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(ZONED), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(ZONED), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_CLEAN  # both fixed
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in ZONED_FIXED), fixed
 
 
@@ -820,11 +829,11 @@ def test_a_return_naming_the_modules_own_class_isnt_typings_generic(
 ) -> None:
     """A `default_rng() -> Generator` naming its module's own class isn't typing's missing its arguments."""
     site: Path = _site(tmp_path, RANDOM)
-    monkeypatch.setattr(sys, "path", [str(site), *sys.path])
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     main: Path = tmp_path / "project" / "main.py"
     main.parent.mkdir()
-    _ = main.write_text(textwrap.dedent(RANDOMED), encoding="utf-8", newline="\n")
+    _ = main.write_text(textwrap.dedent(RANDOMED), encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_CLEAN  # both fixed
-    fixed: str = main.read_text(encoding="utf-8")
+    fixed: str = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in RANDOMED_FIXED), fixed

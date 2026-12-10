@@ -2,7 +2,9 @@
 // this extends; basedpyright takes its own settings from `[tool.basedpyright]` there.
 {
   "extends": "pyproject.toml",
-  "include": ["constricter", "stdlib_tables", "tests", "hatch_build.py"],
+  "include": ["constricter", "stdlib_tables", "tests", "scripts", "hatch_build.py"],
+  // `scripts/scratch/`: one-offs held to no standard; the rest are Pyright's defaults.
+  "exclude": ["scripts/scratch", "**/node_modules", "**/__pycache__", "**/.*"],
   // The dev venv (see CONTRIBUTING, Development).
   "venvPath": "local",
   "venv": ".venv",

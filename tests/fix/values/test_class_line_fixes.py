@@ -13,6 +13,7 @@ from constricter import Checks, Offence, check_source
 from constricter.fix.index import plain, project
 from constricter.fix.values import classvars
 from constricter.source import inert
+from constricter.source.words import UTF8
 
 # Each offence's fix and whether it's a guess, by its line.
 _Fixed: TypeAlias = dict[int, tuple[str, str | None]]
@@ -56,7 +57,7 @@ def _index(tmp_path: Path, files: dict[str, str]) -> project.Index:
     for name, source in files.items():
         path: Path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(textwrap.dedent(source), encoding="utf-8")
+        _ = path.write_text(textwrap.dedent(source), encoding=UTF8)
         paths.append(path)
     return plain.settled(project.index(paths))
 

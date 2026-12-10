@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Final, TypeAlias, cast
 
 from constricter.offences import Tier
+from constricter.source.words import UTF8
 from tests.corpus import archive, blame, corpus_guesses, corpus_suite, launch
 from tests.corpus.pipeline import (
     FIX_UNSAFE,
@@ -72,6 +73,28 @@ from tests.corpus.suite_checkouts import (
     types,
     types_part,
 )
+
+_AGAIN: Final = "-again"
+_AGAIN_2: Final = "again"
+_DIFFERED: Final = "differed"
+_FIXED: Final = "fixed"
+_GONE: Final = "gone"
+_HELD: Final = "held"
+_INFER_IN_TURN_OPTION: Final = "--infer-in-turn"
+_NEW: Final = "new"
+_PATCH_SUFFIX: Final = ".patch"
+_SAME: Final = "same"
+_SAMPLES: Final = "samples"
+_SECONDS: Final = "seconds"
+_STOPPED: Final = "stopped"
+_TAG: Final = "tag"
+_TESTS_JSONL_SUFFIX: Final = ".tests.jsonl"
+_TESTS_RELEASED_AGAIN_TXT: Final = "tests-released-again.txt"
+_TESTS_RELEASED_TXT: Final = "tests-released.txt"
+_TESTS_TRACED_TXT: Final = "tests-traced.txt"
+_TOLD: Final = "told"
+_VARIES: Final = "varies"
+_VERDICTS_JSONL_SUFFIX: Final = ".verdicts.jsonl"
 
 _Key: TypeAlias = tuple[tuple[tuple[str, int], ...], frozenset[str]]  # an outcome, hashable (`_key`)
 _PARSER: Final = "parser"  # in a released part's record: what read the tests' output (`corpus_suite.parser`)
@@ -121,7 +144,7 @@ def weighed(
     """
     none: list[str] = []
     found: Record = _outcome(runs[0]) | {"same": runs[0] == released[0], "new": none}
-    if found["same"]:
+    if found[_SAME]:
         return found
     ever: frozenset[str] = released[0].failed.union(*(each.failed for each in released))
     always: frozenset[str] = released[0].failed.intersection(*(each.failed for each in released))
@@ -199,7 +222,7 @@ def traced(job: Job) -> Record:
     ran: tuple[str, corpus_suite.Outcome] | None = corpus_suite.traced(
         base,
         suite,
-        job.store.logged(job.tree.name, job.recorded, TRACED).with_name("tests-traced.txt"),
+        job.store.logged(job.tree.name, job.recorded, TRACED).with_name(_TESTS_TRACED_TXT),
     )
     seconds: float = time.perf_counter() - start
     if ran is None:
@@ -211,7 +234,7 @@ def traced(job: Job) -> Record:
         _TRACED_KIND in one.kinds.split("+") for one in itertools.chain(*fixes_made(job, step).values())
     )
     record: Record = {"summary": ran[0], "resting": resting, "seconds": round(seconds, 1)} | _outcome(ran[1])
-    record["stopped"] = corpus_suite.stopped(ran[1])  # for running too long: its trace is a part of one
+    record[_STOPPED] = corpus_suite.stopped(ran[1])  # for running too long: its trace is a part of one
     return record | _judged(job, made, TRACED)
 
 
@@ -246,9 +269,9 @@ def _judged(job: Job, made: dict[str, list[blame.Fix]], step: str) -> Record:
             each.annotation,
         )
         level: str = Tier.of(unsafe=each.unsafe, likely=each.likely).value
-        counts["told"][level] += bool(verdict.fit or verdict.differ)
-        counts["held"][level] += bool(verdict.fit and not verdict.differ)
-        counts["differed"][level] += bool(verdict.differ)
+        counts[_TOLD][level] += bool(verdict.fit or verdict.differ)
+        counts[_HELD][level] += bool(verdict.fit and not verdict.differ)
+        counts[_DIFFERED][level] += bool(verdict.differ)
         counts[_UNASKED][level] += (each.path, each.line, each.name, each.annotation) not in asked
         lines.append(
             json.dumps(
@@ -265,9 +288,9 @@ def _judged(job: Job, made: dict[str, list[blame.Fix]], step: str) -> Record:
                 },
             ),
         )
-    _ = job.store.path(job.tree.name, job.recorded, step, ".verdicts.jsonl").write_text(
+    _ = job.store.path(job.tree.name, job.recorded, step, _VERDICTS_JSONL_SUFFIX).write_text(
         "".join(f"{line}\n" for line in lines),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     return {key: dict(count) for key, count in counts.items() if key != _UNASKED or step != TRACED}
 
@@ -297,7 +320,7 @@ def _data(job: Job, run: str) -> Path:
       The path: `records/<corpus>/<version>/tests-<run>.tests.jsonl`.
 
     """
-    return job.store.path(job.tree.name, job.recorded, f"{TESTS}-{run}", ".tests.jsonl")
+    return job.store.path(job.tree.name, job.recorded, f"{TESTS}-{run}", _TESTS_JSONL_SUFFIX)
 
 
 def _ran(record: Record) -> corpus_suite.Outcome:
@@ -333,10 +356,10 @@ def earlier(job: Job, environment: str | None = None) -> list[Record]:
         for (where, _, step), each in archive.kept(run).items()
         if (where, step) == (corpus, name)
     ):
-        keyed: bool = record.get("tag") == suite.tag and record.get(_PARSER) == corpus_suite.parser()
+        keyed: bool = record.get(_TAG) == suite.tag and record.get(_PARSER) == corpus_suite.parser()
         if environment is not None and record.get(ENVIRONMENT) != environment:
             continue
-        if keyed and not record.get("stopped") and COUNTS in record:
+        if keyed and not record.get(_STOPPED) and COUNTS in record:
             found.append(
                 {key: each for key, each in record.items() if key != CONFIRMED}
                 | {FROM: record.get(FROM, folder.name)},
@@ -352,7 +375,7 @@ def confirmed(job: Job, record: Record) -> bool:
 
     """
     trace: Record | None = read_record(job, TRACED)
-    return trace is not None and COUNTS in trace and not trace.get("stopped") and _ran(trace) == _ran(record)
+    return trace is not None and COUNTS in trace and not trace.get(_STOPPED) and _ran(trace) == _ran(record)
 
 
 def taken(job: Job) -> Record | None:
@@ -393,7 +416,7 @@ def _tests_part(job: Job, name: str) -> Record:
     if (step := name.removeprefix(f"{TESTS}-")) == RELEASED:
         corpus_suite.reset(base, suite)
         start: float = time.perf_counter()
-        kept: Path = job.store.logged(job.tree.name, job.recorded, TESTS).with_name("tests-released.txt")
+        kept: Path = job.store.logged(job.tree.name, job.recorded, TESTS).with_name(_TESTS_RELEASED_TXT)
         ran: corpus_suite.Outcome = corpus_suite.tested(base, suite, kept, _data(job, RELEASED))
         took: float = round(time.perf_counter() - start, 1)
         keys: Record = {ENVIRONMENT: corpus_suite.installed(base), _PARSER: corpus_suite.parser()}
@@ -401,9 +424,9 @@ def _tests_part(job: Job, name: str) -> Record:
             {"tag": suite.tag, "seconds": took, "stopped": corpus_suite.stopped(ran)} | keys | _outcome(ran)
         )
     released: Record | None = read_record(job, part(TESTS, RELEASED))
-    if released is None or released["stopped"]:
+    if released is None or released[_STOPPED]:
         return {SKIPPED: "the tests as released have no record, or ran too long"}
-    if not job.store.path(job.tree.name, job.recorded, step, ".patch").exists():
+    if not job.store.path(job.tree.name, job.recorded, step, _PATCH_SUFFIX).exists():
         return {SKIPPED: "the fix made no patch"}
     stood: Record | None
     if (
@@ -441,9 +464,9 @@ def tests(job: Job) -> Record:
         message: str = "the tests as released have no record"
         raise RuntimeError(message)
     released: list[corpus_suite.Outcome] = [_ran(released_record)]
-    record: Record = {"tag": suite.tag, "seconds": released_record["seconds"]}
+    record: Record = {"tag": suite.tag, "seconds": released_record[_SECONDS]}
     record |= {FROM: released_record[FROM]} if FROM in released_record else {}
-    if released_record["stopped"]:
+    if released_record[_STOPPED]:
         return record | {"released": _outcome(released[0]), "fixed": {}, "stopped": True}
     samples: dict[str, corpus_suite.Outcome] = _samples(job, released_record)
     released += samples.values()
@@ -460,11 +483,11 @@ def tests(job: Job) -> Record:
     again, once = _reruns(job, runs, released, named)
     if once is not None:
         released.append(once)
-        record["again"] = _outcome(once)
+        record[_AGAIN_2] = _outcome(once)
     if again:
         named = told(suite, [*released, *runs.values(), *_both(*again.values())])
-    record["varies"] = any(each != released[0] for each in released[1:])
-    record["samples"] = {name: _outcome(each) for name, each in samples.items()}
+    record[_VARIES] = any(each != released[0] for each in released[1:])
+    record[_SAMPLES] = {name: _outcome(each) for name, each in samples.items()}
     if united(job.run):
         record[UNION] = _union_run(job, released, named)
     return record | {
@@ -505,13 +528,13 @@ def union(job: Job) -> Record:
 
     """
     extra: list[str] = ["--unsafe-fixes", "--infer-with", ",".join(job.run.steps.infer)]
-    extra += launch.offered(job.version, "--infer-in-turn")  # one checker's servers at a time
+    extra += launch.offered(job.version, _INFER_IN_TURN_OPTION)  # one checker's servers at a time
     trace: Record | None = read_record(job, TRACED)
     judged: bool
     if judged := trace is not None and COUNTS in trace:
         extra += ["--infer-from", str(prepared(job, TRACED) / corpus_suite.TRACE_FILE)]
     record: Record = fix(job, INFER_UNION, extra)
-    if judged and record.get("fixed") is not None:
+    if judged and record.get(_FIXED) is not None:
         record |= _judged(job, fixes_made(job, INFER_UNION), INFER_UNION)
     return record
 
@@ -537,7 +560,7 @@ def _reruns(
     ran: corpus_suite.Outcome
     for step, ran in runs.items():
         found: Record = weighed([ran], released, named)
-        if found.get("new") or found.get("gone"):
+        if found.get(_NEW) or found.get(_GONE):
             _ = chosen.setdefault(_key(ran), step)
     if not chosen:
         return {}, None
@@ -595,7 +618,7 @@ def _samples(job: Job, released: Record) -> dict[str, corpus_suite.Outcome]:
     """
     found: dict[str, corpus_suite.Outcome] = {}
     trace: Record | None = read_record(job, TRACED)
-    if trace is not None and COUNTS in trace and not trace.get("stopped"):
+    if trace is not None and COUNTS in trace and not trace.get(_STOPPED):
         found[TRACED] = _ran(trace)
     environment: str | None = cast("str | None", released.get(ENVIRONMENT))
     record: Record
@@ -643,11 +666,11 @@ def _again(job: Job, steps: Sequence[str]) -> dict[str, corpus_suite.Outcome | s
     name: str
     for name in checkouts(job, TESTS):
         free.put(prepared(job, name))
-    kept: Path = job.store.logged(job.tree.name, job.recorded, TESTS).with_name("tests-released-again.txt")
+    kept: Path = job.store.logged(job.tree.name, job.recorded, TESTS).with_name(_TESTS_RELEASED_AGAIN_TXT)
 
     def again(step: str, base: Path) -> corpus_suite.Outcome | str:
         if step != RELEASED:
-            return _fixed_run(job, step, "-again", base)
+            return _fixed_run(job, step, _AGAIN, base)
         corpus_suite.reset(base, suite)
         return corpus_suite.tested(base, suite, kept, _data(job, f"{RELEASED}-again"))
 

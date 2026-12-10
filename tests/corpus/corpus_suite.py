@@ -49,10 +49,42 @@ from xml.etree import ElementTree as ET  # ruff: ignore[suspicious-xml-etree-imp
 
 from constricter import recording
 from constricter.offences import Tier
+from constricter.source.words import UTF8
 from tests.corpus import catalog, checker_settings, jsonl
 from tests.corpus.blame import Complaint, Fix, Fixed, scopes
 from tests.corpus.blame import blamed as blamed_on
 from tests.corpus.run_config import scrubbed
+
+_ANY_LINE: Final = "line N"
+_AWS: Final = "AWS_"
+_CLASSNAME: Final = "classname"
+_ERROR_2: Final = "error"
+_FILE: Final = "file"
+_FORCE_COLOR: Final = "FORCE_COLOR"
+_ID: Final = "id"
+_LINE: Final = "line"
+_MESSAGE: Final = "message"
+_MPLBACKEND: Final = "MPLBACKEND"
+_NAME: Final = "name"
+_OUTCOME: Final = "outcome"
+_PATH: Final = "path"
+_PATH_2: Final = "PATH"
+_PYTHONHASHSEED: Final = "PYTHONHASHSEED"
+_PY_SUFFIX: Final = ".py"
+_REPLACE: Final = "replace"
+_SC_PAGE_SIZE: Final = "SC_PAGE_SIZE"
+_SC_PHYS_PAGES: Final = "SC_PHYS_PAGES"
+_TESTCASE: Final = "testcase"
+_TIME: Final = "time"
+_TMPDIR: Final = "TMPDIR"
+_TYPE: Final = "type"
+_UV: Final = "uv"
+_UV_2: Final = "UV"
+_UV_CACHE_DIR: Final = "UV_CACHE_DIR"
+_UV_NO_CONFIG: Final = "UV_NO_CONFIG"
+_UV_PROJECT_ENVIRONMENT: Final = "UV_PROJECT_ENVIRONMENT"
+_VIRTUAL_ENV: Final = "VIRTUAL_ENV"
+_XML_GLOB: Final = "*.xml"
 
 Suite: TypeAlias = catalog.Suite
 
@@ -165,22 +197,22 @@ def _environment(cwd: Path) -> dict[str, str]:
     environment: dict[str, str] = {
         key: value
         for key, value in os.environ.items()
-        if key not in {"UV_PROJECT_ENVIRONMENT", "FORCE_COLOR", "VIRTUAL_ENV"} and not key.startswith("AWS_")
+        if key not in {_UV_PROJECT_ENVIRONMENT, _FORCE_COLOR, _VIRTUAL_ENV} and not key.startswith(_AWS)
     }
     environment |= dict.fromkeys(_AWS_FILES, os.devnull)
     venv: Path = cwd / ".venv"
     if venv.is_dir():
-        environment["VIRTUAL_ENV"] = str(venv)
-        environment["PATH"] = os.pathsep.join((str(venv / "bin"), environment.get("PATH", os.defpath)))
-    _ = environment.setdefault("UV_CACHE_DIR", str(WORK.parent / ".uv-cache"))
-    _ = environment.setdefault("PYTHONHASHSEED", "0")
-    _ = environment.setdefault("UV_NO_CONFIG", "1")
-    environment["MPLBACKEND"] = "Agg"
+        environment[_VIRTUAL_ENV] = str(venv)
+        environment[_PATH_2] = os.pathsep.join((str(venv / "bin"), environment.get(_PATH_2, os.defpath)))
+    _ = environment.setdefault(_UV_CACHE_DIR, str(WORK.parent / ".uv-cache"))
+    _ = environment.setdefault(_PYTHONHASHSEED, "0")
+    _ = environment.setdefault(_UV_NO_CONFIG, "1")
+    environment[_MPLBACKEND] = "Agg"
     # Its own temporary files, under a short path (a suite's sockets go there): a suite's leave some
     # no one else can delete, which the next pytest run under the shared directory then trips on.
     temporary: Path = Path(tempfile.gettempdir()) / WORK.name / cwd.name
     temporary.mkdir(parents=True, exist_ok=True)
-    environment["TMPDIR"] = str(temporary)
+    environment[_TMPDIR] = str(temporary)
     return environment
 
 
@@ -206,8 +238,8 @@ def _completed(
             input=given,
             capture_output=True,
             text=True,
-            encoding="utf-8",
-            errors="replace",
+            encoding=UTF8,
+            errors=_REPLACE,
             check=False,
             cwd=cwd,
             env=_environment(cwd) | dict(more or {}),
@@ -215,7 +247,7 @@ def _completed(
         )
     except subprocess.TimeoutExpired as expired:
         written: str | bytes = expired.stdout or ""
-        said: str = written if isinstance(written, str) else written.decode("utf-8", "replace")
+        said: str = written if isinstance(written, str) else written.decode(UTF8, _REPLACE)
         return subprocess.CompletedProcess(list(args), 1, f"{said}\n{_TIMED_OUT}\n", "")
 
 
@@ -286,7 +318,7 @@ def checkout(
 
     """
     root: Path = WORK / (f"{name}-{suite.tag}-{apart}" if apart else f"{name}-{suite.tag}")
-    uv: str = os.environ.get("UV") or shutil.which("uv") or "uv"
+    uv: str = os.environ.get(_UV_2) or shutil.which(_UV) or "uv"
     if not root.is_dir():
         WORK.mkdir(parents=True, exist_ok=True)
         _ = _output(
@@ -298,7 +330,7 @@ def checkout(
         return root
     marker: Path = root / _INSTALLED
     wanted: str = hashlib.sha256(repr(suite.install).encode()).hexdigest()
-    done: str | None = marker.read_text(encoding="utf-8") if marker.exists() else None
+    done: str | None = marker.read_text(encoding=UTF8) if marker.exists() else None
     if done is None or (done and done != wanted):  # an empty one is from before it held the hash
         if suite.submodules:
             _ = _output(["git", "submodule", "update", "-q", "--init", "--depth", "1"], root)
@@ -317,7 +349,7 @@ def checkout(
                 message: str = f"{name}: uv {' '.join(command)} failed:\n{output}"
                 raise RuntimeError(message)
     if done != wanted:
-        _ = marker.write_text(wanted, encoding="utf-8")
+        _ = marker.write_text(wanted, encoding=UTF8)
     return root
 
 
@@ -336,15 +368,15 @@ def own_environment(root: Path, requires: Sequence[str]) -> Path:
     """
     marker: Path = root / _INSTALLED
     wanted: str = hashlib.sha256(repr(tuple(requires)).encode()).hexdigest()
-    if not marker.exists() or marker.read_text(encoding="utf-8") != wanted:
-        uv: str = os.environ.get("UV") or shutil.which("uv") or "uv"
+    if not marker.exists() or marker.read_text(encoding=UTF8) != wanted:
+        uv: str = os.environ.get(_UV_2) or shutil.which(_UV) or "uv"
         command: tuple[str, ...]
         for command in (catalog.VENV, *([("pip", "install", "-q", *requires)] if requires else [])):
             ran: subprocess.CompletedProcess[str] = _completed([uv, *command], root)
             if ran.returncode:
                 message: str = f"{root.name}: uv {' '.join(command)} failed:\n{ran.stdout}{ran.stderr}"
                 raise RuntimeError(message)
-        _ = marker.write_text(wanted, encoding="utf-8")
+        _ = marker.write_text(wanted, encoding=UTF8)
     return root / ".venv"
 
 
@@ -360,7 +392,7 @@ def installed(root: Path) -> str:
     python: Path = root / ".venv" / "bin" / "python"
     if not python.exists():
         return hashlib.sha256(b"").hexdigest()
-    uv: str = os.environ.get("UV") or shutil.which("uv") or "uv"
+    uv: str = os.environ.get(_UV_2) or shutil.which(_UV) or "uv"
     version: str = _output([str(python), "--version"], root)
     listed: str = _output([uv, "pip", "freeze", "--python", str(python)], root)
     return hashlib.sha256(f"{version}\n{listed}".encode()).hexdigest()
@@ -374,7 +406,7 @@ def workers(suite: Suite) -> int:
 
     """
     try:
-        memory: int = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+        memory: int = os.sysconf(_SC_PHYS_PAGES) * os.sysconf(_SC_PAGE_SIZE)
     except (AttributeError, ValueError, OSError):
         return min(suite.most, _MOST_WORKERS)
     fitting: int = int(memory / _MEMORY_SHARE / _GIGABYTE / suite.worker_memory)
@@ -433,11 +465,11 @@ def tested(root: Path, suite: Suite, keep: Path | None, data: Path | None) -> Ou
     with ThreadPoolExecutor(max(1, min(workers(suite), len(commands)))) as pool:  # parts side by side
         outputs: list[str] = list(pool.map(run, commands))
     outcome: Outcome = _kept(keep, outputs)
-    written: list[Path] = sorted(reports.glob("*.xml"))
+    written: list[Path] = sorted(reports.glob(_XML_GLOB))
     tests: list[Test] = [test for report in written for test in junit_tests(report, root)]
     if data is not None and tests:
         data.parent.mkdir(parents=True, exist_ok=True)
-        _ = data.write_text(scrubbed(jsonl.text(test._asdict() for test in tests)), encoding="utf-8")
+        _ = data.write_text(scrubbed(jsonl.text(test._asdict() for test in tests)), encoding=UTF8)
     if len(written) != len(commands):  # a part that wrote none: read as text
         return outcome
     return Outcome(outcome.counts, frozenset(test.id for test in tests if test.outcome in _FAILURES))
@@ -471,11 +503,11 @@ def _outcomes(data: Path) -> dict[str, str] | None:
 
     """
     try:
-        text: str = data.read_text(encoding="utf-8")
+        text: str = data.read_text(encoding=UTF8)
     except OSError:
         return None
     tests: list[dict[str, str]] = [json.loads(line) for line in text.splitlines() if line]
-    return {test["id"]: test["outcome"] for test in tests}
+    return {test[_ID]: test[_OUTCOME] for test in tests}
 
 
 def _commands(suite: Suite, reports: Path | None = None) -> list[list[str]]:
@@ -516,8 +548,8 @@ def junit_tests(report: Path, ran_in: Path | None = None) -> list[Test]:
     case: ET.Element
     file: str
     inner: str
-    for case in root.iter("testcase"):
-        file, inner = _located(case.get("file", ""), case.get("classname", ""), ran_in)
+    for case in root.iter(_TESTCASE):
+        file, inner = _located(case.get(_FILE, ""), case.get(_CLASSNAME, ""), ran_in)
         parts: list[str] = [file, *inner.split(".")] if inner else [file]
         child: ET.Element | None = next((each for each in case if each.tag in _OUTCOMES), None)
         outcome: str = _PASSED
@@ -525,13 +557,13 @@ def junit_tests(report: Path, ran_in: Path | None = None) -> list[Test]:
         if child is not None:
             outcome = _OUTCOMES[child.tag]
             if child.tag == _SKIP_TAG:
-                reason = child.get("message", "") or ""
-                outcome = _XFAILED if child.get("type") == _XFAIL else outcome
+                reason = child.get(_MESSAGE, "") or ""
+                outcome = _XFAILED if child.get(_TYPE) == _XFAIL else outcome
         found.append(
             Test(
-                "::".join([*parts, case.get("name", "")]),
+                "::".join([*parts, case.get(_NAME, "")]),
                 outcome,
-                float(case.get("time", "0") or 0),
+                float(case.get(_TIME, "0") or 0),
                 reason,
             ),
         )
@@ -560,7 +592,7 @@ def _located(file: str, classes: str, ran_in: Path | None) -> tuple[str, str]:
             if classes.startswith(above):
                 classes = classes.removeprefix(above)
                 break
-    suffix: str = ".py" if file.endswith(".py") else ""
+    suffix: str = ".py" if file.endswith(_PY_SUFFIX) else ""
     names: list[str] = file.removesuffix(suffix).split("/")
     start: int
     for start in range(len(names)):
@@ -572,7 +604,7 @@ def _located(file: str, classes: str, ran_in: Path | None) -> tuple[str, str]:
     dotted: list[str] = classes.split(".")
     end: int
     for end in range(len(dotted) - 1, 0, -1):  # an inherited method's: the longest start that's a file
-        path: str = "/".join(dotted[:end]) + ".py"
+        path: str = "/".join(dotted[:end]) + _PY_SUFFIX
         if (ran_in / path).is_file():
             return path, ".".join(dotted[end:])
     return file or classes, classes
@@ -587,7 +619,7 @@ def _kept(keep: Path | None, outputs: Sequence[str]) -> Outcome:
     """
     if keep is not None:
         keep.parent.mkdir(parents=True, exist_ok=True)
-        _ = keep.write_text("\n".join(outputs), encoding="utf-8")
+        _ = keep.write_text("\n".join(outputs), encoding=UTF8)
     return _added([read(output) for output in outputs])
 
 
@@ -618,7 +650,7 @@ def read(output: str) -> Outcome:
         | {kind: int(n) for kind, n in cast("list[tuple[str, str]]", _UNITTEST.findall(output, ran.end()))}
         if ran
         else {
-            kind.rstrip("s") if kind.startswith("error") else kind: int(n)
+            kind.rstrip("s") if kind.startswith(_ERROR_2) else kind: int(n)
             for n, kind in cast("list[tuple[str, str]]", _COUNTS.findall(_summary(output)))
         }
     )
@@ -768,9 +800,9 @@ def complaints(root: Path, suite: Suite) -> list[Complaint]:
     for checked in checking:
         match: re.Match[str]
         for match in _ERROR.finditer(checked.result()):
-            path: Path = Path(match["path"])
+            path: Path = Path(match[_PATH])
             relative: str = str(path.relative_to(root) if path.is_relative_to(root) else path)
-            found.append(Complaint(relative, int(match["line"]), match["message"].strip()))
+            found.append(Complaint(relative, int(match[_LINE]), match[_MESSAGE].strip()))
     return found
 
 
@@ -781,7 +813,7 @@ def _key(complaint: Complaint) -> tuple[str, str]:
       Its file and message, any line it refers to left out.
 
     """
-    return complaint.path, _OTHER_LINE.sub("line N", complaint.message)
+    return complaint.path, _OTHER_LINE.sub(_ANY_LINE, complaint.message)
 
 
 def _origins(original: list[str], changed: list[str]) -> tuple[list[int], frozenset[int]]:
@@ -819,7 +851,7 @@ def _fixed_file(root: Path, path: str) -> Fixed:
 
     """
     original: str = _output(["git", "show", f"HEAD:{path}"], root)
-    lines: list[str] = (root / path).read_text("utf-8").splitlines()
+    lines: list[str] = (root / path).read_text(UTF8).splitlines()
     return Fixed(lines, *_origins(original.splitlines(), lines), scopes(original))
 
 

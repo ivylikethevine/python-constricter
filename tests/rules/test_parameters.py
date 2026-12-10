@@ -8,6 +8,7 @@ import pytest
 
 from constricter.cli import command as cli
 from constricter.offences import UNANNOTATED_PARAMETER
+from constricter.source.words import UTF8
 
 LIB: Final = """
 class Holder:
@@ -62,8 +63,8 @@ _SPREAD: Final = "def spread(n, *rest):\n"
 def _written(root: Path) -> tuple[Path, Path]:
     lib: Path = root / "lib.py"
     app: Path = root / "app.py"
-    _ = lib.write_text(textwrap.dedent(LIB), encoding="utf-8", newline="\n")
-    _ = app.write_text(textwrap.dedent(APP), encoding="utf-8", newline="\n")
+    _ = lib.write_text(textwrap.dedent(LIB), encoding=UTF8, newline="\n")
+    _ = app.write_text(textwrap.dedent(APP), encoding=UTF8, newline="\n")
     return lib, app
 
 
@@ -101,7 +102,7 @@ def test_the_command_reports_it_only_when_named(
 ) -> None:
     """`--select` or `--extend-select` must name LVA015 in full; it's an error from `strict`."""
     path: Path = tmp_path / "f.py"
-    _ = path.write_text("def f(n):\n    return n\n", encoding="utf-8")
+    _ = path.write_text("def f(n):\n    return n\n", encoding=UTF8)
     assert cli.main(["-q", *args, str(path)]) == (cli.EXIT_FOUND if reported else cli.EXIT_CLEAN)
     assert (f"error: {UNANNOTATED_PARAMETER}" in capsys.readouterr().out) == reported
 
@@ -112,9 +113,9 @@ def test_its_fix_is_what_every_call_passes_as_a_guess(tmp_path: Path) -> None:
     lib, _ = _written(tmp_path)
     codes: str = "--extend-select=LVA014,LVA015"
     assert cli.main(["--fix", "-q", codes, str(tmp_path)]) == cli.EXIT_FOUND
-    assert _TWICE not in lib.read_text(encoding="utf-8")  # a guess: not without `--unsafe-fixes`
+    assert _TWICE not in lib.read_text(encoding=UTF8)  # a guess: not without `--unsafe-fixes`
     assert cli.main(["--fix", "--unsafe-fixes", "-q", codes, str(tmp_path)]) == cli.EXIT_FOUND
-    fixed: str = lib.read_text(encoding="utf-8")
+    fixed: str = lib.read_text(encoding=UTF8)
     assert _TWICE in fixed
     assert _KEYED in fixed
     assert all(line in fixed for line in _LEFT), fixed
@@ -130,8 +131,8 @@ def test_a_written_signature_reaches_its_callers_in_the_same_run(
     lib, app = _written(tmp_path)
     args: list[str] = ["--fix", "-q", "--unsafe-fix-select=callers", "--extend-select=LVA014,LVA015"]
     assert cli.main([*args, str(tmp_path)]) == cli.EXIT_FOUND
-    assert _TWICE in lib.read_text(encoding="utf-8")
-    assert _CALLED in app.read_text(encoding="utf-8")
+    assert _TWICE in lib.read_text(encoding=UTF8)
+    assert _CALLED in app.read_text(encoding=UTF8)
     _ = capsys.readouterr()
     assert cli.main(["--diff", *args[1:], str(tmp_path)]) == cli.EXIT_CLEAN  # a second pass is left nothing
     assert not capsys.readouterr().out
@@ -141,17 +142,17 @@ def test_a_signature_is_written_whole_or_not_at_all(tmp_path: Path) -> None:
     """A return alone on bare parameters, or one parameter among bare ones, is no fix (`signatures`)."""
     lib: Path = tmp_path / "lib.py"
     source: str = "def twice(n):\n    return n + n\n\n\ndef spread(n, *rest):\n    return n\n\n\n"
-    _ = lib.write_text(source + "def count():\n    return 1\n", encoding="utf-8")
+    _ = lib.write_text(source + "def count():\n    return 1\n", encoding=UTF8)
     app: Path = tmp_path / "app.py"
     _ = app.write_text(
         "from lib import spread, twice\n\n\ndef run() -> None:\n    twice(1)\n    spread(2, 3)\n",
-        encoding="utf-8",
+        encoding=UTF8,
     )
     _ = cli.main(["--fix", "--unsafe-fixes", "-q", "--extend-select=LVA014", str(tmp_path)])
-    assert _BARE in lib.read_text(encoding="utf-8")  # its parameter bare: no return alone
-    assert _COUNT in lib.read_text(encoding="utf-8")
+    assert _BARE in lib.read_text(encoding=UTF8)  # its parameter bare: no return alone
+    assert _COUNT in lib.read_text(encoding=UTF8)
     _ = cli.main(["--fix", "--unsafe-fixes", "-q", "--extend-select=LVA014,LVA015", str(tmp_path)])
-    fixed: str = lib.read_text(encoding="utf-8")
+    fixed: str = lib.read_text(encoding=UTF8)
     assert _TWICE in fixed
     assert _SPREAD in fixed  # `*rest` has no fix: nothing written
 

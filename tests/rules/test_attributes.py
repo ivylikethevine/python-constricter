@@ -11,6 +11,7 @@ from constricter.cli import command as cli
 from constricter.fix.core import fixes
 from constricter.offences import FixPolicy
 from constricter.rules.checker import Coverage, annotation_coverage
+from constricter.source.words import UTF8
 
 UNANNOTATED_ATTRIBUTE: Final = "LVA013"
 _ON: Final = Checks(attributes=True)
@@ -249,7 +250,7 @@ def test_the_command_reports_it_only_when_named(
 ) -> None:
     """`--select` or `--extend-select` must name LVA013 in full; it's an error from `strict`."""
     path: Path = tmp_path / "box.py"
-    _ = path.write_text("class C:\n    def __init__(self) -> None:\n        self.x = 0\n", encoding="utf-8")
+    _ = path.write_text("class C:\n    def __init__(self) -> None:\n        self.x = 0\n", encoding=UTF8)
     assert cli.main(["-q", *args, str(path)]) == (cli.EXIT_FOUND if reported else cli.EXIT_CLEAN)
     assert (f"error: {UNANNOTATED_ATTRIBUTE}" in capsys.readouterr().out) == reported
 

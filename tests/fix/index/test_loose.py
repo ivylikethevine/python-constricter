@@ -9,6 +9,9 @@ from constricter.cli import command as cli
 from constricter.fix.core.known import Returns
 from constricter.fix.index import across, crossed, linked, loose, order, own_types, project
 from constricter.rules.checker import Checked, checked_source
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _BASE: Final = """
 class Case:
@@ -74,8 +77,8 @@ def _package(root: Path) -> tuple[project.Index, Path, Path]:
     name: str
     source: str
     for name, source in (("__init__", ""), ("base", _BASE), ("use", _USE)):
-        _ = (root / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
-    return project.index(sorted(root.rglob("*.py"))), root / "pkg" / "base.py", root / "pkg" / "use.py"
+        _ = (root / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
+    return project.index(sorted(root.rglob(_PY_GLOB))), root / "pkg" / "base.py", root / "pkg" / "use.py"
 
 
 def test_a_file_is_checked_after_the_classes_whose_methods_it_calls(tmp_path: Path) -> None:
@@ -98,7 +101,7 @@ def test_another_files_methods_returns_type_their_calls(tmp_path: Path) -> None:
     use: Path
     catalog, base, use = _package(tmp_path)
     assert loose.returned(catalog, use, {}) == Returns()  # nothing checked yet
-    checked: Checked = checked_source(base.read_text(encoding="utf-8"))
+    checked: Checked = checked_source(base.read_text(encoding=UTF8))
     assert checked.returned.methods == {
         "Case": {"mktemp": "str", "count": "int", "made": "Tool"},
         "Tool": {"name": "str", "label": "str", "me": "Tool"},
@@ -121,7 +124,7 @@ def test_another_files_methods_returns_type_their_calls(tmp_path: Path) -> None:
     }
     assert loose.returned(catalog, tmp_path / "missing.py") == Returns()
     offences: list[Offence] = check_source(
-        use.read_text(encoding="utf-8"),
+        use.read_text(encoding=UTF8),
         outside=across.outside(catalog, use, {}),
     )
     assert {o.name: (o.fix, o.unsafe) for o in offences} == {
@@ -138,9 +141,9 @@ def test_the_cli_types_a_method_of_another_files_base(tmp_path: Path) -> None:
     """Only with `--unsafe-fixes`: a subclass may override it."""
     use: Path = _package(tmp_path)[2]
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    assert _UNFIXED in use.read_text(encoding="utf-8")
+    assert _UNFIXED in use.read_text(encoding=UTF8)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    assert _GUESSED in use.read_text(encoding="utf-8")
+    assert _GUESSED in use.read_text(encoding=UTF8)
 
 
 _LIBRARY: Final = """
@@ -175,9 +178,9 @@ def test_a_checked_library_class_named_by_an_added_import_has_its_methods(tmp_pa
         (tmp_path / "logging" / "config.py", _LIBRARY),
         (use, _LIBRARY_USE),
     ):
-        _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+        _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    assert _LIBRARY_FIXED in use.read_text(encoding="utf-8")
+    assert _LIBRARY_FIXED in use.read_text(encoding=UTF8)
 
 
 def test_what_the_index_keeps_is_what_it_works_out(tmp_path: Path) -> None:

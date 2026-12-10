@@ -9,6 +9,7 @@ import pytest
 
 from constricter import Checks, Offence, check_source
 from constricter.cli import command as cli
+from constricter.source.words import UTF8
 
 UNNAMED_LITERAL: Final = "LVA017"
 # Each literal the code reports is spelled `r-...`, in the order it's reported; no other is.
@@ -168,7 +169,7 @@ def test_the_command_reports_it_only_when_named(
 ) -> None:
     """`--select` or `--extend-select` must name LVA017 in full; it's an error only at `suffocate`."""
     path: Path = tmp_path / "named.py"
-    _ = path.write_text('def f(kind: str) -> bool:\n    return kind == "plain"\n', encoding="utf-8")
+    _ = path.write_text('def f(kind: str) -> bool:\n    return kind == "plain"\n', encoding=UTF8)
     assert cli.main(["-q", *args, str(path)]) == cli.EXIT_CLEAN
     assert (UNNAMED_LITERAL in capsys.readouterr().out) == reported
     if reported:
@@ -181,9 +182,9 @@ def test_it_has_no_fix(tmp_path: Path) -> None:
     """`--fix` leaves the literal as written: naming the constant is the author's."""
     path: Path = tmp_path / "named.py"
     source: str = 'def f(kind: str) -> bool:\n    return kind == "plain"\n'
-    _ = path.write_text(source, encoding="utf-8")
+    _ = path.write_text(source, encoding=UTF8)
     _ = cli.main(["-q", "--fix", "--unsafe-fixes", "--extend-select=LVA017", str(path)])
-    assert path.read_text(encoding="utf-8") == source
+    assert path.read_text(encoding=UTF8) == source
 
 
 def test_explain_says_it_is_opt_in(capsys: pytest.CaptureFixture[str]) -> None:

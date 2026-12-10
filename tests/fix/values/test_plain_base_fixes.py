@@ -15,6 +15,7 @@ from constricter import Checks, Offence, check_source
 from constricter.cli import command as cli
 from constricter.fix.index import plain, project
 from constricter.fix.values import classvars
+from constricter.source.words import UTF8
 
 # Each offence's fix and whether it's a guess.
 _Fixed: TypeAlias = dict[str, tuple[str | None, bool]]
@@ -132,7 +133,7 @@ def test_another_files_base_holds_a_variable_to_its_type(tmp_path: Path) -> None
     for name, source in files.items():
         path: Path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
         paths.append(path)
     catalog: project.Index = plain.settled(project.index(paths))
     assert catalog.modules["pkg.failures"].plain == {"Failure"}
@@ -238,7 +239,7 @@ def test_a_listed_base_a_checked_file_defines_is_one_too(tmp_path: Path) -> None
     for name, source in files.items():
         path: Path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
         paths.append(path)
     catalog: project.Index = project.index(paths)
     unlisted: project.Index = plain.settled(catalog)
@@ -258,20 +259,20 @@ def test_the_command_takes_listed_bases_from_a_flag_and_pyproject(
     monkeypatch.chdir(tmp_path)
     path: Path = tmp_path / "rows.py"
     source: str = "from rest import Serializer\n\n\nclass Row(Serializer):\n    many = True\n"
-    _ = path.write_text(source, encoding="utf-8")
+    _ = path.write_text(source, encoding=UTF8)
     arguments: list[str] = ["--fix", "--unsafe-fixes", "--all-scopes", "-q", "rows.py"]
     assert cli.main(arguments) == cli.EXIT_FOUND
-    assert path.read_text(encoding="utf-8") == source
+    assert path.read_text(encoding=UTF8) == source
     fixed: str = source.replace("many = True", "many: bool = True")
     assert cli.main([*arguments, "--fix-plain-bases=rest.Serializer, !rest.Enum"]) == cli.EXIT_CLEAN
-    assert path.read_text(encoding="utf-8") == fixed
-    _ = path.write_text(source, encoding="utf-8")
+    assert path.read_text(encoding=UTF8) == fixed
+    _ = path.write_text(source, encoding=UTF8)
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.constricter]\nfix-plain-bases = ["rest"]\n',
-        encoding="utf-8",
+        encoding=UTF8,
     )
     assert cli.main(arguments) == cli.EXIT_CLEAN
-    assert path.read_text(encoding="utf-8") == fixed
+    assert path.read_text(encoding=UTF8) == fixed
     _ = capsys.readouterr()
 
 
@@ -342,7 +343,7 @@ def test_a_base_passed_over_is_one_where_a_checked_file_defines_it(tmp_path: Pat
     source: str
     for name, source in files.items():
         path: Path = tmp_path / name
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
         paths.append(path)
     settled: project.Index = plain.settled(project.index(paths))
     assert settled.modules["shapes"].plain == {"Shape"}

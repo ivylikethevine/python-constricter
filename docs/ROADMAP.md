@@ -17,11 +17,23 @@ measure before building.
 
 ## Where it stands
 
-2026-12-02, at `99f2946` on `dev`, pushed: past `535dce3` on `main` (PR #100, shared CI files) and
-`1c1428c` (tagged v0.4.8, the last release, 2026-11-29) by `0accb7e`, LVA017 (13) and item 6's
-first tests; not released. constricter's own strings named for LVA017 are uncommitted on it.
+2026-12-06, at `8601efa` on `dev`, unpushed (`origin/dev` is `45ff6aa`): past `main` at tag
+`v0.4.10` (PR #102, the last release, 2026-12-04) by the deletion of 32 one-off scratch scripts,
+item 21 and item 22's first pass. v0.4.10 holds LVA017
+(13), constricter's own strings named for it, item 6's first tests, plan-scan in the Docs job and
+`scripts/check.sh`. `v0.4.9` (PR #101) was tagged but never published: its Release run
+failed 2026-12-03 with two macOS compiled wheels (cp313, cp314) cancelled, so PyPI and the GitHub
+release were skipped; v0.4.10 shipped its code.
 
-- The latest mega run is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
+- The latest mega run is `mega-12-06-2026-1527` (`8601efa`, a clean tree, 102 minutes on
+  16CPU/60GB with every suite's released tests run again for the new tag, no step failed), the
+  first over the corpus runner since its strings were named: offences the same as
+  `mega-11-28-2026-1105`'s, and every fix's counts but the checker-inferred steps' (19 rows, each
+  by a few, where the two November runs differed in 31); the suites' new type errors the same 663,
+  two langchain-core errors blamed on each other's fix; the union step's guesses 91,668 for
+  91,697, `constructor` blamed 15 and `method` 1 as before; no new test failure but nibabel's
+  `infer-trace`, one test gone, and urllib3's `EADDRINUSE` error not seen.
+- The mega run before is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
   16CPU/60GB, no step failed): the suites' new type errors 663 from `mega-11-27-2026-1715`'s 694,
   the flag refusal's (10); agreement 13 blamed of 12,382, 0.105 per 100, one over its bar (10);
   sqlalchemy's four passed again (2); in the union step urllib3's one new test error (its dummy
@@ -31,26 +43,36 @@ first tests; not released. constricter's own strings named for LVA017 are uncomm
 - Items 1, 3 (with 3a and 3b), 4 and 14 are done ([COMPLETED.md](COMPLETED.md#corpus)): trio's
   fixed tests 7 at once took `alt-fresh-11-28-2026-1023` (`d848774`) to 5.6 minutes for a proved
   4.7, 19% over, trio's chain starting 65 seconds late; closed so. Items 17 to 20, added and closed
-  2026-11-29, are there too; a new item is 21. Item 13 is done 2026-12-02
+  2026-11-29, are there too. Item 21, the scratch scripts in standing use, is done 2026-12-06
+  ([COMPLETED.md](COMPLETED.md#project)), at `8601efa`; item 22, LVA017 in the tests and the tools,
+  has had its first pass, at `8601efa` (3,713 to 1,699); a new item is 23. Item 13 is done 2026-12-02
   ([COMPLETED.md](COMPLETED.md#rules)): LVA017, opt-in, 197,138 offences on the seven corpora and
   481 on constricter's own package, since named: none is left outside `tests/` (3,293).
-- Verified: CI, CodeQL and Security green on `main` at `535dce3` (GitHub, 2026-12-02), the test
-  matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows,
-  and the compiled builds included; v0.4.8's Release run green at `1c1428c`. No run of GitHub's
-  is on `0accb7e` or `99f2946`: `dev` has no pull request open. Local runs are of earlier trees
-  (16CPU/60GB): the whole suite and lint outside the sandbox and `tests/corpus` on Python 3.11 on
-  `28c1bb6`, 2026-11-22. In the sandbox, on `99f2946` with the naming uncommitted, 2026-12-02:
+- Verified: CI, CodeQL and Security green on `main` at tag `v0.4.10` (GitHub, 2026-12-04), the
+  test matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and
+  Windows, and the compiled builds included; its Release run green. `45ff6aa` changes
+  only `docs/` and `scripts/scratch/`, and `dev` has no pull request open. Local runs are of
+  earlier trees (16CPU/60GB): the whole suite and lint outside the sandbox and `tests/corpus` on
+  Python 3.11 on `28c1bb6`, 2026-11-22. In the sandbox, on `99f2946` with the naming uncommitted
+  (since `d9b336d`), 2026-12-02:
   `tests/ci_local.py lint docs test` but what the sandbox fails (13 `@jobs` tests, flake8's
   workers, `reuse lint`, `uv lock --check`, and `pre-commit try-repo`, which copies no untracked
   module), coverage short only in what those tests run; the unit suite on Python 3.11 in one
   process but 8 `distutils` cases of `test_every_table_function_exists`, as that venv's runs of
   2026-11-17 and 2026-11-20 failed them; pydantic's whole output the same as before the naming.
   Before the naming, the seven corpora checked with LVA017 selected
-  (`literals-12-02-2026-2028`). Not run on it: anything outside the sandbox, a corpus run.
+  (`literals-12-02-2026-2028`). Not run on it: anything outside the sandbox, a corpus run; no
+  mega run since `mega-11-28-2026-1105` (`22f7a6f`), so none covers the naming's 91 files. On
+  `45ff6aa` with item 21 uncommitted, 2026-12-06, in the sandbox: `tests/ci_local.py lint docs` but
+  what the sandbox fails (flake8's workers, `reuse lint`, `uv lock --check`), flake8 in one process
+  and `reuse lint` without multiprocessing clean; `tests/scripts` on 3.14 and 3.11; the corpus
+  runner's files changed in comments alone (item 22's pass since changed them, mechanically: no run
+  of the runner covers that yet). The local 3.14t and PyPy venvs predate `filelock` in
+  the `test` group, so `tests/corpus` and `tests/scripts` don't import there; CI installs it.
 - What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
   (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 78 to
   97 minutes; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone
-  against the latest mega run's records, `scripts/scratch/run_fixes_diff.py`) 12 to 14 minutes,
+  against the latest mega run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes,
   measuring none of the bars; an `alt-fresh` run of the 8 alt corpora about 7.
 - The latest super run is `super-11-28-2026-1231` (`9ac9f68`, a clean tree), made in four stages
   hours apart, 50 minutes in all, no step failed: item 1 is done
@@ -80,6 +102,7 @@ first tests; not released. constricter's own strings named for LVA017 are uncomm
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1, on
   `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four
   fail. Both wait on the next mega run, a quarter hour each to read.
+- 22: about 2 hours left, LVA017's single-use names in the tests; the first pass is done.
 - 16: about 5 hours, what mutmut can't reach; 6's triage is on hold, and 15's rerun waits on it.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
@@ -119,7 +142,7 @@ the run that shows it; coverage unchanged.
 #### 15. Rerun named mutants
 
 Item 6's survivors, once a test is written for each worth killing, are run again to show the tests
-kill them, not the whole run again. How: `scripts/scratch/mutation.py` takes mutant names
+kill them, not the whole run again. How: `scripts/mutation.py` takes mutant names
 (`mutmut run NAME...`, which runs those alone) and a file of them, as `mutmut results` lists them;
 the copy is made afresh, its mutants generated again (10 to 40 seconds), and the tree removed after
 unless `--keep`. With a name or two and `--keep`, it also makes the tree item 6's triage reads each
@@ -145,6 +168,31 @@ the checkout one at a time, with no trampoline, and runs the tests that cover it
 the trace's, those two included); triage the survivors as item 6 does. Done when the two modules'
 mutants are each killed or recorded as equivalent. About 5 hours beside the runs; coverage
 unchanged.
+
+#### 22. LVA017 in the tests and the tools
+
+LVA017 names a string written where it's used; `constricter/` has none since 2026-12-02, but
+`tests/` had 3,293 and `scripts/` with `tests/scripts/` 420 once item 21 moved the tools there
+(3,713 in all, 2026-12-06): 655 of them `"utf-8"`, which `constricter/source/words.py` names as
+`UTF8`. How: every `"utf-8"` written `UTF8`; then each module's other repeated strings named once
+(a `Final` constant, or the one `tests/corpus/pipeline.py` and `run_config.py` already have for a
+step's or a tier's name), but test data: the source a test checks, and the output it expects.
+Done when what's left is test data. Started 2026-12-06. About 5 hours; coverage unchanged.
+
+A first pass, 2026-12-06, left 1,699 of the 3,713: 650 `"utf-8"` written `UTF8` (`tests/ci_local.py`
+and the fake language server, which import nothing of the package's, name their own); `scripts/`
+named through, 0 left; the corpus runner's modules named through but 4 `case` patterns' literals (a
+name there captures) and `tests/corpus/sizing.py`'s 6 (it's at pylint's 1,000 lines, as
+`tests/cli/lsp/test_hints.py` now is); in the tests, the runner's own names for steps, versions and
+tiers, every literal a file repeats that isn't test data, and every one whose place says it's a name
+(an attribute `monkeypatch` patches, an environment variable, `getattr`'s, an `encoding`). Left: in
+`tests/fix/` (845), `tests/rules/` (89) and `tests/source/` (28) the names and annotations of the
+source a test checks, test data; in the other tests (737) test data beside single-use names whose
+role only reading tells, the last of the item. The tools: `scripts/scratch/name_literals.py` names
+what a table of rules says, from constricter's report; `scripts/scratch/named_by_place.py` writes
+the rules for the literals a place names. Whole suite as before (5,721 passed but the sandbox's 13
+`--jobs` cases), `tests/ci_local.py lint docs` but the sandbox's three, the touched tests on 3.11.
+About 2 hours left; coverage unchanged.
 
 #### 7. A check's peak, past the resumed files
 
@@ -227,7 +275,7 @@ environment, the suites' own checks blame 35 new errors on it, 14 on the run bef
 narwhals 5, httpx 4): the checkers agree more often, and on the same wrong name. On
 `mega-11-16-2026-1443`, with a hint dropped where it names another thing than the file binds the
 name to ([COMPLETED.md](COMPLETED.md#corpus)), they blame 20. Read on 2026-11-17
-(`scripts/scratch/guess_report.py --from FOLDER --step infer-union`), it fails the blamed bar on both
+(`scripts/guess_report.py --from FOLDER --step infer-union`), it fails the blamed bar on both
 later runs:
 
 | Run                    | Guesses | Checked | Guesses blamed | Blamed per 100 |   Told | Held (%) |
@@ -341,7 +389,7 @@ Line coverage is held at 100% (`fail_under`), so it no longer says which lines r
 checking what they do; a mutant the suite survives does. How: `mutmut` over `constricter/`, its
 tests run without the corpus suites, in a `scripts/scratch/` script with its output under `local/`; triage
 the survivors and write tests for those worth killing. Done when a full run's survivors are each
-killed or recorded as equivalent. `scripts/scratch/mutation.py`: mutmut 3.8 on a worktree of HEAD
+killed or recorded as equivalent. `scripts/mutation.py`: mutmut 3.8 on a worktree of HEAD
 under `local/mutation/`, the unit tests alone, `--only` for a first pass. Its
 copy takes `stdlib_tables/` (and the generated `partial.json`) and `.pre-commit-hooks.yaml`, which
 the tests read; its pytest arguments go one a line, as mutmut reads them; and it deselects the two
@@ -370,9 +418,9 @@ mutants, 716 killed, 48 survived, 12 minutes in all. The whole run started 2026-
 (`module.x_function__mutmut_N`) and how it ended.
 
 The triage, begun 2026-12-02 on a tree kept at `1c1428c` (`mutation.py NAME --keep`), with two
-scripts. `scripts/scratch/mutants.py` reads each survivor's change from the tree's `mutants/` folder
+scripts. `scripts/mutants.py` reads each survivor's change from the tree's `mutants/` folder
 (seconds, no test run), names its kind and the call it's in, settles those a rule covers and writes
-the rest by module under `local/mutation/triage/`. `scripts/scratch/mutant_tests.py` runs tests
+the rest by module under `local/mutation/triage/`. `scripts/mutant_tests.py` runs tests
 against named mutants, each in a process of its own and the checkout's tests as they are, so a test
 counts before it's committed; a kill is believed only where the same tests pass with no mutant.
 

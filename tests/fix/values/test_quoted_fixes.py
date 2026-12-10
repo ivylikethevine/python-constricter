@@ -8,6 +8,7 @@ import pytest
 
 from constricter import Checks, Offence, check_source
 from constricter.source.quoted import written
+from constricter.source.words import EVAL
 
 SOURCE: Final = """
 from typing import TYPE_CHECKING, Annotated, Literal
@@ -102,7 +103,7 @@ def test_postponed_annotations_need_no_quotes() -> None:
 )
 def test_written_unquotes_types_alone(annotation: str, text: str) -> None:
     """A quoted type is what it quotes; a `Literal`'s string, `Annotated`'s metadata and a non-type aren't."""
-    assert written(ast.parse(annotation, mode="eval").body) == text
+    assert written(ast.parse(annotation, mode=EVAL).body) == text
 
 
 def test_a_fix_naming_a_value_of_its_scope_is_dropped() -> None:

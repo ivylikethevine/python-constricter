@@ -9,6 +9,11 @@ import pytest
 
 from constricter.fix.core.known import Guarded, Hints, Offered
 from constricter.fix.index import crossed, offers, project
+from constricter.source.words import UTF8
+
+_BASEDPYRIGHT: Final = "basedpyright"
+_PYREFLY: Final = "pyrefly"
+_TY: Final = "ty"
 
 _SHAPES: Final = """
 from typing import Generic, TypeAlias, TypeVar
@@ -77,7 +82,7 @@ def _package(tmp_path: Path) -> list[Path]:
     path: Path
     source: str
     for path, source in zip(paths, sources, strict=True):
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
     return paths
 
 
@@ -119,7 +124,7 @@ def test_an_edits_import_must_name_a_class_and_no_generic_one_bare(
     A type alias (a name annotated `TypeAlias`, or bound to a subscript or a union) is taken as a class is.
     """
     paths: list[Path] = _package(tmp_path)
-    hints: tuple[Hints, ...] = (Hints("basedpyright", {_AT: shown}, {_AT: offered}),)
+    hints: tuple[Hints, ...] = (Hints(_BASEDPYRIGHT, {_AT: shown}, {_AT: offered}),)
     found: Hints = offers.vetted(project.index(paths), paths[-1], hints)[0]
     assert found.types == {_AT: shown}
     assert found.offered == ({_AT: offered} if kept else {})
@@ -129,10 +134,10 @@ def test_an_installed_packages_private_module_isnt_imported_from(tmp_path: Path)
     """A class a hint places in an installed package's private module may move with its next release."""
     paths: list[Path] = _package(tmp_path)
     private: Path = paths[1].with_name("_plane.py")
-    _ = private.write_text("class Plane: ...\n", encoding="utf-8")
+    _ = private.write_text("class Plane: ...\n", encoding=UTF8)
     catalog: project.Index = project.index([*paths, private])
     offered: Offered = Offered("Plane", ("from pkg._plane import Plane",))
-    hints: tuple[Hints, ...] = (Hints("pyrefly", {_AT: "Plane"}, {_AT: offered}),)
+    hints: tuple[Hints, ...] = (Hints(_PYREFLY, {_AT: "Plane"}, {_AT: offered}),)
     assert offers.vetted(catalog, paths[-1], hints)[0].offered == {_AT: offered}  # a checked file's
     catalog.modules["pkg._plane"] = replace(catalog.modules["pkg._plane"], installed=True)
     assert offers.vetted(catalog, paths[-1], hints)[0].offered == {}
@@ -144,7 +149,7 @@ def test_one_class_two_edits_import_by_two_statements_is_imported_by_the_first(t
     first: Offered = Offered("Shape", ("from .shapes import Shape",))
     second: Offered = Offered("Shape", ("from pkg.shapes import Shape",))
     hints: tuple[Hints, ...] = (
-        Hints("basedpyright", {_AT: "Shape", (2, 1): "Shape"}, {(2, 1): second, _AT: first}),
+        Hints(_BASEDPYRIGHT, {_AT: "Shape", (2, 1): "Shape"}, {(2, 1): second, _AT: first}),
     )
     assert offers.vetted(project.index(paths), paths[-1], hints)[0].offered == {_AT: first, (2, 1): first}
 
@@ -153,11 +158,11 @@ def test_a_hint_importing_a_namesake_of_a_guarded_class_is_dropped(tmp_path: Pat
     """The file imports `Shape` for type checking: another module's, judged by what it shows, would be it."""
     paths: list[Path] = _package(tmp_path)
     other: Path = paths[1].with_name("plane.py")
-    _ = other.write_text("class Shape: ...\n", encoding="utf-8")
+    _ = other.write_text("class Shape: ...\n", encoding=UTF8)
     shown: str
     for shown in ("Shape", "Shape["):  # read as the file's `Shape`, or as text that writes no name
         offered: Offered = Offered(shown, ("from pkg.plane import Shape",))
-        hints: tuple[Hints, ...] = (Hints("ty", {_AT: shown, (2, 1): "int"}, {_AT: offered}),)
+        hints: tuple[Hints, ...] = (Hints(_TY, {_AT: shown, (2, 1): "int"}, {_AT: offered}),)
         found: Hints = offers.vetted(project.index([*paths, other]), paths[-1], hints)[0]
         assert (found.types, found.offered) == ({(2, 1): "int"}, {})
 
@@ -166,8 +171,8 @@ def test_what_the_edits_import_is_each_name_one_statement_binds(tmp_path: Path) 
     """A spelling of its class beside the file's own (`linked.same`): not a name two statements bind."""
     path: Path = _package(tmp_path)[-1]
     hints: tuple[Hints, ...] = (
-        Hints("ty", {}, {_AT: Offered("Shape", ("from .shapes import Shape", "from .shapes import Line"))}),
-        Hints("pyrefly", {}, {_AT: Offered("Line", ("from elsewhere import Line",))}),
+        Hints(_TY, {}, {_AT: Offered("Shape", ("from .shapes import Shape", "from .shapes import Line"))}),
+        Hints(_PYREFLY, {}, {_AT: Offered("Line", ("from elsewhere import Line",))}),
     )
     assert offers.imported(path, hints) == {
         "Shape": Guarded(("pkg.shapes", "Shape"), "from .shapes import Shape"),
@@ -176,7 +181,7 @@ def test_what_the_edits_import_is_each_name_one_statement_binds(tmp_path: Path) 
 
 def test_hints_without_edits_are_left_as_they_are(tmp_path: Path) -> None:
     """Hints that offer nothing aren't looked at: a file the index doesn't have is no trouble."""
-    hints: tuple[Hints, ...] = (Hints("ty", {_AT: "int"}), Hints("basedpyright"))
+    hints: tuple[Hints, ...] = (Hints(_TY, {_AT: "int"}), Hints(_BASEDPYRIGHT))
     assert offers.vetted(project.index([]), tmp_path / "missing.py", hints) is hints
 
 
@@ -184,7 +189,7 @@ def test_hints_without_edits_are_left_as_they_are(tmp_path: Path) -> None:
 def test_a_type_statement_is_an_alias(tmp_path: Path) -> None:
     """`type X = ...` is indexed as an alias, generic if it has type parameters of its own."""
     path: Path = tmp_path / "aliases.py"
-    _ = path.write_text("type Pair = tuple[int, str]\ntype Many[T] = list[T]\n", encoding="utf-8")
+    _ = path.write_text("type Pair = tuple[int, str]\ntype Many[T] = list[T]\n", encoding=UTF8)
     assert project.index([path]).modules["aliases"].aliases == {"Pair": False, "Many": True}
 
 
@@ -204,9 +209,9 @@ Empty = TypeAliasType("Empty", list[int], type_params=())
 def test_an_alias_type_alias_type_makes_with_type_parameters_is_generic(tmp_path: Path) -> None:
     """As mcp's `ElicitationResult`: written bare it's missing its arguments, here and where it's imported."""
     made: Path = tmp_path / "made.py"
-    _ = made.write_text(_MADE, encoding="utf-8")
+    _ = made.write_text(_MADE, encoding=UTF8)
     user: Path = tmp_path / "user.py"
-    _ = user.write_text("from made import Many, Plain\n", encoding="utf-8")
+    _ = user.write_text("from made import Many, Plain\n", encoding=UTF8)
     catalog: project.Index = project.index([made, user])
     assert catalog.modules["made"].aliases == {"Many": True, "Listed": True}
     assert {"Many", "Listed"} <= catalog.modules["made"].generics
@@ -251,9 +256,9 @@ def test_a_name_the_file_binds_and_a_module_it_imports_has_too_is_no_hint(
     What the hint shows is taken before its edit, so the hint goes whole, not its edit alone.
     """
     path: Path = tmp_path / "kinds.py"
-    _ = path.write_text(source, encoding="utf-8")
+    _ = path.write_text(source, encoding=UTF8)
     offered: Offered = Offered("MappingProxyType[str, Enum]", ("from types import MappingProxyType",))
-    hints: tuple[Hints, ...] = (Hints("basedpyright", {_AT: offered.text, (2, 1): "int"}, {_AT: offered}),)
+    hints: tuple[Hints, ...] = (Hints(_BASEDPYRIGHT, {_AT: offered.text, (2, 1): "int"}, {_AT: offered}),)
     found: Hints = offers.vetted(project.index([path]), path, hints)[0]
     assert found.offered == ({_AT: offered} if kept else {})
     assert found.types == ({_AT: offered.text, (2, 1): "int"} if kept else {(2, 1): "int"})
@@ -263,9 +268,9 @@ def test_a_name_the_file_binds_and_a_module_it_imports_has_too_is_no_hint(
 def test_an_edit_nothing_can_call_ambiguous_is_kept(tmp_path: Path, text: str) -> None:
     """A file the index doesn't have binds no name; a text that doesn't parse writes none."""
     path: Path = tmp_path / "kinds.py"
-    _ = path.write_text("x = 1\n", encoding="utf-8")
+    _ = path.write_text("x = 1\n", encoding=UTF8)
     offered: Offered = Offered(text, ("from decimal import Decimal",))
-    hints: tuple[Hints, ...] = (Hints("basedpyright", {_AT: text}, {_AT: offered}),)
+    hints: tuple[Hints, ...] = (Hints(_BASEDPYRIGHT, {_AT: text}, {_AT: offered}),)
     catalog: project.Index
     for catalog in (project.index([]), project.index([path])):
         assert offers.vetted(catalog, path, hints)[0].offered == {_AT: offered}
@@ -276,13 +281,13 @@ def test_a_class_a_whole_import_reexports_is_the_one_the_file_binds(tmp_path: Pa
     (tmp_path / "pkg").mkdir()
     _ = (tmp_path / "pkg" / "__init__.py").write_text(
         "from pkg.base import Index as Index\n",
-        encoding="utf-8",
+        encoding=UTF8,
     )
-    _ = (tmp_path / "pkg" / "base.py").write_text("class Index:\n    pass\n", encoding="utf-8")
+    _ = (tmp_path / "pkg" / "base.py").write_text("class Index:\n    pass\n", encoding=UTF8)
     path: Path = tmp_path / "pkg" / "uses.py"
-    _ = path.write_text("import pkg\nfrom pkg.base import Index\n\nx = 1\n", encoding="utf-8")
+    _ = path.write_text("import pkg\nfrom pkg.base import Index\n\nx = 1\n", encoding=UTF8)
     offered: Offered = Offered("list[Index]", ())
-    hints: tuple[Hints, ...] = (Hints("basedpyright", {_AT: offered.text}, {_AT: offered}),)
+    hints: tuple[Hints, ...] = (Hints(_BASEDPYRIGHT, {_AT: offered.text}, {_AT: offered}),)
     paths: list[Path] = [tmp_path / "pkg" / "__init__.py", tmp_path / "pkg" / "base.py", path]
     found: Hints = offers.vetted(project.index(paths), path, hints)[0]
     assert (found.types, found.offered) == ({_AT: offered.text}, {_AT: offered})
@@ -302,11 +307,11 @@ def test_a_whole_imports_name_that_is_no_other_class_leaves_the_hint(
 ) -> None:
     """The very name the file binds, or a whole-imported module's function of the name, is no other class."""
     (tmp_path / "pkg").mkdir()
-    _ = (tmp_path / "pkg" / "__init__.py").write_text(package, encoding="utf-8")
+    _ = (tmp_path / "pkg" / "__init__.py").write_text(package, encoding=UTF8)
     path: Path = tmp_path / "pkg" / "uses.py"
-    _ = path.write_text(uses, encoding="utf-8")
+    _ = path.write_text(uses, encoding=UTF8)
     offered: Offered = Offered("list[Index]", ())
-    hints: tuple[Hints, ...] = (Hints("basedpyright", {_AT: offered.text}, {_AT: offered}),)
+    hints: tuple[Hints, ...] = (Hints(_BASEDPYRIGHT, {_AT: offered.text}, {_AT: offered}),)
     found: Hints = offers.vetted(project.index([tmp_path / "pkg" / "__init__.py", path]), path, hints)[0]
     assert (found.types, found.offered) == ({_AT: offered.text}, {_AT: offered})
 
@@ -348,7 +353,7 @@ def _bound(tmp_path: Path) -> list[Path]:
     source: str
     for name, source in sources.items():
         path: Path = package / f"{name}.py"
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
         paths.append(path)
     return paths
 
@@ -387,6 +392,6 @@ def test_a_hint_naming_another_thing_than_the_file_binds_is_dropped(
     class otherwise (`datetime.datetime`, where the file's `datetime` is the module).
     """
     paths: list[Path] = _bound(tmp_path)
-    hints: tuple[Hints, ...] = (Hints("pyrefly", {_AT: shown, (2, 1): "int"}, {_AT: offered}),)
+    hints: tuple[Hints, ...] = (Hints(_PYREFLY, {_AT: shown, (2, 1): "int"}, {_AT: offered}),)
     found: Hints = offers.vetted(project.index(paths), paths[-1], hints)[0]
     assert found.types == ({(2, 1): "int"} if kept is None else {_AT: kept, (2, 1): "int"})

@@ -14,6 +14,12 @@ from constricter import recording, trace, traced
 from constricter.cli import command as cli
 from constricter.cli import config
 from constricter.fix.core.known import Hints, Offered
+from constricter.source.words import UTF8
+
+_PATH: Final = "path"
+
+_ARGV: Final = "argv"
+_TY: Final = "ty"
 
 _SOURCE: Final = """
 import os
@@ -271,7 +277,7 @@ def _written(path: Path, source: str, bindings: _Bindings) -> Path:
                 "modules": {},
             },
         ),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     return path
 
@@ -410,7 +416,7 @@ def test_a_trace_file_is_read_leniently(tmp_path: Path) -> None:
                 "modules": {"m": "d", "n": 1},
             },
         ),
-        encoding="utf-8",
+        encoding=UTF8,
     )
     assert traced.load(path) == traced.Trace({"d": {3: {"x": ("int",)}}, "e": {}}, {"m": "d"})
 
@@ -424,7 +430,7 @@ def test_what_isnt_a_trace_is_refused(
     """A file that's missing, isn't JSON, or isn't this version's: the command exits 2."""
     path: Path = tmp_path / _TRACE
     if text is not None:
-        _ = path.write_text(text, encoding="utf-8")
+        _ = path.write_text(text, encoding=UTF8)
     with pytest.raises(ValueError, match=r"trace\.json: "):
         _ = traced.load(path)
     with pytest.raises(SystemExit):
@@ -435,10 +441,10 @@ def test_what_isnt_a_trace_is_refused(
 def test_a_traces_hints_follow_the_checkers(tmp_path: Path) -> None:
     """Each file's, where the trace has it: not a notebook's, nor an unreadable file's."""
     user: Path = tmp_path / "user.py"
-    _ = user.write_text(_USER, encoding="utf-8", newline="\n")
+    _ = user.write_text(_USER, encoding=UTF8, newline="\n")
     other: Path = tmp_path / "other.py"
-    _ = other.write_text("x = 1\n", encoding="utf-8", newline="\n")
-    checker: Hints = Hints("ty")
+    _ = other.write_text("x = 1\n", encoding=UTF8, newline="\n")
+    checker: Hints = Hints(_TY)
     found: dict[Path, tuple[Hints, ...]] = traced.merged(
         {user: (checker,)},
         _trace(_USER, {2: {"x": _ONE}}),
@@ -452,7 +458,7 @@ def test_a_traces_hints_follow_the_checkers(tmp_path: Path) -> None:
 def test_fix_guesses_with_a_trace(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """With `--unsafe-fixes`, as kind `traced`, which `fix-ignore` leaves out."""
     user: Path = tmp_path / "user.py"
-    _ = user.write_text(_USER, encoding="utf-8", newline="\n")
+    _ = user.write_text(_USER, encoding=UTF8, newline="\n")
     found: str = f"--infer-from={_written(tmp_path / _TRACE, _USER, {2: {'x': _ONE}})}"
     assert cli.main(["--show-fixes", "--jobs=1", found, str(user)]) == cli.EXIT_FOUND
     assert _SHOWN in capsys.readouterr().out
@@ -460,9 +466,9 @@ def test_fix_guesses_with_a_trace(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert (
         cli.main(["--fix", "-q", "--unsafe-fixes", "--fix-ignore=traced", found, str(user)]) == cli.EXIT_FOUND
     )
-    assert user.read_text(encoding="utf-8") == _USER
+    assert user.read_text(encoding=UTF8) == _USER
     assert cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", found, str(user)]) == cli.EXIT_CLEAN
-    assert user.read_text(encoding="utf-8") == _USER_FIXED
+    assert user.read_text(encoding=UTF8) == _USER_FIXED
     # The file's no longer the one traced: a second run has nothing from it, and nothing to do.
     assert cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", found, str(user)]) == cli.EXIT_CLEAN
 
@@ -471,7 +477,7 @@ def test_pyproject_names_the_trace(tmp_path: Path) -> None:
     """`infer-from`, a path relative to the `pyproject.toml`."""
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.constricter]\ninfer-from = "local/trace.json"\n',
-        encoding="utf-8",
+        encoding=UTF8,
         newline="\n",
     )
     assert config.config_defaults(tmp_path) == {"infer_from": str(tmp_path / "local" / "trace.json")}
@@ -495,15 +501,15 @@ def test_a_traced_run_types_what_it_ran(tmp_path: Path, monkeypatch: pytest.Monk
 
         f(Row, [Row()])
     """
-    _ = script.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = script.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", [*sys.argv])
-    monkeypatch.setattr(sys, "path", [*sys.path])
+    monkeypatch.setattr(sys, _ARGV, [*sys.argv])
+    monkeypatch.setattr(sys, _PATH, [*sys.path])
     assert trace.main([script.name]) == 0
     assert cli.main(
         ["--fix", "-q", "--unsafe-fixes", "--jobs=1", f"--infer-from={trace.DEFAULT}", script.name],
     ) == (cli.EXIT_CLEAN)
-    fixed: list[str] = script.read_text(encoding="utf-8").splitlines()
+    fixed: list[str] = script.read_text(encoding=UTF8).splitlines()
     assert [line.strip() for line in fixed if _ANNOTATED in line] == [
         "row: Row = make()",
         "rows: list[Row] = [row]",

@@ -22,9 +22,24 @@ import tomli_w
 
 from constricter import __version__
 from constricter.source import parsed
+from constricter.source.words import UTF8
 from tests.corpus import corpus_suite, pipeline, render, sizing, suite_steps, trees
 from tests.corpus.pipeline import Record
 from tests.corpus.run_config import FACTS, JOIN, LABEL, RESUME, ROOT, STAGE, STARTED, Command, Run, outside
+
+_BINARY_OPTION: Final = "--binary"
+_CHANGES: Final = "changes"
+_COMMIT: Final = "commit"
+_DIFF: Final = "diff"
+_EXCLUDE_STANDARD_OPTION: Final = "--exclude-standard"
+_HEAD: Final = "HEAD"
+_LS_FILES: Final = "ls-files"
+_OTHERS_OPTION: Final = "--others"
+_REPLACE: Final = "replace"
+_REV_PARSE: Final = "rev-parse"
+_SECONDS: Final = "seconds"
+_SHORT_12_OPTION: Final = "--short=12"
+_STARTED: Final = "started"
 
 LOG: Final = "runner.log"  # in a run's folder
 STAGES: Final = "stages"  # in a run's facts: each stage run, with its commit
@@ -40,10 +55,10 @@ def run_facts(run: Run, started: datetime) -> Record:
       version of what reads a suite's tests' output.
 
     """
-    commit: str = _git("rev-parse", "--short=12", "HEAD").strip()
+    commit: str = _git(_REV_PARSE, _SHORT_12_OPTION, _HEAD).strip()
     return {
         "label": run.label,
-        "started": started.isoformat(timespec="seconds"),
+        "started": started.isoformat(timespec=_SECONDS),
         "versions": list(run.versions),
         "formats": list(run.formats),
         "jobs": run.jobs,
@@ -98,11 +113,11 @@ def changes(output: Path) -> str:
 
     """
     beside: list[str] = outside(output, ROOT)
-    changed: str = _git("diff", "HEAD", "--binary", *beside)
-    untracked: list[str] = _git("ls-files", "--others", "--exclude-standard", *beside).splitlines()
+    changed: str = _git(_DIFF, _HEAD, _BINARY_OPTION, *beside)
+    untracked: list[str] = _git(_LS_FILES, _OTHERS_OPTION, _EXCLUDE_STANDARD_OPTION, *beside).splitlines()
     path: str
     for path in untracked:
-        changed += f"\n{path}\n" + (ROOT / path).read_text(encoding="utf-8", errors="replace")
+        changed += f"\n{path}\n" + (ROOT / path).read_text(encoding=UTF8, errors=_REPLACE)
     return hashlib.sha256(changed.encode()).hexdigest()[:12] if changed else ""
 
 
@@ -175,8 +190,8 @@ def _spelled(facts: Record) -> str:
       `abc123def456`, or `abc123def456+0123456789ab`.
 
     """
-    changed: str = str(facts.get("changes", ""))
-    return f"{facts.get('commit', '')}{f'+{changed}' if changed else ''}"
+    changed: str = str(facts.get(_CHANGES, ""))
+    return f"{facts.get(_COMMIT, '')}{f'+{changed}' if changed else ''}"
 
 
 def missing(run: Run, store: pipeline.Store, measured: Sequence[trees.Tree]) -> list[str]:
@@ -210,7 +225,7 @@ def resumed_facts(said: Command) -> Record:
     if said.resume is None:
         return {}
     path: Path = said.resume / FACTS
-    return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return tomllib.loads(path.read_text(encoding=UTF8)) if path.exists() else {}
 
 
 def last_written(said: Command) -> datetime | None:
@@ -288,7 +303,7 @@ def run_folder(said: Command, run: Run, facts: Record) -> Path:
 
     """
     resumed: Path | None = said.resume
-    started: datetime = datetime.fromisoformat(str(facts["started"]))
+    started: datetime = datetime.fromisoformat(str(facts[_STARTED]))
     folder: Path = (resumed or ROOT / run.folder(started)).resolve()
     named: str = folder.name
     again: int
@@ -299,5 +314,5 @@ def run_folder(said: Command, run: Run, facts: Record) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     if not (resumed and (folder / "run.toml").exists()):
         _ = shutil.copyfile(cast("Path", said.run_file), folder / "run.toml")
-    _ = (folder / FACTS).write_text(facts_toml(facts), encoding="utf-8")
+    _ = (folder / FACTS).write_text(facts_toml(facts), encoding=UTF8)
     return folder

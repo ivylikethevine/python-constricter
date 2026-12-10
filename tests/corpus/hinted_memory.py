@@ -3,7 +3,7 @@
 By its checker (`HINTED_SIZES`): a base, bytes for each byte of the corpus's Python (each server's
 again where each holds the whole program), and for each byte of what the corpus imports from its
 environment (`imported`). Fitted to the peaks of the 121 hinted steps two runs asked afresh
-(`mega-11-11-2026-1113`, `alt-fresh-11-20-2026-1800`; `scripts/scratch/hinted_sizes.py`), the whole
+(`mega-11-11-2026-1113`, `alt-fresh-11-20-2026-1800`; `scripts/hinted_sizes.py`), the whole
 step's, its constricter's too: each held a median 0.9 to 1.0 of its fit, at most 1.8 to 2.7
 (dask's, optuna's, pandas's). Each server's own measure (`protocol.SERVERS`), which caps a real
 server's heap, held a fifth to a tenth of the bytes for the corpus's own files.
@@ -17,6 +17,10 @@ from pathlib import Path
 from typing import Final, NamedTuple
 
 from constricter.cli import paths
+from constricter.source.words import UTF8
+
+_LIB_PYTHON3_SITE_PACKAGES: Final = "lib/python3*/site-packages"
+_REPLACE: Final = "replace"
 
 _GIB: Final = 1 << 30
 
@@ -67,13 +71,13 @@ def imported(root: Path, environment: Path | None) -> int:
     path: Path
     for path in paths.python_files([root]):
         with contextlib.suppress(OSError):
-            found: list[tuple[str, str]] = _IMPORT.findall(path.read_text("utf-8", "replace"))
+            found: list[tuple[str, str]] = _IMPORT.findall(path.read_text(UTF8, _REPLACE))
             names.update(first or second for first, second in found)
     names -= {root.name, "__future__", *sys.stdlib_module_names}
     total: int = 0
     site: Path
     name: str
-    for site in (*environment.glob("lib/python3*/site-packages"), environment / "Lib" / "site-packages"):
+    for site in (*environment.glob(_LIB_PYTHON3_SITE_PACKAGES), environment / "Lib" / "site-packages"):
         for name in names:
             total += sum(_package(folder) for folder in (site / name, site / f"{name}-stubs"))
             total += sum(

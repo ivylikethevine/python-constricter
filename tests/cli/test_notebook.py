@@ -9,6 +9,7 @@ import pytest
 from constricter import notebook
 from constricter.cli import command as cli
 from constricter.offences import Fix, Offence
+from constricter.source.words import UTF8
 
 _Json: TypeAlias = "str | int | list[_Json] | dict[str, _Json] | None"
 _Cell: TypeAlias = dict[str, str | list[str]]
@@ -35,7 +36,7 @@ def _nbformat(cells: list[_Cell]) -> str:
 
 def _notebook(tmp_path: Path) -> Path:
     path: Path = tmp_path / "analysis.ipynb"
-    _ = path.write_text(_nbformat(CELLS), encoding="utf-8", newline="\n")
+    _ = path.write_text(_nbformat(CELLS), encoding=UTF8, newline="\n")
     return path
 
 
@@ -65,19 +66,19 @@ def test_every_format_names_the_cell(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_fix_and_diff_edit_the_cells(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """`--diff` shows each changed cell; `--fix` edits it and keeps the rest of the file as it was."""
     path: Path = _notebook(tmp_path)
-    before: str = path.read_text(encoding="utf-8")
+    before: str = path.read_text(encoding=UTF8)
     assert cli.main(["--diff", str(tmp_path)]) == cli.EXIT_FOUND
     assert capsys.readouterr().out == (
         f"--- {path}:cell 4\n+++ {path}:cell 4\n@@ -1,3 +1,3 @@\n def f() -> None:\n-  count = 0\n"
         "+  count: int = 0\n   quiet = 1  # noqa: LVA001\n"
     )
-    assert path.read_text(encoding="utf-8") == before
+    assert path.read_text(encoding=UTF8) == before
     assert cli.main(["-q", "--fix", str(tmp_path)]) == cli.EXIT_CLEAN
     fixed: list[_Cell] = [
         *CELLS[:3],
         {**CELLS[3], "source": ["def f() -> None:\n", "  count: int = 0\n", "  quiet = 1  # noqa: LVA001\n"]},
     ]
-    assert path.read_text(encoding="utf-8") == _nbformat(fixed)
+    assert path.read_text(encoding=UTF8) == _nbformat(fixed)
 
 
 def test_fix_applies_every_offence_in_a_cell(tmp_path: Path) -> None:
@@ -86,12 +87,12 @@ def test_fix_applies_every_offence_in_a_cell(tmp_path: Path) -> None:
         {"cell_type": "code", "source": ["def f() -> None:\n", "  a = 0\n", "  b = 1\n"]},
     ]
     path: Path = tmp_path / "two.ipynb"
-    _ = path.write_text(_nbformat(cells), encoding="utf-8", newline="\n")
+    _ = path.write_text(_nbformat(cells), encoding=UTF8, newline="\n")
     assert cli.main(["-q", "--fix", str(path)]) == cli.EXIT_CLEAN
     fixed: list[_Cell] = [
         {**cells[0], "source": ["def f() -> None:\n", "  a: int = 0\n", "  b: int = 1\n"]},
     ]
-    assert path.read_text(encoding="utf-8") == _nbformat(fixed)
+    assert path.read_text(encoding=UTF8) == _nbformat(fixed)
 
 
 def test_fix_ignores_an_offence_without_a_fix_or_a_cell() -> None:
@@ -114,7 +115,7 @@ def test_fix_ignores_an_offence_without_a_fix_or_a_cell() -> None:
 def test_a_bad_notebook_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str], text: str) -> None:
     """A `.ipynb` that isn't a notebook is reported as an error."""
     path: Path = tmp_path / "bad.ipynb"
-    _ = path.write_text(text, encoding="utf-8")
+    _ = path.write_text(text, encoding=UTF8)
     assert cli.main([str(path)]) == cli.EXIT_ERROR
     assert capsys.readouterr().err.startswith(f"{path}: error: ")
 

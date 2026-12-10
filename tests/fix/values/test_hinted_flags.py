@@ -1,10 +1,15 @@
 """`--infer-with`: no checker's hint types a name one checker hints a flag's one value beside other types."""
 
+from typing import Final
+
 import pytest
 
 from constricter import Offence, check_source
 from constricter.fix.core.known import Hints, Outside
 from constricter.fix.values.hinted import flagged
+
+_BASEDPYRIGHT: Final = "basedpyright"
+_TY: Final = "ty"
 
 
 @pytest.mark.parametrize(
@@ -37,9 +42,9 @@ def test_no_checkers_hint_types_a_name_one_hints_a_flags_one_value_beside_others
     A traced run's type still types it.
     """
     source: str = "def f(q) -> None:\n    x = q.make()\n    y = q.make()\n    z = q.make()\n"
-    first: Hints = Hints("ty", {(2, 5): "str | bool | None", (3, 5): "Literal[False]", (4, 5): "bool"})
+    first: Hints = Hints(_TY, {(2, 5): "str | bool | None", (3, 5): "Literal[False]", (4, 5): "bool"})
     second: Hints = Hints(
-        "basedpyright",
+        _BASEDPYRIGHT,
         {(2, 5): "str | Literal[True] | None", (4, 5): "Unknown | Literal[False]"},
     )
     offences: list[Offence] = check_source(source, outside=Outside(hints=(first, second)))

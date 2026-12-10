@@ -13,6 +13,7 @@ from constricter.cli import command as cli
 from constricter.fix.core import fixes, imports
 from constricter.fix.core.known import ImportPlan
 from constricter.offences import Edit, Fix, FixPolicy
+from constricter.source.words import UTF8
 
 TABLES: Final = Path(imports.__file__).parents[1] / "tables"
 # What a fix leaves, where two classes define a class of the name or its class isn't the module's own.
@@ -450,7 +451,7 @@ def test_a_notebook_fix_that_needs_an_import_isnt_applied(tmp_path: Path) -> Non
         {"cell_type": "code", "metadata": {}, "source": ["x = open('x')\n", "y = 1\n"]},
     ]
     path: Path = tmp_path / "demo.ipynb"
-    _ = path.write_text(json.dumps({"cells": cells, "metadata": {}, "nbformat": 4}), encoding="utf-8")
+    _ = path.write_text(json.dumps({"cells": cells, "metadata": {}, "nbformat": 4}), encoding=UTF8)
     assert cli.main(["-q", "--fix", "--all-scopes", str(path)]) == cli.EXIT_FOUND
     notebook: dict[str, list[_Sources]] = cast(  # noqa: LVA016
         "dict[str, list[_Sources]]",
@@ -464,7 +465,7 @@ def test_sarif_and_rdjson_carry_the_import(capsys: pytest.CaptureFixture[str], t
     path: Path = tmp_path / "opened.py"
     _ = path.write_text(
         "import os\n\n\ndef f() -> None:\n    x = open('x')\n",
-        encoding="utf-8",
+        encoding=UTF8,
         newline="\n",
     )
     expected: list[_Json] = [": TextIOWrapper", "from io import TextIOWrapper\n"]

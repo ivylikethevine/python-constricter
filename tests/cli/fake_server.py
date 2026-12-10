@@ -43,6 +43,22 @@ from functools import partial
 from pathlib import Path
 from typing import IO, Final, TypeAlias, cast
 
+_AS: Final = " => "
+_AT: Final = " @ "
+_ERROR: Final = "error"
+_FAKE_SERVER_HUNG: Final = "FAKE_SERVER_HUNG"
+_FAKE_SERVER_PID: Final = "FAKE_SERVER_PID"
+_ID: Final = "id"
+_LOCATION: Final = "location"
+_METHOD: Final = "method"
+_NODE_OPTIONS: Final = "NODE_OPTIONS"
+_POSITIONENCODING: Final = "positionEncoding"
+_RESULT: Final = "result"
+_TEXT: Final = "text"
+_URI: Final = "uri"
+_UTF_16_LE: Final = "utf-16-le"
+_WORD: Final = "(\\w+)"
+
 _Json: TypeAlias = dict[str, "_Json"] | list["_Json"] | str | int | float | bool | None
 _Object: TypeAlias = dict[str, _Json]
 
@@ -125,7 +141,7 @@ def _column(text: str) -> int:
       Its length in UTF-8 bytes, or UTF-16 code units.
 
     """
-    return len(text.encode()) if _UTF8 in _BEHAVIOURS else len(text.encode("utf-16-le")) // 2
+    return len(text.encode()) if _UTF8 in _BEHAVIOURS else len(text.encode(_UTF_16_LE)) // 2
 
 
 def _due(how: str, version: int, others: Sequence[str]) -> bool:
@@ -197,8 +213,8 @@ def _edited(position: _Object, said: str) -> _Object:
     written: str
     head: str
     added: list[str]
-    head, *added = said.split(" @ ")
-    shown, _, written = head.partition(" => ")
+    head, *added = said.split(_AT)
+    shown, _, written = head.partition(_AS)
     edits: list[_Json] = [{"range": {"start": position, "end": position}, "newText": f": {written or shown}"}]
     text: str
     for text in added:
@@ -222,17 +238,17 @@ def _located(position: _Object, said: str) -> _Object:
     """
     shown: str
     defined: list[str]
-    shown, *defined = said.split(" @ ")
+    shown, *defined = said.split(_AT)
     files: dict[str, str] = dict(pair.split("=", 1) for pair in defined)
     start: _Object = {"line": 0, "character": 0}
     parts: list[_Json] = [{"value": ": "}]
     word: str
-    for word in [found for found in re.split(r"(\w+)", shown) if found]:
+    for word in [found for found in re.split(_WORD, shown) if found]:
         part: _Object = {"value": word}
         if word in files:
             # Absolute on Windows too, where a path without a drive has no file URI.
             uri: str = Path(files[word]).absolute().as_uri()
-            part["location"] = {"uri": uri, "range": {"start": start, "end": start}}
+            part[_LOCATION] = {"uri": uri, "range": {"start": start, "end": start}}
         parts.append(part)
     return {"position": position, "label": parts}
 
@@ -261,8 +277,8 @@ def _initialize(message: _Object, _documents: _Documents) -> bool:
         _ = sys.stderr.write(json.dumps(answers))
     capabilities: _Object = {"inlayHintProvider": True}
     if _UTF8 in _BEHAVIOURS:
-        capabilities["positionEncoding"] = _UTF8
-    _send({"jsonrpc": "2.0", "id": message["id"], "result": {"capabilities": capabilities}})
+        capabilities[_POSITIONENCODING] = _UTF8
+    _send({"jsonrpc": "2.0", "id": message[_ID], "result": {"capabilities": capabilities}})
     return True
 
 
@@ -275,9 +291,9 @@ def _opened(message: _Object, documents: _Documents) -> bool:
     """
     params: _Object = cast("_Object", message["params"])
     document: _Object = cast("_Object", params["textDocument"])
-    uri: str = str(document["uri"])
+    uri: str = str(document[_URI])
     changes: list[_Json] = cast("list[_Json]", params.get("contentChanges") or [document])
-    documents.texts[uri] = str(cast("_Object", changes[-1])["text"])
+    documents.texts[uri] = str(cast("_Object", changes[-1])[_TEXT])
     documents.versions[uri] = int(cast("int", document["version"]))
     return True
 
@@ -289,7 +305,7 @@ def _hinted(message: _Object, documents: _Documents) -> bool:
       Whether to go on serving: not after an `exit`.
 
     """
-    uri: str = str(cast("_Object", cast("_Object", message["params"])["textDocument"])["uri"])
+    uri: str = str(cast("_Object", cast("_Object", message["params"])["textDocument"])[_URI])
     if _EXIT in _BEHAVIOURS or _past_cap(documents.texts[uri]):
         return False
     if _TRUNCATE in _BEHAVIOURS:  # half a message, then gone
@@ -300,19 +316,19 @@ def _hinted(message: _Object, documents: _Documents) -> bool:
         _work()
     if _hangs(documents.texts[uri]):
         return True
-    reply: _Object = {"jsonrpc": "2.0", "id": message["id"]}
+    reply: _Object = {"jsonrpc": "2.0", "id": message[_ID]}
     modified: bool = _ALWAYS_MODIFIED in _BEHAVIOURS or (
         bool({_MODIFIED, _CANCELLED} & _BEHAVIOURS) and uri not in documents.dropped
     )
     documents.dropped.add(uri)
     if _FAIL in _BEHAVIOURS:
-        reply["error"] = {"code": -32603, "message": "it broke"}
+        reply[_ERROR] = {"code": -32603, "message": "it broke"}
     elif modified:
         code: int = _REQUEST_CANCELLED if _CANCELLED in _BEHAVIOURS else _CONTENT_MODIFIED
-        reply["error"] = {"code": code, "message": "content modified"}
+        reply[_ERROR] = {"code": code, "message": "content modified"}
     else:
         others: list[str] = [text for each, text in documents.texts.items() if each != uri]
-        reply["result"] = _hints(documents.texts[uri], documents.versions[uri], others)
+        reply[_RESULT] = _hints(documents.texts[uri], documents.versions[uri], others)
     if _SWAP in _BEHAVIOURS and documents.held is None:
         documents.held = reply
     elif _SILENT not in _BEHAVIOURS:
@@ -338,7 +354,7 @@ def _past_cap(text: str) -> bool:
 
     """
     needed: re.Match[str] | None = _HEAP.search(text)
-    caps: list[str] = _CAP.findall(os.environ.get("NODE_OPTIONS", ""))
+    caps: list[str] = _CAP.findall(os.environ.get(_NODE_OPTIONS, ""))
     return needed is not None and bool(caps) and int(needed[1]) > int(caps[-1])
 
 
@@ -353,7 +369,7 @@ def _hangs(text: str) -> bool:
         return False
     if _HANG_ONCE not in text:
         return True
-    hung: Path = Path(os.environ["FAKE_SERVER_HUNG"])
+    hung: Path = Path(os.environ[_FAKE_SERVER_HUNG])
     if hung.exists():
         return False
     hung.touch()
@@ -368,7 +384,7 @@ def _shutdown(message: _Object, _documents: _Documents) -> bool:
 
     """
     if _STUBBORN not in _BEHAVIOURS:
-        _send({"jsonrpc": "2.0", "id": message["id"], "result": None})
+        _send({"jsonrpc": "2.0", "id": message[_ID], "result": None})
     return True
 
 
@@ -396,8 +412,8 @@ _HANDLERS: Final[dict[str, _Handler]] = {
 def main() -> None:
     """Serve until the client says `exit`, or the behaviours stop it (a `clingy` server stays on)."""
     pid_file: str | None
-    if pid_file := os.environ.get("FAKE_SERVER_PID"):
-        _ = Path(pid_file).write_text(str(os.getpid()), encoding="utf-8")
+    if pid_file := os.environ.get(_FAKE_SERVER_PID):
+        _ = Path(pid_file).write_text(str(os.getpid()), encoding=_UTF8)
     _serve()
     if _CLINGY in _BEHAVIOURS:
         time.sleep(_LINGER)
@@ -408,7 +424,7 @@ def _serve() -> None:
     documents: _Documents = _Documents()
     message: _Object
     for message in iter(partial(_receive, sys.stdin.buffer), None):
-        handler: _Handler | None = _HANDLERS.get(str(message.get("method")))
+        handler: _Handler | None = _HANDLERS.get(str(message.get(_METHOD)))
         if handler is not None and not handler(message, documents):
             return
 

@@ -6,10 +6,11 @@ import pytest
 
 from constricter.cli import config
 from constricter.cli.options import Options
+from constricter.source.words import UTF8
 
 
 def _pyproject(directory: Path, text: str) -> None:
-    _ = (directory / "pyproject.toml").write_text(text, encoding="utf-8", newline="\n")
+    _ = (directory / "pyproject.toml").write_text(text, encoding=UTF8, newline="\n")
 
 
 @pytest.mark.parametrize(

@@ -22,6 +22,7 @@ from constricter.fix.values.loops import looped
 from constricter.fix.values.targets import unpacked
 from constricter.offences import COMMENT_TYPED_TARGET as COMMENT_TYPED
 from constricter.offences import MISMATCHED_TYPE, Edit, Fix, Offence
+from constricter.source.words import EVAL, UTF8
 
 _NOTHING_KNOWN: Known = Known({}, frozenset(), {}, {})
 _TYPED: Final = ": "  # in a line that declares a name
@@ -91,7 +92,7 @@ def _fixed(source: str, *, unsafe: bool = False) -> str:
 def test_a_loops_element_type(iterable: str, declared: dict[str, str], expected: str | None) -> None:
     """What each time round a loop over `iterable` binds."""
     found: Inference | None = looped(
-        ast.parse(iterable, mode="eval").body,
+        ast.parse(iterable, mode=EVAL).body,
         _NOTHING_KNOWN,
         declared,
         inference,
@@ -303,9 +304,9 @@ def test_a_type_commented_loop_target_is_declared_from_its_comment(
     fixed: dict[str, str | None] = {o.name: o.fix for o in check_source(source) if o.code == COMMENT_TYPED}
     assert fixed == {"x": "int", "a": "int", "b": "str", "c": None, "d": None}
     path: Path = tmp_path / "loops.py"
-    _ = path.write_text(source, encoding="utf-8", newline="\n")
+    _ = path.write_text(source, encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "-q", "--level=suffocate", str(path)]) == cli.EXIT_FOUND
-    assert path.read_text(encoding="utf-8").startswith(
+    assert path.read_text(encoding=UTF8).startswith(
         (
             "def f(items: list[int]) -> None:\n"
             "    x: int\n"
@@ -364,9 +365,9 @@ def test_an_assignments_type_comment_is_its_fix(tmp_path: Path, capsys: pytest.C
         "d": ("LVA001", None, False),
     }
     path: Path = tmp_path / "commented.py"
-    _ = path.write_text(source, encoding="utf-8", newline="\n")
+    _ = path.write_text(source, encoding=UTF8, newline="\n")
     assert cli.main(["--fix", "-q", str(path)]) == cli.EXIT_FOUND
-    assert path.read_text(encoding="utf-8").startswith(
+    assert path.read_text(encoding=UTF8).startswith(
         (
             "from typing import IO, Dict, List, Optional\n"
             "Pair = Dict[str, int]\n"
@@ -434,7 +435,7 @@ def test_a_notebook_declaration_lands_in_its_cell(tmp_path: Path) -> None:
         {"cell_type": "code", "metadata": {}, "source": ["for i in range(3):\n", "    pass\n"]},
     ]
     path: Path = tmp_path / "demo.ipynb"
-    _ = path.write_text(json.dumps({"cells": cells, "metadata": {}, "nbformat": 4}), encoding="utf-8")
+    _ = path.write_text(json.dumps({"cells": cells, "metadata": {}, "nbformat": 4}), encoding=UTF8)
     assert cli.main(["-q", "--fix", "--all-scopes", str(path)]) == cli.EXIT_CLEAN
     notebook: dict[str, list[_Sources]] = cast(  # noqa: LVA016
         "dict[str, list[_Sources]]",
@@ -556,9 +557,9 @@ def f():
 def test_a_chained_assignments_names_are_declared_before_it(tmp_path: Path) -> None:
     """`a = b = 0` can't be annotated: each name is declared before it; `None` still says nothing."""
     path: Path = tmp_path / "chained.py"
-    _ = path.write_text(CHAINED, encoding="utf-8", newline="\n")
+    _ = path.write_text(CHAINED, encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", "--all-scopes", str(path)])
-    assert path.read_text(encoding="utf-8") == CHAINED_FIXED
+    assert path.read_text(encoding=UTF8) == CHAINED_FIXED
 
 
 CHAINED_LATE: Final = """
@@ -589,9 +590,9 @@ def f(flag):
 def test_a_late_fix_for_a_chained_name_is_declared_before_its_first_binding(tmp_path: Path) -> None:
     """`None`, then only `str`: `str | None`, declared; a name bound first elsewhere is fixed there."""
     path: Path = tmp_path / "late.py"
-    _ = path.write_text(CHAINED_LATE, encoding="utf-8", newline="\n")
+    _ = path.write_text(CHAINED_LATE, encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", str(path)])
-    assert path.read_text(encoding="utf-8") == CHAINED_LATE_FIXED
+    assert path.read_text(encoding=UTF8) == CHAINED_LATE_FIXED
 
 
 def test_a_loop_over_os_walk_is_typed_by_where_it_starts() -> None:

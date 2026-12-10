@@ -10,6 +10,9 @@ import pytest
 from constricter.cli import command as cli
 from constricter.fix.index import project
 from constricter.fix.index.stubs import installed, lone
+from constricter.source.words import UTF8
+
+_PATH: Final = "path"
 
 # A package with a compiled module's stub, a stub-only subpackage, a module with its own stub, and
 # a top-level stub beside it.
@@ -58,7 +61,7 @@ def _tree(root: Path, files: dict[str, str]) -> Path:
     for name, text in files.items():
         path: Path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(textwrap.dedent(text), encoding="utf-8", newline="\n")
+        _ = path.write_text(textwrap.dedent(text), encoding=UTF8, newline="\n")
     return root
 
 
@@ -66,10 +69,10 @@ def test_calls_into_a_checked_trees_lone_stub_are_typed(tmp_path: Path) -> None:
     """By its declared returns, as an installed package's stub types them; the stub is left as it was."""
     root: Path = _tree(tmp_path / "project", TREE)
     assert cli.main(["--fix", "-q", str(root)]) == cli.EXIT_CLEAN  # every binding fixed
-    fixed: str = (root / "pkg" / "core.py").read_text(encoding="utf-8")
+    fixed: str = (root / "pkg" / "core.py").read_text(encoding=UTF8)
     assert all(line in fixed for line in FIXED), fixed
     assert all(
-        (root / name).read_text(encoding="utf-8") == textwrap.dedent(text)
+        (root / name).read_text(encoding=UTF8) == textwrap.dedent(text)
         for name, text in TREE.items()
         if name.endswith(".pyi")
     )
@@ -88,10 +91,10 @@ def test_the_trees_stub_comes_before_an_installed_one(
             "pkg/_fast.pyi": "def count(items: list[int]) -> str: ...\n",
         },
     )
-    monkeypatch.setattr(sys, "path", [str(site), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
     root: Path = _tree(tmp_path / "project", TREE)
     assert cli.main(["--fix", "-q", str(root)]) == cli.EXIT_CLEAN  # every binding fixed
-    assert FIXED[0] in (root / "pkg" / "core.py").read_text(encoding="utf-8")
+    assert FIXED[0] in (root / "pkg" / "core.py").read_text(encoding=UTF8)
 
 
 def test_a_lone_stub_is_found_under_the_checked_package_above_it(tmp_path: Path) -> None:

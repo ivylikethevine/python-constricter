@@ -37,7 +37,11 @@ from typing import Final, Protocol, TypeAlias, cast
 
 from constricter import recording, trace
 from constricter.overrides import override
+from constricter.source.words import UTF8
 from constricter.witness import DIFFER, FIT, UNKNOWN, UNSET, fits, kind_of, module_of, patched, read
+
+_PLUGIN: Final = "_PLUGIN"
+_RECORDER: Final = "Recorder"
 
 WITNESS_VARIABLE: Final = "CORPUS_WITNESS"
 _MOST: Final = 50  # how many times one binding is judged against one annotation
@@ -151,7 +155,7 @@ class Witness(recording.Recorder):
             judged: list[_Judged] = [
                 [*key, counts, self.differed.get(key, [])] for key, counts in self.verdicts.items()
             ]
-            _ = (self.out / f"{os.getpid()}.json").write_text(json.dumps(judged), encoding="utf-8")
+            _ = (self.out / f"{os.getpid()}.json").write_text(json.dumps(judged), encoding=UTF8)
         return super().found()
 
 
@@ -184,8 +188,8 @@ def _imported(scope: dict[str, object], imports: Sequence[str]) -> dict[str, obj
 # Every recorder `constricter.trace` makes in a process that has this module is a witness: the
 # run's own, and each pytest process it starts, which loads this module as the plugin that records
 # it, in `constricter.trace`'s place: pytest takes no plugin a process has already imported.
-trace.__dict__["Recorder"] = Witness
-trace.__dict__["_PLUGIN"] = Path(__file__).stem
+trace.__dict__[_RECORDER] = Witness
+trace.__dict__[_PLUGIN] = Path(__file__).stem
 pytest_configure: Final = trace.pytest_configure
 pytest_unconfigure: Final = trace.pytest_unconfigure
 

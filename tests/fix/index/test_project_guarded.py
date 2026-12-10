@@ -11,6 +11,9 @@ from constricter.cli import command as cli
 from constricter.fix.core import fixes
 from constricter.fix.core.known import Guarded, Outside
 from constricter.fix.index import crossed, project, spelling
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 # Each starts `--jobs` workers of its own: one at a time, where the tests run at once (`pytest -n`).
 JOBS: pytest.MarkDecorator = pytest.mark.xdist_group("jobs")
@@ -293,7 +296,7 @@ def f():
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -315,7 +318,7 @@ def test_a_type_the_file_doesnt_import_is_imported_for_type_checking(tmp_path: P
     user: Path = _write(tmp_path / "user.py", USER)
     for _ in range(2):  # the second run changes nothing
         assert cli.main(["--fix", "-q", f"--jobs={jobs}", *_SELECT, str(tmp_path)]) == cli.EXIT_FOUND
-        assert user.read_text(encoding="utf-8") == textwrap.dedent(USER_FIXED)
+        assert user.read_text(encoding=UTF8) == textwrap.dedent(USER_FIXED)
 
 
 LATE_TYPING: Final = """
@@ -363,7 +366,7 @@ def test_a_new_block_reads_typing_only_where_its_imported_by_then(tmp_path: Path
     user: Path = _write(tmp_path / "user.py", LATE_TYPING)
     for _ in range(2):  # the second run changes nothing
         assert cli.main(["--fix", "-q", *_SELECT, str(tmp_path)]) == cli.EXIT_CLEAN
-        assert user.read_text(encoding="utf-8") == textwrap.dedent(LATE_TYPING_FIXED)
+        assert user.read_text(encoding=UTF8) == textwrap.dedent(LATE_TYPING_FIXED)
 
 
 @pytest.mark.parametrize(("source", "fixed"), [(BLOCK, BLOCK_FIXED), (LATE_BLOCK, LATE_FIXED)])
@@ -373,14 +376,14 @@ def test_an_import_joins_the_files_type_checking_block(tmp_path: Path, source: s
     user: Path = _write(tmp_path / "user.py", source)
     for _ in range(2):
         assert cli.main(["--fix", "-q", *_SELECT, str(tmp_path)]) == cli.EXIT_CLEAN
-        assert user.read_text(encoding="utf-8") == textwrap.dedent(fixed)
+        assert user.read_text(encoding=UTF8) == textwrap.dedent(fixed)
 
 
 def test_a_name_the_file_binds_otherwise_isnt_imported(tmp_path: Path) -> None:
     """Not over a parameter, a class, or the name an import binds; the rest are."""
     _package(tmp_path)
     user: Path = _write(tmp_path / "user.py", CLASHING)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     imported: project.Imported = crossed.imported(catalog, user)
     assert imported.calls == {"again": "Again", "handle": "Handles[str]"}
     assert imported.guarded == {
@@ -388,7 +391,7 @@ def test_a_name_the_file_binds_otherwise_isnt_imported(tmp_path: Path) -> None:
         "Handles": Guarded(("pkg.handles", "Handles"), "from pkg.handles import Handles"),
     }
     offences: list[Offence] = check_source(
-        user.read_text(encoding="utf-8"),
+        user.read_text(encoding=UTF8),
         outside=Outside(calls=imported.calls, classes=imported.classes, guarded=imported.guarded),
     )
     assert {o.name: o.fix for o in offences} == {"a": None, "b": "Again"}
@@ -406,9 +409,9 @@ def test_a_type_is_written_as_the_file_can(tmp_path: Path, source: str, annotati
     """
     _package(tmp_path)
     user: Path = _write(tmp_path / "user.py", source)
-    imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob("*.py"))), user)
+    imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob(_PY_GLOB))), user)
     offences: list[Offence] = check_source(
-        user.read_text(encoding="utf-8"),
+        user.read_text(encoding=UTF8),
         outside=Outside(calls=imported.calls, guarded=imported.guarded),
     )
     assert [o.fix for o in offences] == [annotation]
@@ -460,9 +463,9 @@ def test_a_name_quoted_inside_a_type_is_read_as_the_name(tmp_path: Path) -> None
     extra: str
     for extra in ("", "from pkg.other import Thing"):
         user: Path = _write(tmp_path / "user.py", using.format(extra))
-        imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob("*.py"))), user)
+        imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob(_PY_GLOB))), user)
         offences: list[Offence] = check_source(
-            user.read_text(encoding="utf-8"),
+            user.read_text(encoding=UTF8),
             outside=Outside(calls=imported.calls, guarded=imported.guarded),
         )
         fixes_by_import[extra] = [o.fix for o in offences]
@@ -525,7 +528,7 @@ def test_an_alias_assigned_twice_isnt_written_in_another_file(tmp_path: Path) ->
         "RESULTS = [constant(), either(), once(), own(), tried(), versioned()]\n"
     )
     user: Path = _write(tmp_path / "user.py", calling)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert catalog.modules["pkg.rebound"].rebound == {"Either", "Tried"}
     assert set(catalog.modules["pkg.rebound"].aliases) == {"Versioned", "Constant", "Once"}
     assert catalog.modules["pkg.aliased"].rebound == {"Own"}
@@ -546,9 +549,9 @@ def test_a_guarded_type_passes_through_an_unannotated_function(tmp_path: Path) -
     _ = _write(tmp_path / "pkg" / "chain.py", CHAINED)
     _ = _write(tmp_path / "use.py", "from pkg.chain import g\n\ndef k():\n    y = g()\n    return y\n")
     assert cli.main(["--fix", "-q", "--unsafe-fixes", "--select=LVA001", str(tmp_path)]) == cli.EXIT_FOUND
-    assert _TYPED.format("y") in (tmp_path / "use.py").read_text(encoding="utf-8")
-    assert _TYPED.format("x") in (tmp_path / "pkg" / "chain.py").read_text(encoding="utf-8")
-    assert _UNTYPED in (tmp_path / "pkg" / "chain.py").read_text(encoding="utf-8")  # generic: bare
+    assert _TYPED.format("y") in (tmp_path / "use.py").read_text(encoding=UTF8)
+    assert _TYPED.format("x") in (tmp_path / "pkg" / "chain.py").read_text(encoding=UTF8)
+    assert _UNTYPED in (tmp_path / "pkg" / "chain.py").read_text(encoding=UTF8)  # generic: bare
 
 
 def test_a_guarded_types_methods_are_known_in_the_same_run(tmp_path: Path) -> None:
@@ -559,9 +562,9 @@ def test_a_guarded_types_methods_are_known_in_the_same_run(tmp_path: Path) -> No
         _ = _write(tmp_path / "pkg" / f"{name}.py", source)
     user: Path = _write(tmp_path / "user.py", RECEIVERS)
     assert cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", *_SELECT, str(tmp_path)]) == cli.EXIT_CLEAN
-    assert user.read_text(encoding="utf-8") == textwrap.dedent(RECEIVERS_FIXED)
+    assert user.read_text(encoding=UTF8) == textwrap.dedent(RECEIVERS_FIXED)
     assert cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", *_SELECT, str(tmp_path)]) == cli.EXIT_CLEAN
-    assert user.read_text(encoding="utf-8") == textwrap.dedent(RECEIVERS_FIXED)
+    assert user.read_text(encoding=UTF8) == textwrap.dedent(RECEIVERS_FIXED)
 
 
 def test_another_files_generic_class_is_known_as_the_file_spells_it(tmp_path: Path) -> None:
@@ -572,7 +575,7 @@ def test_another_files_generic_class_is_known_as_the_file_spells_it(tmp_path: Pa
         tmp_path / "user.py",
         "from pkg.handles import Handles as H, Plain\nimport pkg.handles\n",
     )
-    imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob("*.py"))), user)
+    imported: project.Imported = crossed.imported(project.index(sorted(tmp_path.rglob(_PY_GLOB))), user)
     assert imported.generics == {"H", "pkg.handles.Handles", "pkg.Handles"}  # the package's re-export too
 
 
@@ -580,9 +583,9 @@ def test_a_guarded_import_is_a_replacement_too(tmp_path: Path) -> None:
     """SARIF's and rdjson's edits carry the block, as `apply` writes it."""
     _package(tmp_path)
     user: Path = _write(tmp_path / "user.py", "from pkg.handles import plain\n\ndef f():\n    x = plain()\n")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     imported: project.Imported = crossed.imported(catalog, user)
-    text: list[str] = user.read_text(encoding="utf-8").splitlines(keepends=True)
+    text: list[str] = user.read_text(encoding=UTF8).splitlines(keepends=True)
     offences: list[Offence] = check_source(
         "".join(text),
         outside=Outside(calls=imported.calls, guarded=imported.guarded),
@@ -662,7 +665,7 @@ def test_a_reexported_class_has_its_methods_in_the_same_run(
         _ = _write(tmp_path / name, text)
     path: Path = _write(tmp_path / "pkg" / "user.py", source)
     assert cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", *_SELECT, str(tmp_path)]) == cli.EXIT_CLEAN
-    assert fixed in path.read_text(encoding="utf-8")
+    assert fixed in path.read_text(encoding=UTF8)
 
 
 _VALUE_CALLED: Final = '    a = F("x")\n    b: Real = Real()\n'
@@ -680,7 +683,7 @@ def test_a_name_another_file_binds_by_assignment_constructs_nothing(tmp_path: Pa
         'from pkg.utils import F, Real\n\n\ndef f() -> None:\n    a = F("x")\n    b = Real()\n',
     )
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", *_SELECT, str(tmp_path)])
-    assert user.read_text(encoding="utf-8").endswith(_VALUE_CALLED)
+    assert user.read_text(encoding=UTF8).endswith(_VALUE_CALLED)
 
 
 _OWN: Final = """
@@ -741,7 +744,7 @@ def test_a_name_another_file_keeps_to_itself_or_imports_two_ways_isnt_imported(t
     user: Path = _write(tmp_path / "pkg" / "user.py", _OWN_USER)
     for _ in range(2):
         _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
-        assert user.read_text(encoding="utf-8") == textwrap.dedent(_OWN_FIXED)
+        assert user.read_text(encoding=UTF8) == textwrap.dedent(_OWN_FIXED)
 
 
 OVERLOADED_FRAME: Final = """
@@ -802,7 +805,7 @@ def test_a_class_an_import_names_is_the_one_its_package_re_exports(tmp_path: Pat
     user: Path = _write(tmp_path / "user.py", FRAMED)
     for _ in range(2):
         _ = cli.main(["--fix", "--unsafe-fixes", "-q", *_SELECT, str(tmp_path)])
-        assert user.read_text(encoding="utf-8") == textwrap.dedent(FRAMED_FIXED)
+        assert user.read_text(encoding=UTF8) == textwrap.dedent(FRAMED_FIXED)
 
 
 def test_a_class_a_package_takes_by_a_star_import_is_the_one_it_names(tmp_path: Path) -> None:
@@ -860,7 +863,7 @@ def test_a_class_a_package_takes_by_a_star_import_is_the_one_it_names(tmp_path: 
             h = hidden()
         """,
     )
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert spelling.calls(catalog, use, {}) == {"make": "type[Model]"}
 
 
@@ -921,7 +924,7 @@ def test_a_receiver_typed_by_an_awaited_call_has_its_methods_in_the_same_pass(tm
         cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(user), str(tmp_path / "pkg")])
         == cli.EXIT_CLEAN
     )
-    fixed: str = user.read_text(encoding="utf-8")
+    fixed: str = user.read_text(encoding=UTF8)
     assert all(line in fixed for line in SERVED), fixed
 
 
@@ -992,4 +995,4 @@ def test_a_receiver_typed_by_an_overload_has_its_methods_types_imported_in_the_s
         _ = _write(tmp_path / name, source)
     user: Path = _write(tmp_path / "plotting.py", PLOTTING)
     assert cli.main(["--fix", "-q", "--jobs=1", str(user), str(tmp_path / "plot")]) == cli.EXIT_CLEAN
-    assert user.read_text(encoding="utf-8") == textwrap.dedent(PLOTTED)
+    assert user.read_text(encoding=UTF8) == textwrap.dedent(PLOTTED)

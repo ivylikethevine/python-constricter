@@ -6,6 +6,9 @@ from typing import Final
 
 from constricter.cli import command as cli
 from constricter.fix.index import project, tuples
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 SHAPES: Final = """
 from typing import Union
@@ -47,11 +50,11 @@ _FIXED: Final = (
 def test_another_files_alias_of_a_union_is_read_as_the_union(tmp_path: Path) -> None:
     """Imported by name, for type checking alone too, or named through its module."""
     (tmp_path / "pkg").mkdir()
-    _ = (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
-    _ = (tmp_path / "pkg" / "shapes.py").write_text(textwrap.dedent(SHAPES), encoding="utf-8")
+    _ = (tmp_path / "pkg" / "__init__.py").write_text("", encoding=UTF8)
+    _ = (tmp_path / "pkg" / "shapes.py").write_text(textwrap.dedent(SHAPES), encoding=UTF8)
     user: Path = tmp_path / "user.py"
-    _ = user.write_text(textwrap.dedent(USER), encoding="utf-8")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    _ = user.write_text(textwrap.dedent(USER), encoding=UTF8)
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert tuples.unions(catalog, user, {}) == {
         "Key": "Union[int, str]",
         "shapes.Key": "Union[int, str]",
@@ -59,4 +62,4 @@ def test_another_files_alias_of_a_union_is_read_as_the_union(tmp_path: Path) -> 
     }
     assert tuples.unions(catalog, tmp_path / "missing.py", {}) == {}
     assert cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)]) == cli.EXIT_FOUND
-    assert _FIXED in user.read_text(encoding="utf-8")
+    assert _FIXED in user.read_text(encoding=UTF8)

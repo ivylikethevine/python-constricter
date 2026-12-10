@@ -5,10 +5,13 @@ from typing import TYPE_CHECKING, Final
 
 import pytest
 
+from constricter.source.words import UTF8
 from tests.corpus import render, resume, stages
-from tests.corpus.pipeline import Record
+from tests.corpus.pipeline import CENSUS, TESTS, TIMING, TRACED, Record
 from tests.corpus.run_config import parse, read_command
 from tests.corpus.stages import BUILT_IN, Stages
+
+_FIXES: Final = "fixes"
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -42,7 +45,7 @@ def test_each_step_is_in_one_built_in_stage(step: str, stage: str) -> None:
 def test_a_step_in_no_stage_is_an_error() -> None:
     """A run file's stages that leave a step out would never run it."""
     with pytest.raises(ValueError, match="'census' is in none"):
-        _ = stages.stage_of("census", (("fixes", ("fix-*",)),))
+        _ = stages.stage_of(CENSUS, (("fixes", ("fix-*",)),))
 
 
 def test_a_run_files_stages_regroup_the_steps() -> None:
@@ -57,8 +60,8 @@ def test_a_run_files_stages_regroup_the_steps() -> None:
 
 def test_a_stage_chooses_its_steps_and_must_be_the_runs() -> None:
     """No stage: every step."""
-    assert stages.chosen(None, BUILT_IN)("timing")
-    fixes: Callable[[str], bool] = stages.chosen("fixes", BUILT_IN)
+    assert stages.chosen(None, BUILT_IN)(TIMING)
+    fixes: Callable[[str], bool] = stages.chosen(_FIXES, BUILT_IN)
     assert [fixes(step) for step in ("check", "traced", "timing")] == [True, False, False]
     assert stages.named(_TESTS, BUILT_IN) == _TESTS
     with pytest.raises(SystemExit, match="none of fixes, traced, tests, timed"):
@@ -75,7 +78,7 @@ def test_a_step_whose_need_is_another_stages_waits_for_its_record() -> None:
     names: list[str] = ["tests-released", "tests-fix-unsafe", "tests"]
     recorded: set[str] = {"fix-unsafe"}
     assert stages.runnable(names, needs, recorded.__contains__) == ([], names)
-    recorded.add("traced")
+    recorded.add(TRACED)
     assert stages.runnable(names, needs, recorded.__contains__) == (names, [])
 
 
@@ -94,29 +97,29 @@ def test_a_stage_joins_a_folder_of_its_commit_and_run_file(tmp_path: Path) -> No
     folder: Path = tmp_path / "run"
     folder.mkdir()
     file: Path = tmp_path / "run.toml"
-    _ = file.write_text(_RUN, encoding="utf-8")
-    _ = (folder / "run.toml").write_text(_RUN, encoding="utf-8")
+    _ = file.write_text(_RUN, encoding=UTF8)
+    _ = (folder / "run.toml").write_text(_RUN, encoding=UTF8)
     argv: list[str] = [str(file), "--resume", str(folder), "--stage", "tests"]
     earlier: Record = _facts() | {"stages": [f"fixes {_COMMIT}"]}
-    assert resume.joined(read_command(argv), earlier, _facts(), "tests")["stages"] == [
+    assert resume.joined(read_command(argv), earlier, _facts(), TESTS)[_STAGES] == [
         f"fixes {_COMMIT}",
         f"tests {_COMMIT}",
     ]
     with pytest.raises(SystemExit, match=f"ran on {_COMMIT}, this on {_COMMIT}\\+0123"):
-        _ = resume.joined(read_command(argv), earlier, _facts(changes="0123"), "tests")
+        _ = resume.joined(read_command(argv), earlier, _facts(changes="0123"), TESTS)
     joined: Record = resume.joined(
         read_command([*argv, "--join-anyway"]),
         earlier,
         _facts("fedcba987654"),
-        "tests",
+        TESTS,
     )
-    assert joined["stages"] == [f"fixes {_COMMIT}", "tests fedcba987654"]
-    _ = file.write_text(f"{_RUN}jobs = 2\n", encoding="utf-8")
+    assert joined[_STAGES] == [f"fixes {_COMMIT}", "tests fedcba987654"]
+    _ = file.write_text(f"{_RUN}jobs = 2\n", encoding=UTF8)
     with pytest.raises(SystemExit, match="isn't the run file"):
-        _ = resume.joined(read_command(argv), earlier, _facts(), "tests")
-    assert resume.joined(read_command(argv[:3]), earlier, _facts(), None)["stages"] == [f"fixes {_COMMIT}"]
+        _ = resume.joined(read_command(argv), earlier, _facts(), TESTS)
+    assert resume.joined(read_command(argv[:3]), earlier, _facts(), None)[_STAGES] == [f"fixes {_COMMIT}"]
     assert _STAGES not in resume.joined(read_command(argv[:1]), {}, _facts(), None)
-    assert resume.joined(read_command([str(file), "--stage", "fixes"]), {}, _facts(), "fixes")["stages"] == [
+    assert resume.joined(read_command([str(file), "--stage", "fixes"]), {}, _facts(), _FIXES)[_STAGES] == [
         f"fixes {_COMMIT}",
     ]
 

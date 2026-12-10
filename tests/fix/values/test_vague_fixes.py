@@ -6,6 +6,8 @@ from typing import Final, TypeAlias
 from constricter import Checks, Offence, check_source
 from constricter.fix.core.known import Hints, Outside
 
+_BASEDPYRIGHT: Final = "basedpyright"
+
 # Each offence's fix and whether it's a guess.
 _Fixes: TypeAlias = dict[str, tuple[str | None, bool]]
 _SOURCE: Final = """
@@ -118,7 +120,7 @@ def test_what_only_a_vague_type_describes_is_typed_from_1() -> None:
 def test_a_hint_is_taken_only_as_vague_as_the_level_allows() -> None:
     """A type checker's `dict[str, Any]`: dropped by default, a fix at 0."""
     source: str = "from typing import Any\n\n\ndef f(q) -> None:\n    x = q.load()\n"
-    hints: Hints = Hints("basedpyright", {(5, 5): "dict[str, Any]"})
+    hints: Hints = Hints(_BASEDPYRIGHT, {(5, 5): "dict[str, Any]"})
     found: list[list[str | None]] = [
         [o.fix for o in check_source(source, checks=Checks(vague=level), outside=Outside(hints=(hints,)))]
         for level in (-1, 0)

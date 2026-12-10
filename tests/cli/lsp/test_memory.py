@@ -11,6 +11,17 @@ from constricter.cli.lsp import connection, guard, hints, protocol, remembered
 from constricter.cli.options import Options
 from tests.cli.sources import FAKE_SERVER
 
+_ASK: Final = "ask"
+_AVAILABLE_MEMORY: Final = "available_memory"
+_COMMAND: Final = "command"
+_GRACE: Final = "GRACE"
+_HUNG: Final = "hung"
+_POLL: Final = "_POLL"
+_TASKS: Final = "tasks"
+_TIMEOUT: Final = "_TIMEOUT"
+
+_NODE_OPTIONS: Final = "NODE_OPTIONS"
+
 if TYPE_CHECKING:
     from constricter.fix.core.known import Hints
 
@@ -34,11 +45,11 @@ def _command(_checker: str) -> list[str]:
 
 def _fake(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make every checker the fake server, with plenty of memory whatever the machine has."""
-    monkeypatch.setattr(hints, "command", _command)
-    monkeypatch.setattr(hints, "available_memory", lambda: 64 << 30)
-    monkeypatch.setattr(connection, "_TIMEOUT", 5.0)
-    monkeypatch.setattr(guard, "GRACE", 0.5)
-    monkeypatch.setattr(connection, "_POLL", 0.05)
+    monkeypatch.setattr(hints, _COMMAND, _command)
+    monkeypatch.setattr(hints, _AVAILABLE_MEMORY, lambda: 64 << 30)
+    monkeypatch.setattr(connection, _TIMEOUT, 5.0)
+    monkeypatch.setattr(guard, _GRACE, 0.5)
+    monkeypatch.setattr(connection, _POLL, 0.05)
 
 
 def test_checkers_asked_in_turn_run_one_at_a_time(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -51,7 +62,7 @@ def test_checkers_asked_in_turn_run_one_at_a_time(monkeypatch: pytest.MonkeyPatc
         started.append([each.name for each in session.checkers if each.servers])
         return tasks(checker, files)
 
-    monkeypatch.setattr(hints.Checker, "tasks", watched)
+    monkeypatch.setattr(hints.Checker, _TASKS, watched)
     path: Path = tmp_path / "both.py"
     session: hints.Session
     with hints.Session(["ty", _CHECKER], tmp_path, how=hints.Asking(kept=False, in_turn=True)) as session:
@@ -104,25 +115,25 @@ def test_a_node_servers_heap_is_capped_at_its_share_of_the_memory(
 ) -> None:
     """Nine tenths of each server's share, never under one's for its files; no other checker's is capped."""
     _fake(monkeypatch)
-    monkeypatch.setenv("NODE_OPTIONS", "--trace-warnings")
+    monkeypatch.setenv(_NODE_OPTIONS, "--trace-warnings")
     path: Path = tmp_path / "heavy.py"
     session: hints.Session
     with hints.Session([_CHECKER, _TY], tmp_path, memory=4 << 30) as session:
         found: tuple[Hints, ...] = session.hints({path: "x = 1  # hint: int\n# heap 3000\n"})[path]
         pyright: hints.Checker = session.checkers[0]
         assert pyright.environment is not None
-        assert pyright.environment["NODE_OPTIONS"] == _CAPPED
+        assert pyright.environment[_NODE_OPTIONS] == _CAPPED
         assert session.checkers[1].environment is None
     assert [each.types for each in found] == [{(1, 1): "int"}, {(1, 1): "int"}]
     small: hints.Checker = hints.Checker(_CHECKER, tmp_path, 1, 256 << 20)
     small.share(1, 0)
     assert small.environment is not None
-    assert small.environment["NODE_OPTIONS"].endswith("--max-old-space-size=600")
+    assert small.environment[_NODE_OPTIONS].endswith("--max-old-space-size=600")
     # 600 MB and 130 bytes for each byte of the files: 1,900 MB for 10 MB of them.
     large: hints.Checker = hints.Checker(_CHECKER, tmp_path, 1, 256 << 20)
     large.share(1, 10 << 20)
     assert large.environment is not None
-    assert large.environment["NODE_OPTIONS"].endswith("--max-old-space-size=1900")
+    assert large.environment[_NODE_OPTIONS].endswith("--max-old-space-size=1900")
 
 
 def test_a_file_past_a_capped_servers_heap_has_no_hints(
@@ -165,7 +176,7 @@ def test_a_file_an_earlier_run_hung_on_has_no_hints_from_the_start(
     def remembered_hung(_checker: str, _command: list[str], _text: str, path: Path | None = None) -> bool:
         return path == hung
 
-    monkeypatch.setattr(remembered, "hung", remembered_hung)
+    monkeypatch.setattr(remembered, _HUNG, remembered_hung)
     session: hints.Session
     with hints.Session([_CHECKER], tmp_path, how=hints.Asking(kept=False)) as session:
         found: dict[Path, tuple[Hints, ...]] = session.hints(files)
@@ -198,7 +209,7 @@ def _failing(monkeypatch: pytest.MonkeyPatch, *failures: protocol.HintError) -> 
             raise left.pop(0)
         return ask(server, files)
 
-    monkeypatch.setattr(connection.Connection, "ask", failing)
+    monkeypatch.setattr(connection.Connection, _ASK, failing)
 
 
 def test_a_capped_server_gone_before_its_next_batch_is_restarted(

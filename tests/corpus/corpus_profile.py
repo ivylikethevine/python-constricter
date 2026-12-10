@@ -24,6 +24,11 @@ from pathlib import Path
 from typing import Final, NamedTuple
 
 import constricter
+from constricter.source.words import UTF8
+
+_FRAME_PLACE: Final = " ("
+_REPLACE: Final = "replace"
+_STDLIB: Final = "stdlib"
 
 OUT: Final = Path("local/profile")
 _PACKAGE: Final = Path(constricter.__file__).resolve().parent
@@ -84,9 +89,7 @@ def sampled(root: Path, name: str, jobs: int) -> tuple[Path, float]:
     )
     seconds: float = time.perf_counter() - start
     if not out.exists():  # it exits non-zero for a worker it lost track of, with the samples written
-        failed: str = (
-            f"{_PY_SPY} wrote no samples ({done.returncode}): {done.stderr.decode(errors='replace')}"
-        )
+        failed: str = f"{_PY_SPY} wrote no samples ({done.returncode}): {done.stderr.decode(errors=_REPLACE)}"
         raise SystemExit(failed)
     return out, seconds
 
@@ -99,7 +102,7 @@ def stacks(samples: Path) -> Iterator[tuple[list[str], int]]:
 
     """
     line: str
-    for line in samples.read_text(encoding="utf-8").splitlines():
+    for line in samples.read_text(encoding=UTF8).splitlines():
         stack: str
         count: str
         stack, _, count = line.rpartition(" ")
@@ -118,7 +121,7 @@ def _where(frame: str) -> tuple[str, bool]:
     """
     function: str
     place: str
-    function, _, place = frame.rpartition(" (")
+    function, _, place = frame.rpartition(_FRAME_PLACE)
     file: str
     number: str
     file, _, number = place.removesuffix(")").rpartition(":")
@@ -227,7 +230,7 @@ def main(argv: Sequence[str]) -> int:
         for index, arg in enumerate(argv)
         if not arg.startswith("-") and argv[index - 1] not in {_TOP_OPTION, _JOBS_OPTION}
     ]
-    root: Path = Path(named[0]) if named else Path(sysconfig.get_paths()["stdlib"])
+    root: Path = Path(named[0]) if named else Path(sysconfig.get_paths()[_STDLIB])
     name: str = "stdlib" if not named else root.name
     samples: Path
     seconds: float
