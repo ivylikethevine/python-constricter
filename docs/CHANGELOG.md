@@ -6,6 +6,10 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `uv.lock` moves filelock to 4.3.2, past the 30 advisories against 4.2.1 (29 fixed in 4.3.0, one in
+  4.2.12), and the exceptions that held filelock and setuptools to their October releases
+  (`[tool.uv] exclude-newer-package`) are gone.
+
 - `LVA017`, opt-in (`--extend-select LVA017`, flake8's `extend-select = LVA017`, pylint's
   `enable = unnamed-string-literal`, C9117): a string literal written as an operand, where a name
   declared once belongs. It reports one compared by `==`, `!=`, `in` or `not in`, matched by a
