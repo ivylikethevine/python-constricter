@@ -87,7 +87,7 @@ def test_a_steps_memory_is_told_against_its_corpuss_python_bytes(tmp_path: Path)
     """The ratio's median, 90th percentile and most, and the corpora that held the most."""
     source: Path = tmp_path / "src"
     source.mkdir()
-    _ = (source / "a.py").write_text("x = 1\n" * 100, encoding=UTF8)
+    _ = (source / "a.py").write_text("x = 1\n" * 100, encoding=UTF8, newline="\n")
     size: int = check_sizes.python_bytes(source)
     assert size == len("x = 1\n") * 100
     _ = record(tmp_path / "run", _PIP, DEV, CHECK, {"used": {"memory": 1.0}})
