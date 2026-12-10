@@ -12,6 +12,9 @@ from constricter import Checks, check_source
 from constricter.cli import command as cli
 from constricter.fix.index import project
 from constricter.source.declarations import defaulted_type_vars, generic_classes
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _CLASS: Final = "C"
 _GENERIC: Final = "Generic"
@@ -297,9 +300,9 @@ def test_another_files_generic_class_is_bound_by_the_receivers_arguments(tmp_pat
     name: str
     source: str
     for name, source in sources.items():
-        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding="utf-8")
+        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding=UTF8)
     _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
-    assert (tmp_path / "user.py").read_text(encoding="utf-8") == textwrap.dedent(_USER_FIXED)
+    assert (tmp_path / "user.py").read_text(encoding=UTF8) == textwrap.dedent(_USER_FIXED)
 
 
 def test_a_class_whose_subscripted_base_passes_no_type_variable_is_plain() -> None:
@@ -420,8 +423,8 @@ def test_another_files_type_variable_with_a_default_leaves_its_class_written_bar
     name: str
     source: str
     for name, source in sources.items():
-        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding="utf-8")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding=UTF8)
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert catalog.modules["pkg.classes"].generics == frozenset()
     assert project.defaulted(catalog, tmp_path / "pkg" / "classes.py") == {"K", "t.K"}
     _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
@@ -430,7 +433,7 @@ def test_another_files_type_variable_with_a_default_leaves_its_class_written_bar
         .replace("    made = ", "    made: Keyed = ")
         .replace("    size = ", "    size: int = ")
     )
-    assert (tmp_path / "user.py").read_text(encoding="utf-8") == written
+    assert (tmp_path / "user.py").read_text(encoding=UTF8) == written
 
 
 _DEFAULTED_CONTEXT: str = """
@@ -477,8 +480,8 @@ def test_a_class_read_with_its_defaults_is_no_guess_where_its_call_binds_them(tm
     name: str
     source: str
     for name, source in sources.items():
-        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding="utf-8")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding=UTF8)
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert catalog.modules["pkg.context"].defaulted_generics == {"Context"}
     _ = cli.main(["--fix", "--likely", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
     written: str = (
@@ -486,7 +489,7 @@ def test_a_class_read_with_its_defaults_is_no_guess_where_its_call_binds_them(tm
         .replace("        plain = ", "        plain: Context = ")
         .replace("    made = ", "    made: Context = ")
     )
-    assert (tmp_path / "pkg" / "server.py").read_text(encoding="utf-8") == written
+    assert (tmp_path / "pkg" / "server.py").read_text(encoding=UTF8) == written
 
 
 _DEFAULTED_EITHER: str = """
@@ -508,9 +511,9 @@ def test_a_conditional_of_a_class_read_with_its_defaults_is_no_fix(tmp_path: Pat
     name: str
     source: str
     for name, source in sources.items():
-        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding="utf-8")
+        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding=UTF8)
     _ = cli.main(["--fix", "--likely", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
-    assert (tmp_path / "pkg" / "either.py").read_text(encoding="utf-8") == textwrap.dedent(_DEFAULTED_EITHER)
+    assert (tmp_path / "pkg" / "either.py").read_text(encoding=UTF8) == textwrap.dedent(_DEFAULTED_EITHER)
 
 
 _BOUND_BASES: str = """
@@ -555,14 +558,14 @@ def test_a_class_whose_bases_name_another_modules_class_is_written_bare(tmp_path
     name: str
     source: str
     for name, source in sources.items():
-        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding="utf-8")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding=UTF8)
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert catalog.modules["pkg.codecs"].generics == {"Base", "Unseen"}
     assert project.defaulted(catalog, tmp_path / "pkg" / "codecs.py") == {"Buffer"}
     _ = cli.main(["--fix", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
     # An import of `Codec` added for it, in the file that doesn't define it.
-    assert _MADE_BARE in (tmp_path / "user.py").read_text(encoding="utf-8")
-    assert _MADE_BARE in (tmp_path / "pkg" / "codecs.py").read_text(encoding="utf-8")
+    assert _MADE_BARE in (tmp_path / "user.py").read_text(encoding=UTF8)
+    assert _MADE_BARE in (tmp_path / "pkg" / "codecs.py").read_text(encoding=UTF8)
 
 
 _ALIASED_TYPES: str = """
@@ -612,9 +615,9 @@ def test_a_generic_alias_another_file_declares_bare_is_no_fix(tmp_path: Path) ->
     name: str
     source: str
     for name, source in sources.items():
-        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding="utf-8")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+        _ = (tmp_path / name).write_text(textwrap.dedent(source), encoding=UTF8)
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert _ENTITY in catalog.modules["pkg.types"].generics
     _ = cli.main(["--fix", "--unsafe-fixes", "-q", "--jobs=1", "--select=LVA001", str(tmp_path)])
     written: str = textwrap.dedent(_ALIASED_USE).replace("    count = ", "    count: int = ")
-    assert (tmp_path / "pkg" / "use.py").read_text(encoding="utf-8") == written
+    assert (tmp_path / "pkg" / "use.py").read_text(encoding=UTF8) == written

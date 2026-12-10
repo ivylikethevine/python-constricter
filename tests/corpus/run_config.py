@@ -70,7 +70,46 @@ from pathlib import Path
 from typing import IO, Final, NamedTuple, TypeAlias, cast
 
 from constricter import __version__
+from constricter.source.words import UTF8
 from tests.corpus.stages import BUILT_IN, Stages
+
+_AT_ONCE_OPTION: Final = "--at-once"
+_CENSUS: Final = "census"
+_CHECK: Final = "check"
+_CHECKER: Final = "checker"
+_CORPUS: Final = "CORPUS"
+_CORPUS_RUNS: Final = "corpus-runs"
+_COVERAGE: Final = "coverage"
+_EVERY_LEVEL: Final = "every-level"
+_FIX: Final = "fix"
+_FOLDER: Final = "FOLDER"
+_FORMAT: Final = "format"
+_FORMATS: Final = "formats"
+_INFER_FRESH: Final = "infer-fresh"
+_INFER_WITH: Final = "infer-with"
+_INSTALL: Final = "install"
+_JOIN: Final = "join"
+_LABEL: Final = "label"
+_MINUS_OPTION: Final = "--minus"
+_ONLY_OPTION: Final = "--only"
+_OUTPUT: Final = "output"
+_PROFILE: Final = "profile"
+_PROGRAM: Final = "python -m tests.corpus"
+_PYTEST_OF_USER: Final = "pytest-of-user"
+_RB: Final = "rb"
+_REPLACE: Final = "replace"
+_RUN_FILE: Final = "run_file"
+_SECTION: Final = "section"
+_SHARE: Final = "share"
+_SHARE_OPTION: Final = "--share"
+_STORE_TRUE: Final = "store_true"
+_TESTS: Final = "tests"
+_TESTS_HINTED: Final = "tests-hinted"
+_TESTS_RELEASED: Final = "tests-released"
+_TESTS_UNION: Final = "tests-union"
+_TIMING_BESIDE: Final = "timing-beside"
+_TRACED: Final = "traced"
+_TYPES: Final = "types"
 
 DEV: Final = "dev"
 CHECKOUT: Final = __version__.partition("+")[0]  # this checkout's version, without its commit: `0.5.1.dev3`
@@ -169,7 +208,7 @@ class Run(NamedTuple):
     """A run file, read."""
 
     label: str = CHECKOUT
-    output: Path = Path("corpus-runs")
+    output: Path = Path(_CORPUS_RUNS)
     versions: tuple[str, ...] = (DEV,)
     formats: tuple[str, ...] = FORMATS
     jobs: int = 0
@@ -250,42 +289,42 @@ def parse(data: _Table) -> Run:
     publish: _Table = cast("_Table", data.get("publish", {}))
     default: Run = Run()
     return Run(
-        str(run.get("label", default.label)),
-        Path(str(run.get("output", default.output))),
+        str(run.get(_LABEL, default.label)),
+        Path(str(run.get(_OUTPUT, default.output))),
         tuple(cast("list[str]", run.get("versions", default.versions))),
-        _among(run.get("formats", default.formats), FORMATS, "format"),
+        _among(run.get(_FORMATS, default.formats), FORMATS, _FORMAT),
         cast("int", run.get("jobs", default.jobs)),
         tuple(cast("list[str]", cast("_Table", data.get("corpora", {})).get("include", default.include))),
         Steps(
-            bool(steps.get("check", default.steps.check)),
-            _among(steps.get("fix", default.steps.fix), tuple(FIXES), "fix"),
-            bool(steps.get("coverage", default.steps.coverage)),
-            _among(steps.get("infer-with", default.steps.infer), CHECKERS, "checker"),
-            bool(steps.get("census", default.steps.census)),
-            bool(steps.get("tests", default.steps.tests)),
-            bool(steps.get("types", default.steps.types)),
-            bool(steps.get("traced", default.steps.traced)),
+            bool(steps.get(_CHECK, default.steps.check)),
+            _among(steps.get(_FIX, default.steps.fix), tuple(FIXES), _FIX),
+            bool(steps.get(_COVERAGE, default.steps.coverage)),
+            _among(steps.get(_INFER_WITH, default.steps.infer), CHECKERS, _CHECKER),
+            bool(steps.get(_CENSUS, default.steps.census)),
+            bool(steps.get(_TESTS, default.steps.tests)),
+            bool(steps.get(_TYPES, default.steps.types)),
+            bool(steps.get(_TRACED, default.steps.traced)),
             cast("int", steps.get("timing", default.steps.timing)),
-            bool(steps.get("profile", default.steps.profile)),
-            bool(steps.get("timing-beside", default.steps.timing_beside)),
-            bool(steps.get("tests-hinted", default.steps.tests_hinted)),
-            bool(steps.get("every-level", default.steps.every_level)),
-            bool(steps.get("tests-released", default.steps.tests_released)),
-            bool(steps.get("tests-union", default.steps.tests_union)),
-            bool(steps.get("infer-fresh", default.steps.infer_fresh)),
+            bool(steps.get(_PROFILE, default.steps.profile)),
+            bool(steps.get(_TIMING_BESIDE, default.steps.timing_beside)),
+            bool(steps.get(_TESTS_HINTED, default.steps.tests_hinted)),
+            bool(steps.get(_EVERY_LEVEL, default.steps.every_level)),
+            bool(steps.get(_TESTS_RELEASED, default.steps.tests_released)),
+            bool(steps.get(_TESTS_UNION, default.steps.tests_union)),
+            bool(steps.get(_INFER_FRESH, default.steps.infer_fresh)),
         ),
         cast("int", run.get("at-once", default.at_once)),
         Publish(
             Path(str(publish[_RUNS_MD])) if _RUNS_MD in publish else None,
-            bool(publish.get("replace")),
-            str(publish.get("section", "")),
+            bool(publish.get(_REPLACE)),
+            str(publish.get(_SECTION, "")),
         ),
-        bool(cast("_Table", data.get("corpora", {})).get("install", default.install)),
+        bool(cast("_Table", data.get("corpora", {})).get(_INSTALL, default.install)),
         cast("int", run.get("suite-seconds", default.suite_seconds)),
         cast("int", run.get("suite-workers", default.suite_workers)),
         cast("int", run.get("cpus", default.cpus)),
         float(cast("float", run.get("memory", default.memory))),
-        percent(run.get("share", default.share)),
+        percent(run.get(_SHARE, default.share)),
         options=tuple(cast("list[str]", run.get("options", default.options))),
         stages=_staged(cast("_Table", data.get(_STAGES, {}))),
     )
@@ -361,7 +400,7 @@ def scrubbed(text: str) -> str:
     for where, written in ((ROOT, ""), (Path.home(), "~/")):
         text = text.replace(json.dumps(f"{where}{os.sep}")[1:-1], written)
     with contextlib.suppress(OSError, KeyError):  # no user to name: nothing named for one
-        text = text.replace(f"pytest-of-{getpass.getuser()}", "pytest-of-user")
+        text = text.replace(f"pytest-of-{getpass.getuser()}", _PYTEST_OF_USER)
     return text
 
 
@@ -389,7 +428,7 @@ def _said(folder: Path) -> str:
 
     """
     with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-        facts: _Table = tomllib.loads((folder / FACTS).read_text(encoding="utf-8"))
+        facts: _Table = tomllib.loads((folder / FACTS).read_text(encoding=UTF8))
         return str(facts[STARTED])
     with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
         report: _Table = cast("_Table", json.loads((folder / REPORT).read_text(encoding="utf-8")))
@@ -418,7 +457,7 @@ def read(path: Path) -> Run:
 
     """
     file: IO[bytes]
-    with path.open("rb") as file:
+    with path.open(_RB) as file:
         return parse(tomllib.load(file))
 
 
@@ -451,18 +490,18 @@ def read_command(argv: Sequence[str], *, run_file: bool = True) -> Command:
       What it says. Raises `SystemExit`, with its usage, for an argument it doesn't take.
 
     """
-    parser: argparse.ArgumentParser = argparse.ArgumentParser(prog="python -m tests.corpus")
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(prog=_PROGRAM)
     if run_file:
-        _ = parser.add_argument("run_file", type=Path)
-    _ = parser.add_argument(RESUME, type=Path, metavar="FOLDER")
+        _ = parser.add_argument(_RUN_FILE, type=Path)
+    _ = parser.add_argument(RESUME, type=Path, metavar=_FOLDER)
     _ = parser.add_argument(STAGE)
-    _ = parser.add_argument(JOIN, dest="join", action="store_true")
+    _ = parser.add_argument(JOIN, dest=_JOIN, action=_STORE_TRUE)
     _ = parser.add_argument(LABEL)
-    _ = parser.add_argument("--only", metavar="CORPUS")
-    _ = parser.add_argument("--minus", metavar="CORPUS")
-    _ = parser.add_argument("--at-once", type=int)
+    _ = parser.add_argument(_ONLY_OPTION, metavar=_CORPUS)
+    _ = parser.add_argument(_MINUS_OPTION, metavar=_CORPUS)
+    _ = parser.add_argument(_AT_ONCE_OPTION, type=int)
     _ = parser.add_argument(JOBS, type=int)
-    _ = parser.add_argument("--share", type=int)
+    _ = parser.add_argument(_SHARE_OPTION, type=int)
     said: argparse.Namespace = parser.parse_args(argv)
     return Command(
         run_file=cast("Path | None", getattr(said, "run_file", None)),

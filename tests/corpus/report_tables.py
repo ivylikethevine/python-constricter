@@ -39,6 +39,38 @@ from tests.corpus.run_config import CERTAIN, LIKELY, Run
 from tests.corpus.sizing import USED
 from tests.corpus.trees import Tree
 
+_ALONE: Final = "alone"
+_ANNOTATION: Final = "annotation"
+_BESIDE: Final = "beside"
+_BROKEN: Final = "broken"
+_BY: Final = "by"
+_CHANGE: Final = "change"
+_CPU: Final = "cpu"
+_CPUS: Final = "cpus"
+_DIFFERS: Final = "differs"
+_ERROR: Final = "error"
+_ERRORS: Final = "errors"
+_FIXED: Final = "fixed"
+_GONE: Final = "gone"
+_JOBS: Final = "jobs"
+_KIND: Final = "kind"
+_LEFT: Final = "left"
+_LINE: Final = "line"
+_MEDIAN_EVERY: Final = "median every"
+_MEDIAN_ONE: Final = "median one"
+_MEMORY: Final = "memory"
+_MESSAGE: Final = "message"
+_NAME: Final = "name"
+_PATH: Final = "path"
+_RELEASED: Final = "released"
+_RESTING: Final = "resting"
+_SAME: Final = "same"
+_SECONDS: Final = "seconds"
+_SOURCE: Final = "source"
+_SUMMARY: Final = "summary"
+_UNSAFE: Final = "unsafe"
+_VARIES: Final = "varies"
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -100,7 +132,7 @@ class Records(NamedTuple):
             return {}
         path: Path = self.store.path(tree.name, version, step, _FIXES)
         return {
-            (str(fix["path"]), cast("int", fix["line"]), str(fix["name"])): str(fix["annotation"])
+            (str(fix[_PATH]), cast("int", fix["line"]), str(fix[_NAME])): str(fix[_ANNOTATION])
             for fix in jsonl.read(path)
         }
 
@@ -118,7 +150,7 @@ def typed_share(record: Record) -> Typed | None:
 
 def _summary(outcome: Record) -> str:
     counts: dict[str, int] = cast("dict[str, int]", outcome.get("counts", {}))
-    return ", ".join(f"{count:,} {kind}" for kind, count in counts.items()) or str(outcome.get("error", ""))
+    return ", ".join(f"{count:,} {kind}" for kind, count in counts.items()) or str(outcome.get(_ERROR, ""))
 
 
 def _types(records: Records) -> Rows:
@@ -127,14 +159,14 @@ def _types(records: Records) -> Rows:
     version: str
     record: Record
     for tree, version, record in records.each(TYPES):
-        rows.append([tree.name, version, "released", record["released"], "", "", ""])
+        rows.append([tree.name, version, "released", record[_RELEASED], "", "", ""])
         step: str
         ran: Record
         for step, ran in cast("dict[str, Record]", record["fixed"]).items():
             errors: list[Record] | None = cast("list[Record] | None", ran.get("new"))
             new: int | str = "" if errors is None else len(errors)
-            counts: _Row = [ran.get("errors", ""), new, ran.get("gone", "")]
-            rows.append([tree.name, version, step, *counts, ran.get("change", ran.get("error", ""))])
+            counts: _Row = [ran.get(_ERRORS, ""), new, ran.get(_GONE, "")]
+            rows.append([tree.name, version, step, *counts, ran.get(_CHANGE, ran.get(_ERROR, ""))])
     return rows
 
 
@@ -150,7 +182,7 @@ def _type_errors(records: Records) -> Rows:
             new: Record
             for new in cast("list[Record]", ran.get("new", [])):
                 fix: Record = cast("Record", new["fix"] or {})
-                where: _Row = [new["kind"], new["path"], new["line"], new["message"]]
+                where: _Row = [new[_KIND], new[_PATH], new[_LINE], new[_MESSAGE]]
                 about: _Row = [fix.get(each, "") for each in ("name", "annotation", "line")]
                 rows.append([*key[:2], step, *where, *about])
     return rows
@@ -170,12 +202,12 @@ def _traced(records: Records) -> Rows:
     version: str
     record: Record
     for tree, version, record in records.each(TRACED):
-        said: str = str(record.get("summary", record.get("error", "")))
+        said: str = str(record.get(_SUMMARY, record.get(_ERROR, "")))
         summary: str = ", ".join(
             line.strip() for line in said.splitlines()
         )  # pytest-pretty's: a count a line
-        took: _Row = [record.get("seconds", ""), records.of(tree, version, TESTS).get("seconds", "")]
-        rows.append([tree.name, version, "", "", "", "", record.get("resting", ""), summary, *took])
+        took: _Row = [record.get(_SECONDS, ""), records.of(tree, version, TESTS).get(_SECONDS, "")]
+        rows.append([tree.name, version, "", "", "", "", record.get(_RESTING, ""), summary, *took])
         step: str
         judged: Record
         for step, judged in ((TRACED, record), (INFER_UNION, records.of(tree, version, INFER_UNION))):
@@ -231,7 +263,7 @@ def _one_type_counts(records: Records) -> Rows:
 
 
 def _bound(each: Record) -> _Bound:
-    return str(each["path"]), cast("int", each["line"]), str(each["name"])
+    return str(each[_PATH]), cast("int", each["line"]), str(each[_NAME])
 
 
 def _held(census: list[Record], seen: dict[_Bound, list[str]]) -> list[tuple[str, list[int], str]]:
@@ -246,15 +278,15 @@ def _held(census: list[Record], seen: dict[_Bound, list[str]]) -> list[tuple[str
     sources: dict[str, Counter[str]] = {}
     row: Record
     for row in census if seen else ():
-        if row["fixed"] or row["unsafe"]:
+        if row[_FIXED] or row[_UNSAFE]:
             continue
         held: list[str] = seen.get(_bound(row), [])
-        count: list[int] = counts.setdefault(str(row["shape"]), [0, 0, 0])
+        count: list[int] = counts.setdefault(str(row[_SHAPE]), [0, 0, 0])
         count[0] += 1
         count[1] += bool(held)
         count[2] += len(held) == 1
         if len(held) == 1:
-            sources.setdefault(str(row["shape"]), Counter())[str(row.get("source", ""))] += 1
+            sources.setdefault(str(row[_SHAPE]), Counter())[str(row.get(_SOURCE, ""))] += 1
     return [
         (shape, count, next((source for source, _ in sources.get(shape, Counter()).most_common(1)), ""))
         for shape, count in sorted(counts.items(), key=lambda each: -each[1][0])
@@ -336,7 +368,7 @@ def differs(record: Record, ran: Record) -> bool:
       isn't the released one's and the released tests don't vary.
 
     """
-    return bool(ran.get("differs", ran.get("same") is False and not record.get("varies")))
+    return bool(ran.get(_DIFFERS, ran.get(_SAME) is False and not record.get(_VARIES)))
 
 
 def _steps(records: Records) -> Rows:
@@ -350,8 +382,8 @@ def _steps(records: Records) -> Rows:
             seconds: float = cast("float", used["seconds"])
             busy: float = round(cast("float", used["cpu"]) / seconds, 1) if seconds else 0.0
             given: Record = cast("Record", used["given"])
-            took: _Row = [seconds, used["cpu"], busy, used["memory"]]
-            rows.append([*key, *took, given["cpus"], given["memory"], used["alone"]])
+            took: _Row = [seconds, used[_CPU], busy, used[_MEMORY]]
+            rows.append([*key, *took, given[_CPUS], given[_MEMORY], used[_ALONE]])
     return rows
 
 
@@ -370,7 +402,7 @@ def _timing(records: Records) -> Rows:
     version: str
     record: Record
     for tree, version, record in records.each(TIMING):
-        medians: _Row = [record["median one"], record["median every"]]
+        medians: _Row = [record[_MEDIAN_ONE], record[_MEDIAN_EVERY]]
         runs: int = len(cast("list[float]", record["one"]))
         instructions: _Row = [
             round(cast("int", record[key]) / 1e9, 1) if key in record else ""
@@ -380,10 +412,10 @@ def _timing(records: Records) -> Rows:
             *medians,
             runs,
             *instructions,
-            record.get("by", LOOP),  # a record from before `by` was timed in a loop
-            "yes" if record.get("beside") else "no",  # a record from before it was timed alone
+            record.get(_BY, LOOP),  # a record from before `by` was timed in a loop
+            "yes" if record.get(_BESIDE) else "no",  # a record from before it was timed alone
         ]
-        rows.append([tree.name, version, record["jobs"], *timed])
+        rows.append([tree.name, version, record[_JOBS], *timed])
     return rows
 
 
@@ -448,11 +480,11 @@ def _fixes(records: Records) -> Rows:
                     typed: Typed | None = typed_share(record)
                     rows.append(
                         [
-                            *(tree.name, version, mode.removeprefix(FIX), record.get("fixed", "")),
+                            *(tree.name, version, mode.removeprefix(FIX), record.get(_FIXED, "")),
                             *(tiers.get(each, "") for each in (CERTAIN, LIKELY, GUESS)),
-                            *(record.get("broken", ""), record.get("left", "")),
+                            *(record.get(_BROKEN, ""), record.get(_LEFT, "")),
                             *(typed or ("", "")),
-                            record.get("seconds", ""),
+                            record.get(_SECONDS, ""),
                         ],
                     )
     return rows

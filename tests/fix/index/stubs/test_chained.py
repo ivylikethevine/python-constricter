@@ -10,6 +10,9 @@ from constricter.cli import command as cli
 from constricter.fix.index import across, modules, project, spelling
 from constricter.fix.index.stubs import chained
 from constricter.fix.index.stubs.declared import Class, declarations
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _STUB: Final = """
 from typing import TYPE_CHECKING, AnyStr, Generic, NamedTuple, overload
@@ -82,9 +85,9 @@ def test_a_methods_returns_attribute_is_a_signature_of_the_methods() -> None:
 def test_capsys_readouterr_out_is_a_str(tmp_path: Path) -> None:
     """Off the call: pytest's `CaptureResult` is private, so the call itself has no type to write."""
     test: Path = tmp_path / "test_out.py"
-    _ = test.write_text(_TEST, encoding="utf-8", newline="\n")
+    _ = test.write_text(_TEST, encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    fixed: str = test.read_text(encoding="utf-8")
+    fixed: str = test.read_text(encoding=UTF8)
     assert _OUT in fixed
     assert _BOTH in fixed
 
@@ -119,11 +122,11 @@ _HELD_FIXED: Final = (
 def test_a_name_bound_to_such_a_call_types_what_is_read_of_it(tmp_path: Path) -> None:
     """`both = capsys.readouterr()`, then `both.out`: as off the call, until the name is bound again."""
     test: Path = tmp_path / "test_held.py"
-    _ = test.write_text(_HELD, encoding="utf-8", newline="\n")
+    _ = test.write_text(_HELD, encoding=UTF8, newline="\n")
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    assert test.read_text(encoding="utf-8") == _HELD  # guesses, as the fixture is
+    assert test.read_text(encoding=UTF8) == _HELD  # guesses, as the fixture is
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    fixed: str = test.read_text(encoding="utf-8")
+    fixed: str = test.read_text(encoding=UTF8)
     assert all(line in fixed for line in _HELD_FIXED), fixed
 
 
@@ -133,10 +136,10 @@ def test_a_modules_members_are_found_by_the_names_the_file_writes(tmp_path: Path
     name: str
     source: str
     for name, source in (("__init__", ""), ("util", _UTIL)):
-        _ = (tmp_path / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding="utf-8")
+        _ = (tmp_path / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding=UTF8)
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(textwrap.dedent(_MAIN), encoding="utf-8", newline="\n")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    _ = main.write_text(textwrap.dedent(_MAIN), encoding=UTF8, newline="\n")
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     target: modules.Module = catalog.modules["main"]
     assert target.written == {
         "u": ("u.Row", "u.load"),
@@ -157,7 +160,7 @@ def test_a_modules_members_are_found_by_the_names_the_file_writes(tmp_path: Path
         "u.Row": ("pkg.util", "Row"),
     }
     found: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=across.outside(catalog, main, {}),
     )
     assert {o.name: o.fix for o in found} == {"name": "str", "count": "int", "other": "int"}

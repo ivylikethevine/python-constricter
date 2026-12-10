@@ -13,6 +13,8 @@ from constricter.fix.core.known import Outside, Seeds
 from constricter.fix.values import returned
 from constricter.rules.checker import Checked, checked_tree
 
+_TABLE: Final = "Table"
+
 _SOURCE: Final = """
 class Box:
     def __init__(self):
@@ -54,7 +56,7 @@ def test_a_second_check_starts_from_the_first(monkeypatch: pytest.MonkeyPatch) -
     first: Checked = checked_tree(tree, _CHECKS, outside=Outside())
     assert _fixes(first) != _fixes(whole)
     settled: Mock = Mock(wraps=returned.Table)  # a check from the start makes a table of its own
-    monkeypatch.setattr(returned, "Table", settled)
+    monkeypatch.setattr(returned, _TABLE, settled)
     again: Checked = checked_tree(tree, _CHECKS, outside=Outside(parameters=_SEEDS))
     assert not settled.called
     assert again == whole
@@ -70,7 +72,7 @@ def test_anything_else_new_starts_over(monkeypatch: pytest.MonkeyPatch) -> None:
     """Other checks, other knowledge from outside, LVA012, or no check kept."""
     source: str = textwrap.dedent(_SOURCE)
     settled: Mock = Mock(wraps=returned.Table)  # a check from the start makes a table of its own
-    monkeypatch.setattr(returned, "Table", settled)
+    monkeypatch.setattr(returned, _TABLE, settled)
     tree: ast.Module = ast.parse(source)
     _ = checked_tree(tree, _CHECKS)  # nothing from outside: nothing to compare
     _ = checked_tree(tree, _CHECKS, outside=Outside())

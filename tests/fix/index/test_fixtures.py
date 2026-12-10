@@ -10,6 +10,11 @@ import pytest
 from constricter import Offence, check_source
 from constricter.cli import command as cli
 from constricter.fix.index import fixtures, project
+from constricter.source.words import UTF8
+
+_PATH: Final = "path"
+
+_PY_GLOB: Final = "*.py"
 
 FRAME: Final = """
 class Frame:
@@ -157,7 +162,7 @@ CLASHING: Final = "    result = float_frame\n"
 def _write(root: Path, name: str, source: str) -> Path:
     path: Path = root / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -180,9 +185,9 @@ def test_a_tests_parameters_are_its_fixtures_values(tmp_path: Path) -> None:
     """As guesses: its module's fixtures, then each `conftest.py`'s above it, the nearest first."""
     tests: Path = _project(tmp_path)
     _ = cli.main(["--fix", "-q", str(tmp_path)])
-    assert FIXED[0] not in tests.read_text(encoding="utf-8")
+    assert FIXED[0] not in tests.read_text(encoding=UTF8)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    fixed: str = tests.read_text(encoding="utf-8")
+    fixed: str = tests.read_text(encoding=UTF8)
     assert all(line in fixed for line in (*FIXED, *UNFIXED)), fixed
 
 
@@ -192,7 +197,7 @@ def test_a_fixtures_class_the_file_doesnt_import_is_imported_for_type_checking(t
     source: str = "def test_copy(float_frame):\n    result = float_frame\n    copy = float_frame.copy()\n"
     plain: Path = _write(tmp_path, "pkg/tests/test_plain.py", source)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    fixed: str = plain.read_text(encoding="utf-8")
+    fixed: str = plain.read_text(encoding=UTF8)
     assert all(line in fixed for line in PLAIN_FIXED), fixed
 
 
@@ -205,7 +210,7 @@ def test_a_type_whose_name_the_file_binds_otherwise_is_no_fix(tmp_path: Path) ->
         "def test_copy(float_frame):\n    Frame = 1\n    result = float_frame\n",
     )
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    assert CLASHING in clash.read_text(encoding="utf-8")
+    assert CLASHING in clash.read_text(encoding=UTF8)
 
 
 def test_a_file_the_index_doesnt_have_takes_no_fixtures(tmp_path: Path) -> None:
@@ -242,12 +247,12 @@ def test_a_lone_conftest_outside_any_package_is_looked_in(tmp_path: Path) -> Non
     _ = _write(tmp_path, "tests/unit/__init__.py", "")
     under: Path = _write(tmp_path, "tests/unit/test_under.py", FLAT_TEST)
     apart: Path = _write(tmp_path, "other/test_apart.py", FLAT_TEST)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert fixtures.visible(catalog, beside, {}) == _COUNT
     assert fixtures.visible(catalog, under, {}) == _COUNT
     assert fixtures.visible(catalog, apart, {}) == {}
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    fixed: str = beside.read_text(encoding="utf-8")
+    fixed: str = beside.read_text(encoding=UTF8)
     assert FLAT_FIXED in fixed, fixed
 
 
@@ -286,9 +291,9 @@ def test_each_of_several_conftests_outside_a_package_is_looked_in(tmp_path: Path
     beside: Path = _write(tmp_path, "tests/test_beside.py", DEEP_TEST)
     other: Path = _write(tmp_path, "more/test_other.py", FLAT_TEST)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    fixed: str = beside.read_text(encoding="utf-8")
+    fixed: str = beside.read_text(encoding=UTF8)
     assert DEEP_FIXED in fixed, fixed
-    fixed = other.read_text(encoding="utf-8")
+    fixed = other.read_text(encoding=UTF8)
     assert MORE_FIXED in fixed, fixed
 
 
@@ -297,7 +302,7 @@ def test_a_test_whose_modules_name_another_file_has_takes_none(tmp_path: Path) -
     _ = _write(tmp_path, "tests/conftest.py", FLAT_CONFTEST)
     beside: Path = _write(tmp_path, "tests/test_beside.py", FLAT_TEST)
     _ = _write(tmp_path, "more/test_beside.py", "")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert fixtures.visible(catalog, beside, {}) == {}
 
 
@@ -395,18 +400,18 @@ def test_pytests_own_fixtures_are_read_from_its_installed_modules(
     text: str
     for name, text in PYTEST_SITE.items():
         _ = _write(site, name, text)
-    monkeypatch.setattr(sys, "path", [str(site), *sys.path])
+    monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
     root: Path = tmp_path / "project"
     _ = _write(root, "tests/conftest.py", FLAT_CONFTEST)
     tests: Path = _write(root, "tests/test_own.py", OWN_TEST)
     bare: Path = _write(root, "tests/test_bare.py", OWN_TEST.replace("import pytest\n", ""))
     shadowed: Path = _write(root, "tests/test_shadowed.py", SHADOWING + OWN_TEST.lstrip().partition("\n")[2])
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(root)])
-    fixed: str = tests.read_text(encoding="utf-8")
+    fixed: str = tests.read_text(encoding=UTF8)
     assert all(line in fixed for line in OWN_FIXED), fixed
-    fixed = bare.read_text(encoding="utf-8")
+    fixed = bare.read_text(encoding=UTF8)
     assert all(line in fixed for line in BARE_FIXED), fixed
-    fixed = shadowed.read_text(encoding="utf-8")
+    fixed = shadowed.read_text(encoding=UTF8)
     assert SHADOWED_FIXED in fixed, fixed
 
 
@@ -444,10 +449,10 @@ def test_a_fixtures_library_class_is_one_from_the_first_pass(tmp_path: Path) -> 
     _ = _write(tmp_path, "tests/conftest.py", PATH_CONFTEST)
     tests: Path = _write(tmp_path, "tests/test_paths.py", PATH_TEST)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    fixed: str = tests.read_text(encoding="utf-8")
+    fixed: str = tests.read_text(encoding=UTF8)
     assert PATH_FIXED in fixed, fixed
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", str(tmp_path)])
-    assert tests.read_text(encoding="utf-8") == fixed
+    assert tests.read_text(encoding=UTF8) == fixed
 
 
 def _fixes(source: str) -> list[tuple[str, str | None]]:
@@ -721,8 +726,8 @@ def test_a_file_fixed_and_checked_again_keeps_the_imports_it_wrote(tmp_path: Pat
     cycle: Path = _write(tmp_path, "pkg/tests/test_io.py", CYCLE_TEST)
     later: Path = _write(tmp_path, "pkg/tests/test_later.py", LATER_TEST)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    assert COPIED in cycle.read_text(encoding="utf-8")
-    assert COPIED in later.read_text(encoding="utf-8")
+    assert COPIED in cycle.read_text(encoding=UTF8)
+    assert COPIED in later.read_text(encoding=UTF8)
     assert cli.main(["--diff", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)]) == cli.EXIT_CLEAN
 
 
@@ -752,7 +757,7 @@ def test_an_import_a_fix_wrote_to_run_is_one_the_file_has(tmp_path: Path) -> Non
     _ = _write(tmp_path, "pkg/tests/__init__.py", "")
     tests: Path = _write(tmp_path, "pkg/tests/test_io.py", RUN_TEST)
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    fixed: str = tests.read_text(encoding="utf-8")
+    fixed: str = tests.read_text(encoding=UTF8)
     assert RUN_IMPORT in fixed
     assert COPIED in fixed
     assert cli.main(["--diff", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)]) == cli.EXIT_CLEAN
@@ -797,4 +802,4 @@ def test_a_generator_fixtures_type_is_written_where_another_generator_takes_the_
     _ = _write(tmp_path, "pkg/conftest.py", GENERATING)
     tests: Path = _write(tmp_path, "pkg/test_it.py", "def test_it(connected):\n    conn = connected\n")
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    assert GENERATED_FIXED in tests.read_text(encoding="utf-8")
+    assert GENERATED_FIXED in tests.read_text(encoding=UTF8)

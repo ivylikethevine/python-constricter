@@ -8,6 +8,7 @@ import pytest
 from constricter.cli.lsp import edits
 from constricter.cli.lsp.protocol import Json, Object
 from constricter.fix.core.known import Offered
+from constricter.source.words import UTF8
 
 _SOURCE: Final = (
     "from shapes import (\n    make,\n)\nfrom . import util\nfrom ..deep.er import one\n\nx = make()\n"
@@ -175,7 +176,7 @@ def test_a_project_files_class_is_imported_from_its_module(tmp_path: Path) -> No
     """A file outside any installed package is the module its package folders name, once a name."""
     package: Path = tmp_path / "pkg"
     package.mkdir()
-    _ = (package / "__init__.py").write_text("", encoding="utf-8")
+    _ = (package / "__init__.py").write_text("", encoding=UTF8)
     defined: str = str(package / "shapes.py")
     hint: Object = {
         "position": _AT,

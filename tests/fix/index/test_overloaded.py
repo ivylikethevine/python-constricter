@@ -7,6 +7,9 @@ from typing import Final
 from constricter.cli import command as cli
 from constricter.fix.index import own_methods, project
 from constricter.fix.index.stubs import stubbed
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 FRAME: Final = """
 from typing import Generic, Literal, TypeVar, overload
@@ -129,7 +132,7 @@ PLAIN_FIXED: Final = (
 def _write(root: Path, name: str, source: str) -> Path:
     path: Path = root / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -144,9 +147,9 @@ def test_a_call_its_arguments_decide_is_typed(tmp_path: Path) -> None:
     """By the overload they match, in the file defining it and in one importing it: certain fixes."""
     use: Path = _project(tmp_path)
     _ = cli.main(["--fix", "-q", str(tmp_path)])
-    fixed: str = use.read_text(encoding="utf-8")
+    fixed: str = use.read_text(encoding=UTF8)
     assert all(line in fixed for line in FIXED), fixed
-    assert OWN in (tmp_path / "pkg" / "frame.py").read_text(encoding="utf-8")
+    assert OWN in (tmp_path / "pkg" / "frame.py").read_text(encoding=UTF8)
 
 
 def test_a_class_the_file_doesnt_import_is_imported_for_type_checking(tmp_path: Path) -> None:
@@ -154,14 +157,14 @@ def test_a_class_the_file_doesnt_import_is_imported_for_type_checking(tmp_path: 
     _ = _project(tmp_path)
     plain: Path = _write(tmp_path, "pkg/plain.py", PLAIN)
     _ = cli.main(["--fix", "-q", str(tmp_path)])
-    fixed: str = plain.read_text(encoding="utf-8")
+    fixed: str = plain.read_text(encoding=UTF8)
     assert all(part in fixed for part in PLAIN_FIXED), fixed
 
 
 def test_without_imports_to_record_the_signatures_are_read_all_the_same(tmp_path: Path) -> None:
     """Asked without a record of the file's imports for type checking, as its tests do."""
     use: Path = _project(tmp_path)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert stubbed.overloaded(catalog, use).keys() == {"concat", "load", "make", "named"}
 
 
@@ -196,7 +199,7 @@ def test_an_overloads_return_the_file_cant_import_is_no_fix(tmp_path: Path) -> N
     _ = _write(tmp_path, "pkg/optional.py", CLASHING_LIBRARY)
     use: Path = _write(tmp_path, "pkg/use.py", CLASHING_USE)
     _ = cli.main(["--fix", "-q", str(tmp_path)])
-    assert use.read_text(encoding="utf-8") == textwrap.dedent(CLASHING_USE)
+    assert use.read_text(encoding=UTF8) == textwrap.dedent(CLASHING_USE)
 
 
 SHAPES: Final = """
@@ -365,7 +368,7 @@ def test_an_overload_is_matched_through_what_checked_files_declare(tmp_path: Pat
     _ = _write(tmp_path, "pkg/keys.py", KEYS)
     shapes: Path = _write(tmp_path, "pkg/shapes.py", SHAPES)
     calling: Path = _write(tmp_path, "pkg/calling.py", CALLING)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     found: set[str] = set(own_methods.overloaded(catalog, calling, {}))
     assert found == {
         "Frame.get",
@@ -380,9 +383,9 @@ def test_an_overload_is_matched_through_what_checked_files_declare(tmp_path: Pat
     assert not catalog.modules["pkg.keys"].reads("TypeAlias")
     assert catalog.modules["pkg.calling"].kinds is None
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    fixed: str = calling.read_text(encoding="utf-8")
+    fixed: str = calling.read_text(encoding=UTF8)
     assert all(line in fixed for line in CALLED), fixed
-    fixed = shapes.read_text(encoding="utf-8")
+    fixed = shapes.read_text(encoding=UTF8)
     assert all(line in fixed for line in OWN_METHODS), fixed
 
 
@@ -415,7 +418,7 @@ def test_a_parameter_declared_alike_at_another_place_tells_the_overloads_apart(t
     _ = _write(tmp_path, "pkg/__init__.py", "")
     viewed: Path = _write(tmp_path, "pkg/scalars.py", VIEWED)
     _ = cli.main(["--fix", "-q", str(tmp_path)])
-    fixed: str = viewed.read_text(encoding="utf-8")
+    fixed: str = viewed.read_text(encoding=UTF8)
     assert all(line in fixed for line in VIEWED_FIXED), fixed
 
 
@@ -514,7 +517,7 @@ def test_a_class_passed_for_a_type_variable_types_the_call(tmp_path: Path) -> No
     _ = _write(tmp_path, "pkg/__init__.py", "")
     _ = _write(tmp_path, "pkg/widgets.py", KINDED)
     use: Path = _write(tmp_path, "pkg/use.py", KINDED_USE)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert catalog.modules["pkg.widgets"].overloads.keys() == {
         "Node.query_one",
         "either",
@@ -523,7 +526,7 @@ def test_a_class_passed_for_a_type_variable_types_the_call(tmp_path: Path) -> No
         "query_one",
     }
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    fixed: str = use.read_text(encoding="utf-8")
+    fixed: str = use.read_text(encoding=UTF8)
     assert all(line in fixed for line in KINDED_FIXED), fixed
     assert KINDED_IMPORTED in fixed.split("def use", 1)[0], fixed  # imported for `by_text`
 
@@ -559,7 +562,7 @@ def test_a_type_of_a_concrete_class_leaves_the_declared_return(tmp_path: Path) -
     _ = _write(tmp_path, "pkg/kinds.py", _CONCRETE_KIND)
     use: Path = _write(tmp_path, "pkg/use.py", _CONCRETE_USE)
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    fixed: str = use.read_text(encoding="utf-8")
+    fixed: str = use.read_text(encoding=UTF8)
     assert all(line in fixed for line in _CONCRETE_FIXED), fixed
 
 
@@ -642,7 +645,7 @@ def test_a_type_variable_another_module_defines_binds_the_class_passed(tmp_path:
     _ = _write(tmp_path, "pkg/widgets.py", _IMPORTED_VARIABLE)
     use: Path = _write(tmp_path, "pkg/use.py", _IMPORTED_USE)
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    fixed: str = use.read_text(encoding="utf-8")
+    fixed: str = use.read_text(encoding=UTF8)
     assert all(line in fixed for line in _IMPORTED_FIXED), fixed
 
 
@@ -712,7 +715,7 @@ def test_a_subclass_takes_its_base_s_method_bound_by_the_class_passed(tmp_path: 
     _ = _write(tmp_path, "pkg/nodes.py", _INHERITED_KIND)
     use: Path = _write(tmp_path, "pkg/use.py", _INHERITED_USE)
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    fixed: str = use.read_text(encoding="utf-8")
+    fixed: str = use.read_text(encoding=UTF8)
     assert all(line in fixed for line in _INHERITED_FIXED), fixed
 
 
@@ -790,4 +793,4 @@ def test_a_parameter_every_signature_shares_takes_any_argument_past_a_type_varia
     _ = _write(tmp_path, "pkg/readers.py", _SHARED_KEYWORDS)
     use: Path = _write(tmp_path, "pkg/use.py", _SHARED_USE)
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-    assert use.read_text(encoding="utf-8") == textwrap.dedent(_SHARED_FIXED)
+    assert use.read_text(encoding=UTF8) == textwrap.dedent(_SHARED_FIXED)

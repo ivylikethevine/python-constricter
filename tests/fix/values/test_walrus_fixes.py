@@ -9,6 +9,8 @@ from constricter.fix.core import fixes
 from constricter.fix.core.known import Hints, Outside
 from constricter.offences import Edit
 
+_BASEDPYRIGHT: Final = "basedpyright"
+
 SOURCE: Final = """
 import re
 
@@ -117,6 +119,6 @@ def test_a_walrus_is_typed_as_an_assignment_would_see_it() -> None:
             pass
     """,
     )
-    hints: Hints = Hints("basedpyright", {(7, 9): "int"})
+    hints: Hints = Hints(_BASEDPYRIGHT, {(7, 9): "int"})
     offences: list[Offence] = check_source(source, checks=Checks(vague=1), outside=Outside(hints=(hints,)))
     assert [(o.name, o.fix, o.unsafe) for o in offences] == [("a", "object", True), ("b", "int", True)]

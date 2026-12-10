@@ -14,7 +14,16 @@ from typing import IO, Final, cast
 import pytest
 
 from constricter.cli.lsp import guard
+from constricter.source.words import UTF8
 from tests.cli.sources import FAKE_SERVER
+
+_SIGKILL: Final = "SIGKILL"
+_SIGNAL: Final = "signal"
+_STDIN: Final = "stdin"
+
+_ARGV: Final = "argv"
+
+_KILLPG: Final = "killpg"
 
 _STATUS: Final = 3  # a server's exit status, passed on
 
@@ -50,7 +59,7 @@ def test_a_server_goes_when_constricter_is_killed(tmp_path: Path) -> None:
     ) as running:
         output: IO[bytes] = cast("IO[bytes]", running.stdout)
         assert output.readline() == _READY
-        server: int = int(pid_file.read_text(encoding="utf-8"))
+        server: int = int(pid_file.read_text(encoding=UTF8))
         running.kill()
     assert _gone(server)
 
@@ -83,7 +92,7 @@ def _alive(pid: int) -> bool:
         return False
     status: Path = Path(f"/proc/{pid}/status")
     try:
-        return _ZOMBIE not in status.read_text(encoding="utf-8")
+        return _ZOMBIE not in status.read_text(encoding=UTF8)
     except ProcessLookupError:  # gone while it was read
         return False
     except FileNotFoundError:  # gone just now (Linux), or there's no `/proc` (macOS): it's running
@@ -119,8 +128,8 @@ def test_the_guard_stops_passing_input_to_a_server_that_has_gone() -> None:
 
 def test_the_guard_runs_as_a_module(monkeypatch: pytest.MonkeyPatch) -> None:
     """`python -m constricter.cli.lsp.guard` exits with the server's status, ignoring interrupts."""
-    monkeypatch.setattr(sys, "argv", ["guard", "5", sys.executable, "-c", f"raise SystemExit({_STATUS})"])
-    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(b""), encoding="utf-8"))
+    monkeypatch.setattr(sys, _ARGV, ["guard", "5", sys.executable, "-c", f"raise SystemExit({_STATUS})"])
+    monkeypatch.setattr(sys, _STDIN, io.TextIOWrapper(io.BytesIO(b""), encoding=UTF8))
     monkeypatch.delitem(sys.modules, guard.__name__)  # run afresh, as `-m` does
     ignored: list[int] = []
 
@@ -128,7 +137,7 @@ def test_the_guard_runs_as_a_module(monkeypatch: pytest.MonkeyPatch) -> None:
         if handler is signal.SIG_IGN:
             ignored.append(number)
 
-    monkeypatch.setattr(signal, "signal", handle)
+    monkeypatch.setattr(signal, _SIGNAL, handle)
     exited: pytest.ExceptionInfo[SystemExit]
     with pytest.raises(SystemExit) as exited:
         _ = runpy.run_module(guard.__name__, run_name="__main__")
@@ -156,7 +165,7 @@ def test_the_guard_kills_what_the_server_started_too() -> None:
 
 def test_without_process_groups_the_guard_kills_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
     """Where there are no process groups to kill (Windows), the server itself is killed."""
-    monkeypatch.delattr(os, "killpg", raising=False)
+    monkeypatch.delattr(os, _KILLPG, raising=False)
     script: str = "import sys, time; sys.stdin.read(); time.sleep(60)"
     assert guard.main(["0.2", sys.executable, "-c", script], io.BytesIO(b"")) != 0
 
@@ -177,8 +186,8 @@ def test_a_process_group_is_killed_where_there_are_groups(monkeypatch: pytest.Mo
         killed.append((group, number))
         raise ProcessLookupError
 
-    monkeypatch.setattr(os, "killpg", killpg, raising=False)
-    monkeypatch.setattr(signal, "SIGKILL", 9, raising=False)
+    monkeypatch.setattr(os, _KILLPG, killpg, raising=False)
+    monkeypatch.setattr(signal, _SIGKILL, 9, raising=False)
     server: subprocess.Popen[bytes]
     with subprocess.Popen([sys.executable, "-c", "pass"]) as server:
         _ = server.wait()

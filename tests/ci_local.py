@@ -43,6 +43,21 @@ from typing import Final, NamedTuple, TypeAlias, cast
 
 import yaml
 
+_ANY_PATCH: Final = "\\.x"
+_DESCRIPTION: Final = "Run CI's checks locally."
+_GROUP: Final = "group"
+_HOOK_HELP: Final = "also run this before every git push"
+_INSTALL_HOOK_OPTION: Final = "--install-hook"
+_JOBS_2: Final = "jobs"
+_KEY: Final = "key"
+_PATCH_PART: Final = "\\.\\d+"
+_PATH: Final = "PATH"
+_PYTHON: Final = "python"
+_PY_GIL_DISABLED: Final = "Py_GIL_DISABLED"
+_STORE_TRUE: Final = "store_true"
+_URL: Final = "url"
+
+UTF8: Final = "utf-8"  # this runner imports nothing of the package's, which it checks
 _ROOT: Final = Path(__file__).resolve().parent.parent
 _WORKFLOWS: Final = tuple(_ROOT / ".github" / "workflows" / name for name in ("ci.yml", "security.yml"))
 _VENV_BIN: Final = _ROOT / "local" / ".venv" / "bin"
@@ -161,7 +176,7 @@ def _this_python() -> str:
     version: str = f"{sys.version_info.major}.{sys.version_info.minor}"
     if sys.implementation.name == _PYPY:
         return f"{_PYPY}{version}"
-    return f"{version}t" if sysconfig.get_config_var("Py_GIL_DISABLED") else version
+    return f"{version}t" if sysconfig.get_config_var(_PY_GIL_DISABLED) else version
 
 
 def _interpreter_steps(defined: Mapping[str, _Yaml]) -> list[Step]:
@@ -179,9 +194,9 @@ def _interpreter_steps(defined: Mapping[str, _Yaml]) -> list[Step]:
     raw: _Yaml
     for raw in cast("list[_Yaml]", matrix.get("include", [])):
         entry: dict[str, _Yaml] = cast("dict[str, _Yaml]", raw)
-        groups[str(entry["python"])] = str(entry.get("group", group))
+        groups[str(entry[_PYTHON])] = str(entry.get(_GROUP, group))
         if _PYPY in entry:
-            pins[str(entry["python"])] = str(entry[_PYPY])
+            pins[str(entry[_PYTHON])] = str(entry[_PYPY])
     found: list[Step] = []
     python: str
     for python, group in groups.items():
@@ -216,11 +231,11 @@ def _pypy_build(python: str, pin: str) -> str:
         text=True,
         check=True,
     )
-    line: re.Pattern[str] = re.compile(re.escape(f"/{python}-{pin}-").replace(r"\.x", r"\.\d+"))
+    line: re.Pattern[str] = re.compile(re.escape(f"/{python}-{pin}-").replace(_ANY_PATCH, _PATCH_PART))
     build: dict[str, str | None]
     for build in cast("list[dict[str, str | None]]", json.loads(listed.stdout)):
-        if line.search(build["url"] or ""):
-            return str(build["key"])
+        if line.search(build[_URL] or ""):
+            return str(build[_KEY])
     return python
 
 
@@ -252,7 +267,7 @@ def _pinned_tools() -> frozenset[str]:
     """
     return frozenset(
         line.split("|", 1)[0]
-        for line in _TOOLS_TXT.read_text(encoding="utf-8").splitlines()
+        for line in _TOOLS_TXT.read_text(encoding=UTF8).splitlines()
         if line and not line.startswith("#")
     )
 
@@ -269,7 +284,7 @@ def _run(step: Step) -> Outcome:
     if (command := _adapted(step.command)) is None:
         return Outcome(step, None, "", 0.0)
     # an empty value is unset: zizmor refuses an empty token, and `${VAR:+...}` reads both the same
-    env: dict[str, str] = {**os.environ, **step.env, "PATH": f"{_VENV_BIN}{os.pathsep}{os.environ['PATH']}"}
+    env: dict[str, str] = {**os.environ, **step.env, "PATH": f"{_VENV_BIN}{os.pathsep}{os.environ[_PATH]}"}
     env = {name: value for name, value in env.items() if value}
     done: subprocess.CompletedProcess[str] = subprocess.run(
         ["bash", "-e", "-o", "pipefail", "-c", command],  # as the runner runs a `run:` step
@@ -342,11 +357,11 @@ def install_hook() -> Path:
         check=True,
     ).stdout.strip()
     hook: Path = _ROOT / hooks / "pre-push"
-    if hook.exists() and hook.read_text(encoding="utf-8") != _HOOK:
+    if hook.exists() and hook.read_text(encoding=UTF8) != _HOOK:
         message: str = f"{hook} already exists: add a line running tests/ci_local.py to it"
         raise SystemExit(message)
     hook.parent.mkdir(parents=True, exist_ok=True)
-    _ = hook.write_text(_HOOK, encoding="utf-8")
+    _ = hook.write_text(_HOOK, encoding=UTF8)
     hook.chmod(0o755)
     return hook
 
@@ -358,9 +373,9 @@ def main(argv: Sequence[str] | None = None) -> int:
       The exit status.
 
     """
-    parser: argparse.ArgumentParser = argparse.ArgumentParser(description="Run CI's checks locally.")
-    _ = parser.add_argument("jobs", nargs="*", help=f"CI jobs to run: {', '.join(_JOBS)} (default: all)")
-    _ = parser.add_argument("--install-hook", action="store_true", help="also run this before every git push")
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(description=_DESCRIPTION)
+    _ = parser.add_argument(_JOBS_2, nargs="*", help=f"CI jobs to run: {', '.join(_JOBS)} (default: all)")
+    _ = parser.add_argument(_INSTALL_HOOK_OPTION, action=_STORE_TRUE, help=_HOOK_HELP)
     options: argparse.Namespace = parser.parse_args(argv)
     jobs: list[str] = cast("list[str]", options.jobs)
     unknown: list[str]

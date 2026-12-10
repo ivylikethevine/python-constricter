@@ -8,6 +8,9 @@ from constricter import Offence, check_source
 from constricter.cli import command as cli
 from constricter.fix.core.known import Returns
 from constricter.fix.index import across, awaits, order, project, sides
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 _LOCAL: Final = """
 class Client:
@@ -141,7 +144,7 @@ def test_awaiting_a_method_gives_its_declared_return() -> None:
 
 def _write(path: Path, source: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     return path
 
 
@@ -150,7 +153,7 @@ def test_another_files_async_defs_and_class_side_methods_are_typed(tmp_path: Pat
     _ = _write(tmp_path / "pkg" / "__init__.py", _INIT)
     _ = _write(tmp_path / "pkg" / "base.py", _BASE)
     main: Path = _write(tmp_path / "main.py", _MAIN)
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     assert awaits.calls(catalog, main, {}) == {"load": "Base", "b.load": "Base", "pkg.reexported": "Base"}
     assert not awaits.calls(catalog, tmp_path / "missing.py", {})
     assert sides.calls(catalog, main, {})[0] == {
@@ -161,7 +164,7 @@ def test_another_files_async_defs_and_class_side_methods_are_typed(tmp_path: Pat
         "Base.make": "Base",
     }
     found: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=across.outside(catalog, main, {}),
     )
     assert {o.name: o.fix for o in found} == {
@@ -325,7 +328,7 @@ def test_another_files_undeclared_async_def_is_typed_once_its_file_is_checked(tm
     defining: Path = _write(tmp_path / "net" / "client.py", _CLIENT)
     caller: Path = _write(tmp_path / "net" / "caller.py", _CALLER)
     shadowing: Path = _write(tmp_path / "net" / "shadowing.py", _SHADOWING)
-    paths: list[Path] = sorted(tmp_path.rglob("*.py"))
+    paths: list[Path] = sorted(tmp_path.rglob(_PY_GLOB))
     catalog: project.Index = project.index(paths)
     assert awaits.needs(catalog, catalog.modules["net.caller"]) == {"net.client"}
     assert not awaits.needs(catalog, catalog.modules["net.client"])
@@ -334,9 +337,9 @@ def test_another_files_undeclared_async_def_is_typed_once_its_file_is_checked(tm
     plan: order.Plan = order.plan(catalog, paths)
     assert plan.components.index([paths.index(caller)]) > plan.components.index([paths.index(defining)])
     assert cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)]) == 1
-    fixed: str = caller.read_text(encoding="utf-8")
+    fixed: str = caller.read_text(encoding=UTF8)
     assert all(line in fixed for line in _CERTAIN), fixed
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--jobs=1", str(tmp_path)])
-    fixed = caller.read_text(encoding="utf-8")
+    fixed = caller.read_text(encoding=UTF8)
     assert all(line in fixed for line in _GUESSED), fixed
-    assert _UNNAMED in shadowing.read_text(encoding="utf-8")
+    assert _UNNAMED in shadowing.read_text(encoding=UTF8)

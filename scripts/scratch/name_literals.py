@@ -1,246 +1,251 @@
-"""Name the string literals LVA017 reports in some files: each as a constant, written once.
+"""Name the string literals LVA017 reports, from a table of names: each module's own constants.
 
-  local/.venv/bin/python -m scripts.scratch.name_literals NAMES [--write] [PATH ...]
+  local/.venv/bin/python -m scripts.scratch.name_literals REPORT NAMES [--dry-run]
 
-NAMES is a Python literal, a dict of each file's names by its path from the checkout's root:
-`{"constricter/noqa.py": {"codes": "_CODES", "": "_Text"}}`. A file's dict maps a literal's text to
-the constant to write for it; a literal with none takes the module's own constant of that value,
-where it has one. Without `--write` it only says what it would do: the literals with no name, the
-constants reused and those new. PATHs keep it to those files.
+REPORT is constricter's listing with LVA017 selected (`path:line:column: ... LVA017 string literal
+'TEXT' is written ...`). NAMES is a tab-separated table, a row a rule: `GLOB  TEXT  NAME  [MODULE]`.
+GLOB matches a reported file's path (`fnmatch`); TEXT is the literal as Python writes it (`repr`),
+or `*` for any literal of the identifier-like kind (no space, 40 characters at most); NAME is the
+name, or `auto` to derive one (`--cpus` `_CPUS_OPTION`, `*.py` `_PY_GLOB`, `.fixes.jsonl`
+`_FIXES_JSONL_SUFFIX`, `infer-ty` `_INFER_TY`); MODULE, where given, is where NAME is imported
+from. The first rule that matches a literal names it; a file's own rules come before `*` ones.
 
-A literal becomes its constant's name, the constant added after the module's imports as
-`NAME: Final = "text"` where the module has none of that name (one of another value, or the name
-bound otherwise, stops the file). In a `case` pattern a bare name would capture, so the literal
-there becomes a member of an enum the file gets before its first function or class
-(`class _Text(StrEnum)`, or the name the file's `""` entry gives), each member a constant's:
-`TUPLE = _TUPLE`, the member named as the constant less its underscores, or as the second of a
-pair (`"var": ("VAR", "VAR_ATOM")`). A name with a dot in it (`_Help.PATHS`) is written as it is,
-and what it names is yours to define; one after a module and a colon
-(`"constricter.source.words:Word.TUPLE"`) is that module's, imported. A key `"case tuple"` names
-the literal `"tuple"` where a pattern matches it, apart from where it's a value. `Final` and
-`StrEnum` are imported where they aren't.
-
-Run `ruff check --select I --fix` and `ruff format` over the files after, then the tests.
+Each literal at a reported place becomes its name. A name is declared once as `NAME: Final = TEXT`
+after the file's imports, or imported from MODULE; where the module already declares a constant of
+that value, that one is used instead. Left, and counted: a literal in a `case` pattern (a name there
+captures), a part of an implicitly joined string, the first argument of `cast`, `TypeVar`,
+`NewType`, `NamedTuple` or `TypedDict`, and one whose name the file binds to anything else (an
+`auto` name then takes `_2`, `_3`, ...). With `--dry-run` nothing is written. Then
+`ruff check --fix --select I` sorts the imports. Prints each file's counts.
 """
 
-import argparse
 import ast
+import fnmatch
+import io
+import re
 import sys
+import tokenize
+from collections import defaultdict
 from pathlib import Path
 
-from constricter.rules import literals
-
-ROOT = Path(__file__).resolve().parents[2]
-ENUM = ""  # a file's key for its enum's name
-CASE = "case "  # before a literal's text: its name where a pattern matches it
-DEFAULT_ENUM = "_Text"
-ENUM_SAYS = '"""The strings this module\'s `case`s match: a pattern reads a bare name as a capture."""'
-
-
-def offsets(source: bytes) -> list[int]:
-    """Give the byte each line starts at."""
-    starts = [0]
-    for line in source.splitlines(keepends=True):
-        starts.append(starts[-1] + len(line))
-    return starts
+_FOUND = re.compile(r"^(?P<path>[^:]+):(?P<line>\d+):(?P<column>\d+): .*LVA017 string literal")
+_IDENTIFIER = re.compile(r"^[\w.*/%:+=@,-]{1,40}$")
+_KEPT_CALLS = frozenset(
+    {"cast", "TypeVar", "ParamSpec", "TypeVarTuple", "NewType", "NamedTuple", "TypedDict"}
+)
+_SKIPPED = (tokenize.NL, tokenize.COMMENT, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT)
+Rule = tuple[str, str, str, str]  # glob, text (or `*`), name (or `auto`), module
 
 
-def constants(tree: ast.Module) -> dict[str, tuple[str, int]]:
-    """Map each top-level string constant's name to its value and the line its statement ends on."""
-    found: dict[str, tuple[str, int]] = {}
-    for stmt in tree.body:
-        value = getattr(stmt, "value", None)
-        target = None
-        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
-            target = stmt.targets[0]
-        elif isinstance(stmt, ast.AnnAssign):
-            target = stmt.target
-        if isinstance(target, ast.Name) and isinstance(value, ast.Constant) and isinstance(value.value, str):
-            found[target.id] = (value.value, stmt.end_lineno or stmt.lineno)
+def report(path: Path) -> dict[str, list[tuple[int, int]]]:
+    found: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if match := _FOUND.match(line):
+            found[match["path"]].append((int(match["line"]), int(match["column"])))
     return found
 
 
-def bound(tree: ast.Module) -> set[str]:
-    """Name everything the module binds or reads, anywhere: a new constant takes none of them."""
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name):
-            names.add(node.id)
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            names.add(node.name)
-        elif isinstance(node, ast.alias):
-            names.add((node.asname or node.name).partition(".")[0])
-        elif isinstance(node, ast.arg):
-            names.add(node.arg)
-    return names
-
-
-def imports(tree: ast.Module, module: str, name: str) -> bool:
-    return any(
-        isinstance(stmt, ast.ImportFrom) and stmt.module == module and any(a.name == name for a in stmt.names)
-        for stmt in tree.body
+def rules(path: Path) -> list[Rule]:
+    found: list[Rule] = []
+    for row in path.read_text(encoding="utf-8").splitlines():
+        if not row.strip() or row.startswith("#"):
+            continue
+        parts = row.split("\t")
+        text = "*" if parts[1] == "*" else ast.literal_eval(parts[1])
+        found.append((parts[0], text, parts[2], parts[3] if len(parts) > 3 else ""))
+    # A file's own rules first, then a glob's, then `*`'s.
+    return sorted(
+        found, key=lambda rule: (rule[0] == "*", "*" in rule[0] or "?" in rule[0] or "[" in rule[0])
     )
 
 
-def after_imports(tree: ast.Module) -> int:
-    """Find the line the module's leading imports end on (its docstring's, with none)."""
-    last = 0
-    for place, stmt in enumerate(tree.body):
-        docstring = place == 0 and isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
-        guarded = isinstance(stmt, ast.If) and "TYPE_CHECKING" in ast.unparse(stmt.test)
-        if not (docstring or guarded or isinstance(stmt, (ast.Import, ast.ImportFrom, ast.Try))):
-            break
-        last = stmt.end_lineno or stmt.lineno
-    return last
+def derive(text: str) -> str | None:
+    """Name an identifier-like literal; `None` for one that isn't."""
+    if not _IDENTIFIER.match(text):
+        return None
+    suffix = ""
+    core = text
+    if core.startswith("--"):
+        core, suffix = core[2:], "_OPTION"
+    elif core.startswith("*"):
+        suffix = "_GLOB"
+    elif core.startswith("."):
+        suffix = "_SUFFIX"
+    core = re.sub(r"[^A-Za-z0-9]+", "_", core).strip("_").upper()
+    if not core:
+        return None
+    if core[0].isdigit():
+        core = f"V{core}"
+    return f"_{core}{suffix}"
 
 
-def first_statement(tree: ast.Module, lines: list[str]) -> int:
-    """Find the line of the first statement past the leading imports, its comments' first."""
-    past = after_imports(tree)
-    for stmt in tree.body:
-        start = min([stmt.lineno, *(each.lineno for each in getattr(stmt, "decorator_list", []))])
-        if start > past:
-            while start > 1 and lines[start - 2].lstrip().startswith("#"):
-                start -= 1
-            return start
-    return len(lines) + 1
+class _Module:
+    """What a module binds, and where its literals are that no name may take."""
+
+    def __init__(self, source: str) -> None:
+        self.tree = ast.parse(source)
+        self.bound: set[str] = set()
+        self.constants: dict[str, str] = {}  # a module-level constant's value to its name
+        self.kept: set[tuple[int, int]] = set()  # (line, column from 1) of the literals to leave
+        self.imported: dict[str, set[str]] = {}  # each module imported from, its names
+        for node in self.tree.body:
+            value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+            target = (
+                node.target
+                if isinstance(node, ast.AnnAssign)
+                else (node.targets[0] if isinstance(node, ast.Assign) and len(node.targets) == 1 else None)
+            )
+            if (
+                isinstance(target, ast.Name)
+                and isinstance(value, ast.Constant)
+                and isinstance(value.value, str)
+            ):
+                self.constants.setdefault(value.value, target.id)
+        for node in ast.walk(self.tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                self.bound.add(node.id)
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                self.bound.add(node.name)
+            elif isinstance(node, ast.arg):
+                self.bound.add(node.arg)
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                self.bound.update((alias.asname or alias.name).split(".")[0] for alias in node.names)
+                if isinstance(node, ast.ImportFrom) and node.module:
+                    self.imported.setdefault(node.module, set()).update(
+                        alias.name for alias in node.names if alias.asname is None
+                    )
+            elif isinstance(node, ast.match_case):
+                self.kept.update(_constants(node.pattern))
+            elif isinstance(node, ast.Call) and node.args:
+                called = (
+                    node.func.id
+                    if isinstance(node.func, ast.Name)
+                    else node.func.attr
+                    if isinstance(node.func, ast.Attribute)
+                    else ""
+                )
+                if called in _KEPT_CALLS:
+                    self.kept.update(_constants(node.args[0]))
+            elif isinstance(node, ast.MatchAs | ast.MatchStar) and node.name:
+                self.bound.add(node.name)
 
 
-def before_definition(tree: ast.Module, lines: list[str], past: int) -> int:
-    """Find the line before which an enum goes: above the first function or class starting after `past`."""
-    for stmt in tree.body:
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            start = min([stmt.lineno, *(each.lineno for each in stmt.decorator_list)])
-            while start > 1 and lines[start - 2].lstrip().startswith("#"):
-                start -= 1
-            if start > past:
-                return start
-    return len(lines) + 1
+def _constants(node: ast.AST) -> set[tuple[int, int]]:
+    return {(each.lineno, each.col_offset + 1) for each in ast.walk(node) if isinstance(each, ast.Constant)}
 
 
-def renamed(path: Path, names: dict[str, str | tuple[str, str]]) -> tuple[str | None, list[str]]:
-    """Rewrite one file's source; give it (or `None` where it can't be) and what to say of it."""
-    source = path.read_bytes()
-    text = source.decode("utf-8")
-    lines = text.splitlines()
-    tree = ast.parse(text)
-    reported = {(o.line, o.col) for o in literals.unnamed(tree)}
-    patterns: set[int] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.MatchValue):
-            patterns.add(id(node.value))
-        elif isinstance(node, ast.MatchMapping):
-            patterns.update(id(key) for key in node.keys)
-    own = constants(tree)
-    by_value: dict[str, str] = {}
-    for name, (value, _) in own.items():
-        by_value.setdefault(value, name)
-    taken = bound(tree)
-    said: list[str] = []
-    missing: set[str] = set()
-    new: dict[str, str] = {}  # a new constant's name, and its literal as first written
-    values: dict[str, str] = {}  # and its value
-    members: dict[str, str] = {}  # an enum member's name, and its constant
-    outside: dict[str, set[str]] = {}  # another module, and what to import from it
-    enum = str(names.get(ENUM, DEFAULT_ENUM))
-    starts = offsets(source)
-    edits: list[tuple[int, int, str]] = []
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Constant) and (node.lineno, node.col_offset) in reported):
+def _tokens(source: str) -> dict[tuple[int, int], tuple[int, int, str, bool]]:
+    """Map each string token's start to its end, its text, and whether it's joined to another."""
+    every = [
+        token
+        for token in tokenize.generate_tokens(io.StringIO(source).readline)
+        if token.type not in _SKIPPED
+    ]
+    found: dict[tuple[int, int], tuple[int, int, str, bool]] = {}
+    for index, token in enumerate(every):
+        if token.type == tokenize.STRING:
+            joined = (index + 1 < len(every) and every[index + 1].type == tokenize.STRING) or (
+                index > 0 and every[index - 1].type == tokenize.STRING
+            )
+            found[token.start[0], token.start[1] + 1] = (token.end[0], token.end[1], token.string, joined)
+    return found
+
+
+def _rule(path: str, text: str, table: list[Rule]) -> tuple[str, str] | None:
+    for glob, wanted, name, module in table:
+        if not fnmatch.fnmatch(path, glob):
             continue
-        value = str(node.value)
-        named = names.get(f"{CASE}{value}") if id(node) in patterns else None
-        named = named or names.get(value, by_value.get(value))
-        if named is None:
-            missing.add(value)
+        if wanted == "*":
+            derived = derive(text)
+            if derived is not None:
+                return derived, ""
+        elif wanted == text:
+            return (derive(text) if name == "auto" else name) or "", module
+    return None
+
+
+def rewrite(path: Path, at: list[tuple[int, int]], table: list[Rule], *, write: bool) -> tuple[int, int]:
+    source = path.read_text(encoding="utf-8")
+    module = _Module(source)
+    strings = _tokens(source)
+    lines = source.splitlines(keepends=True)
+    chosen: dict[str, tuple[str, str]] = {}  # a text's name and module
+    taken: dict[str, str] = {}  # a new name to its text
+    left = named = 0
+    for row, column in sorted(at, reverse=True):
+        token = strings.get((row, column))
+        if token is None or token[0] != row or token[3] or (row, column) in module.kept:
+            left += 1
             continue
-        name, member = named if isinstance(named, tuple) else (named, named.strip("_"))
-        begin = starts[node.lineno - 1] + node.col_offset
-        end = starts[(node.end_lineno or node.lineno) - 1] + (node.end_col_offset or 0)
-        if ":" in name:  # another module's: `module:NAME`, or `module:Enum.MEMBER`
-            module, _, written = name.partition(":")
-            head = written.partition(".")[0]
-            if head in taken and not imports(tree, module, head):
-                return None, [f"{head}, for {value!r}, is bound there already"]
-            outside.setdefault(module, set()).add(head)
-            edits.append((begin, end, written))
+        text = ast.literal_eval(token[2])
+        if not isinstance(text, str):
             continue
-        if "." in name:
-            edits.append((begin, end, name))
-            continue
-        if name in own:
-            if own[name][0] != value:
-                return None, [f"{name} is {own[name][0]!r} there, not {value!r}"]
-            if value not in names:
-                said.append(f"reused {name} for {value!r}")
-        elif name in taken:
-            return None, [f"{name}, for {value!r}, is bound there already"]
-        elif values.setdefault(name, value) != value:
-            return None, [f"{name} would be both {values[name]!r} and {value!r}"]
-        else:
-            new.setdefault(name, source[begin:end].decode())
-        if id(node) in patterns:
-            if members.setdefault(member, name) != name:
-                return None, [f"{enum}.{member} would be both {members[member]} and {name}"]
-            edits.append((begin, end, f"{enum}.{member}"))
-        else:
-            edits.append((begin, end, name))
-    if missing:
-        return None, [f"no name for {value!r}" for value in sorted(missing)]
-    if members and (enum in taken or any(member == constant for member, constant in members.items())):
-        return None, [f"{enum} is bound there already, or a member is named as its constant: {members}"]
-    for begin, end, name in sorted(edits, reverse=True):
-        source = source[:begin] + name.encode() + source[end:]
-    rewritten = source.decode("utf-8").splitlines()
-    # The lines to add, each before a line of the original: later lines first, so the numbers hold.
-    added: list[tuple[int, list[str]]] = []
-    if members:
-        past = max([0, *(own[constant][1] for constant in members.values() if constant in own)])
-        block = [f"class {enum}(StrEnum):", f"    {ENUM_SAYS}", ""]
-        block += [f"    {member} = {constant}" for member, constant in sorted(members.items())]
-        added.append((before_definition(tree, lines, past), [*block, "", ""]))
-    if new:  # above the module's first statement past its imports, joining its constants
-        added.append(
-            (first_statement(tree, lines), [f"{name}: Final = {written}" for name, written in new.items()])
-        )
-    top: list[str] = []
-    if new and not imports(tree, "typing", "Final"):
-        top.append("from typing import Final")
-    if members and not imports(tree, "enum", "StrEnum"):
-        top.append("from enum import StrEnum")
-    for module, heads in sorted(outside.items()):
-        wanted = [head for head in sorted(heads) if not imports(tree, module, head)]
-        top += [f"from {module} import {', '.join(wanted)}"] * bool(wanted)
-    if top:
-        added.append((after_imports(tree) + 1, top))
-    for line, block in sorted(added, key=lambda each: each[0], reverse=True):
-        rewritten[line - 1 : line - 1] = block
-    said += [f"new {name} = {written}" for name, written in new.items()]
-    said += [f"{enum}.{member} = {constant}" for member, constant in sorted(members.items())]
-    said.append(f"{len(edits)} literals named")
-    return "\n".join(rewritten) + "\n", said
+        if text not in chosen:
+            found = _rule(str(path), text, table)
+            if found is None or not found[0]:
+                continue
+            name, origin = found
+            if origin and name in module.bound:
+                if name not in module.imported.get(origin, set()):
+                    left += 1
+                    continue
+                origin = ""  # imported already
+                module.constants[text] = name
+            elif not origin and text in module.constants:
+                name = module.constants[text]
+            elif name in module.bound or taken.get(name, text) != text:
+                base, count = name, 2
+                while name in module.bound or taken.get(name, text) != text:
+                    name, count = f"{base}_{count}", count + 1
+            taken[name] = text
+            chosen[text] = (name, origin)
+        name = chosen[text][0]
+        line = lines[row - 1]
+        lines[row - 1] = line[: column - 1] + name + line[token[1] :]
+        named += 1
+    if not named:
+        return 0, left
+    added: list[str] = []
+    for text, (name, origin) in sorted(chosen.items(), key=lambda item: item[1][0]):
+        if origin:
+            added.append(f"from {origin} import {name}\n")
+        elif module.constants.get(text) != name:
+            added.append(f"{name}: Final = {text!r}\n")
+    if any(": Final = " in each for each in added) and not re.search(
+        r"^from typing import .*\bFinal\b", source, re.MULTILINE
+    ):
+        added.insert(0, "from typing import Final\n")
+    imports = [each for each in added if each.startswith("from ")]
+    constants = [each for each in added if not each.startswith("from ")]
+    last = max(
+        (
+            node.end_lineno or node.lineno
+            for node in module.tree.body
+            if isinstance(node, (ast.Import, ast.ImportFrom))
+        ),
+        default=0,
+    )
+    lines[last:last] = imports + (["\n", *constants] if constants else [])
+    if write:
+        path.write_text("".join(lines), encoding="utf-8")
+    return named, left
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("names", type=Path)
-    parser.add_argument("paths", nargs="*")
-    parser.add_argument("--write", action="store_true")
-    args = parser.parse_args()
-    every: dict[str, dict[str, str | tuple[str, str]]] = ast.literal_eval(
-        args.names.read_text(encoding="utf-8")
-    )
-    failed = 0
-    for name in args.paths or sorted(every):
-        path = ROOT / name
-        text, said = renamed(path, every.get(name, {}))
-        print(f"=== {name}" + ("" if text is not None else ": NOT DONE"))
-        for line in said:
-            print(f"  {line}")
-        failed += text is None
-        if text is not None and args.write:
-            path.write_text(text, encoding="utf-8", newline="\n")
-    return int(bool(failed))
+    found = report(Path(sys.argv[1]))
+    table = rules(Path(sys.argv[2]))
+    write = "--dry-run" not in sys.argv
+    total = total_left = 0
+    for file, at in sorted(found.items()):
+        if not any(fnmatch.fnmatch(file, glob) for glob, _, _, _ in table):
+            continue
+        named, left = rewrite(Path(file), at, table, write=write)
+        total += named
+        total_left += left
+        if named:
+            print(f"{named:4} named  {left:3} left  {file}")
+    print(f"{total} named; {total_left} left that no name may take")
+    return 0
 
 
 if __name__ == "__main__":

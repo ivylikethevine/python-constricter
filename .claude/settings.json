@@ -1,5 +1,12 @@
 {
   "enabledPlugins": {
     "pyright-lsp@claude-plugins-official": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(uv run *)",
+      "Bash(uv --directory local/* run *)",
+      "Bash(local/.venv/bin/python *)"
+    ]
   }
 }

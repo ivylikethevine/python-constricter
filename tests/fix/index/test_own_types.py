@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING, Final
 
 from constricter import Offence, check_source
 from constricter.fix.index import across, crossed, own_types, project, spelling
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -111,10 +114,10 @@ def _package(root: Path) -> tuple[project.Index, Path]:
     name: str
     source: str
     for name, source in (("__init__", ""), ("frame", _FRAME)):
-        _ = (root / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding="utf-8", newline="\n")
+        _ = (root / "pkg" / f"{name}.py").write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
     main: Path = root / "main.py"
-    _ = main.write_text(textwrap.dedent(_MAIN), encoding="utf-8", newline="\n")
-    return project.index(sorted(root.rglob("*.py"))), main
+    _ = main.write_text(textwrap.dedent(_MAIN), encoding=UTF8, newline="\n")
+    return project.index(sorted(root.rglob(_PY_GLOB))), main
 
 
 def test_each_class_a_file_names_has_its_lineage(tmp_path: Path) -> None:
@@ -173,11 +176,11 @@ def f(frame: shelf.Frame) -> None:
 def test_a_class_a_package_re_exports_is_worked_out_by_the_name_the_file_takes(tmp_path: Path) -> None:
     """`shelf.Frame`, not the function it re-exports beside it, nor a module it hasn't."""
     (tmp_path / "shelf").mkdir()
-    _ = (tmp_path / "shelf" / "__init__.py").write_text(textwrap.dedent(_REEXPORTING), encoding="utf-8")
-    _ = (tmp_path / "shelf" / "frames.py").write_text(textwrap.dedent(_FRAMES), encoding="utf-8")
+    _ = (tmp_path / "shelf" / "__init__.py").write_text(textwrap.dedent(_REEXPORTING), encoding=UTF8)
+    _ = (tmp_path / "shelf" / "frames.py").write_text(textwrap.dedent(_FRAMES), encoding=UTF8)
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(textwrap.dedent(_SHELVED), encoding="utf-8")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    _ = main.write_text(textwrap.dedent(_SHELVED), encoding=UTF8)
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     found: own_types.Lineages = own_types.lineages(catalog, main, {})
     line: tuple[str, ...] = ("shelf.frames.Frame",)
     assert found["shelf.Frame"] == found["shelf.frames.Frame"] == line
@@ -212,7 +215,7 @@ def test_an_overload_is_picked_by_the_checked_files_classes(tmp_path: Path) -> N
     main: Path
     catalog, main = _package(tmp_path)
     found: list[Offence] = check_source(
-        main.read_text(encoding="utf-8"),
+        main.read_text(encoding=UTF8),
         outside=across.outside(catalog, main, {}),
     )
     assert {o.name: o.fix for o in found} == {
@@ -258,12 +261,12 @@ def test_the_classes_a_file_names_at_once_are_written_but_generic_ones(tmp_path:
     for name, source in (("__init__", ""), ("shapes", _SHAPES)):
         _ = (tmp_path / "pkg" / f"{name}.py").write_text(
             textwrap.dedent(source),
-            encoding="utf-8",
+            encoding=UTF8,
             newline="\n",
         )
     main: Path = tmp_path / "main.py"
-    _ = main.write_text(textwrap.dedent(_SHAPED), encoding="utf-8", newline="\n")
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    _ = main.write_text(textwrap.dedent(_SHAPED), encoding=UTF8, newline="\n")
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     found: own_types.Lineages = own_types.lineages(
         catalog,
         main,

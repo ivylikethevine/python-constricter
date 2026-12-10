@@ -16,7 +16,10 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import IO, Final, TypeAlias, cast
 
+from constricter.source.words import UTF8
 from tests.corpus.run_config import FACTS, REPORT, directory, scrubbed
+
+_JSON_GLOB: Final = "*/*/*.json"
 
 Record: TypeAlias = dict[str, object]
 Kept: TypeAlias = dict[tuple[str, str, str], Record]  # by a corpus's directory, a version and a step
@@ -66,7 +69,7 @@ def kept(folder: Path) -> Kept:
         }
     found: Kept = {}
     path: Path
-    for path in sorted((folder / RECORDS).glob("*/*/*.json")):
+    for path in sorted((folder / RECORDS).glob(_JSON_GLOB)):
         key: tuple[str, str, str] = (path.parts[-3], path.parts[-2], path.stem)
         with contextlib.suppress(OSError, ValueError):  # a record a stopped step left half written
             found[key] = cast("Record", json.loads(path.read_text("utf-8")))
@@ -81,7 +84,7 @@ def facts(folder: Path) -> Record:
 
     """
     with contextlib.suppress(OSError, ValueError):
-        return tomllib.loads((folder / FACTS).read_text(encoding="utf-8"))
+        return tomllib.loads((folder / FACTS).read_text(encoding=UTF8))
     with contextlib.suppress(OSError, ValueError, KeyError):
         report: Record = cast("Record", json.loads((folder / REPORT).read_text(encoding="utf-8")))
         return cast("Record", report["run"])
@@ -98,7 +101,7 @@ def table(folder: Path, name: str) -> list[list[str]]:
     path: Path = folder / "tables" / f"{name}.csv"
     if path.is_file():
         file: IO[str]
-        with path.open(encoding="utf-8", newline="") as file:
+        with path.open(encoding=UTF8, newline="") as file:
             return list(csv.reader(file))
     with contextlib.suppress(OSError, ValueError, KeyError):
         report: Record = cast("Record", json.loads((folder / REPORT).read_text(encoding="utf-8")))
@@ -114,7 +117,7 @@ def listed(folder: Path, name: str) -> list[Record]:
 
     """
     path: Path = folder / LISTED
-    text: str = gzip.decompress(path.read_bytes()).decode("utf-8") if path.is_file() else ""
+    text: str = gzip.decompress(path.read_bytes()).decode(UTF8) if path.is_file() else ""
     lines: list[str] = text.splitlines()
     rows: list[Record] = [cast("Record", json.loads(line)) for line in lines]
     return [
@@ -142,11 +145,11 @@ def gather(folder: Path, corpora: Iterable[tuple[str, str]], guessed: Sequence[R
         version: str
         for corpus, version in pairs:
             path: Path = folder / RECORDS / directory(corpus) / version / f"{step}{suffix}"
-            text: str = path.read_text(encoding="utf-8") if path.is_file() else ""
+            text: str = path.read_text(encoding=UTF8) if path.is_file() else ""
             head: Record = {LISTING: name, "corpus": corpus, "constricter": version}
             lines += [json.dumps(head | cast("Record", json.loads(line))) for line in text.splitlines()]
     if not lines:
         return []
-    packed: bytes = scrubbed("".join(f"{line}\n" for line in lines)).encode("utf-8")
+    packed: bytes = scrubbed("".join(f"{line}\n" for line in lines)).encode(UTF8)
     _ = (folder / LISTED).write_bytes(gzip.compress(packed, compresslevel=9, mtime=0))  # the same bytes
     return [folder / LISTED]

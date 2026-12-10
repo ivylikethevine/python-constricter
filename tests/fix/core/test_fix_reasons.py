@@ -11,6 +11,7 @@ from constricter.cli import command as cli
 from constricter.cli.report import Result
 from constricter.cli.runs import CheckRun, merged
 from constricter.offences import Level, Offence
+from constricter.source.words import UTF8
 
 _LITERAL: Final = {"kinds": ["literal"], "imports": list[str]()}  # a literal's fix: no import
 # One JSON result, and its `fix` object.
@@ -73,7 +74,7 @@ def test_show_fixes_lists_each_fix_after_the_report(
 ) -> None:
     """One line per fixable offence, after the report; a guess says which flag applies it."""
     path: Path = tmp_path / "demo.py"
-    _ = path.write_text("def f() -> None:\n    a = 1\n    b = Box()\n    c = g()\n", encoding="utf-8")
+    _ = path.write_text("def f() -> None:\n    a = 1\n    b = Box()\n    c = g()\n", encoding=UTF8)
     assert cli.main(["-q", "--show-fixes", str(path)]) == cli.EXIT_FOUND
     out: list[str] = capsys.readouterr().out.splitlines()
     assert out[-2:] == [
@@ -88,7 +89,7 @@ def test_show_fixes_lists_each_fix_after_the_report(
 def test_json_carries_each_fix_and_its_reason(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """`--format=json` always has a `fix` object (or `null`): annotation, reason, and whether a guess."""
     path: Path = tmp_path / "demo.py"
-    _ = path.write_text("def f() -> None:\n    a = 1\n    c = g()\n", encoding="utf-8")
+    _ = path.write_text("def f() -> None:\n    a = 1\n    c = g()\n", encoding=UTF8)
     assert cli.main(["--format=json", str(path)]) == cli.EXIT_FOUND
     report: list[_Entry] = cast("list[_Entry]", json.loads(capsys.readouterr().out))
     assert [entry["fix"] for entry in report] == [
@@ -113,7 +114,7 @@ _GUESS: Final = (
 def test_show_fixes_lists_the_fixes_fix_made(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """After what's left, each as `fixed`, on the line it was on before a declaration or an import."""
     path: Path = tmp_path / "demo.py"
-    _ = path.write_text(_MADE, encoding="utf-8")
+    _ = path.write_text(_MADE, encoding=UTF8)
     assert cli.main(["--fix", "-q", "--show-fixes", str(path)]) == cli.EXIT_FOUND
     assert capsys.readouterr().out.splitlines()[1:] == [
         f"{path}:6:5: {_GUESS}",  # left: where it was too
@@ -133,7 +134,7 @@ def test_json_lists_the_fixes_fix_made_with_show_fixes(
 ) -> None:
     """Each entry says whether it's `fixed`; without `--show-fixes`, only what's left is listed."""
     path: Path = tmp_path / "demo.py"
-    _ = path.write_text(_MADE, encoding="utf-8")
+    _ = path.write_text(_MADE, encoding=UTF8)
     assert cli.main(["--fix", "--show-fixes", "--format=json", str(path)]) == cli.EXIT_FOUND
     report: list[_Entry] = cast("list[_Entry]", json.loads(capsys.readouterr().out))
     assert [
@@ -144,7 +145,7 @@ def test_json_lists_the_fixes_fix_made_with_show_fixes(
         (3, True, "str"),
         (5, True, "BufferedReader"),
     ]
-    _ = path.write_text(_MADE, encoding="utf-8")
+    _ = path.write_text(_MADE, encoding=UTF8)
     assert cli.main(["--fix", "--format=json", str(path)]) == cli.EXIT_FOUND
     report = cast("list[_Entry]", json.loads(capsys.readouterr().out))
     assert [(entry["line"], entry["fixed"]) for entry in report] == [(6, False)]
@@ -160,7 +161,7 @@ def test_a_notebooks_fixes_are_listed_in_their_cells(
         "source": ["def f(rows: list[str]) -> None:\n", "    for b in rows:\n", "        c = 1\n"],
     }
     path: Path = tmp_path / "demo.ipynb"
-    _ = path.write_text(json.dumps({"cells": [cell], "nbformat": 4}), encoding="utf-8")
+    _ = path.write_text(json.dumps({"cells": [cell], "nbformat": 4}), encoding=UTF8)
     assert cli.main(["--fix", "-q", "--show-fixes", str(path)]) == cli.EXIT_CLEAN
     assert capsys.readouterr().out.splitlines() == [
         f"{path}:cell 1:2:9: fixed 'b': `str`, from the elements of a copy of `rows` [copy, loop]",
@@ -213,7 +214,7 @@ def test_likely_applies_the_guesses_measured_to_hold(
 ) -> None:
     """Those whose mechanisms are a set of `LIKELY`; with `--unsafe-fixes` too, every guess as without it."""
     path: Path = tmp_path / "demo.py"
-    _ = path.write_text(_GUESSED, encoding="utf-8")
+    _ = path.write_text(_GUESSED, encoding=UTF8)
     assert cli.main(["--format=json", str(path)]) == cli.EXIT_FOUND
     report: list[_Entry] = cast("list[_Entry]", json.loads(capsys.readouterr().out))
     fixes: list[_Fix] = [cast("_Fix", entry["fix"]) for entry in report]
@@ -224,11 +225,11 @@ def test_likely_applies_the_guesses_measured_to_hold(
         (True, True, ["copy"]),
     ]
     assert cli.main(["--fix", "--likely", str(path)]) == cli.EXIT_FOUND
-    assert path.read_text(encoding="utf-8") == _LIKELY
+    assert path.read_text(encoding=UTF8) == _LIKELY
     assert capsys.readouterr().out.endswith("; fixed 3; 1 more with --unsafe-fixes.\n")
-    _ = path.write_text(_GUESSED, encoding="utf-8")
+    _ = path.write_text(_GUESSED, encoding=UTF8)
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(path)]) == cli.EXIT_CLEAN
-    guessed: str = path.read_text(encoding="utf-8")
-    _ = path.write_text(_GUESSED, encoding="utf-8")
+    guessed: str = path.read_text(encoding=UTF8)
+    _ = path.write_text(_GUESSED, encoding=UTF8)
     assert cli.main(["--fix", "--likely", "--unsafe-fixes", "-q", str(path)]) == cli.EXIT_CLEAN
-    assert path.read_text(encoding="utf-8") == guessed != _LIKELY
+    assert path.read_text(encoding=UTF8) == guessed != _LIKELY

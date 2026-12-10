@@ -9,6 +9,9 @@ from constricter import Offence, check_source
 from constricter.fix.index import across, project
 from constricter.fix.values import classvars, entered, targets
 from constricter.source import declarations
+from constricter.source.words import UTF8
+
+_PY_GLOB: Final = "*.py"
 
 # Each offence's fix and whether it's a guess.
 _Fixes: TypeAlias = dict[str, tuple[str | None, bool]]
@@ -316,10 +319,10 @@ def test_another_files_named_tuple_is_unpacked_too(tmp_path: Path) -> None:
     for name, source in files.items():
         path: Path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        _ = path.write_text(source, encoding="utf-8")
+        _ = path.write_text(source, encoding=UTF8)
     using: Path = tmp_path / "using.py"
     spelling: Path = tmp_path / "spelling.py"
-    catalog: project.Index = project.index(sorted(tmp_path.rglob("*.py")))
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
     fields: str = "tuple[dict[str, int], list[str]]"
     assert across.outside(catalog, using, {}).tuples == {"Namespaces": fields}
     assert across.outside(catalog, spelling, {}).tuples == {

@@ -10,6 +10,10 @@ from constricter.fix.values.tables import module_tables
 from constricter.rules import checker
 from constricter.source import parsed
 
+_ASCII: Final = "ascii"
+_GROUP_LIMIT: Final = "_GROUP_LIMIT"
+_SYSCONF: Final = "sysconf"
+
 if TYPE_CHECKING:
     import ast
 
@@ -49,20 +53,20 @@ def test_memory_is_the_machines_or_its_control_groups_limit(
 ) -> None:
     """The lower of the two; the machine's where the group has no limit, or there's no group."""
     limit: Path = tmp_path / "memory.max"
-    monkeypatch.setattr(os, "sysconf", _sysconf(16 * _GB // _PAGE), raising=False)
-    monkeypatch.setattr(parsed, "_GROUP_LIMIT", limit)
+    monkeypatch.setattr(os, _SYSCONF, _sysconf(16 * _GB // _PAGE), raising=False)
+    monkeypatch.setattr(parsed, _GROUP_LIMIT, limit)
     assert parsed.memory() == 16 * _GB  # no control group
-    _ = limit.write_text("max\n", encoding="ascii")
+    _ = limit.write_text("max\n", encoding=_ASCII)
     assert parsed.memory() == 16 * _GB
-    _ = limit.write_text(f"{2 * _GB}\n", encoding="ascii")
+    _ = limit.write_text(f"{2 * _GB}\n", encoding=_ASCII)
     assert parsed.memory() == 2 * _GB
-    _ = limit.write_text(f"{64 * _GB}\n", encoding="ascii")
+    _ = limit.write_text(f"{64 * _GB}\n", encoding=_ASCII)
     assert parsed.memory() == 16 * _GB
 
 
 def test_memory_isnt_known_where_the_system_doesnt_say(monkeypatch: pytest.MonkeyPatch) -> None:
     """Windows has no `sysconf`: the budget is then its least."""
-    monkeypatch.delattr(os, "sysconf", raising=False)
+    monkeypatch.delattr(os, _SYSCONF, raising=False)
     assert parsed.memory() is None
     assert parsed.sized(parsed.memory()) == 40 << 20
 
@@ -77,7 +81,7 @@ def test_memory_isnt_known_where_sysconf_fails(
     def sysconf(name: str) -> int:
         raise error(name)
 
-    monkeypatch.setattr(os, "sysconf", sysconf, raising=False)
+    monkeypatch.setattr(os, _SYSCONF, sysconf, raising=False)
     assert parsed.memory() is None
 
 

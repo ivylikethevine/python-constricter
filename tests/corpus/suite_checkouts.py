@@ -34,6 +34,17 @@ from tests.corpus.pipeline import (
 )
 from tests.corpus.run_config import CERTAIN, LIKELY
 
+_ANNOTATION: Final = "annotation"
+_FIXES_JSONL_SUFFIX: Final = ".fixes.jsonl"
+_GONE: Final = "gone"
+_NAME: Final = "name"
+_NEW: Final = "new"
+_PATCH_SUFFIX: Final = ".patch"
+_PATH: Final = "path"
+_PY_SUFFIX: Final = ".py"
+_SECONDS: Final = "seconds"
+_TIER: Final = "tier"
+
 _Entry: TypeAlias = dict[str, object]
 _Fixes: TypeAlias = frozenset[
     tuple[str, int, str, str, tuple[str, ...]]
@@ -55,7 +66,7 @@ def _fixes(job: Job, step: str) -> _Fixes | None:
       Them; `None` where the version lists none.
 
     """
-    if not job.store.path(job.tree.name, job.recorded, step, ".fixes.jsonl").exists():
+    if not job.store.path(job.tree.name, job.recorded, step, _FIXES_JSONL_SUFFIX).exists():
         return None
     return frozenset(
         (each.path, each.line, each.name, each.annotation, each.imports)
@@ -133,7 +144,7 @@ def patched_checkout(job: Job, step: str, base: Path | None = None) -> str | Non
     suite: corpus_suite.Suite = cast("corpus_suite.Suite", job.tree.suite)
     base = cast("Path", job.tree.base) if base is None else base
     corpus_suite.reset(base, suite)
-    patch: Path = job.store.path(job.tree.name, job.recorded, step, ".patch")
+    patch: Path = job.store.path(job.tree.name, job.recorded, step, _PATCH_SUFFIX)
     untracked: str = subprocess.run(
         ["git", "ls-files", "--others", "--", suite.source],
         capture_output=True,
@@ -141,7 +152,7 @@ def patched_checkout(job: Job, step: str, base: Path | None = None) -> str | Non
         check=False,
         cwd=base,
     ).stdout
-    kept: list[str] = [f"--exclude={path}" for path in untracked.splitlines() if path.endswith(".py")]
+    kept: list[str] = [f"--exclude={path}" for path in untracked.splitlines() if path.endswith(_PY_SUFFIX)]
     applied: subprocess.CompletedProcess[str] = subprocess.run(
         ["git", "apply", "--whitespace=nowarn", f"--directory={suite.source}", *kept, str(patch)],
         capture_output=True,
@@ -160,20 +171,20 @@ def fixes_made(job: Job, step: str) -> dict[str, list[blame.Fix]]:
 
     """
     suite: corpus_suite.Suite = cast("corpus_suite.Suite", job.tree.suite)
-    listed: Path = job.store.path(job.tree.name, job.recorded, step, ".fixes.jsonl")
+    listed: Path = job.store.path(job.tree.name, job.recorded, step, _FIXES_JSONL_SUFFIX)
     found: dict[str, list[blame.Fix]] = {}
     each: _Entry
     for each in jsonl.read(listed):
-        path: str = f"{suite.source}/{each['path']}"
+        path: str = f"{suite.source}/{each[_PATH]}"
         found.setdefault(path, []).append(
             blame.Fix(
                 path,
                 cast("int", each["line"]),
-                str(each["name"]),
-                str(each["annotation"]),
+                str(each[_NAME]),
+                str(each[_ANNOTATION]),
                 "+".join(cast("list[str]", each["kinds"])),
-                each["tier"] != CERTAIN,
-                each["tier"] == LIKELY,
+                each[_TIER] != CERTAIN,
+                each[_TIER] == LIKELY,
                 tuple(cast("list[str]", each["imports"])),
             ),
         )
@@ -280,11 +291,11 @@ def types_part(job: Job, name: str) -> Record:
     released: Record | None
     if (released := read_record(job, part(TYPES, RELEASED))) is None:
         return {SKIPPED: "the checks as released have no record"}
-    if not job.store.path(job.tree.name, job.recorded, step, ".patch").exists():
+    if not job.store.path(job.tree.name, job.recorded, step, _PATCH_SUFFIX).exists():
         return {SKIPPED: "the fix made no patch"}
     stood: Record | None
     if (
-        stood := standing(job, TYPES, step, lambda ran: not ran.get("new") and not ran.get("gone"))
+        stood := standing(job, TYPES, step, lambda ran: not ran.get(_NEW) and not ran.get(_GONE))
     ) is not None:
         return stood
     refused: str | None
@@ -347,7 +358,7 @@ def types(job: Job) -> Record:
     return {
         "checks": [" ".join(check) for check in suite.checks],
         "released": len(cast("list[object]", released["errors"])),
-        "seconds": released["seconds"],
+        "seconds": released[_SECONDS],
         "fixed": {step: fixed[step] for step in steps if step in fixed},
     }
 

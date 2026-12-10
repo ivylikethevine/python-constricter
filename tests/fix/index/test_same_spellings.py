@@ -12,6 +12,7 @@ from constricter.fix.core.known import Guarded, Outside
 from constricter.fix.index import linked, project
 from constricter.source.declarations import GenericClass
 from constricter.source.flow import Hierarchy
+from constricter.source.words import UTF8
 
 CORE: Final = """
 from typing import Union
@@ -67,7 +68,7 @@ def _package(root: Path) -> list[Path]:
     paths: list[Path] = [root / name for name in (*sources, "using.py")]
     path: Path
     for path in paths:
-        _ = path.write_text(sources.get(path.relative_to(root).as_posix(), USING), encoding="utf-8")
+        _ = path.write_text(sources.get(path.relative_to(root).as_posix(), USING), encoding=UTF8)
     return paths
 
 
@@ -126,7 +127,7 @@ def test_one_run_fixes_a_name_bound_to_both_spellings(tmp_path: Path) -> None:
     paths: list[Path] = _package(tmp_path)
     for _ in range(2):
         _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
-        assert paths[-1].read_text(encoding="utf-8") == USING.replace(
+        assert paths[-1].read_text(encoding=UTF8) == USING.replace(
             "schema = first",
             "schema: Schema = first",
         )
@@ -137,9 +138,9 @@ def test_a_module_imported_for_type_checking_spells_its_types_too(tmp_path: Path
     paths: list[Path] = _package(tmp_path)
     checking: Path = tmp_path / "checking.py"
     source: str = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from pkg import core\n"
-    _ = checking.write_text(f"{source}    from pkg.core import Row\n", encoding="utf-8")
+    _ = checking.write_text(f"{source}    from pkg.core import Row\n", encoding=UTF8)
     running: Path = tmp_path / "running.py"
-    _ = running.write_text("from pkg.core import Row\n", encoding="utf-8")
+    _ = running.write_text("from pkg.core import Row\n", encoding=UTF8)
     catalog: project.Index = project.index([*paths, checking, running])
     assert linked.same(catalog, checking, {}) == (_ROWS,)
     late: dict[str, Guarded] = {"core": Guarded(("pkg", "core"), "from pkg import core")}

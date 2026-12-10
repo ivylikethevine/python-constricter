@@ -16,6 +16,7 @@ from unittest import mock
 import pytest
 
 from constricter import recording
+from constricter.source.words import UTF8
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -207,7 +208,7 @@ def test_a_return_that_cant_be_read_ends_its_functions_recording(tmp_path: Path)
     What reading it raises reaches nothing, and what was noted of the function before is forgotten.
     """
     source: str = "def odd(leave, value):\n    return leave(value)\n"
-    _ = (tmp_path / "odd.py").write_text(source, encoding="utf-8")
+    _ = (tmp_path / "odd.py").write_text(source, encoding=UTF8)
     recorder: recording.Recorder = recording.Recorder(tmp_path)
 
     def leave(value: int | type) -> int | type:
@@ -259,7 +260,7 @@ def test_a_modules_class_is_spelled_as_its_annotation(
     A value isn't asked what it is: its `__getattr__` and its properties aren't run.
     """
     path: Path = tmp_path / "shapes.py"
-    _ = path.write_text(_SHAPES, encoding="utf-8", newline="\n")
+    _ = path.write_text(_SHAPES, encoding=UTF8, newline="\n")
     spec: ModuleSpec | None = importlib.util.spec_from_file_location(path.stem, path)
     assert spec is not None
     assert spec.loader is not None
@@ -305,7 +306,7 @@ _GIVING: Final = "def give(leave):\n    given = leave()\n    return given\n"
 def test_a_return_that_says_nothing_isnt_noted(tmp_path: Path) -> None:
     """An empty container returned says nothing of what the function returns: no type is noted for it."""
     path: Path = tmp_path / "giving.py"
-    _ = path.write_text(_GIVING, encoding="utf-8", newline="\n")
+    _ = path.write_text(_GIVING, encoding=UTF8, newline="\n")
     give: Callable[[Callable[[], bool]], bool] = cast(
         "Callable[[Callable[[], bool]], bool]",
         runpy.run_path(str(path))["give"],

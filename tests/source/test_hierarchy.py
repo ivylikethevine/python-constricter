@@ -10,6 +10,7 @@ from constricter import Checks, check_source
 from constricter.cli import command as cli
 from constricter.cli import config
 from constricter.source.flow import Hierarchy, Narrower, parse_narrower
+from constricter.source.words import UTF8
 
 SOURCE: str = textwrap.dedent(
     """
@@ -69,9 +70,9 @@ def test_the_table_in_pyproject(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     """`[tool.constricter.narrower]` sets the CLI's hierarchy."""
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.constricter]\nlevel = "suffocate"\n\n[tool.constricter.narrower]\nint = []\n',
-        encoding="utf-8",
+        encoding=UTF8,
     )
-    _ = (tmp_path / "m.py").write_text("def f() -> None:\n    total: float = 0\n", encoding="utf-8")
+    _ = (tmp_path / "m.py").write_text("def f() -> None:\n    total: float = 0\n", encoding=UTF8)
     assert config.config_defaults(tmp_path)["narrower"] == {"int": []}
     monkeypatch.chdir(tmp_path)
     assert cli.main(["-q", "--select", "LVA008", "m.py"]) == cli.EXIT_CLEAN

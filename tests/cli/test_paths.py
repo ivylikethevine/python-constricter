@@ -9,6 +9,10 @@ import pytest
 
 from constricter.cli import command as cli
 from constricter.cli import paths
+from constricter.source.words import UTF8
+
+_GIT_CEILING_DIRECTORIES: Final = "GIT_CEILING_DIRECTORIES"
+_WHICH: Final = "which"
 
 _UNTYPED: Final = "def f() -> None:\n    a = 1\n"
 _MADE: Final = "made.py"  # what the checkout's `.gitignore` names, with `made/`
@@ -27,13 +31,13 @@ def _checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
       Its root.
 
     """
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))  # no checkout above it is asked
+    monkeypatch.setenv(_GIT_CEILING_DIRECTORIES, str(tmp_path))  # no checkout above it is asked
     root: Path = tmp_path / "checkout"
     name: str
     for name in _FILES:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        _ = (root / name).write_text(_UNTYPED, encoding="utf-8")
-    _ = (root / ".gitignore").write_text("made*\n", encoding="utf-8")
+        _ = (root / name).write_text(_UNTYPED, encoding=UTF8)
+    _ = (root / ".gitignore").write_text("made*\n", encoding=UTF8)
     _git(root, "init", "--quiet")
     _git(root, "add", "pkg/gone.py")
     (root / "pkg" / "gone.py").unlink()
@@ -70,8 +74,8 @@ def test_the_command_skips_them_unless_told_not_to(
 
 def test_a_directory_is_walked_where_git_has_no_say(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """In no checkout, without git, or where git can't be started."""
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
-    _ = (tmp_path / "a.py").write_text(_UNTYPED, encoding="utf-8")
+    monkeypatch.setenv(_GIT_CEILING_DIRECTORIES, str(tmp_path))
+    _ = (tmp_path / "a.py").write_text(_UNTYPED, encoding=UTF8)
     assert list(paths.python_files([tmp_path], tracked=True)) == [tmp_path / "a.py"]
 
     def missing(_name: str) -> str:
@@ -80,7 +84,7 @@ def test_a_directory_is_walked_where_git_has_no_say(tmp_path: Path, monkeypatch:
     def none(_name: str) -> None:
         return None
 
-    monkeypatch.setattr(shutil, "which", missing)
+    monkeypatch.setattr(shutil, _WHICH, missing)
     assert list(paths.python_files([tmp_path], tracked=True)) == [tmp_path / "a.py"]
-    monkeypatch.setattr(shutil, "which", none)
+    monkeypatch.setattr(shutil, _WHICH, none)
     assert list(paths.python_files([tmp_path], tracked=True)) == [tmp_path / "a.py"]
