@@ -218,9 +218,9 @@ def test_a_return_that_cant_be_read_ends_its_functions_recording(tmp_path: Path)
 
     odd: _Returns = cast("_Returns", runpy.run_path(str(tmp_path / "odd.py"))["odd"])
     assert odd(leave, 1) == 1
-    assert recorder.found()["files"]
+    assert recorder.found()[recording.FILES]
     assert odd(leave, _NOWHERE) is _NOWHERE
-    assert not recorder.found()["files"]
+    assert not recorder.found()[recording.FILES]
 
 
 @pytest.mark.parametrize("value", [[], {}, (), [[]], ([],), ([], [], [], [], [])])
@@ -320,8 +320,8 @@ def test_a_return_that_says_nothing_isnt_noted(tmp_path: Path) -> None:
         return recorder.left(frame.f_back, finished=True, returned=True, value=value)
 
     _ = give(partial(leave, []))
-    assert not recorder.found()["files"]  # nothing noted: no file written
+    assert not recorder.found()[recording.FILES]  # nothing noted: no file written
     _ = give(partial(leave, 1))
-    assert [entry["bindings"] for entry in recorder.found()["files"].values()] == [
+    assert [entry[recording.BINDINGS] for entry in recorder.found()[recording.FILES].values()] == [
         {"2": {recording.RETURN: ["int"]}},
     ]

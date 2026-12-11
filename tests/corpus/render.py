@@ -56,6 +56,8 @@ from tests.corpus.run_config import CERTAIN, CSV, JSON, LIKELY, MARKDOWN, REPORT
 from tests.corpus.sizing import USED
 from tests.corpus.trees import Tree
 
+_BESIDE: Final = ", nor their seconds across runs, taken beside the other steps: their instructions do"
+
 _ALONE: Final = "alone"
 _ANNOTATION: Final = "annotation"
 _BROKEN: Final = "broken"
@@ -368,7 +370,7 @@ def _beside(records: Records) -> str:
     """
     if not records.run.steps.timing_beside:
         return ""
-    return ", nor their seconds across runs, taken beside the other steps: their instructions do"
+    return _BESIDE
 
 
 def staged(facts: Record) -> str:

@@ -10,11 +10,13 @@ import pytest
 
 from constricter.source.words import UTF8
 from tests.corpus import corpus_guesses, pipeline, render, report_tables
+from tests.corpus.archive import RECORDS
 from tests.corpus.pipeline import (
     CENSUS,
     COVERAGE,
     FIX_UNSAFE,
     INFER_UNION,
+    ROWS,
     TESTS,
     TIMING,
     TRACED,
@@ -26,6 +28,25 @@ from tests.corpus.pipeline import (
 from tests.corpus.recorded import SHARE, USED
 from tests.corpus.run_config import CERTAIN, JSON, LIKELY, MARKDOWN, UNSAFE, Run, parse
 from tests.corpus.trees import Tree
+
+_ATTR: Final = "attr"
+_CHECKED_KEY: Final = "checked"
+_ERRORS: Final = "errors"
+_FIX: Final = "fix"
+_FIX_LIKELY: Final = "fix-likely"
+_LABEL: Final = "label"
+_LEVELS: Final = "levels"
+_OFFENCES: Final = "offences"
+_ONE_TYPE: Final = "one-type"
+_PATH: Final = "path"
+_RESAMPLED: Final = "resampled"
+_SEEN: Final = "seen"
+_STEPS: Final = "steps"
+_TABLES: Final = "tables"
+_TIMING_CSV: Final = "timing.csv"
+_TYPE_ERRORS: Final = "type-errors"
+_UNCOUNTED: Final = "uncounted"
+_VERDICT: Final = "verdict"
 
 _CALL: Final = "call"
 _FIXES_2: Final = "fixes"
@@ -216,7 +237,7 @@ def test_the_timing_table_has_the_instructions_where_hyperfine_counted_them(tmp_
     written: dict[str, Path] = {
         path.name: path for path in render.write(render.gathered(run, store, [tree]), tmp_path, {})
     }
-    counted: Path = written["timing.csv"]
+    counted: Path = written[_TIMING_CSV]
     file: IO[str]
     with counted.open(encoding=UTF8, newline="") as file:
         assert list(csv.reader(file))[1][6:] == ["1.5", "2.0", "hyperfine", "no"]
@@ -234,12 +255,12 @@ def _recorded(root: Path) -> tuple[Store, Tree]:
     assert store.read(tree.name, _RC_DEV, pipeline.CHECK) is None
     store.write(tree.name, _RC_DEV, pipeline.CHECK, _CHECKED | {"used": USED})
     store.write(tree.name, _RC_DEV, _FIX_CERTAIN, _fixed(2, {"certain": 2}))
-    store.write(tree.name, _RC_DEV, "fix-likely", _fixed(3, {"certain": 2, "likely": 1}, left=1))
+    store.write(tree.name, _RC_DEV, _FIX_LIKELY, _fixed(3, {"certain": 2, "likely": 1}, left=1))
     store.write(tree.name, _RC_DEV, FIX_UNSAFE, _fixed(4, {"certain": 2, "likely": 1, "guess": 1}))
     store.write(tree.name, _RC_DEV, pipeline.COVERAGE, {"typed": [4, 10]})
     store.write(tree.name, _RC_DEV, _INFER_TY, _fixed(5, {"certain": 2, "likely": 1, "guess": 2}))
     store.write(tree.name, _RC_DEV, pipeline.CENSUS, _COUNTED)
-    _ = store.path(tree.name, _RC_DEV, pipeline.CENSUS, ".rows.jsonl").write_text(
+    _ = store.path(tree.name, _RC_DEV, pipeline.CENSUS, ROWS).write_text(
         f"{_BINDING}\n{_REFUSED}\n",
         encoding=UTF8,
     )
@@ -285,7 +306,7 @@ def test_every_output_is_made_from_the_records(tmp_path: Path) -> None:
         "dict[str, _Nested]",
         json.loads((tmp_path / "report.json").read_text(encoding="utf-8")),
     )
-    assert report["records"] == {
+    assert report[RECORDS] == {
         "standard library": {"rc+dev": {key[2]: record for key, record in records.found.items()}},
     }
     text: str = (tmp_path / "report.md").read_text(encoding=UTF8)
@@ -296,12 +317,12 @@ def test_every_output_is_made_from_the_records(tmp_path: Path) -> None:
         for row in (f"| assign: {_SHAPE}", "| `receiver` | 1 (100.0%) |", "| `call: self.method()` 1 |")
     )
     tables: dict[str, _Rows] = _read_tables(written[3:])
-    assert cast("Record", report)["tables"] == tables  # every table the CSV files have, cell for cell
-    assert tables["offences"] == [
+    assert cast("Record", report)[_TABLES] == tables  # every table the CSV files have, cell for cell
+    assert tables[_OFFENCES] == [
         ["corpus", "corpus version", "constricter", "files", "LVA001", "LVA004", "total"],
         ["standard library", "3.14", "rc+dev", "2", "5", "1", "6"],
     ]
-    assert tables["levels"][1:] == [
+    assert tables[_LEVELS][1:] == [
         ["standard library", "rc+dev", "relaxed", "0", "6"],
         ["standard library", "rc+dev", "strict", "5", "1"],
         ["standard library", "rc+dev", "constrict", "6", "0"],
@@ -351,7 +372,7 @@ def test_every_output_is_made_from_the_records(tmp_path: Path) -> None:
         ["standard library", "rc+dev", "fix-unsafe", "8", "1", "0", "1 file changed"],
         ["standard library", "rc+dev", "infer-ty", "", "", "", "error: patch failed"],
     ]
-    assert tables["type-errors"][1] == [
+    assert tables[_TYPE_ERRORS][1] == [
         *("standard library", "rc+dev", "fix-unsafe", "copy (guess)", "a.py", "3", "no"),
         *("x", "int", "2"),
     ]
@@ -362,7 +383,7 @@ def test_every_output_is_made_from_the_records(tmp_path: Path) -> None:
         ["standard library", "rc+dev", "likely", "0", "0", "0", "", "", "", ""],
         ["standard library", "rc+dev", "guess", "1", "0", "1", "", "", "", ""],
     ]
-    assert tables["steps"][1:] == [
+    assert tables[_STEPS][1:] == [
         ["standard library", "rc+dev", "check", "10.0", "25.0", "2.5", "9.5", "2", "5.0", "False"],
     ]
     assert render.notes(records) == ["standard library, rc+dev, check: held 9.5 GB beside other steps"]
@@ -482,14 +503,13 @@ def test_each_judged_fix_is_listed_with_what_blames_it_and_bears_it_out(tmp_path
     run: Run = parse({"run": {"label": "rc", "formats": [JSON]}})
     found: list[Record] = render.guesses(render.gathered(run, store, [tree]), store)
     assert [
-        (each["fix"], each["path"], each[UNSAFE], each["errors"], each["verdict"], each["seen"])
-        for each in found
+        (each[_FIX], each[_PATH], each[UNSAFE], each[_ERRORS], each[_VERDICT], each[_SEEN]) for each in found
     ] == [
         ("fix-unsafe", "src/pkg/a.py", False, 0, [3, 0, 0], ["int"]),
         ("fix-unsafe", "src/pkg/b.py", True, 1, [0, 0, 0], None),
         ("infer-union", "src/pkg/a.py", False, 0, [0, 3, 0], ["int"]),
     ]
-    assert [each["checked"] for each in found] == [True, True, False]
+    assert [each[_CHECKED_KEY] for each in found] == [True, True, False]
     assert render.write(render.gathered(run, store, [tree]), tmp_path, {})[1] == tmp_path / "guesses.jsonl"
 
 
@@ -517,10 +537,10 @@ def test_what_the_records_hold_beside_the_tables_is_tabled_where_it_differs(tmp_
     store.write(tree.name, _RC_DEV, pipeline.TESTS, _TESTED | {"samples": {pipeline.TRACED: traced}})
     records: report_tables.Records = render.gathered(parse({"run": {"label": "rc"}}), store, [tree])
     assert report_tables.TABLES[_UNSHARED](records)[1:] == [["standard library", "rc+dev", 3, 1, 1]]
-    assert report_tables.TABLES["uncounted"](records)[1:] == [
+    assert report_tables.TABLES[_UNCOUNTED](records)[1:] == [
         ["standard library", "rc+dev", "certain", 4, 2, 5, 1],
     ]
-    assert report_tables.TABLES["resampled"](records)[1:] == [
+    assert report_tables.TABLES[_RESAMPLED](records)[1:] == [
         ["standard library", "rc+dev", "9 passed, 1 skipped", "1 failed, 8 passed", False],
     ]
     assert report_tables.TABLES[_UNSHARED](
@@ -557,7 +577,7 @@ def test_the_bindings_with_no_fix_are_held_to_what_the_traced_tests_saw(tmp_path
         _bound("a.py:2:y", _CALL, "f"),
         _bound("a.py:3:z", _CALL, "g"),
         _bound("a.py:4:w", _CALL, "h", guessed=True),
-        _bound("b.py:1:v", "attr", "k"),
+        _bound("b.py:1:v", _ATTR, "k"),
     ]
     seen: list[Record] = [
         {"path": "a.py", "line": 1, "name": "x", "seen": ["int"]},
@@ -577,7 +597,7 @@ def test_the_bindings_with_no_fix_are_held_to_what_the_traced_tests_saw(tmp_path
             encoding=UTF8,
         )
     records: report_tables.Records = render.gathered(parse({"run": {"label": "rc"}}), store, [tree])
-    assert report_tables.TABLES["one-type"](records)[1:] == [
+    assert report_tables.TABLES[_ONE_TYPE](records)[1:] == [
         ["standard library", "rc+dev", "call", 3, 2, 1, "f"],
         ["standard library", "rc+dev", "attr", 1, 0, 0, ""],
     ]
@@ -688,7 +708,7 @@ def test_the_tests_table_names_the_skips_that_moved(tmp_path: Path) -> None:
     ]
 
 
-@pytest.mark.parametrize("label", ["rc+dev", "super+dev"])
+@pytest.mark.parametrize(_LABEL, ["rc+dev", "super+dev"])
 def test_the_tests_table_lists_the_unions_run_and_reads_an_implied_parts_skips_from_it(
     tmp_path: Path,
     label: str,

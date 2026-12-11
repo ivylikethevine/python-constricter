@@ -18,6 +18,18 @@ from constricter.cli import command as cli
 from constricter.source.words import UTF8
 from tests.cli.sources import BROKEN, DEMO, DEMO_CODES, PLAIN, written
 
+_CHECK_NAME: Final = "check_name"
+_CODE: Final = "code"
+_DELETED_REGION: Final = "deletedRegion"
+_DESCRIPTION: Final = "description"
+_FINGERPRINT: Final = "fingerprint"
+_HELP_URI: Final = "helpUri"
+_INSERTED_CONTENT: Final = "insertedContent"
+_LEVEL: Final = "level"
+_LOCATION: Final = "location"
+_LOCATIONS: Final = "locations"
+_RULE_ID: Final = "ruleId"
+
 _CI: Final = "CI"
 
 _DIAGNOSTICS: Final = "diagnostics"
@@ -48,7 +60,7 @@ def test_full_shows_the_line_and_a_caret_under_the_name(
 ) -> None:
     """The caret sits under the name, counted in characters (`col` counts UTF-8 bytes)."""
     path: Path = tmp_path / "demo.py"
-    _ = path.write_text("def f() -> None:\n    café = 1\n", encoding="utf-8")
+    _ = path.write_text("def f() -> None:\n    café = 1\n", encoding=UTF8)
     assert cli.main(["-q", "--format=full", str(path)]) == cli.EXIT_FOUND
     assert capsys.readouterr().out.splitlines() == [
         f"{path}:2:5: error: LVA001 local variable 'café' is not annotated where it's first bound",
@@ -128,7 +140,7 @@ def test_json_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
         },
         "unfixed": None,
     }
-    assert [(r["code"], r[_SEVERITY]) for r in results] == [
+    assert [(r[_CODE], r[_SEVERITY]) for r in results] == [
         ("LVA001", "error"),
         ("LVA001", "error"),
         ("LVA002", "warning"),
@@ -157,12 +169,12 @@ def test_sarif_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     assert cli.main(["--format=sarif", str(broken)]) == cli.EXIT_FOUND
     sarif: _Sarif = cast("_Sarif", json.loads(capsys.readouterr().out))  # noqa: LVA016
     results: list[dict[str, _Json]] = sarif[_RUNS][0][_RESULTS]
-    assert [(r["ruleId"], r["level"]) for r in results] == [
+    assert [(r[_RULE_ID], r[_LEVEL]) for r in results] == [
         ("LVA001", "error"),
         ("LVA001", "error"),
         ("LVA002", "warning"),
     ]
-    assert results[0]["locations"] == [
+    assert results[0][_LOCATIONS] == [
         {
             "physicalLocation": {
                 "artifactLocation": {"uri": broken.as_posix()},
@@ -199,7 +211,7 @@ def _replacement(result: dict[str, _Json]) -> tuple[_Json, _Json]:
     fixes: list[_JsonObject] = cast("list[_JsonObject]", result[FIXES])
     changes: list[_JsonObject] = cast("list[_JsonObject]", fixes[0]["artifactChanges"])
     replacement: _JsonObject = cast("list[_JsonObject]", changes[0]["replacements"])[0]
-    return replacement["deletedRegion"], replacement["insertedContent"]
+    return replacement[_DELETED_REGION], replacement[_INSERTED_CONTENT]
 
 
 def test_sarif_links_rules_and_offers_certain_fixes(
@@ -228,7 +240,7 @@ def test_sarif_links_rules_and_offers_certain_fixes(
     run: _JsonObject = cast("_JsonObject", sarif["runs"][0])
     driver: _JsonObject = cast("_JsonObject", cast("_JsonObject", run["tool"])["driver"])
     rules: list[_JsonObject] = cast("list[_JsonObject]", driver["rules"])
-    assert all(rule["helpUri"] == RULES_URL for rule in rules)
+    assert all(rule[_HELP_URI] == RULES_URL for rule in rules)
     results: list[_JsonObject] = cast("list[_JsonObject]", run["results"])
     assert [_replacement(r) for r in results[:4]] == [
         ({"startLine": 3, "startColumn": 10, "endLine": 3, "endColumn": 10}, {"text": ": int"}),
@@ -256,7 +268,7 @@ def test_sarif_says_what_each_fix_does(tmp_path: Path, capsys: pytest.CaptureFix
     fixes: list[list[_JsonObject]] = [
         cast("list[_JsonObject]", result[FIXES]) for result in sarif[_RUNS][0][_RESULTS]
     ]
-    assert [fix[0]["description"] for fix in fixes] == [
+    assert [fix[0][_DESCRIPTION] for fix in fixes] == [
         {"text": "Annotate 'plain' as `int`"},
         {"text": "Drop 'again''s annotation"},
     ]
@@ -267,12 +279,12 @@ def test_gitlab_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
     demo: Path = written(tmp_path / "demo.py", DEMO + "  a = 2\n")
     assert cli.main(["--format=gitlab", str(demo)]) == cli.EXIT_FOUND
     issues: list[dict[str, _Json]] = cast("list[dict[str, _Json]]", json.loads(capsys.readouterr().out))
-    assert [(i["check_name"], i[_SEVERITY], i["location"]) for i in issues] == [
+    assert [(i[_CHECK_NAME], i[_SEVERITY], i[_LOCATION]) for i in issues] == [
         ("LVA001", "major", {"path": demo.as_posix(), "lines": {"begin": 2}}),
         ("LVA001", "major", {"path": demo.as_posix(), "lines": {"begin": 3}}),
         ("LVA002", "minor", {"path": demo.as_posix(), "lines": {"begin": 4}}),
     ]
-    assert len({str(i["fingerprint"]) for i in issues}) == len(issues)
+    assert len({str(i[_FINGERPRINT]) for i in issues}) == len(issues)
 
 
 def test_junit_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

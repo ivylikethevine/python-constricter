@@ -7,12 +7,17 @@ from typing import TYPE_CHECKING, Final
 
 import pytest
 
+from constricter.offences import MEMBER
 from constricter.source.words import UTF8
 from scripts import check_sizes, guess_report, hinted_sizes, retire_runs
 from scripts.guess_report import Guess
 from tests.corpus.pipeline import CENSUS, CHECK, INFER_TRACE
 from tests.corpus.run_config import DEV
 from tests.scripts.runs import record
+
+_CALL_COPY: Final = "call+copy"
+_INFER_BASEDPYRIGHT: Final = "infer-basedpyright"
+_LOOP: Final = "loop"
 
 _CALL: Final = "call"
 _COPY: Final = "copy"
@@ -45,15 +50,15 @@ def test_a_set_passes_the_bars_with_enough_told_held_and_none_blamed() -> None:
     """Told of 20 or more, over 95% held, under 0.1 blamed in each 100 checked."""
     good: list[Guess] = [_guess(_CALL) for _ in range(guess_report.TOLD)]
     few: list[Guess] = [_guess(_COPY) for _ in range(guess_report.TOLD - 1)]
-    blamed: list[Guess] = [_guess("member", errors=int(index == 0)) for index in range(guess_report.TOLD)]
-    differed: list[Guess] = [_guess("loop", differed=1) for _ in range(guess_report.TOLD)]
+    blamed: list[Guess] = [_guess(MEMBER, errors=int(index == 0)) for index in range(guess_report.TOLD)]
+    differed: list[Guess] = [_guess(_LOOP, differed=1) for _ in range(guess_report.TOLD)]
     groups: dict[str, list[Guess]] = {"call": good, "copy": few, "member": blamed, "loop": differed}
     assert set(guess_report.likely(groups)) == {"call"}
 
 
 def test_a_kinds_guesses_are_listed_where_a_value_differed_or_a_checker_blames() -> None:
     """A guess counts under its whole set and each mechanism in it."""
-    rows: list[Guess] = [_guess("call+copy", differed=1), _guess(_CALL, errors=2)]
+    rows: list[Guess] = [_guess(_CALL_COPY, differed=1), _guess(_CALL, errors=2)]
     assert len(guess_report.listed(rows, _COPY, guess_report.DIFFER)) == 1
     assert guess_report.listed(rows, _CALL, guess_report.BLAME) == [
         "pip a.py:1 x: int [call] errors=2 verdict=[1, 0] seen=None",
@@ -109,7 +114,7 @@ def test_a_hinted_steps_row_sets_what_it_held_beside_the_estimate(tmp_path: Path
         tmp_path,
         _PIP,
         DEV,
-        "infer-basedpyright",
+        _INFER_BASEDPYRIGHT,
         {"used": used, "stored": {"basedpyright": [1, 2]}},
     )
     _ = record(tmp_path, _PIP, DEV, CHECK, {"used": {"memory": 0.5}})

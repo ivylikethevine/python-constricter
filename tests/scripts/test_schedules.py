@@ -14,6 +14,10 @@ from tests.corpus.pipeline import CHECK, FIX_UNSAFE, TESTS, TESTS_RELEASED, TIMI
 from tests.corpus.run_config import DEV
 from tests.scripts.runs import record
 
+_CHAIN: Final = "chain"
+_NO_OR_TOOLS: Final = "OR-Tools isn't installed: the corpus group has it"
+_TESTS_FIX_CERTAIN: Final = "tests-fix-certain"
+
 _CPU: Final = "cpu"
 _CPUS: Final = "cpus"
 _FIX_CERTAIN: Final = "fix-certain"
@@ -59,7 +63,7 @@ def test_a_runs_steps_wait_as_the_runner_orders_them(tmp_path: Path) -> None:
     assert steps[TESTS].after == {"fix-certain", "fix-unsafe", "traced"}
     assert steps[_FIX_CERTAIN].cpus == _TWICE
     assert steps[_FIX_CERTAIN].memory == pytest.approx(1.25)
-    assert schedule_sim.binds("tests-fix-certain")
+    assert schedule_sim.binds(_TESTS_FIX_CERTAIN)
     assert not schedule_sim.binds(_FIX_CERTAIN)
 
 
@@ -94,7 +98,7 @@ def test_a_chain_is_a_step_and_the_longest_line_waiting_for_it() -> None:
     steps: list[Step] = [first, later, other]
     assert schedule_sim.chain(steps)[id(first)] == pytest.approx(30.0)
     bounds: dict[str, float] = schedule_sim.bounds(steps, _MACHINE)
-    assert bounds["chain"] == pytest.approx(30.0)
+    assert bounds[_CHAIN] == pytest.approx(30.0)
     assert bounds[_CPU] == pytest.approx((10.0 + 20.0 + 20.0) / 4)
     assert bounds[_MEMORY] == pytest.approx(35.0 / 8)
 
@@ -197,7 +201,7 @@ def test_the_run_is_checked_against_what_the_model_holds() -> None:
 def test_the_solver_finds_the_shortest_schedule() -> None:
     """Two steps that fit side by side end with the longer; one holding the whole machine after them."""
     if importlib.util.find_spec(_ORTOOLS) is None:
-        pytest.skip("OR-Tools isn't installed: the corpus group has it")
+        pytest.skip(_NO_OR_TOOLS)
     steps: list[Step] = [_step("a", 10.0), _step("b", 20.0), _step("c", 5.0, cpus=4, after={"a"})]
     solved: schedule_solve.Solved = schedule_solve.solve(steps, _Kept({}), _MACHINE, 10.0)
     assert solved.seconds == pytest.approx(25.0)

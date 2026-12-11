@@ -10,6 +10,10 @@ from constricter.cli.lsp.protocol import Json, Object
 from constricter.fix.core.known import Offered
 from constricter.source.words import UTF8
 
+_CHARACTER: Final = "character"
+_LINE: Final = "line"
+_LOCATION: Final = "location"
+
 _SOURCE: Final = (
     "from shapes import (\n    make,\n)\nfrom . import util\nfrom ..deep.er import one\n\nx = make()\n"
 )
@@ -25,8 +29,8 @@ def _locate(position: Object) -> tuple[int, int] | None:
       Them, or `None`.
 
     """
-    line: int = int(str(position["line"]))
-    return None if line > _LAST else (line + 1, int(str(position["character"])))
+    line: int = int(str(position[_LINE]))
+    return None if line > _LAST else (line + 1, int(str(position[_CHARACTER])))
 
 
 def _edit(start: Object, text: str) -> Json:
@@ -141,7 +145,7 @@ def _part(name: str, defined: str | None = None) -> Json:
     part: Object = {"value": name}
     if defined is not None:
         # Absolute on Windows too, where a path without a drive has no file URI.
-        part["location"] = {"uri": Path(defined).absolute().as_uri(), "range": {"start": _TOP, "end": _TOP}}
+        part[_LOCATION] = {"uri": Path(defined).absolute().as_uri(), "range": {"start": _TOP, "end": _TOP}}
     return part
 
 

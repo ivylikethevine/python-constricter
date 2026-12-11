@@ -28,6 +28,14 @@ from tests.traces import (
     whole_files,
 )
 
+_CALL: Final = "call"
+_EXCEPTION: Final = "exception"
+_LINE: Final = "line"
+_OPCODE: Final = "opcode"
+_RETURN: Final = "return"
+_RUN_FIXTURE: Final = "run"
+_VERSION_KEY: Final = "version"
+
 _GETFRAME: Final = "_getframe"
 _MODULES: Final = "modules"
 _QUIET_ATTRIBUTE: Final = "_QUIET"
@@ -266,10 +274,10 @@ def _traced(recorder: recording.Recorder) -> _Hooks:
 
     def report(event: str) -> None:
         frame: FrameType = _caller()
-        if tracer.entered(frame, "call", None) is not None:
+        if tracer.entered(frame, _CALL, None) is not None:
             assert tracer.within(frame, event, None) == tracer.within
 
-    return _Hooks(partial(report, "line"), partial(report, "return"), partial(report, "exception"))
+    return _Hooks(partial(report, _LINE), partial(report, _RETURN), partial(report, _EXCEPTION))
 
 
 def _monitored(recorder: recording.Recorder) -> _Hooks:
@@ -309,7 +317,7 @@ def _steps(path: Path) -> _Functions:
     return cast("_Functions", runpy.run_path(str(path)))
 
 
-@pytest.fixture(name="run", params=[_direct, _traced, _monitored])
+@pytest.fixture(name=_RUN_FIXTURE, params=[_direct, _traced, _monitored])
 def _recorded(request: pytest.FixtureRequest, tmp_path: Path) -> _Run:
     """Record `_STEPS`'s functions, told each way a recorder is.
 
@@ -329,14 +337,14 @@ def _bindings(recorder: recording.Recorder, source: str = _STEPS) -> Bindings:
       Its bindings.
 
     """
-    return cast("Bindings", bound_files(recorder.found())[sha256_of(source)]["bindings"])
+    return cast("Bindings", bound_files(recorder.found())[sha256_of(source)][recording.BINDINGS])
 
 
 def test_each_binding_has_what_its_statement_left(run: _Run) -> None:
     """Noted as another statement's line is reached, or the function returns."""
     _ = run.functions["bound"](run.hooks.tell, run.hooks.leave, 1)
     found: Found = run.recorder.found()
-    assert found["version"] == recording.VERSION
+    assert found[_VERSION_KEY] == recording.VERSION
     assert bound_files(found)[sha256_of(_STEPS)] == {
         "path": "steps.py",
         "bindings": {
@@ -497,7 +505,7 @@ def test_a_functions_returns_are_recorded(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.chdir(tmp_path)
     assert trace.main(["--output", OUTPUT, f"--root={tmp_path}", str(path)]) == 0
     found: Found = cast("Found", json.loads((tmp_path / OUTPUT).read_text(encoding="utf-8")))
-    bindings: Bindings = cast("Bindings", whole_files(found)[sha256_of(_RETURNING)]["bindings"])
+    bindings: Bindings = cast("Bindings", whole_files(found)[sha256_of(_RETURNING)][recording.BINDINGS])
     returned: dict[str, list[str]] = {
         line: names[recording.RETURN] for line, names in bindings.items() if recording.RETURN in names
     }
@@ -515,7 +523,7 @@ def test_a_files_copies_are_one_file(run: _Run) -> None:
     _ = run.functions["bound"](run.hooks.tell, run.hooks.leave, 1)
     _ = _steps(run.root / "copy.py")["bound"](run.hooks.tell, run.hooks.leave, "a")
     found: Files = bound_files(run.recorder.found())
-    assert [entry["path"] for entry in found.values()] == ["steps.py"]
+    assert [entry[recording.PATH] for entry in found.values()] == ["steps.py"]
     assert _bindings(run.recorder)[line_of(_STEPS, _HELD)] == {"held": ["int", "str"]}
 
 
@@ -595,5 +603,5 @@ def test_a_tracer_traces_until_stopped(tmp_path: Path) -> None:
     assert (sys.gettrace(), threading.gettrace()) == before
     frame: FrameType | None = inspect.currentframe()
     assert frame is not None
-    assert tracer.entered(frame, "call", None) is None
-    assert tracer.within(frame, "opcode", None) == tracer.within
+    assert tracer.entered(frame, _CALL, None) is None
+    assert tracer.within(frame, _OPCODE, None) == tracer.within

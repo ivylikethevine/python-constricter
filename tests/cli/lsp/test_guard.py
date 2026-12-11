@@ -17,6 +17,9 @@ from constricter.cli.lsp import guard
 from constricter.source.words import UTF8
 from tests.cli.sources import FAKE_SERVER
 
+_BY_SIGNAL: Final = "a process is looked for by its id, with a POSIX signal"
+_POSIX_GROUP: Final = "a process group is POSIX's"
+
 _SIGKILL: Final = "SIGKILL"
 _SIGNAL: Final = "signal"
 _STDIN: Final = "stdin"
@@ -33,7 +36,7 @@ _READY: Final = b"ready\n"
 _ZOMBIE: Final = "zombie"
 
 
-@pytest.mark.skipif(sys.platform == _WINDOWS, reason="a process is looked for by its id, with a POSIX signal")
+@pytest.mark.skipif(sys.platform == _WINDOWS, reason=_BY_SIGNAL)
 def test_a_server_goes_when_constricter_is_killed(tmp_path: Path) -> None:
     """Killed outright, constricter can shut nothing down: the guard kills a server that would stay."""
     pid_file: Path = tmp_path / "server.pid"
@@ -145,7 +148,7 @@ def test_the_guard_runs_as_a_module(monkeypatch: pytest.MonkeyPatch) -> None:
     assert ignored == [signal.SIGINT]
 
 
-@pytest.mark.skipif(sys.platform == _WINDOWS, reason="a process group is POSIX's")
+@pytest.mark.skipif(sys.platform == _WINDOWS, reason=_POSIX_GROUP)
 def test_the_guard_kills_what_the_server_started_too() -> None:
     """What a server started goes with it (a venv's `basedpyright-langserver` starts `node`)."""
     script: str = textwrap.dedent(

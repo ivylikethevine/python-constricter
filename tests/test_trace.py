@@ -28,6 +28,12 @@ from tests.traces import (
     whole_files,
 )
 
+_MONITORED: Final = "monitored"
+_NO_FORK: Final = "no `fork` on Windows"
+_NO_MONITORING: Final = "no `sys.monitoring` before Python 3.12"
+_NO_XDIST: Final = "pytest-xdist isn't installed"
+_OWN: Final = "own"
+
 _FINALIZE: Final = "Finalize"
 _PATH: Final = "path"
 
@@ -134,7 +140,7 @@ def _module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.mark.parametrize("target", [["-m", "traced_module"], ["traced_module.py"]])
-@pytest.mark.parametrize("monitored", [True, False])
+@pytest.mark.parametrize(_MONITORED, [True, False])
 def test_a_module_or_a_script_is_run_and_recorded(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -144,7 +150,7 @@ def test_a_module_or_a_script_is_run_and_recorded(
 ) -> None:
     """As `python` runs it, by `sys.monitoring` or `sys.settrace`; the trace is written though it exits."""
     if monitored and trace.MONITORING is None:
-        pytest.skip("no `sys.monitoring` before Python 3.12")
+        pytest.skip(_NO_MONITORING)
     if not monitored:
         monkeypatch.setattr(trace, _MONITORING_ATTRIBUTE, None)
     path: Path = _module(tmp_path, monkeypatch)
@@ -155,7 +161,7 @@ def test_a_module_or_a_script_is_run_and_recorded(
     assert exited.value.code == _STATUS  # the run's own
     assert (sys.gettrace(), threading.gettrace()) == before
     found: Found = cast("Found", json.loads((tmp_path / OUTPUT).read_text(encoding="utf-8")))
-    assert whole_files(found)[sha256_of(_MODULE)]["bindings"] == {
+    assert whole_files(found)[sha256_of(_MODULE)][recording.BINDINGS] == {
         line_of(_MODULE, "    made = Local()"): {"made": ["__main__:Local"]},
         line_of(_MODULE, "    count = len(argv)"): {"count": ONE},
         line_of(_MODULE, "    for arg in argv:"): {"arg": ["str"]},
@@ -231,7 +237,7 @@ def test_a_pytest_process_a_run_started_records_itself(
         trace.pytest_unconfigure()
     assert not early
     found: Found = cast("Found", json.loads(part.read_text(encoding="utf-8")))
-    assert whole_files(found)[sha256_of(_WORKED)]["bindings"] == {
+    assert whole_files(found)[sha256_of(_WORKED)][recording.BINDINGS] == {
         "2": {"y": ONE},
         "3": {recording.RETURN: ONE},
     }
@@ -240,7 +246,7 @@ def test_a_pytest_process_a_run_started_records_itself(
     assert not part.exists()
 
 
-@pytest.mark.parametrize("own", [True, False])
+@pytest.mark.parametrize(_OWN, [True, False])
 def test_the_runs_own_process_isnt_recorded_again(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -261,7 +267,7 @@ def test_the_runs_own_process_isnt_recorded_again(
 def test_pytest_xdists_workers_are_recorded(tmp_path: Path) -> None:
     """Each records the tests it runs; the run's trace has them all."""
     if importlib.util.find_spec(_XDIST) is None:
-        pytest.skip("pytest-xdist isn't installed")
+        pytest.skip(_NO_XDIST)
     _ = (tmp_path / "test_double.py").write_text(_TESTS, encoding=UTF8, newline="\n")
     environment: dict[str, str] = {
         name: value for name, value in os.environ.items() if not name.startswith(("PYTEST_", "COV_"))
@@ -278,7 +284,7 @@ def test_pytest_xdists_workers_are_recorded(tmp_path: Path) -> None:
     )
     assert ran.returncode == 0, ran.stdout + ran.stderr
     found: Found = cast("Found", json.loads((tmp_path / OUTPUT).read_text(encoding="utf-8")))
-    assert bound_files(found)[sha256_of(_TESTS)]["bindings"] == {
+    assert bound_files(found)[sha256_of(_TESTS)][recording.BINDINGS] == {
         line_of(_TESTS, "    result = value * 2"): {"result": ["bytes", "float", "int", "str"]},
     }
 
@@ -312,7 +318,7 @@ if __name__ == "__main__":
 def test_a_runs_forked_children_are_recorded(tmp_path: Path) -> None:
     """Each records on and writes where the run reads as it ends, cleaning up none of the run's."""
     if not hasattr(os, _FORK):
-        pytest.skip("no `fork` on Windows")
+        pytest.skip(_NO_FORK)
     script: Path = tmp_path / "forks.py"
     _ = script.write_text(_FORKS, encoding=UTF8, newline="\n")
     environment: dict[str, str] = {
@@ -330,7 +336,7 @@ def test_a_runs_forked_children_are_recorded(tmp_path: Path) -> None:
     )
     assert ran.returncode == 0, ran.stdout + ran.stderr
     found: Found = cast("Found", json.loads((tmp_path / OUTPUT).read_text(encoding="utf-8")))
-    assert bound_files(found)[sha256_of(_FORKS)]["bindings"] == {
+    assert bound_files(found)[sha256_of(_FORKS)][recording.BINDINGS] == {
         line_of(_FORKS, "    result = value * 2"): {"result": ["float", "int", "str"]},
     }
 
@@ -345,7 +351,7 @@ def test_code_is_run_as_python_c_runs_it(tmp_path: Path, monkeypatch: pytest.Mon
     assert exited.value.code == _STATUS
     assert (sys.argv, sys.path[0]) == (["-c", "a", "b"], "")
     found: Found = cast("Found", json.loads((tmp_path / OUTPUT).read_text(encoding="utf-8")))
-    bindings: Bindings = cast("Bindings", bound_files(found)[sha256_of(_MODULE)]["bindings"])
+    bindings: Bindings = cast("Bindings", bound_files(found)[sha256_of(_MODULE)][recording.BINDINGS])
     assert bindings[line_of(_MODULE, "    count = len(argv)")] == {"count": ONE}
 
 

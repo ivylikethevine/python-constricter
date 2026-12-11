@@ -11,6 +11,11 @@ from constricter.cli import command as cli
 from constricter.cli import paths
 from constricter.source.words import UTF8
 
+_ADD: Final = "add"
+_CHECKOUT: Final = "checkout"
+_INIT: Final = "init"
+_QUIET_OPTION: Final = "--quiet"
+
 _GIT_CEILING_DIRECTORIES: Final = "GIT_CEILING_DIRECTORIES"
 _WHICH: Final = "which"
 
@@ -23,7 +28,7 @@ def _git(root: Path, *words: str) -> None:
     _ = subprocess.run(["git", "-C", str(root), *words], check=True, capture_output=True)
 
 
-@pytest.fixture(name="checkout")
+@pytest.fixture(name=_CHECKOUT)
 def _checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Make a checkout that ignores `made.py` and `made/`, with a file tracked and since deleted.
 
@@ -38,8 +43,8 @@ def _checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         _ = (root / name).write_text(_UNTYPED, encoding=UTF8)
     _ = (root / ".gitignore").write_text("made*\n", encoding=UTF8)
-    _git(root, "init", "--quiet")
-    _git(root, "add", "pkg/gone.py")
+    _git(root, _INIT, _QUIET_OPTION)
+    _git(root, _ADD, "pkg/gone.py")
     (root / "pkg" / "gone.py").unlink()
     return root
 

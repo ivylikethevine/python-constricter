@@ -17,13 +17,15 @@ measure before building.
 
 ## Where it stands
 
-2026-12-06, at `8601efa` on `dev`, unpushed (`origin/dev` is `45ff6aa`): past `main` at tag
-`v0.4.10` (PR #102, the last release, 2026-12-04) by the deletion of 32 one-off scratch scripts,
-item 21 and item 22's first pass. v0.4.10 holds LVA017
-(13), constricter's own strings named for it, item 6's first tests, plan-scan in the Docs job and
-`scripts/check.sh`. `v0.4.9` (PR #101) was tagged but never published: its Release run
-failed 2026-12-03 with two macOS compiled wheels (cp313, cp314) cancelled, so PyPI and the GitHub
-release were skipped; v0.4.10 shipped its code.
+2026-12-10, at `335a2a2` on `dev`, the commit `origin/dev` and `origin/main` are at (PRs #104 and
+105, merged that day): past tag `v0.4.10` (PR #102, the last release, 2026-12-04), none of it
+released, by the deletion of 32 one-off scratch scripts (21), item 22's first pass, the run folders
+`mega-12-06-2026-1527` replaces no longer tracked, filelock 4.3.2 in `uv.lock`, the CodeQL and
+Scorecard workflows' and plan-scan's update, and a test fixture's LF newlines for Windows. v0.4.10
+holds LVA017 (13), constricter's own strings named for it, item 6's first tests, plan-scan in the
+Docs job and `scripts/check.sh`. `v0.4.9` (PR #101) was tagged but never published: its Release
+run failed 2026-12-03 with two macOS compiled wheels (cp313, cp314) cancelled, so PyPI and the
+GitHub release were skipped; v0.4.10 shipped its code.
 
 - The latest mega run is `mega-12-06-2026-1527` (`8601efa`, a clean tree, 102 minutes on
   16CPU/60GB with every suite's released tests run again for the new tag, no step failed), the
@@ -32,7 +34,9 @@ release were skipped; v0.4.10 shipped its code.
   by a few, where the two November runs differed in 31); the suites' new type errors the same 663,
   two langchain-core errors blamed on each other's fix; the union step's guesses 91,668 for
   91,697, `constructor` blamed 15 and `method` 1 as before; no new test failure but nibabel's
-  `infer-trace`, one test gone, and urllib3's `EADDRINUSE` error not seen.
+  `infer-trace`, one test gone, and urllib3's `EADDRINUSE` error not seen; sqlalchemy's four passed
+  again (2: 29,521 passed after `infer-union`, as released); agreement 13 blamed of 12,384, 0.105
+  per 100, one over its bar still (10).
 - The mega run before is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
   16CPU/60GB, no step failed): the suites' new type errors 663 from `mega-11-27-2026-1715`'s 694,
   the flag refusal's (10); agreement 13 blamed of 12,382, 0.105 per 100, one over its bar (10);
@@ -40,40 +44,31 @@ release were skipped; v0.4.10 shipped its code.
   server's `EADDRINUSE` retry, as on `alt-fresh-11-22-2026-1703`) and nibabel's two. Only
   `mega-11-27-2026-1715` of the mega runs since `mega-11-16-2026-1443` is in
   [COMPLETED.md](COMPLETED.md#corpus); the others are read here and in the items.
-- Items 1, 3 (with 3a and 3b), 4 and 14 are done ([COMPLETED.md](COMPLETED.md#corpus)): trio's
-  fixed tests 7 at once took `alt-fresh-11-28-2026-1023` (`d848774`) to 5.6 minutes for a proved
-  4.7, 19% over, trio's chain starting 65 seconds late; closed so. Items 17 to 20, added and closed
-  2026-11-29, are there too. Item 21, the scratch scripts in standing use, is done 2026-12-06
-  ([COMPLETED.md](COMPLETED.md#project)), at `8601efa`; item 22, LVA017 in the tests and the tools,
-  has had its first pass, at `8601efa` (3,713 to 1,699); a new item is 23. Item 13 is done 2026-12-02
-  ([COMPLETED.md](COMPLETED.md#rules)): LVA017, opt-in, 197,138 offences on the seven corpora and
-  481 on constricter's own package, since named: none is left outside `tests/` (3,293).
-- Verified: CI, CodeQL and Security green on `main` at tag `v0.4.10` (GitHub, 2026-12-04), the
-  test matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and
-  Windows, and the compiled builds included; its Release run green. `45ff6aa` changes
-  only `docs/` and `scripts/scratch/`, and `dev` has no pull request open. Local runs are of
-  earlier trees (16CPU/60GB): the whole suite and lint outside the sandbox and `tests/corpus` on
-  Python 3.11 on `28c1bb6`, 2026-11-22. In the sandbox, on `99f2946` with the naming uncommitted
-  (since `d9b336d`), 2026-12-02:
-  `tests/ci_local.py lint docs test` but what the sandbox fails (13 `@jobs` tests, flake8's
-  workers, `reuse lint`, `uv lock --check`, and `pre-commit try-repo`, which copies no untracked
-  module), coverage short only in what those tests run; the unit suite on Python 3.11 in one
-  process but 8 `distutils` cases of `test_every_table_function_exists`, as that venv's runs of
-  2026-11-17 and 2026-11-20 failed them; pydantic's whole output the same as before the naming.
-  Before the naming, the seven corpora checked with LVA017 selected
-  (`literals-12-02-2026-2028`). Not run on it: anything outside the sandbox, a corpus run; no
-  mega run since `mega-11-28-2026-1105` (`22f7a6f`), so none covers the naming's 91 files. On
-  `45ff6aa` with item 21 uncommitted, 2026-12-06, in the sandbox: `tests/ci_local.py lint docs` but
-  what the sandbox fails (flake8's workers, `reuse lint`, `uv lock --check`), flake8 in one process
-  and `reuse lint` without multiprocessing clean; `tests/scripts` on 3.14 and 3.11; the corpus
-  runner's files changed in comments alone (item 22's pass since changed them, mechanically: no run
-  of the runner covers that yet). The local 3.14t and PyPy venvs predate `filelock` in
-  the `test` group, so `tests/corpus` and `tests/scripts` don't import there; CI installs it.
+- Items 1, 3 (with 3a and 3b), 4, 14 and 17 to 20 are done ([COMPLETED.md](COMPLETED.md#corpus)),
+  13 ([COMPLETED.md](COMPLETED.md#rules)) and 21 ([COMPLETED.md](COMPLETED.md#project)) too. Item
+  22, LVA017 in the tests and the tools, has had its first pass, at `8601efa` (3,713 to 1,699), and
+  a second, uncommitted on `335a2a2` (to 1,513): `tests/corpus/sizing.py`'s 6 are what's left of
+  it. A new item is 23.
+- Verified: CI, CodeQL and Security green on `main` at `335a2a2` (GitHub, 2026-12-10), the test
+  matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows,
+  the compiled builds on 3.11 and 3.14 on each, and the corpus and profile jobs included. The last
+  Release run is `v0.4.10`'s, green. `mega-12-06-2026-1527` ran the corpus runner as item 22's
+  pass left it, and covers the naming's 91 files.
+- No local run covers `335a2a2` (16CPU/60GB): the whole suite and lint outside the sandbox and
+  `tests/corpus` on Python 3.11 last ran on `28c1bb6`, 2026-11-22. In the sandbox, on item 22's
+  first pass, 2026-12-06: the whole suite (5,721 passed but 13 `--jobs` cases) and
+  `tests/ci_local.py lint docs` but what the sandbox fails (flake8's workers, `reuse lint`,
+  `uv lock --check`; `pre-commit try-repo` copies no untracked module), the touched tests on 3.11.
+  The unit suite on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in
+  that venv, as its runs since 2026-11-17 did. The local 3.14t and PyPy venvs predated `filelock`
+  in the `test` group on 2026-12-06, so `tests/corpus` and `tests/scripts` didn't import there; CI
+  installs it.
 - What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
-  (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 78 to
-  97 minutes; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone
-  against the latest mega run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes,
-  measuring none of the bars; an `alt-fresh` run of the 8 alt corpora about 7.
+  (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 74 to
+  102 minutes, the longest with every suite's released tests run again; `mega-fixes`
+  (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
+  run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an
+  `alt-fresh` run of the 8 alt corpora about 7.
 - The latest super run is `super-11-28-2026-1231` (`9ac9f68`, a clean tree), made in four stages
   hours apart, 50 minutes in all, no step failed: item 1 is done
   ([COMPLETED.md](COMPLETED.md#corpus)). The 6 new test failures it lists on botocore after every
@@ -89,20 +84,21 @@ release were skipped; v0.4.10 shipped its code.
 - Open questions, not looked into: the 41 a second pass still fixes after the hints on
   `mega-11-27-2026-1715` (the standard library's 4, 6 and 9, celery's 6, dask's 5 after
   basedpyright's where they were after pyrefly's), and twisted's 12 of `mega-11-16-2026-1443`;
-  that run's matplotlib hinted steps' 99, 98 and 33 fewer fixes; nibabel's union step failing 2 tests where it failed 1;
-  whether a step whose hints were read from the store should count as measured (asked afresh after
-  a run that read them so, pip's `infer-basedpyright` held 4.1 GB given 0.64 on
-  `mega-11-11-2026-1113`, which took 95 minutes for 80).
+  that run's matplotlib hinted steps' 99, 98 and 33 fewer fixes; nibabel's union step failing 2
+  tests where it failed 1; whether a step whose hints were read from the store should count as
+  measured (asked afresh after a run that read them so, pip's `infer-basedpyright` held 4.1 GB
+  given 0.64 on `mega-11-11-2026-1113`, which took 95 minutes for 80).
 - Decided 2026-11-28: a hint widening a declared `Literal` refused
   (10), and item 13's operands, exemptions, declarations and no fix. Decided 2026-12-02: item 6's
   triage deferred, on hold. Nothing waits on a decision; items 9 and 11 are in Later.
 
 ## Order of work
 
-- 10: agreement read again on each mega run (0.105 blamed for under 0.1, on
-  `mega-11-28-2026-1105` with the flag refusal). 2: confirmed by a mega run where sqlalchemy's four
-  fail. Both wait on the next mega run, a quarter hour each to read.
-- 22: about 2 hours left, LVA017's single-use names in the tests; the first pass is done.
+- 22: about an hour left, `tests/corpus/sizing.py`'s 6 literals, which wait on the module going
+  under pylint's 1,000 lines; the tests are named through.
+- 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-06-2026-1527`,
+  as on the two runs before). 2: confirmed by a mega run where sqlalchemy's four fail; they passed
+  on `mega-12-06-2026-1527`. Both wait on the next mega run, a quarter hour each to read.
 - 16: about 5 hours, what mutmut can't reach; 6's triage is on hold, and 15's rerun waits on it.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
@@ -136,7 +132,8 @@ eight kept runs where its four failed. A fixed step's failures run again before 
 registry their order clears; the union's tests not run again. Built that day, by the names the runs
 record them under; done when a mega run where they fail lists them apart, not as new (they passed
 on `mega-11-17-2026-1924`, `mega-11-20-2026-1208`, `mega-11-27-2026-1715`, `mega-11-28-2026-1105`
-and `super-11-28-2026-1231`, with 11 workers, so it's still to see). A quarter hour to read
+and `super-11-28-2026-1231`, with 11 workers, and on `mega-12-06-2026-1527`, so it's still to
+see). A quarter hour to read
 the run that shows it; coverage unchanged.
 
 #### 15. Rerun named mutants
@@ -192,7 +189,29 @@ role only reading tells, the last of the item. The tools: `scripts/scratch/name_
 what a table of rules says, from constricter's report; `scripts/scratch/named_by_place.py` writes
 the rules for the literals a place names. Whole suite as before (5,721 passed but the sandbox's 13
 `--jobs` cases), `tests/ci_local.py lint docs` but the sandbox's three, the touched tests on 3.11.
-About 2 hours left; coverage unchanged.
+
+A second pass, 2026-12-10, left 1,513 of the 1,699, 186 named: in the other tests 551 of the 737
+are left, test data but 14. Named: the keys of what a test reads back (SARIF's, Code Climate's, the
+language server's, a run's report and its tables), the names pytest takes (a fixture's,
+`usefixtures`', a `parametrize`'s), the attributes and environment variables `test_hints.py`
+patches and its fake server's behaviours, steps, outcomes and mechanisms, an option a test only
+uses, a `skip`'s reason, and what the package or the runner already declares (`recording.FILES`,
+`BINDINGS` and `PATH`, `words.ASCII`, `archive.RECORDS`, `LISTING` and `GUESSES`, `pipeline.ROWS`
+and `IMPLIED`, `corpus_guesses.SEEN`, `offences.CONSTRUCTOR` and `MEMBER`). Counted as test data:
+an option a plugin's test is about (`--constricter-nesting=2`), a checked source's names and
+annotations, a file's name, a message matched. `test_hints.py`, at 1,000 lines, gave its 7 tests of
+the hint store and the remembered hangs to a new `tests/cli/lsp/test_stored.py`, and is at 925
+named. Three `"utf-8"` after a non-ASCII character on their line, which `name_literals` doesn't
+find by the report's column, are written `UTF8` by hand. The 14: `tests/corpus/sizing.py`'s 6 still
+(3 `"ascii"`, `"psutil"` and two reasons a step waits: the module is at 1,000 lines), the 4 `case`
+patterns, `corpus_sources.py`'s `filter="data"` (a literal, which the security lint reads) and 3
+`parametrize` names whose values are lists (`test_trace.py`'s `target` and `argv`,
+`test_recording.py`'s `value`): ruff's PT007 takes a named one for several names and wants tuples.
+`scripts/scratch/literal_context.py` shows each reported literal beside its lines. The touched
+tests in the sandbox: 642 passed on 3.14 but 5 `--jobs` cases the sandbox fails, 645 passed and 2
+skipped on 3.11; `tests/ci_local.py lint docs` but the sandbox's three, flake8 in one process
+clean. Left: `sizing.py`'s 6, once the module is 5 lines under pylint's 1,000. About an
+hour; coverage unchanged.
 
 #### 7. A check's peak, past the resumed files
 
@@ -374,8 +393,12 @@ steps withdraw the flagged fixes on 12 corpora (websockets' `proxy`, litestar's 
 celery's `MP_LOG`, textual's scrollbars); the union step's fixes 52 withdrawn and 43 added, most on
 corpora no flag reaches (networkx, seaborn, pygments, sqlalchemy), not looked into.
 `agreed+checker` holds 98.3% of 10,986 told with 13 of 12,382 blamed, 0.105 per 100: still one
-over the bar. Left: agreement read again on each
-mega run, to come back once it passes, a quarter hour a run. Coverage unchanged.
+over the bar. Read on `mega-12-06-2026-1527` (`8601efa`, 102 minutes on 16CPU/60GB, no step
+failed): `agreed+checker` holds 98.4% of 10,983 told with 13 of 12,384 blamed, 0.105 per 100, still
+one over the bar. The 13 are on 10 corpora: pandas 3 (`creso_infer: int` in two tests, `year: int`),
+litestar 2, and one each on sqlalchemy, hypercorn, urllib3, strawberry-graphql, sphinx, altair,
+nibabel (`mode`) and narwhals (`_how`). Left: agreement read again on each mega run, to come back
+once it passes, a quarter hour a run. Coverage unchanged.
 
 ## On hold
 

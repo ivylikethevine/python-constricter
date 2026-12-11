@@ -12,6 +12,11 @@ from tests.corpus import catalog, corpus_sources, corpus_suite, trees
 from tests.corpus.corpus_sources import Source
 from tests.corpus.run_config import Run, read_command
 
+_CORPUS: Final = "corpus"
+_DEPENDENCY_GROUPS: Final = "dependency-groups"
+_REL_PREFIX: Final = "rel_"
+_TWISTED: Final = "twisted"
+
 _FETCH: Final = "fetch"
 _OWN_ENVIRONMENT: Final = "own_environment"
 
@@ -115,7 +120,7 @@ def test_a_corpus_with_no_checkout_requires_what_its_environment_installs() -> N
     """Itself, where it installs on this Python, which brings what it depends on; else those alone."""
     pinned: dict[str, Source] = corpus_sources.pinned()
     assert pinned[_MATPLOTLIB].requires == (f"matplotlib=={pinned[_MATPLOTLIB].version}",)
-    assert pinned["twisted"].requires == ("zope.interface",)
+    assert pinned[_TWISTED].requires == ("zope.interface",)
     assert pinned[_PIP].requires == ()
 
 
@@ -126,7 +131,7 @@ def test_an_installed_corpus_is_the_version_the_corpus_group_pins() -> None:
     )
     pinned: dict[str, str] = dict(
         cast("tuple[str, str]", tuple(each.split(_PIN)))
-        for each in project["dependency-groups"]["corpus"]
+        for each in project[_DEPENDENCY_GROUPS][_CORPUS]
         if isinstance(each, str) and _PIN in each
     )
     known: catalog.Catalog = catalog.load()
@@ -135,5 +140,5 @@ def test_an_installed_corpus_is_the_version_the_corpus_group_pins() -> None:
     assert {name: known.entries[name].version for name in checked} == checked
     tags: dict[str, str] = {name: cast("catalog.Suite", known.entries[name].suite).tag for name in checked}
     assert {
-        name: tag.removeprefix("rel_").removeprefix("v").replace("_", ".") for name, tag in tags.items()
+        name: tag.removeprefix(_REL_PREFIX).removeprefix("v").replace("_", ".") for name, tag in tags.items()
     } == checked

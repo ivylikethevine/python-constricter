@@ -4,6 +4,8 @@ from typing import Final
 
 from tests.corpus import blame
 
+_CHECKER: Final = "checker"
+
 _SOURCE: Final = """LIMIT = 3
 
 
@@ -31,7 +33,7 @@ def _fixed(source: str = _SOURCE) -> blame.Fixed:
 
 
 def _fix(line: int, name: str) -> blame.Fix:
-    return blame.Fix(_PATH, line, name, "str", "checker", unsafe=True)
+    return blame.Fix(_PATH, line, name, "str", _CHECKER, unsafe=True)
 
 
 _LIMIT: Final = _fix(1, "LIMIT")
