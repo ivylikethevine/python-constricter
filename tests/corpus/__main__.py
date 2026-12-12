@@ -69,6 +69,7 @@ from tests.corpus import (
     render,
     report_tables,
     resume,
+    scopes,
     sizing,
     stages,
     suite_checkouts,
@@ -135,15 +136,15 @@ class Running(NamedTuple):
     store: pipeline.Store
     plan: sizing.Plan
     slots: sizing.Slots
-    watcher: sizing.Watcher | None  # `None`: nothing counts a step's use
+    watcher: scopes.Watcher | None  # `None`: nothing counts a step's use
     ports: dict[str, threading.Lock]  # each port's lock, taken with its share of the machine (`Slots.take`)
     finding: threading.Semaphore  # the corpora found at once: cloned, installed
     checkouts: dict[tuple[str, str], threading.Lock]  # each suite checkout's lock, as `ports`, made as asked
-    scope: tuple[str, ...] = ()  # what starts a step in a scope of its own (`sizing.scope`): nothing, none
+    scope: tuple[str, ...] = ()  # what starts a step in a scope of its own (`scopes.scope`): nothing, none
     ranks: Mapping[tuple[str, str], float] | None = None  # each step's planned start (`planning.ranks`)
     chosen: Callable[[str], bool] | None = None  # the steps this execution's stage runs: `None`, every one
 
-    def process(self, entry: catalog.Entry, job: pipeline.Job, name: str, hold: "_Hold") -> sizing.Used:
+    def process(self, entry: catalog.Entry, job: pipeline.Job, name: str, hold: "_Hold") -> scopes.Used:
         """Run one step in a process of its own, what it says kept in its log.
 
         `hold`: what it holds of the machine, fitted every `_LOOK` seconds to what it's using.
@@ -160,7 +161,7 @@ class Running(NamedTuple):
 
         """
         command: list[str] = [*self.scope, sys.executable, "-m", "tests.corpus", _STEP, str(self.store.root)]
-        scoped: dict[str, str] = {sizing.SCOPED: "1"} if self.scope else {}
+        scoped: dict[str, str] = {scopes.SCOPED: "1"} if self.scope else {}
         scoped |= {_SUITE_WORKERS: str(hold.wanted.workers)} if sizing.testing(name) else {}
         servers: int = hold.wanted.servers
         scoped |= {pipeline.INFER_MEMORY: f"{servers / sizing.GIB:.2f}"} if servers else {}
@@ -184,13 +185,13 @@ class Running(NamedTuple):
         ):
             if self.watcher is not None:
                 self.watcher.watch(process.pid)
-            counted: sizing.Used = self._waited(process, hold, f"{entry.name}/{name}")
+            counted: scopes.Used = self._waited(process, hold, f"{entry.name}/{name}")
         if self.watcher is None:
-            return sizing.Used()
-        used: sizing.Used = self.watcher.used(process.pid)
-        return sizing.Used(max(used.cpu, counted.cpu), max(used.memory, counted.memory))
+            return scopes.Used()
+        used: scopes.Used = self.watcher.used(process.pid)
+        return scopes.Used(max(used.cpu, counted.cpu), max(used.memory, counted.memory))
 
-    def _waited(self, process: subprocess.Popen[bytes], hold: "_Hold", named: str) -> sizing.Used:
+    def _waited(self, process: subprocess.Popen[bytes], hold: "_Hold", named: str) -> scopes.Used:
         """Wait for a step's process, `named` in the queue, its hold fitted to what it uses (`Plan.fitted`).
 
         Returns:
@@ -206,11 +207,11 @@ class Running(NamedTuple):
         for ended, status, usage in iter(partial(os.wait4, process.pid, os.WNOHANG), None):
             if ended:
                 process.returncode = os.waitstatus_to_exitcode(status)
-                return sizing.Used(usage.ru_utime + usage.ru_stime, usage.ru_maxrss * _MAXRSS)
+                return scopes.Used(usage.ru_utime + usage.ru_stime, usage.ru_maxrss * _MAXRSS)
             time.sleep(_POLL)
             now: float = time.perf_counter()
             if self.watcher is not None and now - looked >= _LOOK:
-                seen: sizing.Used = self.watcher.seen(process.pid)
+                seen: scopes.Used = self.watcher.seen(process.pid)
                 fitted: tuple[int, int] = self.plan.fitted(
                     hold.wanted,
                     hold.held,
@@ -219,7 +220,7 @@ class Running(NamedTuple):
                 )
                 hold.held = self.slots.resize(hold.held, fitted, named)
                 looked, before = now, seen.cpu
-        return sizing.Used()
+        return scopes.Used()
 
     def step(self, entry: catalog.Entry, job: pipeline.Job, name: str, behind: int = 0) -> bool:
         """Run one step (`process`), once what it's expected to take is free (`sizing`).
@@ -248,7 +249,7 @@ class Running(NamedTuple):
         hold: _Hold = _Hold(given, (held, memory))
         start: float = time.perf_counter()
         try:
-            used: sizing.Used = self.process(entry, job, name, hold)
+            used: scopes.Used = self.process(entry, job, name, hold)
         finally:
             self.slots.give(*hold.held, locks, f"{entry.name}/{name}")
         return self.recorded(job, name, hold.wanted, used, (start - asked, time.perf_counter() - start))
@@ -272,7 +273,7 @@ class Running(NamedTuple):
         job: pipeline.Job,
         name: str,
         wanted: sizing.Wanted,
-        used: sizing.Used,
+        used: scopes.Used,
         took: tuple[float, float],
     ) -> bool:
         """Put what a step used into its record, with what it was given (`wanted`) and `took`.
@@ -558,19 +559,19 @@ def _queued(slots: sizing.Slots, log: Path, stop: threading.Event) -> None:
                 _ = file.write("".join(f"{stamp} {line}\n" for line in lines) + "\n")
 
 
-def _counted(record: Record | None, used: sizing.Used) -> tuple[sizing.Used, str]:
+def _counted(record: Record | None, used: scopes.Used) -> tuple[scopes.Used, str]:
     """Take a step's control group's count out of its record, where the step put one (`_step`).
 
     Returns:
       What it used: by that count, else `used`, as `Running.process` read it; and which.
 
     """
-    scoped: Record = cast("Record", (record or {}).pop(sizing.SCOPE, {}))
-    counted: sizing.Used = sizing.Used(
+    scoped: Record = cast("Record", (record or {}).pop(scopes.SCOPE, {}))
+    counted: scopes.Used = scopes.Used(
         cast("float", scoped.get("cpu", 0.0)),
         cast("int", scoped.get("memory", 0)),
     )
-    return (counted, sizing.SCOPE) if scoped else (used, _SAMPLED)
+    return (counted, scopes.SCOPE) if scoped else (used, _SAMPLED)
 
 
 def commanded(run: Run, said: Command) -> Run:
@@ -627,10 +628,10 @@ def _step(argv: Sequence[str]) -> int:
         done: Future[Record] = pool.submit(step, job)
     settled: bool = pipeline.settled(job, name, done)
     # Started in a scope of its own: its control group's count, every process it started's included.
-    found: sizing.Used | None = sizing.counted(sizing.group()) if os.environ.get(sizing.SCOPED) else None
+    found: scopes.Used | None = scopes.counted(scopes.group()) if os.environ.get(scopes.SCOPED) else None
     record: Record | None = job.store.read(tree.name, job.recorded, name) if found is not None else None
     if found is not None and record is not None:
-        record[sizing.SCOPE] = {"cpu": round(found.cpu, 1), "memory": found.memory}
+        record[scopes.SCOPE] = {"cpu": round(found.cpu, 1), "memory": found.memory}
         job.store.write(tree.name, job.recorded, name, record)
     return int(not settled)
 
@@ -702,13 +703,13 @@ def _all(run: Run, store: pipeline.Store, chosen: Callable[[str], bool] | None =
         _ = launch.python(version)
     plan: sizing.Plan = sizing.plan(run, store.root, ROOT)
     # Its steps held to its share of the machine, where it has one.
-    scope: tuple[str, ...] = sizing.scope(ROOT, plan if run.share else None)
+    scope: tuple[str, ...] = scopes.scope(ROOT, plan if run.share else None)
     running: Running = Running(
         run,
         store,
         plan,
         sizing.Slots(plan.cpus, plan.memory),
-        sizing.watcher(scoped=bool(scope)),
+        scopes.watcher(scoped=bool(scope)),
         {entry.port: threading.Lock() for entry in entries if entry.port},
         threading.Semaphore(max(1, run.at_once)),
         {},

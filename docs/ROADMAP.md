@@ -17,15 +17,15 @@ measure before building.
 
 ## Where it stands
 
-2026-12-10, at `335a2a2` on `dev`, the commit `origin/dev` and `origin/main` are at (PRs #104 and
-105, merged that day): past tag `v0.4.10` (PR #102, the last release, 2026-12-04), none of it
-released, by the deletion of 32 one-off scratch scripts (21), item 22's first pass, the run folders
-`mega-12-06-2026-1527` replaces no longer tracked, filelock 4.3.2 in `uv.lock`, the CodeQL and
-Scorecard workflows' and plan-scan's update, and a test fixture's LF newlines for Windows. v0.4.10
-holds LVA017 (13), constricter's own strings named for it, item 6's first tests, plan-scan in the
-Docs job and `scripts/check.sh`. `v0.4.9` (PR #101) was tagged but never published: its Release
-run failed 2026-12-03 with two macOS compiled wheels (cp313, cp314) cancelled, so PyPI and the
-GitHub release were skipped; v0.4.10 shipped its code.
+2026-12-11, at `c1dcba5` on `dev` (`origin/dev`), one commit past `335a2a2`, where `origin/main` is
+(PRs #104 and 105, merged 2026-12-10), with item 22's close uncommitted on it. Past tag `v0.4.10`
+(PR #102, the last release, 2026-12-04), none of it released: the deletion of 32 one-off scratch
+scripts (21), item 22, the run folders `mega-12-06-2026-1527` replaces no longer tracked, filelock
+4.3.2 in `uv.lock`, the CodeQL and Scorecard workflows' and plan-scan's update, and a test fixture's
+LF newlines for Windows. v0.4.10 holds LVA017 (13), constricter's own strings named for it, item 6's
+first tests, plan-scan in the Docs job and `scripts/check.sh`. `v0.4.9` (PR #101) was tagged but
+never published: its Release run failed 2026-12-03 with two macOS compiled wheels (cp313, cp314)
+cancelled, so PyPI and the GitHub release were skipped; v0.4.10 shipped its code.
 
 - The latest mega run is `mega-12-06-2026-1527` (`8601efa`, a clean tree, 102 minutes on
   16CPU/60GB with every suite's released tests run again for the new tag, no step failed), the
@@ -36,33 +36,30 @@ GitHub release were skipped; v0.4.10 shipped its code.
   91,697, `constructor` blamed 15 and `method` 1 as before; no new test failure but nibabel's
   `infer-trace`, one test gone, and urllib3's `EADDRINUSE` error not seen; sqlalchemy's four passed
   again (2: 29,521 passed after `infer-union`, as released); agreement 13 blamed of 12,384, 0.105
-  per 100, one over its bar still (10).
-- The mega run before is `mega-11-28-2026-1105` (`22f7a6f`, a clean tree, 74 minutes on
-  16CPU/60GB, no step failed): the suites' new type errors 663 from `mega-11-27-2026-1715`'s 694,
-  the flag refusal's (10); agreement 13 blamed of 12,382, 0.105 per 100, one over its bar (10);
-  sqlalchemy's four passed again (2); in the union step urllib3's one new test error (its dummy
-  server's `EADDRINUSE` retry, as on `alt-fresh-11-22-2026-1703`) and nibabel's two. Only
-  `mega-11-27-2026-1715` of the mega runs since `mega-11-16-2026-1443` is in
-  [COMPLETED.md](COMPLETED.md#corpus); the others are read here and in the items.
+  per 100, one over its bar still (10). Only `mega-11-27-2026-1715` of the mega runs since
+  `mega-11-16-2026-1443` is in [COMPLETED.md](COMPLETED.md#corpus); the others are read in the
+  items.
+- Nothing since `8601efa` changes a fix, a check or a blame: `constricter/` is untouched, and the
+  corpus runner only by item 22's naming and the move of its counting to `tests/corpus/scopes.py`.
+  A mega run now would read items 10 and 2 as `mega-12-06-2026-1527` did, unless sqlalchemy's four
+  fail by their order.
 - Items 1, 3 (with 3a and 3b), 4, 14 and 17 to 20 are done ([COMPLETED.md](COMPLETED.md#corpus)),
-  13 ([COMPLETED.md](COMPLETED.md#rules)) and 21 ([COMPLETED.md](COMPLETED.md#project)) too. Item
-  22, LVA017 in the tests and the tools, has had its first pass, at `8601efa` (3,713 to 1,699), and
-  a second, uncommitted on `335a2a2` (to 1,513): `tests/corpus/sizing.py`'s 6 are what's left of
-  it. A new item is 23.
+  13 and 22 ([COMPLETED.md](COMPLETED.md#rules)) and 21 ([COMPLETED.md](COMPLETED.md#project))
+  too. A new item is 23.
 - Verified: CI, CodeQL and Security green on `main` at `335a2a2` (GitHub, 2026-12-10), the test
   matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows,
-  the compiled builds on 3.11 and 3.14 on each, and the corpus and profile jobs included. The last
-  Release run is `v0.4.10`'s, green. `mega-12-06-2026-1527` ran the corpus runner as item 22's
-  pass left it, and covers the naming's 91 files.
-- No local run covers `335a2a2` (16CPU/60GB): the whole suite and lint outside the sandbox and
-  `tests/corpus` on Python 3.11 last ran on `28c1bb6`, 2026-11-22. In the sandbox, on item 22's
-  first pass, 2026-12-06: the whole suite (5,721 passed but 13 `--jobs` cases) and
-  `tests/ci_local.py lint docs` but what the sandbox fails (flake8's workers, `reuse lint`,
-  `uv lock --check`; `pre-commit try-repo` copies no untracked module), the touched tests on 3.11.
-  The unit suite on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in
-  that venv, as its runs since 2026-11-17 did. The local 3.14t and PyPy venvs predated `filelock`
-  in the `test` group on 2026-12-06, so `tests/corpus` and `tests/scripts` didn't import there; CI
-  installs it.
+  the compiled builds on 3.11 and 3.14 on each, and the corpus and profile jobs included; no CI run
+  is listed for `c1dcba5`. The last Release run is `v0.4.10`'s, green.
+- Local runs, 16CPU/60GB, in the sandbox, on item 22's close (2026-12-11): mypy over the project,
+  basedpyright, pylint, flake8 in one process and ruff on the touched modules, `tests/corpus` and
+  `tests/scripts` (206 passed, 8 workers, on Python 3.14 and on 3.11 outside the sandbox); LVA017
+  over `tests` and `scripts` 1,507, all test data or kept. Not run: the whole suite, and a corpus
+  run over the moved counting (its tests patch the control groups; a real scope starts only outside
+  the sandbox). The whole suite and lint outside the sandbox last ran on `28c1bb6`, 2026-11-22; in the sandbox the whole suite last ran on item 22's first pass,
+  2026-12-06 (5,721 passed but 13 `--jobs` cases). The unit suite on Python 3.11 fails 8
+  `distutils` cases of `test_every_table_function_exists` in that venv, as its runs since
+  2026-11-17 did. The local 3.14t and PyPy venvs predated `filelock` in the `test` group on
+  2026-12-06, so `tests/corpus` and `tests/scripts` didn't import there; CI installs it.
 - What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
   (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 74 to
   102 minutes, the longest with every suite's released tests run again; `mega-fixes`
@@ -94,11 +91,11 @@ GitHub release were skipped; v0.4.10 shipped its code.
 
 ## Order of work
 
-- 22: about an hour left, `tests/corpus/sizing.py`'s 6 literals, which wait on the module going
-  under pylint's 1,000 lines; the tests are named through.
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-06-2026-1527`,
-  as on the two runs before). 2: confirmed by a mega run where sqlalchemy's four fail; they passed
-  on `mega-12-06-2026-1527`. Both wait on the next mega run, a quarter hour each to read.
+  as on the two runs before); with nothing changed that reaches it, a run reads the same 13 until
+  one of them is fixed. 2: confirmed by a mega run where sqlalchemy's four fail, which turns on
+  their order alone; they passed on the last six runs (five mega, one super). Both wait on the next mega run, a quarter hour
+  each to read.
 - 16: about 5 hours, what mutmut can't reach; 6's triage is on hold, and 15's rerun waits on it.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
@@ -165,53 +162,6 @@ the checkout one at a time, with no trampoline, and runs the tests that cover it
 the trace's, those two included); triage the survivors as item 6 does. Done when the two modules'
 mutants are each killed or recorded as equivalent. About 5 hours beside the runs; coverage
 unchanged.
-
-#### 22. LVA017 in the tests and the tools
-
-LVA017 names a string written where it's used; `constricter/` has none since 2026-12-02, but
-`tests/` had 3,293 and `scripts/` with `tests/scripts/` 420 once item 21 moved the tools there
-(3,713 in all, 2026-12-06): 655 of them `"utf-8"`, which `constricter/source/words.py` names as
-`UTF8`. How: every `"utf-8"` written `UTF8`; then each module's other repeated strings named once
-(a `Final` constant, or the one `tests/corpus/pipeline.py` and `run_config.py` already have for a
-step's or a tier's name), but test data: the source a test checks, and the output it expects.
-Done when what's left is test data. Started 2026-12-06. About 5 hours; coverage unchanged.
-
-A first pass, 2026-12-06, left 1,699 of the 3,713: 650 `"utf-8"` written `UTF8` (`tests/ci_local.py`
-and the fake language server, which import nothing of the package's, name their own); `scripts/`
-named through, 0 left; the corpus runner's modules named through but 4 `case` patterns' literals (a
-name there captures) and `tests/corpus/sizing.py`'s 6 (it's at pylint's 1,000 lines, as
-`tests/cli/lsp/test_hints.py` now is); in the tests, the runner's own names for steps, versions and
-tiers, every literal a file repeats that isn't test data, and every one whose place says it's a name
-(an attribute `monkeypatch` patches, an environment variable, `getattr`'s, an `encoding`). Left: in
-`tests/fix/` (845), `tests/rules/` (89) and `tests/source/` (28) the names and annotations of the
-source a test checks, test data; in the other tests (737) test data beside single-use names whose
-role only reading tells, the last of the item. The tools: `scripts/scratch/name_literals.py` names
-what a table of rules says, from constricter's report; `scripts/scratch/named_by_place.py` writes
-the rules for the literals a place names. Whole suite as before (5,721 passed but the sandbox's 13
-`--jobs` cases), `tests/ci_local.py lint docs` but the sandbox's three, the touched tests on 3.11.
-
-A second pass, 2026-12-10, left 1,513 of the 1,699, 186 named: in the other tests 551 of the 737
-are left, test data but 14. Named: the keys of what a test reads back (SARIF's, Code Climate's, the
-language server's, a run's report and its tables), the names pytest takes (a fixture's,
-`usefixtures`', a `parametrize`'s), the attributes and environment variables `test_hints.py`
-patches and its fake server's behaviours, steps, outcomes and mechanisms, an option a test only
-uses, a `skip`'s reason, and what the package or the runner already declares (`recording.FILES`,
-`BINDINGS` and `PATH`, `words.ASCII`, `archive.RECORDS`, `LISTING` and `GUESSES`, `pipeline.ROWS`
-and `IMPLIED`, `corpus_guesses.SEEN`, `offences.CONSTRUCTOR` and `MEMBER`). Counted as test data:
-an option a plugin's test is about (`--constricter-nesting=2`), a checked source's names and
-annotations, a file's name, a message matched. `test_hints.py`, at 1,000 lines, gave its 7 tests of
-the hint store and the remembered hangs to a new `tests/cli/lsp/test_stored.py`, and is at 925
-named. Three `"utf-8"` after a non-ASCII character on their line, which `name_literals` doesn't
-find by the report's column, are written `UTF8` by hand. The 14: `tests/corpus/sizing.py`'s 6 still
-(3 `"ascii"`, `"psutil"` and two reasons a step waits: the module is at 1,000 lines), the 4 `case`
-patterns, `corpus_sources.py`'s `filter="data"` (a literal, which the security lint reads) and 3
-`parametrize` names whose values are lists (`test_trace.py`'s `target` and `argv`,
-`test_recording.py`'s `value`): ruff's PT007 takes a named one for several names and wants tuples.
-`scripts/scratch/literal_context.py` shows each reported literal beside its lines. The touched
-tests in the sandbox: 642 passed on 3.14 but 5 `--jobs` cases the sandbox fails, 645 passed and 2
-skipped on 3.11; `tests/ci_local.py lint docs` but the sandbox's three, flake8 in one process
-clean. Left: `sizing.py`'s 6, once the module is 5 lines under pylint's 1,000. About an
-hour; coverage unchanged.
 
 #### 7. A check's peak, past the resumed files
 
@@ -287,118 +237,34 @@ About 8 hours; coverage unchanged.
 
 #### 10. Two checkers' agreement, read again
 
-A hint two checkers give alike is likely (`agreed+checker`): on `mega-11-06-2026-0441` it passed
-[LIKELY.md](LIKELY.md)'s three bars, 97.9% of 9,149 told held and 8 of 10,081 read blamed (0.08 in
-each 100). On `mega-11-11-2026-1113`, each checker reading the corpus's own settings and
-environment, the suites' own checks blame 35 new errors on it, 14 on the run before (sphinx 7,
-narwhals 5, httpx 4): the checkers agree more often, and on the same wrong name. On
-`mega-11-16-2026-1443`, with a hint dropped where it names another thing than the file binds the
-name to ([COMPLETED.md](COMPLETED.md#corpus)), they blame 20. Read on 2026-11-17
-(`scripts/guess_report.py --from FOLDER --step infer-union`), it fails the blamed bar on both
-later runs:
+A hint two checkers give alike (`agreed+checker`) passed [LIKELY.md](LIKELY.md)'s three bars on
+`mega-11-06-2026-0441`, then failed the blamed one once each checker read the corpus's own settings
+and environment; decided 2026-11-17, it left the likely fixes, to come back once a mega run passes
+all three. What was built against what it's blamed for, and measured on the way, is in
+[COMPLETED.md](COMPLETED.md#corpus): a hint of `NotImplementedType` alone refused, an enum sentinel
+declared `Final`, an error blamed on the argument it names, a flag's `Literal` not widened. Read
+with `scripts/guess_report.py --from FOLDER --step infer-union`:
 
-| Run                    | Guesses | Checked | Guesses blamed | Blamed per 100 |   Told | Held (%) |
-| ---------------------- | ------: | ------: | -------------: | -------------: | -----: | -------: |
-| `mega-11-06-2026-0441` |  14,445 |  10,081 |              8 |           0.08 |  9,149 |     97.9 |
-| `mega-11-11-2026-1113` |  18,170 |  12,662 |             23 |           0.18 | 11,238 |     96.1 |
-| `mega-11-16-2026-1443` |  18,144 |  12,659 |             17 |           0.13 | 11,226 |     96.1 |
+| Run                    | Checked | Guesses blamed | Blamed per 100 |   Told | Held (%) |
+| ---------------------- | ------: | -------------: | -------------: | -----: | -------: |
+| `mega-11-06-2026-0441` |  10,081 |              8 |           0.08 |  9,149 |     97.9 |
+| `mega-11-11-2026-1113` |  12,662 |             23 |           0.18 | 11,238 |     96.1 |
+| `mega-11-16-2026-1443` |  12,659 |             17 |           0.13 | 11,226 |     96.1 |
+| `mega-11-17-2026-1924` |  12,390 |             17 |           0.14 | 10,968 |     98.4 |
+| `mega-11-20-2026-1208` |  12,389 |             13 |          0.105 | 10,983 |     98.4 |
+| `mega-11-27-2026-1715` |  12,387 |             16 |           0.13 | 10,986 |     98.4 |
+| `mega-11-28-2026-1105` |  12,382 |             13 |          0.105 | 10,986 |     98.3 |
+| `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
 
-The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked. On the latest run the 17
-blamed are spread over 11 corpora, narwhals' `default_col` three times (`_duckdb`, `_ibis`,
-`_spark_like`), pandas' `creso_infer: int` in two tests; 5 fewer would pass the bar. Of the 436 a
-traced value differed from, 318 are pandas's, about 230 of them a comparison's result hinted
-`NotImplementedType` (`result = cat == cat`, a `Series` at run time), 33 on the 11-06 run: the
-corpus's own environment gives both checkers the dunder's declared `NotImplementedType` arm. Without
-them the held share would be about 98%. Decided 2026-11-17, both: `agreed` leaves the likely
-fixes now; a checker's hint of `NotImplementedType` alone is refused (266 of the checkers'
-differing hints on the latest run name it); and `agreed` is read again on the next mega run, to
-come back once it passes all three bars (narwhals' three `default_col` blamed, if one cause, are
-what keeps it over the blamed bar). Built that day: `agreed+checker` out of `offences.LIKELY`, and
-`hinted._unimplemented` refusing a hint that's `NotImplementedType` alone; LIKELY.md, FIXES.md and
-the changelog say so. Read on `mega-11-17-2026-1924` (`20d9297`, 79 minutes on 16CPU/60GB, no step
-failed): `agreed+checker`, a guess, holds 98.4% of 10,968 told (from 96.1%; 177 differing, from
-436, the `NotImplementedType` hints gone) but 17 of 12,390 checked are blamed, 0.14 in each 100, so
-it stays out of the likely fixes; narwhals has 5 of the 17, pandas 3, litestar 2. The likely tier
-holds 99.5% with 0.08 blamed, and the suites' new type errors are 710 as before, agreement's 20 now
-a guess's. narwhals' five read 2026-11-18, two causes, neither the blamed fix's own. Four
-(`default_col` in `_duckdb`, `_ibis` and `_spark_like`, `extra_kwargs` in `_polars/expr.py`) are
-ty's hint `NO_DEFAULT: _NoDefault = _NoDefault.no_default` (`_utils.py:2232`, kind `checker`, no
-error blamed on it): typed as its enum, the sentinel loses its literal, so pyright no longer
-narrows `default is NO_DEFAULT` and reports the `default` each `replace_strict` passes on as still
-possibly `Literal[_NoDefault.no_default]`; mypy narrows either way. Three more of ty's step's
-errors, blamed on no fix (`_arrow/series.py`, `_dask/expr.py`, `expr.py`), are the same. The
-fifth, `result: DataFrame | LazyFrame` (`_polars/namespace.py:172`), is mypy's on the next
-statement's `pl.concat(..., how=_how)`, after `_how: str` (line 167, also `agreed+checker`) widened
-a conditional of `Literal`s. An error is blamed on the fix at its line, not the one whose type it
-names. Blamed on the hints that cause them, agreement keeps 13 of 12,390, 0.105 in each 100,
-one over the bar. Two proposals, neither built: a hint refused that types a name bound to an enum
-member as the enum (a sentinel `is` narrows against); and blame given to the fix whose name the
-error's expression reads, where it isn't the line's. The first measured 2026-11-18 on
-`mega-11-17-2026-1924` (`scripts/scratch/enum_sentinels.py`, seconds on 16CPU/60GB): 34 checker
-hints type `NAME = E.member` as an enum `E` on 14 corpora, every one a single checker's (`checker`,
-never `agreed`). 14 are a function's locals (black's `changed: Changed = Changed.NO`, rebound to
-another member), where the enum is the right type. 20 are module constants bound once on 8 corpora
-(websockets' 10 `Opcode`, `Side` and `State` members, attrs' `NOTHING`, dask's and xarray's
-`no_default`, pytest's `HIDDEN_PARAM`, aiohttp's `sentinel` and two `WSMsgType`s), 17 compared
-against somewhere. Only narwhals' brings errors: 8 in each of ty's and the union's steps, 7 naming
-`Literal[_NoDefault.no_default]` and `extra_kwargs`', all pyright's. Of the other seven corpora
-only websockets' suite runs a checker, mypy, which narrows by an enum-typed name too. Refusing a
-module constant's hint bound once withdraws 20 fixes for narwhals' 8 in each step; a function's local isn't
-a sentinel and keeps its hint. Decided 2026-11-18: such a constant declared `Final` rather than
-refused, which pyright and mypy both keep the member's `Literal` for. Built that day
-(`doubts.sentinel`): a module's constant its own scope binds once (`doubts.bound_once`: a class's
-member of the same name, as websockets' `OPEN = State.OPEN`, isn't the module's), bound to a member
-of an enum the module defines (`doubts.enums`: a class with a base named `...Enum` or `...Flag`, or
-such a factory's call), hinted the enum, is declared `Final`, a guess resting on the hint, read as
-the enum; an enum another module defines keeps its hint (aiohttp's two `WSMsgType`s). Measured the
-same day, `_how`'s kind: a checker's `str` hint shown as string `Literal`s
-(`scripts/scratch/literal_hints.py --store`, matching the hint store's texts, about two minutes on
-16CPU/60GB) is 183 of the run's 3,218 checker `str` hints on 27 corpora (131 `agreed`), 65 passed to
-a call in their scope, 97 told by a traced run and none differing; errors come from 2, nibabel's
-`mode` (`memmap`'s `Literal` mode) and narwhals' `_how`, both `agreed`. Refusing them withdraws 183
-fixes, or 65 if only those passed to a call, for those 2: not built. narwhals' `_time_unit`, `tu`
-and `unit` are another kind, ty's `str` where the project's checker sees `Any`. Read on
-`mega-11-20-2026-1208` (`9ffc314`, 78 minutes on 16CPU/60GB): with `Final` in, narwhals' new type
-errors are 7 in ty's step and 12 in the union's, from 15 and 20, its fixes the same, and the
-suites' 694 from 710; `agreed+checker` holds 98.4% of 10,983 told with 13 of 12,389 blamed, 0.105
-per 100, one over the bar, as expected. Approved and built 2026-11-20 (`tests/corpus/blame.py`,
-moved out of `corpus_suite`): an error naming the argument it's about (mypy's `Argument "how" to
-"concat"` or `Argument 2 to "f"`, Pyright's `parameter "time_unit"`) is blamed, where a call on its
-line passes that argument as a bare name, on that name's fix before it in its scope or the
-module's, before the fix on its line; an argument that's an expression, follows an unpacking, or
-isn't passed is blamed as before. narwhals' `_how` error then falls on `_how: str`, not `result`;
-both are `agreed+checker`, so agreement's 13 blamed stand on that run. Read on
-`mega-11-27-2026-1715` (`54d2435`, 93 minutes on 16CPU/60GB), the first run with it:
-`agreed+checker` holds 98.4% of 10,986 told with 16 of 12,387 blamed, 0.13 per 100. narwhals'
-error falls on `_how` as expected; the three more are websockets' `proxy: str | bool | None`
-(`asyncio`, `sync` and `trio` clients), each mypy's `Argument 1 to "parse_proxy"` of
-`str | Literal[False]`, blamed on `mega-11-20-2026-1208` on the certain `proxy_parsed: Proxy` of its
-line and the same errors there. `proxy = self.proxy` copies a parameter declared
-`str | Literal[True] | None`; the hint widens `Literal[True]` to `bool`, so after `if proxy is True`
-mypy still sees `False`. Two of the three checkers hint `Literal[True] | str | None` there, which
-`hinted` widened to the third's `str | bool | None`. Approved and built 2026-11-28
-(`hinted.flagged`): where any checker's hint is a union holding one of `Literal[True]` and
-`Literal[False]` beside a member that isn't `None`, none `bool` or naming `Any` or `Unknown`, no
-checker's hint types the name (a traced run's still does); an optional flag's `Literal[True] | None`
-is `bool | None` as before. Measured on `mega-11-27-2026-1715`'s union step against the hint store
-(`scripts/scratch/bool_literal_hints.py`, about two minutes on 16CPU/60GB): it withdraws 21 of the
-1,034 checker fixes naming `bool` (10 `agreed`; a traced run held 16, differed from 1), 6 of them
-blamed for 11 new type errors (urllib3's `redirect_location` 6, sphinx's `versioning_condition` 2,
-websockets' `proxy` 3); agreement then 13 of about 12,377, 0.105 per 100, still one over the bar.
-`mega-fixes.toml` asks no checker, so a mega run reads it. Read on `mega-11-28-2026-1105`
-(`22f7a6f`, 74 minutes on 16CPU/60GB, no step failed) against `mega-11-27-2026-1715`
-(`scripts/scratch/type_errors_diff.py`): the suites' new type errors 663 from 694, only urllib3's
-(18 fewer), websockets' (9) and sphinx's (4) changed, the union step's 184 from 195; the hinted
-steps withdraw the flagged fixes on 12 corpora (websockets' `proxy`, litestar's `quiet_console`,
-celery's `MP_LOG`, textual's scrollbars); the union step's fixes 52 withdrawn and 43 added, most on
-corpora no flag reaches (networkx, seaborn, pygments, sqlalchemy), not looked into.
-`agreed+checker` holds 98.3% of 10,986 told with 13 of 12,382 blamed, 0.105 per 100: still one
-over the bar. Read on `mega-12-06-2026-1527` (`8601efa`, 102 minutes on 16CPU/60GB, no step
-failed): `agreed+checker` holds 98.4% of 10,983 told with 13 of 12,384 blamed, 0.105 per 100, still
-one over the bar. The 13 are on 10 corpora: pandas 3 (`creso_infer: int` in two tests, `year: int`),
-litestar 2, and one each on sqlalchemy, hypercorn, urllib3, strawberry-graphql, sphinx, altair,
-nibabel (`mode`) and narwhals (`_how`). Left: agreement read again on each mega run, to come back
-once it passes, a quarter hour a run. Coverage unchanged.
+The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass.
+The 13 on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two tests,
+`year: int`), litestar 2, and one each on sqlalchemy, hypercorn, urllib3, strawberry-graphql,
+sphinx, altair, nibabel (`mode`) and narwhals (`_how`). The last two are a checker's `str` hint where
+the value is one of some string `Literal`s; refusing that kind was measured and not built
+(2026-11-18: it withdraws 65 to 183 fixes for those 2 errors). How: agreement read again on each
+mega run (`mega-fixes.toml` asks no checker, so only a mega run reads it); the other 11 read for a
+cause no fix of its own, as narwhals' five were. Done when a mega run passes all three bars, and
+`agreed+checker` goes back into `offences.LIKELY`. A quarter hour a run; coverage unchanged.
 
 ## On hold
 
