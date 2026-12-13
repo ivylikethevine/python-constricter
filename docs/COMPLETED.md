@@ -47,6 +47,24 @@ What constricter does today and what was measured on the way, by scope. What's n
   same before and after; the generator writes the 21 tables byte for byte
   (`scripts/scratch/tables_unchanged.py`). A check of pydantic in one process took 3.17 to 3.18
   seconds after and 3.00 to 3.17 before, four and three runs on 16CPU/60GB.
+- **The tests' and tools' strings named, but test data**: of the 3,713 LVA017 offences in `tests/`,
+  `scripts/` and `tests/scripts/` (2026-12-06), 1,507 are left, each test data (the names and
+  annotations of the source a test checks, an option a plugin's test is about, a file's name, a
+  message matched, the output expected) but 8 kept: 4 `case` patterns' literals (a name there
+  captures), `corpus_sources.py`'s `filter="data"` (the security lint reads the literal), and 3
+  `parametrize` names whose values are lists, where ruff's PT007 wants tuples for a named one. Named:
+  every `"utf-8"` as `UTF8` (`tests/ci_local.py` and the fake language server, which import nothing of
+  the package's, name their own); `scripts/` through; the runner's own names for steps, versions and
+  tiers; every literal a file repeats that isn't test data; every one whose place says it's a name
+  (an attribute `monkeypatch` patches, an environment variable, `getattr`'s, an `encoding`); the
+  keys of what a test reads back (SARIF's, Code Climate's, the language server's, a run's report and
+  tables); the names pytest takes; and what the package or the runner already declares
+  (`recording.FILES`, `words.ASCII`, `archive.RECORDS`, `pipeline.ROWS`, `offences.CONSTRUCTOR`, and
+  the like). `scripts/scratch/name_literals.py` names what a table of rules says, from constricter's
+  report; `named_by_place.py` writes the rules for the literals a place names; `literal_context.py`
+  shows each reported literal beside its lines. Two modules at pylint's 1,000 lines were split
+  first ([Project](#project)). The whole suite passed in the sandbox on the first pass (5,721 but
+  the 13 `--jobs` cases it fails), and the touched tests on Python 3.11 on the second.
 - **Levels**, **per-path levels**, `select` / `ignore` / `extend-select`, per-file ignores, and
   settings from `[tool.constricter]`.
 
@@ -1803,6 +1821,71 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   nibabel's 18 randomized cases (`test_quaternions.py`, `test_image_api.py` and five others, one step
   each), matched by 16 passing anew. The bars are met but for the `__new__` change's errors, open in
   [ROADMAP.md](ROADMAP.md).
+- **Two checkers agreeing, out of the likely fixes, and what was blamed on it narrowed.** On
+  `mega-11-11-2026-1113`, each checker reading the corpus's own settings and environment, the
+  suites' own checks blame 35 new errors on `agreed+checker`, 14 on the run before (sphinx 7,
+  narwhals 5, httpx 4): the checkers agree more often, and on the same wrong name; on
+  `mega-11-16-2026-1443`, with a hint dropped where it names another thing than the file binds the
+  name to, 20. Read 2026-11-17 (`scripts/guess_report.py --from FOLDER --step infer-union`), it
+  fails the blamed bar on both, 0.18 and 0.13 per 100 checked. Of the 436 a traced value differed
+  from on the latter, 318 are pandas's, about 230 of them a comparison's result hinted
+  `NotImplementedType` (`result = cat == cat`, a `Series` at run time): the corpus's own
+  environment gives both checkers the dunder's declared arm. Built 2026-11-17: `agreed+checker` out
+  of `offences.LIKELY`, and `hinted._unimplemented` refusing a hint that's `NotImplementedType`
+  alone (266 of the checkers' differing hints named it). On `mega-11-17-2026-1924` (`20d9297`, 79
+  minutes on 16CPU/60GB): 98.4% of 10,968 told held (177 differing), 17 of 12,390 blamed, 0.14; the
+  likely tier 99.5% held with 0.08 blamed.
+  - **An enum sentinel declared `Final`.** Four of narwhals' five (`default_col` in `_duckdb`,
+    `_ibis` and `_spark_like`, `extra_kwargs` in `_polars/expr.py`) are ty's hint
+    `NO_DEFAULT: _NoDefault = _NoDefault.no_default` (`_utils.py:2232`): typed as its enum, the
+    sentinel loses its literal, so pyright no longer narrows `default is NO_DEFAULT`; mypy narrows
+    either way. An error is blamed on the fix at its line, not the one whose type it names. Measured
+    2026-11-18 (`scripts/scratch/enum_sentinels.py`): 34 checker hints type `NAME = E.member` as an
+    enum on 14 corpora, each a single checker's; 14 a function's locals (black's
+    `changed: Changed = Changed.NO`, rebound), the enum the right type; 20 module constants bound
+    once on 8 corpora (websockets' 10, attrs' `NOTHING`, dask's and xarray's `no_default`, pytest's
+    `HIDDEN_PARAM`, aiohttp's `sentinel` and two `WSMsgType`s), of which only narwhals' bring errors
+    (8 in each of ty's and the union's steps). Built 2026-11-18 (`doubts.sentinel`): a module's
+    constant its own scope binds once (`doubts.bound_once`: a class's member of the same name, as
+    websockets' `OPEN = State.OPEN`, isn't the module's), bound to a member of an enum the module
+    defines (`doubts.enums`: a class with a base named `...Enum` or `...Flag`, or such a factory's
+    call), hinted the enum, is declared `Final`, which pyright and mypy both keep
+    the member's `Literal` for; an enum another module defines keeps its hint. On
+    `mega-11-20-2026-1208` (`9ffc314`, 78 minutes): narwhals' new type errors 7 in ty's step and 12
+    in the union's, from 15 and 20, its fixes the same; the suites' 694 from 710; agreement 13 of
+    12,389 blamed, 0.105.
+  - **A checker's `str` shown as string `Literal`s, measured and not built.** narwhals' fifth,
+    `result: DataFrame | LazyFrame` (`_polars/namespace.py:172`), is mypy's on the next statement's
+    `pl.concat(..., how=_how)`, after `_how: str` widened a conditional of `Literal`s. Such hints
+    (`scripts/scratch/literal_hints.py --store`, about two minutes on 16CPU/60GB) are 183 of the
+    run's 3,218 checker `str` hints on 27 corpora (131 `agreed`), 65 passed to a call in their scope,
+    97 told by a traced run and none differing; errors come from 2, nibabel's `mode` and narwhals'
+    `_how`, both `agreed`. Refusing them withdraws 183 fixes, or 65 if only those passed to a call,
+    for those 2. narwhals' `_time_unit`, `tu` and `unit` are another kind, ty's `str` where the
+    project's checker sees `Any`.
+  - **An error blamed on the argument it names.** Built 2026-11-20 (`tests/corpus/blame.py`): an
+    error naming its argument (mypy's `Argument "how" to "concat"`, Pyright's
+    `parameter "time_unit"`) is blamed, where a call on its line passes that argument as a bare
+    name, on that name's fix before it in its scope or the module's, before the fix on its line; an
+    argument that's an expression, follows an unpacking, or isn't passed is blamed as before. On
+    `mega-11-27-2026-1715` (`54d2435`, 93 minutes): narwhals' error falls on `_how`; agreement 16 of
+    12,387 blamed, 0.13, the three more websockets' `proxy: str | bool | None` (`asyncio`, `sync`
+    and `trio` clients), mypy's `Argument 1 to "parse_proxy"`: the hint widened a parameter's
+    `Literal[True]` to `bool`, so after `if proxy is True` mypy still sees `False`.
+  - **A flag's `Literal` not widened.** Built 2026-11-28 (`hinted.flagged`): where any checker's hint
+    is a union holding one of `Literal[True]` and `Literal[False]` beside a member that isn't `None`,
+    none `bool` or naming `Any` or `Unknown`, no checker's hint types the name (a traced run's still
+    does); an optional flag's `Literal[True] | None` is `bool | None` as before. Measured on
+    `mega-11-27-2026-1715`'s union step (`scripts/scratch/bool_literal_hints.py`): it withdraws 21
+    of the 1,034 checker fixes naming `bool` (10 `agreed`; a traced run held 16, differed from 1), 6
+    of them blamed for 11 errors (urllib3's `redirect_location` 6, sphinx's `versioning_condition`
+    2, websockets' `proxy` 3). On `mega-11-28-2026-1105` (`22f7a6f`, 74 minutes, no step failed),
+    against 11-27 (`scripts/scratch/type_errors_diff.py`): the suites' new type errors 663 from 694
+    (urllib3 18 fewer, websockets 9, sphinx 4), the union step's 184 from 195; the hinted steps
+    withdraw the flagged fixes on 12 corpora; the union step's fixes 52 withdrawn and 43 added, most
+    on corpora no flag reaches (networkx, seaborn, pygments, sqlalchemy), not looked into; in its
+    tests urllib3's one new error (its dummy server's `EADDRINUSE` retry) and nibabel's two;
+    agreement 13 of 12,382 blamed, 0.105, one over the bar.
 
 - **A docstring's named return (`documented`) held to the bars.** Built for builtin scalars, it
   missed every bar on 2026-10-29 (`f7d53b2`: 27 guesses, 16 told, 62.5% held, numpy's `int32` and
@@ -1990,7 +2073,10 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   `__main__.py` (`resume.py`); a suite's checkouts and type checks out of
   `tests/corpus/suite_steps.py` (`suite_checkouts.py`); the trace's hooks' tests out of
   `tests/test_trace.py` (`test_trace_hooks.py`, what both use in `tests/traces.py`: 593, 393 and 78
-  lines from 1,000, the same 32 tests)); the Lint job warns past 800 lines, where
+  lines from 1,000, the same 32 tests); the hint store's and remembered hangs' tests out of
+  `tests/cli/lsp/test_hints.py` (`test_stored.py`); what a run's steps used, counted by a control
+  group of their own or sampled, out of `tests/corpus/sizing.py` (`scopes.py`: 813 and 205 lines
+  from 1,000)); the Lint job warns past 800 lines, where
   `fix/values/hinted.py`, `rules/scope.py`, `source/declarations.py`, `fix/libraries/overloads.py`
   and `cli/options.py` are; the standard-library tables in `constricter/fix/tables/`, their
   generator in `stdlib_tables/`; the language servers' modules under `cli/lsp/`, the installed

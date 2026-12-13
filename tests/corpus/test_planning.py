@@ -8,6 +8,8 @@ import pytest
 from tests.corpus import catalog, planning, sizing
 from tests.corpus.run_config import Run, parse
 
+_NO_OR_TOOLS: Final = "OR-Tools isn't installed: the dev group has it"
+
 _IMPORTLIB_UTIL_FIND_SPEC: Final = "importlib.util.find_spec"
 
 _FIX_CERTAIN: Final = "fix-certain"
@@ -29,7 +31,7 @@ _SLOW: Final = 5000.0  # the one slow-large corpus's
 def test_steps_that_cant_share_the_machine_are_planned_one_after_another() -> None:
     """Each held to what the runner holds for it, more than half the memory: none overlaps another."""
     if importlib.util.find_spec(_ORTOOLS) is None:
-        pytest.skip("OR-Tools isn't installed: the dev group has it")
+        pytest.skip(_NO_OR_TOOLS)
     run: Run = parse({"steps": {"fix": ["certain", "unsafe"]}})
     before: dict[tuple[str, str], sizing.Before] = {
         ("pip", name): sizing.Before(float(_ALL), 10.0, 20 * sizing.GIB) for name in ("check", "fix-certain")
@@ -43,7 +45,7 @@ def test_steps_that_cant_share_the_machine_are_planned_one_after_another() -> No
 def test_a_stage_plans_its_own_steps_alone() -> None:
     """Another stage's start after this one's end: planned beside it, they'd order this one's wrongly."""
     if importlib.util.find_spec(_ORTOOLS) is None:
-        pytest.skip("OR-Tools isn't installed: the dev group has it")
+        pytest.skip(_NO_OR_TOOLS)
     run: Run = parse({"steps": {"fix": ["certain", "unsafe"]}})
     before: dict[tuple[str, str], sizing.Before] = {
         ("pip", name): sizing.Before(1.0, 10.0, sizing.GIB) for name in (_CHECK, "fix-certain")
@@ -61,7 +63,7 @@ def test_a_stage_plans_its_own_steps_alone() -> None:
 def test_a_step_no_run_measured_on_its_corpus_is_planned() -> None:
     """The check of pdm, unmeasured, has a rank beside the check of pandas, measured."""
     if importlib.util.find_spec(_ORTOOLS) is None:
-        pytest.skip("OR-Tools isn't installed: the dev group has it")
+        pytest.skip(_NO_OR_TOOLS)
     run: Run = parse({"steps": {"fix": ["certain"]}})
     plan: sizing.Plan = sizing.Plan(run, _ALL, 32 * sizing.GIB, _CHECKED)
     known: catalog.Catalog = catalog.load()

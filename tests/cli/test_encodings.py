@@ -6,6 +6,7 @@ from typing import Final
 import pytest
 
 from constricter.cli import command as cli
+from constricter.source.words import UTF8
 
 LATIN_1: Final = '# -*- coding: latin-1 -*-\ndef f() -> None:\n    x = "café"\n'
 KOI8_R: Final = '# -*- encoding: koi8-r -*-\ntest = "Познание"\n'
@@ -59,8 +60,8 @@ def test_a_fix_the_encoding_cant_hold_leaves_the_file(
 
     The file stays as it was, its offences are all still reported, and the run exits 2.
     """
-    _ = (tmp_path / "c.py").write_text("class Ω:\n    pass\n", encoding="utf-8")
-    _ = (tmp_path / "a.py").write_text("import c as t\ndef f() -> t.Ω:\n    return t.Ω()\n", encoding="utf-8")
+    _ = (tmp_path / "c.py").write_text("class Ω:\n    pass\n", encoding=UTF8)
+    _ = (tmp_path / "a.py").write_text("import c as t\ndef f() -> t.Ω:\n    return t.Ω()\n", encoding=UTF8)
     source: bytes = b"# -*- coding: latin-1 -*-\nimport c as t\nfrom a import f\n"
     source += b"def g() -> None:\n    w = f()\n    v = 1\n"
     path: Path = tmp_path / "b.py"

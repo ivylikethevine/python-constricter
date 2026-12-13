@@ -1,12 +1,16 @@
 """`min-python`: the oldest Python a project runs on, from `--min-python` or its `requires-python`."""
 
 from pathlib import Path
+from typing import Final
 
 import pytest
 
 from constricter.cli import config
 from constricter.cli.options import Options
 from constricter.source.words import UTF8
+
+_VALUE: Final = "value"
+_VERSION: Final = "version"
 
 
 def _pyproject(directory: Path, text: str) -> None:
@@ -44,7 +48,7 @@ def test_min_python_is_set_over_requires_python(tmp_path: Path, monkeypatch: pyt
     assert Options.parse(["--min-python=3.10"]).checks.min_python == (3, 10)
 
 
-@pytest.mark.parametrize("version", ["3", "py311", "3.x", ""])
+@pytest.mark.parametrize(_VERSION, ["3", "py311", "3.x", ""])
 def test_a_bad_min_python_exits_2(version: str, capsys: pytest.CaptureFixture[str]) -> None:
     """`--min-python` takes a version: a major and a minor number."""
     with pytest.raises(SystemExit):
@@ -52,7 +56,7 @@ def test_a_bad_min_python_exits_2(version: str, capsys: pytest.CaptureFixture[st
     assert capsys.readouterr().err.endswith(f"expected a Python version like 3.11, got {version!r}\n")
 
 
-@pytest.mark.parametrize("value", ["3.11", '"py311"', '"3"', '["3.11"]'])
+@pytest.mark.parametrize(_VALUE, ["3.11", '"py311"', '"3"', '["3.11"]'])
 def test_a_bad_min_python_in_pyproject_is_refused(tmp_path: Path, value: str) -> None:
     """`min-python` takes a version, as text."""
     _pyproject(tmp_path, f"[tool.constricter]\nmin-python = {value}\n")

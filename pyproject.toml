@@ -58,7 +58,7 @@ test = [
 # Pure Python 2 code (Twisted 12.3.0) can't be installed on 3.11+: tests/corpus/corpus_sources.py fetches it.
 corpus = [
     { include-group = "build" }, # for the setup action's editable `-e .` install
-    "django==5.2.18", # 6.x needs Python 3.12+; 5.2 is the current LTS and still supports 3.11
+    "django==5.2.20", # 6.x needs Python 3.12+; 5.2 is the current LTS and still supports 3.11
     "filelock", # tests/corpus/pipeline.py: a corpus's one shared check, its other steps waiting on it
     "pandas==3.0.6", # a large, partly annotated data library: overloads, generics, TYPE_CHECKING imports
     "pydantic==2.14.0",
@@ -196,14 +196,14 @@ external = ["LVA"]
 # The census of what `--fix` can't type runs this checkout's constricter on each corpus.
 "tests/corpus/corpus_untyped.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # The corpus runner starts each constricter version under test (`launch`; under `py-spy`, `pipeline`),
-# each of its steps as a process (in a scope of its own where systemd starts one, `sizing`), and git:
+# each of its steps as a process (in a scope of its own where systemd starts one, `scopes`), and git:
 # for the commit (`resume`), and to apply a fix to a checkout (`suite_checkouts`).
 "tests/corpus/launch.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 "tests/corpus/pipeline.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 "tests/corpus/suite_checkouts.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true", "start-process-with-partial-path"]
 "tests/corpus/__main__.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true", "start-process-with-partial-path"]
 "tests/corpus/resume.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true", "start-process-with-partial-path"]
-"tests/corpus/sizing.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
+"tests/corpus/scopes.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # The local CI runner runs the workflow's own steps (and git) as subprocesses.
 "tests/ci_local.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true", "start-process-with-partial-path"]
 # Installed modules' reads are cached as pickles, written and read by constricter alone in the

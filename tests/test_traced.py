@@ -16,6 +16,8 @@ from constricter.cli import config
 from constricter.fix.core.known import Hints, Offered
 from constricter.source.words import UTF8
 
+_TEXT: Final = "text"
+
 _PATH: Final = "path"
 
 _ARGV: Final = "argv"
@@ -421,7 +423,7 @@ def test_a_trace_file_is_read_leniently(tmp_path: Path) -> None:
     assert traced.load(path) == traced.Trace({"d": {3: {"x": ("int",)}}, "e": {}}, {"m": "d"})
 
 
-@pytest.mark.parametrize("text", [None, "{", "[]", '{"version": 0}'])
+@pytest.mark.parametrize(_TEXT, [None, "{", "[]", '{"version": 0}'])
 def test_what_isnt_a_trace_is_refused(
     tmp_path: Path,
     text: str | None,

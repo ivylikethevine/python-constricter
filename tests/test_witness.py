@@ -20,6 +20,8 @@ from constricter import recording, trace, witness
 from constricter.overrides import override
 from constricter.source.words import UTF8
 
+_STATUS: Final = "status"
+
 _PATH: Final = "path"
 _SPELLED: Final = "spelled"
 
@@ -199,7 +201,7 @@ def test_a_checked_run_lists_each_binding_a_value_differed_from(
     assert not (tmp_path / trace.DEFAULT).exists()
 
 
-@pytest.mark.parametrize("status", [0, 3])
+@pytest.mark.parametrize(_STATUS, [0, 3])
 def test_what_a_checked_run_left_with_stands(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

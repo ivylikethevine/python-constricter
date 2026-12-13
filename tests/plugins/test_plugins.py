@@ -19,6 +19,8 @@ from constricter.plugins.flake8 import ConstricterChecker
 from constricter.plugins.pylint import ConstricterChecker as PylintChecker
 from constricter.source.words import UTF8
 
+_FLAKE8_FIXTURE: Final = "flake8"
+
 _ALL_SCOPES: Final = "all_scopes"
 _CAN_BE_FINAL: Final = "can_be_final"
 _LEVEL: Final = "level"
@@ -54,7 +56,7 @@ def _write(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.fixture(name="flake8")
+@pytest.fixture(name=_FLAKE8_FIXTURE)
 def _flake8_fixture(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

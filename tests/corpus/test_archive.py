@@ -8,8 +8,12 @@ from typing import Final
 
 from constricter.source.words import UTF8
 from tests.corpus import archive
+from tests.corpus.archive import GUESSES, LISTING
+from tests.corpus.corpus_guesses import SEEN
 from tests.corpus.pipeline import CENSUS, CHECK, TRACED, Record, Store
 from tests.corpus.run_config import DEV, REPORT, started
+
+_VERDICTS: Final = "verdicts"
 
 _SEEN: Final = "seen"
 _STDLIB: Final = "standard library"
@@ -42,25 +46,25 @@ def test_a_runs_listings_are_one_file(tmp_path: Path) -> None:
     corpus: str
     lines: list[Record]
     for corpus, lines in seen.items():
-        path: Path = store.path(corpus, DEV, TRACED, ".seen.jsonl")
+        path: Path = store.path(corpus, DEV, TRACED, SEEN)
         path.parent.mkdir(parents=True, exist_ok=True)
         _ = path.write_text("".join(f"{json.dumps(line)}\n" for line in lines), encoding=UTF8)
     guessed: list[Record] = [{"package": "pandas", "kinds": "call"}]
     assert archive.gather(tmp_path, corpora, guessed) == [tmp_path / archive.LISTED]
     assert [
-        json.loads(line)["listing"]
+        json.loads(line)[LISTING]
         for line in gzip.decompress((tmp_path / archive.LISTED).read_bytes()).splitlines()
     ] == [
         "guesses",
         "seen",
         "seen",
     ]
-    assert archive.listed(tmp_path, "guesses") == guessed
+    assert archive.listed(tmp_path, GUESSES) == guessed
     assert archive.listed(tmp_path, _SEEN) == [
         {"corpus": "pandas", "constricter": "dev", "path": "a.py", "seen": ["int"]},
         {"corpus": "standard library", "constricter": "dev", "path": "b.py", "seen": []},  # relative
     ]
-    assert not archive.listed(tmp_path, "verdicts")
+    assert not archive.listed(tmp_path, _VERDICTS)
     assert not archive.gather(tmp_path / "none", corpora)
     assert not archive.listed(tmp_path / "none", _SEEN)
 

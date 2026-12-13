@@ -15,6 +15,9 @@ from tests.corpus import catalog, checker_settings, corpus_suite, launch
 from tests.corpus.run_config import CHECKERS, DEV
 from tests.corpus.trees import Tree
 
+_CHECKER: Final = "checker"
+_POSIX_LAYOUT: Final = "a suite's environment is laid out as POSIX's"
+
 _AWS_CONFIG_FILE: Final = "AWS_CONFIG_FILE"
 _AWS_PROFILE: Final = "AWS_PROFILE"
 _COMPLETED: Final = "_completed"
@@ -147,7 +150,7 @@ def test_a_corpus_with_no_checkout_is_given_an_environment_once(
     assert ran[-1] == ["pip", "install", "-q", "pkg==2"]
 
 
-@pytest.mark.skipif(os.name == _WINDOWS, reason="a suite's environment is laid out as POSIX's")
+@pytest.mark.skipif(os.name == _WINDOWS, reason=_POSIX_LAYOUT)
 def test_a_suites_commands_see_none_of_the_users_aws_settings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -165,8 +168,8 @@ def test_a_suites_commands_see_none_of_the_users_aws_settings(
     assert seen == [f"AWS_CONFIG_FILE={os.devnull}", f"AWS_SHARED_CREDENTIALS_FILE={os.devnull}"]
 
 
-@pytest.mark.skipif(os.name == _WINDOWS, reason="a suite's environment is laid out as POSIX's")
-@pytest.mark.parametrize("checker", CHECKERS)
+@pytest.mark.skipif(os.name == _WINDOWS, reason=_POSIX_LAYOUT)
+@pytest.mark.parametrize(_CHECKER, CHECKERS)
 def test_a_checker_in_a_copy_reads_its_settings_and_its_environments_packages(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

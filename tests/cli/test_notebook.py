@@ -11,6 +11,15 @@ from constricter.cli import command as cli
 from constricter.offences import Fix, Offence
 from constricter.source.words import UTF8
 
+_CELL: Final = "cell"
+_COLUMN: Final = "column"
+_LINE: Final = "line"
+_LOCATIONS: Final = "locations"
+_RESULTS: Final = "results"
+_RUNS: Final = "runs"
+_SOURCE: Final = "source"
+_TEXT: Final = "text"
+
 _Json: TypeAlias = "str | int | list[_Json] | dict[str, _Json] | None"
 _Cell: TypeAlias = dict[str, str | list[str]]
 _Run: TypeAlias = dict[str, list[dict[str, _Json]]]
@@ -52,13 +61,13 @@ def test_every_format_names_the_cell(tmp_path: Path, capsys: pytest.CaptureFixtu
     path: Path = _notebook(tmp_path)
     _ = cli.main(["--format=json", str(path)])
     results: list[dict[str, _Json]] = cast("list[dict[str, _Json]]", json.loads(capsys.readouterr().out))
-    assert [(r["cell"], r["line"], r["column"]) for r in results] == [(4, 2, 3)]
+    assert [(r[_CELL], r[_LINE], r[_COLUMN]) for r in results] == [(4, 2, 3)]
     _ = cli.main(["--format=github", str(path)])
     escaped: str = str(path).replace("%", "%25").replace(":", "%3A").replace(",", "%2C")
     assert capsys.readouterr().out == f"::error file={escaped},title=LVA001::cell 4, line 2: {MESSAGE}\n"
     _ = cli.main(["--format=sarif", str(path)])
     sarif: _Sarif = cast("_Sarif", json.loads(capsys.readouterr().out))  # noqa: LVA016
-    assert sarif["runs"][0]["results"][0]["locations"] == [
+    assert sarif[_RUNS][0][_RESULTS][0][_LOCATIONS] == [
         {"physicalLocation": {"artifactLocation": {"uri": path.as_posix()}}},
     ]
 
@@ -108,10 +117,10 @@ def test_fix_ignores_an_offence_without_a_fix_or_a_cell() -> None:
     changed: list[notebook.Cell]
     text, changed = notebook.fix(raw, offences)
     assert [c.number for c in changed] == [1]
-    assert cast("_Cell", json.loads(text)["cells"][0])["source"] == ["a: int = 0\n"]
+    assert cast("_Cell", json.loads(text)["cells"][0])[_SOURCE] == ["a: int = 0\n"]
 
 
-@pytest.mark.parametrize("text", ['{"cells": 1}', "[]", "{not json"])
+@pytest.mark.parametrize(_TEXT, ['{"cells": 1}', "[]", "{not json"])
 def test_a_bad_notebook_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str], text: str) -> None:
     """A `.ipynb` that isn't a notebook is reported as an error."""
     path: Path = tmp_path / "bad.ipynb"

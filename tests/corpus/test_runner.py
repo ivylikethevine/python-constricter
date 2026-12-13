@@ -17,12 +17,21 @@ import pytest
 from constricter import Level, recording
 from constricter.source.words import UTF8
 from tests.corpus import __main__ as runner
-from tests.corpus import catalog, corpus_suite, launch, pipeline, resume, sizing, suite_steps, trees
+from tests.corpus import catalog, corpus_suite, launch, pipeline, resume, scopes, sizing, suite_steps, trees
 from tests.corpus.catalog import PYTEST, Suite
 from tests.corpus.pipeline import FIX_UNSAFE, INFER_TRACE, TESTS_RELEASED, Record, Store
 from tests.corpus.recorded import SHARE, USED
 from tests.corpus.run_config import CERTAIN, CSV, DEV, FACTS, LIKELY, Run, Steps, outside, parse, read_command
 from tests.corpus.trees import Tree
+
+_CHECKERS: Final = "checkers"
+_FIXED: Final = "fixed"
+_FORMAT_JSON: Final = "--format=json"
+_INFER_FRESH: Final = "infer-fresh"
+_NO_GITIGNORE_OPTION: Final = "--no-gitignore"
+_PARSER: Final = "parser"
+_PATCH_SUFFIX: Final = ".patch"
+_SYSTEMD_RUN: Final = "systemd-run"
 
 _ASCII: Final = "ascii"
 _AVAILABLE: Final = "available"
@@ -123,7 +132,7 @@ def test_a_runs_options_go_to_every_constricter_command(
     assert vague[0] not in launch.command(DEV, place, ["--format=json"], 1)
     launch.configure(vague)
     words: list[str] = launch.command(DEV, place, ["--format=json"], 1)
-    assert words[words.index("--format=json") + 1 : words.index("--no-gitignore")] == vague
+    assert words[words.index(_FORMAT_JSON) + 1 : words.index(_NO_GITIGNORE_OPTION)] == vague
 
 
 def test_a_step_waits_for_the_cpus_and_the_memory_it_wants() -> None:
@@ -244,7 +253,7 @@ def test_a_suites_parts_are_traced_side_by_side(tmp_path: Path, monkeypatch: pyt
         "recording.Found",
         json.loads((tmp_path / corpus_suite.TRACE_FILE).read_text(encoding="utf-8")),
     )
-    assert merged["files"]["d"]["bindings"] == {"1": {"x": ["a", "b"]}}
+    assert merged[recording.FILES]["d"][recording.BINDINGS] == {"1": {"x": ["a", "b"]}}
     assert sorted(path.name for path in (tmp_path / ".venv").iterdir()) == [
         "corpus-suite-path",
         "corpus-suite-trace.json",
@@ -262,14 +271,14 @@ def test_a_steps_record_says_when_it_started_and_how_long_it_waited(tmp_path: Pa
     store.write(_CELERY, job.recorded, pipeline.TESTS, {"scope": {"cpu": 30.0, "memory": 2 * sizing.GIB}})
     took: tuple[float, float] = (12.0, 60.0)
     before: float = time.time()
-    assert running.recorded(job, pipeline.TESTS, sizing.Wanted(4, 8 * sizing.GIB), sizing.Used(1.0, 1), took)
+    assert running.recorded(job, pipeline.TESTS, sizing.Wanted(4, 8 * sizing.GIB), scopes.Used(1.0, 1), took)
     record: Record | None = store.read(_CELERY, job.recorded, pipeline.TESTS)
     assert record is not None
-    assert sizing.SCOPE not in record
+    assert scopes.SCOPE not in record
     used: Record = cast("Record", record["used"])
     assert before - 61 <= cast("float", used.pop("started")) <= time.time() - 59
     assert used == {
-        "by": sizing.SCOPE,
+        "by": scopes.SCOPE,
         "waited": 12.0,
         "seconds": 60.0,
         "cpu": 30.0,
@@ -440,22 +449,22 @@ def _grouped(root: Path, process: str, group: str, counts: tuple[str, str] | Non
 
 def test_a_scope_is_counted_by_its_control_group(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Its CPU seconds and peak memory, as it runs and once it ends; not the runner's group's."""
-    monkeypatch.setattr(sizing, _PROC, tmp_path / "proc")
-    monkeypatch.setattr(sizing, _CGROUPS, tmp_path / "cgroup")
+    monkeypatch.setattr(scopes, _PROC, tmp_path / "proc")
+    monkeypatch.setattr(scopes, _CGROUPS, tmp_path / "cgroup")
     _grouped(tmp_path, "self", _APP_SLICE_TERMINAL_SCOPE, ("9000000", str(8 * sizing.GIB)))
     _grouped(tmp_path, "42", "app.slice/run-42.scope", ("2500000", str(sizing.GIB)))
     _grouped(tmp_path, "43", "app.slice/run-43.scope")
-    assert sizing.counted(sizing.group(42)) == sizing.Used(2.5, sizing.GIB)
-    assert sizing.counted(sizing.group(43)) is None
-    assert sizing.group(44) is None
-    watched: sizing.Grouped = sizing.Grouped()
+    assert scopes.counted(scopes.group(42)) == scopes.Used(2.5, sizing.GIB)
+    assert scopes.counted(scopes.group(43)) is None
+    assert scopes.group(44) is None
+    watched: scopes.Grouped = scopes.Grouped()
     watched.watch(42)
     watched.watch(44)
-    assert watched.seen(42) == sizing.Used(2.5, sizing.GIB)
+    assert watched.seen(42) == scopes.Used(2.5, sizing.GIB)
     (tmp_path / "proc" / "42" / "cgroup").unlink()  # it ended: what was last read stands
-    assert watched.used(42) == sizing.Used(2.5, sizing.GIB)
+    assert watched.used(42) == scopes.Used(2.5, sizing.GIB)
     _grouped(tmp_path, "44", _APP_SLICE_TERMINAL_SCOPE)  # not moved to a scope of its own yet
-    assert watched.used(44) == sizing.Used()
+    assert watched.used(44) == scopes.Used()
 
 
 def test_a_step_starts_in_a_scope_only_where_one_is_counted(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -473,13 +482,13 @@ def test_a_step_starts_in_a_scope_only_where_one_is_counted(monkeypatch: pytest.
     monkeypatch.setattr(_SYS_PLATFORM, _LINUX)
     monkeypatch.setattr(_SHUTIL_WHICH, which)
     monkeypatch.setattr(_SUBPROCESS_RUN, probed)
-    assert not sizing.scope(Path())
-    installed.append("systemd-run")
-    scope: tuple[str, ...] = sizing.scope(Path())
+    assert not scopes.scope(Path())
+    installed.append(_SYSTEMD_RUN)
+    scope: tuple[str, ...] = scopes.scope(Path())
     assert scope[:3] == ("systemd-run", "--user", "--scope")
     assert started[0][: len(scope)] == list(scope)
-    assert isinstance(sizing.watcher(scoped=True), sizing.Grouped)
-    assert not sizing.scope(Path())
+    assert isinstance(scopes.watcher(scoped=True), scopes.Grouped)
+    assert not scopes.scope(Path())
 
 
 def test_a_run_takes_a_share_of_the_machine(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -523,11 +532,11 @@ def test_a_runs_steps_are_held_to_its_share_in_a_slice(monkeypatch: pytest.Monke
     monkeypatch.setattr(_SHUTIL_WHICH, which)
     monkeypatch.setattr(_SUBPROCESS_RUN, run)
     plan: sizing.Plan = sizing.Plan(parse({"run": {"share": 75}}), 12, 32 * sizing.GIB, {})
-    scope: tuple[str, ...] = sizing.scope(Path(), plan)
+    scope: tuple[str, ...] = scopes.scope(Path(), plan)
     assert scope[-1] == _SLICED
     assert asked[-1][-2:] == ["CPUQuota=1200%", f"MemoryHigh={32 * sizing.GIB}"]
     refused.append(True)
-    assert _SLICED not in sizing.scope(Path(), plan)
+    assert _SLICED not in scopes.scope(Path(), plan)
 
 
 def test_a_check_at_suffocate_counts_every_level() -> None:
@@ -572,12 +581,12 @@ def test_a_fix_whose_constricter_crashed_fails_its_step(
     with pytest.raises(RuntimeError, match=f"{step} crashed \\(1\\): Traceback"):
         _ = pipeline.fix(job, step, ["--infer-with=basedpyright"])
     assert job.store.logged(_PANDAS, job.recorded, step).read_text(encoding=UTF8) == crashed
-    assert not job.store.path(_PANDAS, job.recorded, step, ".patch").exists()
+    assert not job.store.path(_PANDAS, job.recorded, step, _PATCH_SUFFIX).exists()
     with pytest.raises(RuntimeError, match="the check at suffocate crashed"):
         _ = pipeline.census(job)
     ran[0] = launch.Ran("", "usage: constricter ...\nerror: unrecognized arguments\n", 2, 1.0)
     job.store.path(_PANDAS, job.recorded, step).parent.mkdir(parents=True)  # as the runner makes it
-    assert pipeline.fix(job, step, ["--infer-with=basedpyright"])["fixed"] is None
+    assert pipeline.fix(job, step, ["--infer-with=basedpyright"])[_FIXED] is None
 
 
 def test_a_hinted_fix_started_short_gives_its_servers_its_memory(
@@ -640,7 +649,7 @@ def test_infer_fresh_asks_a_hinted_fixs_checkers_again(
     _ = pipeline.fix(stale, _INFER_TY, ["--infer-with=ty"])
     assert not any(fresh in options for options in asked)
     assert not Steps().infer_fresh
-    assert resume.run_facts(run, datetime(2026, 11, 22, tzinfo=UTC))["infer-fresh"] is True
+    assert resume.run_facts(run, datetime(2026, 11, 22, tzinfo=UTC))[_INFER_FRESH] is True
 
 
 def test_a_traced_run_finds_constricter_alone(tmp_path: Path) -> None:
@@ -941,8 +950,8 @@ def test_a_runs_facts_name_each_checkers_version_and_the_parsers(
     monkeypatch.setattr(shutil, _WHICH, which)
     assert resume.checkers(run) == ["ty (not found)", "pyrefly 0.40.0"]
     facts: Record = resume.run_facts(run, datetime(2026, 10, 16, tzinfo=UTC))
-    assert facts["checkers"] == ["ty (not found)", "pyrefly 0.40.0"]
-    assert facts["parser"] == corpus_suite.parser()
+    assert facts[_CHECKERS] == ["ty (not found)", "pyrefly 0.40.0"]
+    assert facts[_PARSER] == corpus_suite.parser()
 
 
 def test_timing_beside_frees_the_timed_steps_from_the_end() -> None:

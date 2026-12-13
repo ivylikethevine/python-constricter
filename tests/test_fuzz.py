@@ -2,6 +2,7 @@
 
 import ast
 import warnings
+from typing import Final
 
 import hypothesmith
 from hypothesis import HealthCheck, given, reject, settings
@@ -11,6 +12,9 @@ from constricter.fix.core import fixes
 from constricter.noqa import lines
 from constricter.offences import Checks, Offence
 from constricter.rules.checker import check_source
+
+_EXEC: Final = "exec"
+_IGNORE: Final = "ignore"
 
 # Generating from the grammar is slow and discards what doesn't compile; that's expected.
 FUZZ: settings = settings(
@@ -22,9 +26,9 @@ FUZZ: settings = settings(
 
 def _compiles(source: str) -> bool:
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # e.g. invalid escape sequences in generated strings
+        warnings.simplefilter(_IGNORE)  # e.g. invalid escape sequences in generated strings
         try:
-            _ = compile(source, "<fuzz>", "exec", dont_inherit=True)
+            _ = compile(source, "<fuzz>", _EXEC, dont_inherit=True)
         except (SyntaxError, ValueError):
             return False
     return True

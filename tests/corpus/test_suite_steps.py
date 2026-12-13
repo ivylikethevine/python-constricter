@@ -14,9 +14,28 @@ from constricter.source.words import UTF8
 from tests.corpus import blame, catalog, corpus_suite, jsonl, suite_checkouts, suite_steps
 from tests.corpus.catalog import PYTEST, Suite
 from tests.corpus.corpus_suite import Outcome
-from tests.corpus.pipeline import FIX_UNSAFE, INFER_TRACE, TESTS, TRACED, TYPES, Job, Record, Store
+from tests.corpus.pipeline import FIX_UNSAFE, IMPLIED, INFER_TRACE, TESTS, TRACED, TYPES, Job, Record, Store
 from tests.corpus.run_config import DEV, FACTS, Run, parse
 from tests.corpus.trees import Tree
+
+_ANNOTATION: Final = "annotation"
+_ASSIGNED_LOOP: Final = "assigned+loop"
+_BLACK: Final = "black"
+_COPY_FILLED: Final = "copy+filled"
+_ERROR: Final = "error"
+_FAILED_OUTCOME: Final = "failed"
+_FIX_LIKELY: Final = "fix-likely"
+_ID: Final = "id"
+_NAMED: Final = "named"
+_NODE_SEPARATOR: Final = "::"
+_OUTCOME: Final = "outcome"
+_PATCH_SUFFIX: Final = ".patch"
+_SKIPPED: Final = "skipped"
+_TESTS_FIX_LIKELY: Final = "tests-fix-likely"
+_TYPES_FIX_CERTAIN: Final = "types-fix-certain"
+_TYPES_RELEASED: Final = "types-released"
+_VERDICT: Final = "verdict"
+_XFAILED: Final = "xfailed"
 
 _FIX: Final = "fix"
 _INSTALLED: Final = "installed"
@@ -98,7 +117,7 @@ def test_each_part_waits_for_what_it_reads(tmp_path: Path) -> None:
     assert needs[_TESTS_FIX_CERTAIN] == {"fix-certain", _RELEASED, "tests-fix-unsafe", union}
     assert needs[_TESTS_INFER_TRACE] == {"traced", _RELEASED, union}
     assert needs[_TESTS_INFER_TY] == {"infer-ty", _RELEASED, union}
-    assert needs["types-fix-certain"] == {"fix-certain", "types-released", "types-fix-unsafe"}
+    assert needs[_TYPES_FIX_CERTAIN] == {"fix-certain", "types-released", "types-fix-unsafe"}
     assert needs[_TYPES_FIX_UNSAFE] == {"fix-unsafe", "types-released", "types-infer-trace"}
     assert needs[TESTS] == {
         _RELEASED,
@@ -154,7 +173,7 @@ def test_each_part_has_a_checkout_of_its_kind(tmp_path: Path) -> None:
     assert suite_checkouts.checkouts(job, _TYPES_FIX_UNSAFE) == ("types",)
     assert not suite_checkouts.checkouts(job, TYPES)
     assert suite_checkouts.binds(_TESTS_FIX_UNSAFE)
-    assert not suite_checkouts.binds("types-released")
+    assert not suite_checkouts.binds(_TYPES_RELEASED)
 
 
 def test_the_tests_as_released_are_an_earlier_runs(tmp_path: Path) -> None:
@@ -266,7 +285,7 @@ def _listed(job: Job, step: str, fixes: tuple[str, ...]) -> None:
     _ = job.store.path("a", job.recorded, step, _FIXES_JSONL_SUFFIX).write_text(
         "".join(f"{line}\n" for line in lines),
     )
-    _ = job.store.path("a", job.recorded, step, ".patch").write_text("patch\n")
+    _ = job.store.path("a", job.recorded, step, _PATCH_SUFFIX).write_text("patch\n")
 
 
 def test_a_part_stands_for_another_by_its_fixes_patch(tmp_path: Path) -> None:
@@ -278,10 +297,10 @@ def test_a_part_stands_for_another_by_its_fixes_patch(tmp_path: Path) -> None:
     _listed(job, _INFER_TY, ("a", "b"))
     _listed(job, _INFER_BASEDPYRIGHT, ("d",))
     _listed(job, _FIX_CERTAIN, ("a",))
-    _listed(job, "fix-likely", ("a", "b", "c"))
+    _listed(job, _FIX_LIKELY, ("a", "b", "c"))
     job.store.write("a", job.recorded, _TESTS_FIX_UNSAFE, _FAILED)
     job.store.write("a", job.recorded, _TESTS_INFER_TRACE, _PASSED)
-    job.store.write("a", job.recorded, "tests-fix-likely", {"implied": "infer-trace", "patch": "same"})
+    job.store.write("a", job.recorded, _TESTS_FIX_LIKELY, {"implied": "infer-trace", "patch": "same"})
 
     def clean(record: Record) -> bool:
         return record[_COUNTS] == _PASSED[_COUNTS]
@@ -366,7 +385,7 @@ def test_the_tests_gather_their_parts(tmp_path: Path, monkeypatch: pytest.Monkey
     assert (gathered[_VARIES], gathered[_SAMPLES]) == (False, {})
     fixed: dict[str, Record] = cast("dict[str, Record]", gathered["fixed"])
     assert list(fixed) == ["fix-certain", "fix-unsafe", "infer-ty", "infer-trace"]
-    assert fixed[_FIX_CERTAIN]["implied"] == _WHOLE
+    assert fixed[_FIX_CERTAIN][IMPLIED] == _WHOLE
     assert fixed[_INFER_TY][_NEW] == ["t::f"]
     assert fixed[INFER_TRACE] == fixed[_INFER_TY] | {"implied": "infer-ty", "patch": "same"}
     union: Record = cast("Record", gathered["union"])  # ran, differed, and isn't a row of the fixed runs
@@ -427,7 +446,7 @@ def test_the_union_fixes_with_every_source_at_once(tmp_path: Path, monkeypatch: 
         "unasked": {"certain": 1},
     }
     lines: list[Record] = jsonl.read(job.store.path("a", job.recorded, _UNION, _VERDICTS_JSONL_SUFFIX))
-    assert [(each[_NAME], each["annotation"], each["verdict"]) for each in lines] == [
+    assert [(each[_NAME], each[_ANNOTATION], each[_VERDICT]) for each in lines] == [
         ("x", "int", [2, 0, 0]),
         ("y", "int", [1, 1, 0]),
         ("z", "int", [0, 0, 1]),
@@ -516,7 +535,7 @@ def test_a_fixed_runs_failures_are_the_fixs_only_if_it_has_them_both_times() -> 
     once: Record = suite_steps.weighed([failing, other], [released, released], frozenset())
     assert (once[_NEW], once[_DIFFERS], len(cast("list[Record]", once["again"]))) == ([], False, 1)
     named: Record = suite_steps.weighed([failing, failing], [released, released], frozenset({_FAILING}))
-    assert (named[_NEW], named["named"], named[_DIFFERS]) == ([], [_FAILING], False)
+    assert (named[_NEW], named[_NAMED], named[_DIFFERS]) == ([], [_FAILING], False)
     theirs: Record = suite_steps.weighed([failing, failing], [released, failing], frozenset())
     assert (theirs[_NEW], theirs[_GONE], theirs[_DIFFERS]) == ([], [], False)
     gone: Record = suite_steps.weighed([released, released], [failing, failing], frozenset())
@@ -524,9 +543,9 @@ def test_a_fixed_runs_failures_are_the_fixs_only_if_it_has_them_both_times() -> 
     skipping: Outcome = Outcome({"passed": 8, "skipped": 2}, frozenset())
     moved: Record = suite_steps.weighed([skipping, skipping], [released, released], frozenset())
     assert (moved[_DIFFERS], moved[_CALM]) == (False, False)
-    black: catalog.Suite | None = catalog.load().entries["black"].suite
+    black: catalog.Suite | None = catalog.load().entries[_BLACK].suite
     assert black is not None
-    assert [test.rpartition("::")[2] for test, _ in black.differs] == ["test_piping"]
+    assert [test.rpartition(_NODE_SEPARATOR)[2] for test, _ in black.differs] == ["test_piping"]
     flaky: Outcome = Outcome({}, frozenset({"tests/test_black.py::BlackTestCase::test_piping", _FAILING}))
     whole: catalog.Suite = black._replace(differs=(("tests/test_black.py", "its tests come and go"),))
     assert suite_steps.told(black, [flaky]) == suite_steps.told(whole, [flaky]) == flaky.failed - {_FAILING}
@@ -595,10 +614,10 @@ def test_a_junit_report_names_each_test(tmp_path: Path) -> None:
     _ = report.write_text(_JUNIT, encoding=UTF8)
     assert corpus_suite.junit_tests(report) == [
         corpus_suite.Test("tests/test_a.py::test_x[a b]", _PASSED_2, 0.25),
-        corpus_suite.Test("tests/test_a.py::TestB::test_y", "failed", 0.5),
-        corpus_suite.Test("tests/test_a.py::TestB::Inner::test_z", "error", 0.0),
-        corpus_suite.Test("tests/sub/test_c.py::test_s", "skipped", 0.01, "needs a server"),
-        corpus_suite.Test("tests/sub/test_c.py::test_f", "xfailed", 0.02, "known"),
+        corpus_suite.Test("tests/test_a.py::TestB::test_y", _FAILED_OUTCOME, 0.5),
+        corpus_suite.Test("tests/test_a.py::TestB::Inner::test_z", _ERROR, 0.0),
+        corpus_suite.Test("tests/sub/test_c.py::test_s", _SKIPPED, 0.01, "needs a server"),
+        corpus_suite.Test("tests/sub/test_c.py::test_f", _XFAILED, 0.02, "known"),
         # A file outside the checkout: the path a cached rewritten module was compiled at.
         corpus_suite.Test("tests/sub/test_c.py::TestD::test_m", _PASSED_2, 0.0),
     ]
@@ -646,7 +665,7 @@ def test_pytests_tests_are_read_from_their_junit_reports(
     assert found.failed == {"tests/test_a.py::TestB::test_y", "tests/test_a.py::TestB::Inner::test_z"}
     assert found.counts == {"failed": 2, "passed": 3}
     lines: list[Record] = [json.loads(line) for line in data.read_text(encoding=UTF8).splitlines()]
-    assert [(line["id"], line["outcome"], line[_SECONDS]) for line in lines][:2] == [
+    assert [(line[_ID], line[_OUTCOME], line[_SECONDS]) for line in lines][:2] == [
         ("tests/test_a.py::test_x[a b]", "passed", 0.25),
         ("tests/test_a.py::TestB::test_y", "failed", 0.5),
     ]
@@ -717,8 +736,8 @@ def test_a_new_error_is_blamed_on_the_fix_whose_type_it_quotes(
         'Incompatible types in assignment (expression has type "int | str", target has type "int | float")'
     )
     fixes: list[blame.Fix] = [
-        blame.Fix("m.py", 2, "params", "dict[str, int | float]", "copy+filled", unsafe=True),
-        blame.Fix("m.py", 3, _NAME, "str", "assigned+loop", unsafe=False, likely=True),
+        blame.Fix("m.py", 2, "params", "dict[str, int | float]", _COPY_FILLED, unsafe=True),
+        blame.Fix("m.py", 3, _NAME, "str", _ASSIGNED_LOOP, unsafe=False, likely=True),
     ]
     compared: corpus_suite.Compared = corpus_suite.blamed(
         tmp_path,

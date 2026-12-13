@@ -115,11 +115,11 @@ package = "Python-3.14.7/Lib"
 # its tests need a memcached server, so they skip anyway.
 [corpus.django]
 why = "a framework with no annotations: the 5.2 LTS"
-version = "5.2.18"
+version = "5.2.20"
 
 [corpus.django.suite]
 repository = "https://github.com/django/django"
-tag = "5.2.18"
+tag = "5.2.20"
 source = "django"
 install = ["pip -e . -r tests/requirements/py3.txt --excludes -"]
 tests = "!python -Wall -c \"import multiprocessing, runpy, sys; multiprocessing.set_start_method('fork'); sys.argv[0] = 'tests/runtests.py'; sys.path.insert(0, 'tests'); runpy.run_path('tests/runtests.py', run_name='__main__')\" --parallel={workers}"

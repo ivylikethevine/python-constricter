@@ -14,7 +14,7 @@ from typing import Final, cast
 
 import psutil
 
-from tests.corpus.sizing import Used
+from tests.corpus.scopes import Used
 
 _EVERY: Final = 2.0  # seconds between readings
 _WOKEN: Final = True  # what the thread's wait gives once it's told to stop

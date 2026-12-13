@@ -16,8 +16,13 @@ from unittest import mock
 import pytest
 
 from constricter import trace, witness
+from constricter.offences import CONSTRUCTOR
 from constricter.source.words import UTF8
 from tests.corpus import blame, corpus_guesses
+
+_HOLDS: Final = "holds"
+_LITERAL: Final = "literal"
+_MODULE_SCOPE: Final = "module"
 
 _CHECKER: Final = "checker"
 _DJANGO_CONTRIB_HUMANIZE: Final = "django.contrib.humanize"
@@ -67,7 +72,7 @@ class _Rows(list[object]):  # ruff: ignore[subclass-builtin]  # a subclass of th
     """A list of a class of its own: reading it may run that class's code."""
 
 
-@pytest.fixture(name="holds", scope="module")
+@pytest.fixture(name=_HOLDS, scope=_MODULE_SCOPE)
 def _holds() -> _Holds:
     """Name what the corpus's witness holds a value to an annotation with.
 
@@ -210,10 +215,10 @@ def test_the_witness_is_told_each_annotation_a_binding_is_given_once(tmp_path: P
     (tmp_path / ".venv").mkdir()
     fixes: dict[str, list[blame.Fix]] = {
         "src/a.py": [
-            blame.Fix("src/a.py", 1, "x", "str", "constructor", unsafe=True),
+            blame.Fix("src/a.py", 1, "x", "str", CONSTRUCTOR, unsafe=True),
             blame.Fix("src/a.py", 1, "x", "str", _CHECKER, unsafe=True),
             blame.Fix("src/a.py", 1, "x", "Path", _CHECKER, unsafe=True, imports=(_IMPORT,)),
-            blame.Fix("src/a.py", 2, "y", "int", "literal", unsafe=False),
+            blame.Fix("src/a.py", 2, "y", "int", _LITERAL, unsafe=False),
         ],
     }
     told: list[str] = cast("list[str]", json.loads(corpus_guesses.expected(tmp_path, fixes)))

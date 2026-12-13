@@ -12,6 +12,9 @@ from constricter.source.words import UTF8
 from scripts import mutant_tests, mutants, mutation
 from scripts.mutants import Change, Module
 
+_ONLY: Final = "only"
+_OTHER: Final = "other"
+
 _AVAILABLE: Final = "MemAvailable"
 _MISSING: Final = "Missing"
 _MODULE: Final = "pkg.mod"
@@ -78,7 +81,7 @@ def test_mutmuts_settings_take_the_tests_and_the_files_it_cant_mutate() -> None:
         "    --deselect=tests/test_trace.py::test_pytest_xdists_workers_are_recorded",
     } <= set(written)
     assert written[-2:] == ["only_mutate=", "    constricter/noqa.py"]
-    assert {line for line in mutation.config([]).splitlines() if line.startswith("only")} == set()
+    assert {line for line in mutation.config([]).splitlines() if line.startswith(_ONLY)} == set()
 
 
 def test_named_mutants_come_from_the_command_and_a_list(tmp_path: Path) -> None:
@@ -181,7 +184,7 @@ def test_a_change_is_settled_by_its_rule() -> None:
         )
 
     assert [
-        changed("other", "cast", "0"),
+        changed(_OTHER, "cast", "0"),
         changed(mutants.DROPPED, "zip", "strict="),
         changed(mutants.STRING, "parser.add_argument", "help="),
         changed(mutants.DROPPED, "Inference", "1"),

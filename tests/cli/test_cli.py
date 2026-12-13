@@ -20,6 +20,14 @@ from constricter.offences import WIDEN_KINDS
 from constricter.source.words import UTF8
 from tests.cli.sources import BROKEN, DEMO, DEMO_CODES, PLAIN, written
 
+_CODE: Final = "code"
+_JOBS: Final = "jobs"
+_MAIN: Final = "main"
+_NESTING: Final = "nesting"
+_PERCENT: Final = "percent"
+_RESTORED: Final = "restored"
+_TEXT: Final = "text"
+
 _EXIT: Final = "_exit"
 _PROCESSPOOLEXECUTOR: Final = "ProcessPoolExecutor"
 _SCANDIR: Final = "scandir"
@@ -147,7 +155,7 @@ def test_unparsable_files_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert out.endswith("Found 2 error(s) and 1 warning(s) in 2 file(s).\n")
 
 
-@pytest.mark.usefixtures("restored")
+@pytest.mark.usefixtures(_RESTORED)
 def test_runs_as_a_module(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -241,7 +249,7 @@ def test_no_table_or_no_pyproject_sets_nothing(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "text",
+    _TEXT,
     [
         '[tool.constricter]\nlevel = "tight"\n',
         "[tool.constricter]\nlevel = true\n",
@@ -378,7 +386,7 @@ def test_relaxed_hides_vague_and_nested_annotations(
     assert [line.split(_SEPARATOR)[2][:6] for line in printed] == ["LVA005", "LVA006"]
 
 
-@pytest.mark.parametrize("nesting", ["0", "x", "-1"])
+@pytest.mark.parametrize(_NESTING, ["0", "x", "-1"])
 def test_a_bad_nesting_exits_2(nesting: str, capsys: pytest.CaptureFixture[str]) -> None:
     """`--nesting` takes a whole number of at least 1."""
     exit_info: pytest.ExceptionInfo[SystemExit]
@@ -397,7 +405,7 @@ def test_pyproject_nesting(tmp_path: Path) -> None:
 ALL_BASELINED: Final = "Found 0 error(s) and 0 warning(s) in 1 file(s); 3 baselined.\n"
 
 
-@pytest.mark.parametrize("code", ["LVA001", "LVA002", "LVA003", "LVA004", "LVA005", "LVA006"])
+@pytest.mark.parametrize(_CODE, ["LVA001", "LVA002", "LVA003", "LVA004", "LVA005", "LVA006"])
 def test_explain_prints_each_code(code: str, capsys: pytest.CaptureFixture[str]) -> None:
     """`--explain` prints a code's message, rationale and levels, then exits 0."""
     exit_info: pytest.ExceptionInfo[SystemExit]
@@ -528,7 +536,7 @@ def test_max_is_the_strictest_check(
 
 
 @JOBS
-@pytest.mark.parametrize("jobs", ["2", "0"])
+@pytest.mark.parametrize(_JOBS, ["2", "0"])
 def test_jobs_check_files_in_parallel_in_order(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -597,7 +605,7 @@ def test_pyproject_jobs_and_per_path_levels(tmp_path: Path) -> None:
 
 def test_importing_the_main_module_doesnt_run_the_command() -> None:
     """`--jobs` workers import `constricter.__main__`; that mustn't run the command again."""
-    assert runpy.run_module(_CONSTRICTER, run_name="__mp_main__")["main"] is cli.main
+    assert runpy.run_module(_CONSTRICTER, run_name="__mp_main__")[_MAIN] is cli.main
 
 
 def test_baseline_reports_only_new_offences(
@@ -732,7 +740,7 @@ def test_fail_under_sets_the_exit_status(tmp_path: Path, capsys: pytest.CaptureF
     assert capsys.readouterr().err.startswith(f"{tmp_path / 'bad.py'}: error: ")
 
 
-@pytest.mark.parametrize("percent", ["-1", "101", "half"])
+@pytest.mark.parametrize(_PERCENT, ["-1", "101", "half"])
 def test_a_bad_fail_under_exits_2(percent: str, capsys: pytest.CaptureFixture[str]) -> None:
     """`--fail-under` takes a percentage from 0 to 100."""
     exit_info: pytest.ExceptionInfo[SystemExit]
