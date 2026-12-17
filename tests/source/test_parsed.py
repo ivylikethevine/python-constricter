@@ -122,7 +122,11 @@ def test_a_text_kept_already_or_past_the_budget_isnt_kept() -> None:
     first: parsed.Kept = (parsed.parse(_OPEN), module_tables(parsed.parse(_OPEN)))
     parsed.keep(_OPEN, first)
     parsed.keep(_OPEN, (parsed.parse(_OPEN), first[1]))
-    assert parsed.take(_OPEN) is first
+    taken: parsed.Kept | None = parsed.take(_OPEN)
+    assert taken is not None
+    # Compiled, a tuple is rebuilt on its way out; what it holds is the first's.
+    assert taken[0] is first[0]
+    assert taken[1] is first[1]
     parsed.budget(parsed.BUDGET + 1)  # each process's share: nothing
     parsed.keep(_OPEN, first)
     assert parsed.take(_OPEN) is None
