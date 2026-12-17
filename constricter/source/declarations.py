@@ -11,14 +11,14 @@ from functools import lru_cache
 from typing import Final, NamedTuple, TypeAlias, cast
 from weakref import WeakKeyDictionary
 
-from constricter.source.annotations import is_vague, node_name, words
+from constricter.source.annotations import node_name, words
 from constricter.source.concrete import binds_all, unbound_names
 from constricter.source.decorators import Held, passing, spelled
 from constricter.source.keys import key, keys
 from constricter.source.memos import per_file
 from constricter.source.quoted import written
+from constricter.source.returned import NO_NAMES, UNDECORATED, Reading, declared_returns, vague_returns
 from constricter.source.syntax import child_statements, made, own_classes, top_level
-from constricter.source.usable import OVERLOADS, agreed, usable_return
 from constricter.source.words import DEFAULT_VALUE, EVAL, Word
 
 _TYPE_VARS: Final = frozenset({"TypeVar", "ParamSpec", "TypeVarTuple"})
@@ -37,18 +37,15 @@ _SELF: Final = "Self"
 # Decorators that make a method an attribute of its instances, or callable on its class.
 _PROPERTIES: Final = frozenset({"property", "cached_property"})
 _CLASS_SIDE: Final = frozenset({"classmethod", "staticmethod"})
-_ACCESSORS: Final = frozenset({"setter", "deleter"})  # `@name.setter`: the same property, not a redefinition
 _CLASS_VAR: Final = "ClassVar"
 _TYPED_DICT: Final = "TypedDict"
 _CAST: Final = "cast"
-_UNDECORATED: Final[frozenset[str]] = frozenset()  # no decorators: a plain method
 _GENERIC_BASES: Final = frozenset({"Generic", "Protocol"})  # a base that lists a class's type parameters
 _TYPE_VAR: Final = "TypeVar"  # the node class of a plain type parameter (`ast.TypeVar`, Python 3.12+)
 _GET: Final = "__get__"  # a descriptor's: what an instance's attribute of it gives
 _DEFAULT: Final = "default"  # a type variable's default, as `TypeVar` takes it
 _ALIAS_TYPES: Final = frozenset({"TypeAliasType"})  # what makes an alias by a call
 _TYPE_PARAMS: Final = "type_params"  # its type parameters, as `TypeAliasType` takes them
-_NO_NAMES: Final[frozenset[str]] = frozenset()
 
 
 class GenericClass(NamedTuple):
@@ -389,28 +386,17 @@ def returns(tree: ast.Module) -> dict[str, str]:
       Each such function's name, and its return annotation as source text.
 
     """
-    return _declared_returns(tree.body, _names(tree), vouched=_passing(tree))
+    return declared_returns(tree.body, _names(tree), vouched=_passing(tree))
 
 
-class _Reading(NamedTuple):
-    """What a function's declared return is read against: the module's `type_vars` and its `own` classes.
-
-    A return naming one of the type variables is left out; a generic's name that's one of its own
-    classes isn't vague (see `own_classes`).
-    """
-
-    type_vars: frozenset[str]
-    own: frozenset[str] = _NO_NAMES
-
-
-def _names(tree: ast.Module) -> _Reading:
+def _names(tree: ast.Module) -> Reading:
     """Read the module's type variables and own classes, for its functions' returns.
 
     Returns:
       Them.
 
     """
-    return _Reading(defined_type_vars(tree), own_classes(tree))
+    return Reading(defined_type_vars(tree), own_classes(tree))
 
 
 @per_file
@@ -435,7 +421,7 @@ def held(tree: ast.Module) -> dict[str, Held]:
 
     """
     known: frozenset[str] = _passing(tree)
-    declared: dict[str, str] = _declared_returns(tree.body, _names(tree), vouched=None)
+    declared: dict[str, str] = declared_returns(tree.body, _names(tree), vouched=None)
     vouched: dict[str, str] = returns(tree)
     return {
         stmt.name: Held(
@@ -461,7 +447,7 @@ def method_returns(tree: ast.Module, *, awaited: bool = False) -> dict[str, dict
       Each class's name, mapped to its methods' names and return annotation text.
 
     """
-    return _class_returns(tree, _UNDECORATED, awaited=awaited)
+    return _class_returns(tree, UNDECORATED, awaited=awaited)
 
 
 def partial_returns(tree: ast.Module) -> dict[str, str]:
@@ -474,7 +460,7 @@ def partial_returns(tree: ast.Module) -> dict[str, str]:
       Each such function's name, and its return annotation as source text.
 
     """
-    return _partial_returns(tree.body, _names(tree), vouched=_passing(tree))
+    return vague_returns(tree.body, _names(tree), vouched=_passing(tree))
 
 
 def partial_method_returns(tree: ast.Module) -> dict[str, dict[str, str]]:
@@ -489,7 +475,7 @@ def partial_method_returns(tree: ast.Module) -> dict[str, dict[str, str]]:
     sides: dict[str, dict[str, str]] = _class_returns(tree, _CLASS_SIDE, partly=True)
     return {
         owner: {**sides[owner], **methods}
-        for owner, methods in _class_returns(tree, _UNDECORATED, partly=True).items()
+        for owner, methods in _class_returns(tree, UNDECORATED, partly=True).items()
     }
 
 
@@ -511,14 +497,14 @@ def _class_returns(
       Each class's name, mapped to those methods' names and return annotation text.
 
     """
-    reading: _Reading = _names(tree)
+    reading: Reading = _names(tree)
     found: dict[str, dict[str, str]] = {}
     node: ast.ClassDef
     for node in _class_nodes(tree):
         if not _generic(node, tree):
             found[node.name] = {
                 name: node.name if _is_self(annotation) else annotation
-                for name, annotation in (_partial_returns if partly else _declared_returns)(
+                for name, annotation in (vague_returns if partly else declared_returns)(
                     node.body,
                     reading,
                     awaited=awaited,
@@ -654,7 +640,7 @@ def descriptors(tree: ast.Module) -> dict[str, str | None]:
     An attribute a class body annotates with one is read through an instance as `__get__` returns.
 
     Returns:
-      Each one's name, and that return where a plain `__get__` declares it (see `_declared_returns`),
+      Each one's name, and that return where a plain `__get__` declares it (see `declared_returns`),
       not as `Self`; `None` where it's overloaded, undeclared, vague or names a type variable.
 
     """
@@ -667,7 +653,7 @@ def descriptors(tree: ast.Module) -> dict[str, str | None]:
             isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef) and stmt.name == _GET
             for stmt in node.body
         ):
-            returned: str | None = _declared_returns(node.body, _Reading(type_vars, own_classes(tree))).get(
+            returned: str | None = declared_returns(node.body, Reading(type_vars, own_classes(tree))).get(
                 _GET,
             )
             found[node.name] = None if returned is None or _is_self(returned) else returned
@@ -690,7 +676,7 @@ def _generic(node: ast.ClassDef, tree: ast.Module) -> bool:
     )
 
 
-def generic_members(tree: ast.Module, imported: frozenset[str] = _NO_NAMES) -> dict[str, GenericClass]:
+def generic_members(tree: ast.Module, imported: frozenset[str] = NO_NAMES) -> dict[str, GenericClass]:
     """Read each generic class the module defines once: its type parameters and members' types.
 
     Its parameters are those `class C[T]` lists, or a `Generic[...]` or `Protocol[...]` base lists
@@ -714,10 +700,10 @@ def generic_members(tree: ast.Module, imported: frozenset[str] = _NO_NAMES) -> d
         if not params or counts[node.name] > 1:
             continue
         others: frozenset[str] = (type_vars | imported) - frozenset(params)
-        reading: _Reading = _Reading(others, own_classes(tree))
-        methods: dict[str, str] = _declared_returns(node.body, reading, vouched=vouched)
+        reading: Reading = Reading(others, own_classes(tree))
+        methods: dict[str, str] = declared_returns(node.body, reading, vouched=vouched)
         attributes: dict[str, str] = {
-            **_declared_returns(node.body, reading, decorators=_PROPERTIES, vouched=vouched),
+            **declared_returns(node.body, reading, decorators=_PROPERTIES, vouched=vouched),
             **_attributes(node),
         }
         found[node.name] = GenericClass(
@@ -860,143 +846,4 @@ def awaited_returns(tree: ast.Module) -> dict[str, str]:
       Each such function's name, and its return annotation as source text.
 
     """
-    return _declared_returns(tree.body, _names(tree), awaited=True)
-
-
-def _declared_returns(
-    body: Sequence[ast.stmt],
-    names: "_Reading",
-    *,
-    awaited: bool = False,
-    decorators: frozenset[str] = _UNDECORATED,
-    vouched: frozenset[str] | None = _UNDECORATED,
-) -> dict[str, str]:
-    """Find the plain functions (`async` ones if `awaited`) directly in `body` `--fix` can annotate.
-
-    Plain means decorated only as `vouched` spells (`None`: by anything `decorators.spelled`
-    reads), and with `decorators`, by exactly one of them too. A property's `@name.setter` or
-    `@name.deleter` is the same property, not a redefinition. Not one whose return has a vague
-    part (see `_partial_returns`).
-
-    Returns:
-      Each such function's name, and its return annotation as source text.
-
-    """
-    found: dict[str, tuple[str, bool]] = _every_return(
-        body,
-        names,
-        awaited=awaited,
-        decorators=decorators,
-        vouched=vouched,
-    )
-    return {name: annotation for name, (annotation, partial) in found.items() if not partial}
-
-
-def _partial_returns(
-    body: Sequence[ast.stmt],
-    names: "_Reading",
-    *,
-    awaited: bool = False,
-    decorators: frozenset[str] = _UNDECORATED,
-    vouched: frozenset[str] | None = _UNDECORATED,
-) -> dict[str, str]:
-    """Find the plain functions directly in `body` whose declared return has a vague part.
-
-    As `_declared_returns` finds the others.
-
-    Returns:
-      Each such function's name, and its return annotation as source text.
-
-    """
-    found: dict[str, tuple[str, bool]] = _every_return(
-        body,
-        names,
-        awaited=awaited,
-        decorators=decorators,
-        vouched=vouched,
-    )
-    return {name: annotation for name, (annotation, partial) in found.items() if partial}
-
-
-def _every_return(
-    body: Sequence[ast.stmt],
-    names: "_Reading",
-    *,
-    awaited: bool,
-    decorators: frozenset[str],
-    vouched: frozenset[str] | None,
-) -> dict[str, tuple[str, bool]]:
-    """Read the declared return of each plain function directly in `body` (see `_declared_returns`).
-
-    Returns:
-      Each one's name, its return annotation as source text, and whether that has a vague
-      part.
-
-    """
-    defined: dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]] = {}
-    stmt: ast.stmt
-    for stmt in body:
-        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef) and not _accessor(stmt):
-            defined.setdefault(stmt.name, []).append(stmt)
-    found: dict[str, tuple[str, bool]] = {}
-    name: str
-    defs: list[ast.FunctionDef | ast.AsyncFunctionDef]
-    for name, defs in defined.items():
-        declared: tuple[str, bool] | None = usable_return(defs[0]) if len(defs) == 1 else agreed(defs)
-        if (
-            declared is not None
-            and isinstance(defs[-1], ast.AsyncFunctionDef) == awaited
-            and _plain(defs[-1], decorators, vouched)
-            and all(_plain(each, decorators, vouched, ignored=OVERLOADS) for each in defs[:-1])
-        ):
-            found[name] = (declared[0], declared[1] and _vague(declared[0], names.own))
-    return {name: read for name, read in found.items() if not names.type_vars & set(words(read[0]))}
-
-
-def _vague(annotation: str, own: frozenset[str]) -> bool:
-    """Check a declared return already read as vague again, its module's own classes not generics.
-
-    Returns:
-      Whether it's vague still.
-
-    """
-    return not own or is_vague(ast.parse(annotation, mode=EVAL).body, own)
-
-
-def _accessor(func: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    """Check whether `func` is a property's setter or deleter (`@name.setter`).
-
-    Returns:
-      Whether it is.
-
-    """
-    return any(
-        isinstance(decorator, ast.Attribute) and decorator.attr in _ACCESSORS
-        for decorator in func.decorator_list
-    )
-
-
-def _plain(
-    func: ast.FunctionDef | ast.AsyncFunctionDef,
-    decorators: frozenset[str],
-    vouched: frozenset[str] | None,
-    *,
-    ignored: frozenset[str] = _NO_NAMES,
-) -> bool:
-    """Check that `func` is decorated as asked, for its declared return to type its calls.
-
-    `ignored`: decorators passed over (an overload's `@overload`).
-
-    Returns:
-      Whether it is: decorated by exactly one of `decorators` (if any), and otherwise only as
-      `vouched` spells (`None`: by anything spelled).
-
-    """
-    listed: list[ast.expr] = [d for d in func.decorator_list if node_name(d) not in ignored]
-    others: list[ast.expr] = [d for d in listed if node_name(d) not in decorators]
-    spellings: list[str | None] = [spelled(decorator) for decorator in others]
-    return (
-        len(listed) - len(others) == bool(decorators)
-        and None not in spellings
-        and (vouched is None or vouched.issuperset(spellings))
-    )
+    return declared_returns(tree.body, _names(tree), awaited=True)

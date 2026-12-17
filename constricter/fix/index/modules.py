@@ -14,70 +14,42 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Final, NamedTuple, TypeAlias, cast
+from typing import Final, NamedTuple, TypeAlias
 
 from constricter.empty import Empty
 from constricter.fix.core.imports import BUILTINS, taken_names
 from constricter.fix.core.known import Origin, Passed, Returns, Takers, pickled, unpickled
-from constricter.fix.core.signatures import AWAIT
-from constricter.fix.index import annotated, own_stubs, used
+from constricter.fix.index import annotated, bindings, own_stubs, used
 from constricter.fix.index.origins import guarded_origins, inner_origins, origins_of, skipped, starred
 from constricter.fix.index.params import Param, open_functions
 from constricter.fix.index.stubs.declared import Declarations, Signature, declarations, kinds, overloads
-from constricter.fix.values import classvars, entered, fills
-from constricter.fix.values.bodies import yields_itself
+from constricter.fix.values import classvars, fills
 from constricter.fix.values.returned import held_back, unannotated
 from constricter.fix.values.stored import untouched
 from constricter.fix.values.tables import Tables, module_tables
 from constricter.overrides import override
-from constricter.source import parsed, quoted
-from constricter.source.annotations import dotted, is_composite, node_name, roots
+from constricter.source import parsed
+from constricter.source.annotations import roots
 from constricter.source.declarations import (
     GenericClass,
     awaited_returns,
     defaulted_type_vars,
     defined_type_vars,
     descriptors,
-    generic_alias_types,
     generic_classes,
     generic_members,
     generic_names,
 )
-from constricter.source.decorators import Held, Pass, is_fixture, passing
+from constricter.source.decorators import Held, Pass, passing
 from constricter.source.inert import inert
-from constricter.source.syntax import child_statements, top_level
 from constricter.source.walked import classes as walked_classes
-from constricter.source.walked import of_type
 
 PACKAGE: Final = "__init__"
 _DOT: Final = "."
 _HOPS: Final = 5  # how many re-exports a type variable's default is followed through (`project.HOPS`)
-_TYPE_ALIAS: Final = "TypeAlias"  # the annotation, and the node class of `type X = ...` (Python 3.12+)
-# What a type checker decides an `if` by, taking one arm alone: `sys.version_info`, `TYPE_CHECKING`.
-_DECIDED: Final = frozenset({"version_info", "platform", "TYPE_CHECKING"})
-# Calls at a module's top level that make a type, so the name they bind is one (see `_variables`).
-_MAKERS: Final = frozenset(
-    {
-        "NewType",
-        "TypeVar",
-        "ParamSpec",
-        "TypeVarTuple",
-        "TypeAliasType",
-        "namedtuple",
-        "NamedTuple",
-        "TypedDict",
-        "Enum",
-        "IntEnum",
-        "StrEnum",
-        "Flag",
-        "IntFlag",
-        "type",
-    },
-)
 SUFFIX: Final = ".py"
 CONFTEST: Final = "conftest"  # the module pytest reads a directory's fixtures from
 _CLASS: Final = "class"  # `project.CLASS`: the kind of name `classes_under` spells, with an alias
-_ANNOTATION: Final = 200  # the longest string read for the names a type in it is written with
 STUB: Final = ".pyi"
 DECLARED: Final = frozenset({"declared"})  # what a fix by an untyped package's own annotation rests on
 
@@ -140,15 +112,16 @@ class Module:  # pylint: disable=too-many-instance-attributes
     held: Mapping[str, Held] = field(default_factory=dict[str, Held])
     passes: Mapping[str, Pass] = field(default_factory=dict[str, Pass])
     vouched: frozenset[str] = frozenset()  # those of `held` they vouched for, now among `returns`
-    # Its type aliases, and whether each takes type arguments (see `_aliases`)
+    # Its type aliases, and whether each takes type arguments (see `bindings.aliases`)
     aliases: Mapping[str, bool] = field(default_factory=dict[str, bool])
-    # The names its top level assigns twice or more (see `_assigned`): variables, to a type checker.
+    # The names its top level assigns twice or more (see `bindings.assigned`): variables, to a type
+    # checker.
     rebound: frozenset[str] = frozenset()
     # The names its functions and classes import for their own use (see `inner_origins`).
     inner: Mapping[str, Origin] = field(default_factory=dict[str, Origin])
     # Its top-level names bound to a call's result (`Observer = _get_observer_cls()`), or bound, by
-    # assignment or import, in more than one arm of an `if` or a `try` (see `_variables`): variables,
-    # not classes, to a type checker, so a call to one constructs nothing it can name.
+    # assignment or import, in more than one arm of an `if` or a `try` (see `bindings.variables`):
+    # variables, not classes, to a type checker, so a call to one constructs nothing it can name.
     variables: frozenset[str] = frozenset()
     # Its top-level names something in it binds as a value too (a local `m`, under `import pkg.m as m`).
     shadowed: frozenset[str] = frozenset()
@@ -496,7 +469,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
         tree: ast.Module = parsed.parse(source, str(path))
     except (SyntaxError, ValueError):  # a null byte is a ValueError
         return None
-    assigned: Counter[str] = _assigned(tree.body)
+    assigned: Counter[str] = bindings.assigned(tree.body)
     rebound: frozenset[str] = frozenset(bound for bound, count in assigned.items() if count > 1)
     named: str = name or module_name(path)
     own: Tables
@@ -504,7 +477,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
     guarded: dict[str, Origin]
     stub_names: frozenset[str]
     own, names, guarded, stub_names = _own(path, tree, named, installed=installed)
-    aliases: dict[str, bool] = _aliases(tree)
+    aliases: dict[str, bool] = bindings.aliases(tree)
     defaulted: frozenset[str] = defaulted_type_vars(tree)
     type_vars: frozenset[str] = defined_type_vars(tree)
     return Module(
@@ -526,10 +499,10 @@ def read(path: Path, name: str | None = None) -> Module | None:
         defaulted=defaulted,
         descriptors=descriptors(tree),
         generic_members={} if installed else generic_members(tree),
-        loose=frozenset[str]().union(*(_loose(node.body) for node in walked_classes(tree))),
+        loose=frozenset[str]().union(*(bindings.loose(node.body) for node in walked_classes(tree))),
         selfish=dict(own.order.selfish),
         awaits=awaited_returns(tree),
-        written={} if installed else _written(tree),
+        written={} if installed else bindings.written(tree),
         passed=frozenset() if installed else used.passed(tree, names),
         method_calls=frozenset() if installed else used.method_calls(tree),
         attributes=frozenset() if installed else used.attributes(tree),
@@ -541,7 +514,8 @@ def read(path: Path, name: str | None = None) -> Module | None:
         aliases={alias: generic for alias, generic in aliases.items() if alias not in rebound},
         rebound=rebound,
         inner={} if installed else inner_origins(tree, named, is_package=path.stem == PACKAGE),
-        variables=_variables(tree.body).difference(own.classes.keys()),  # a frozenset: `- keys()` is a `set`
+        # A frozenset: `- keys()` is a `set`.
+        variables=bindings.variables(tree.body).difference(own.classes.keys()),
         assigned=frozenset(assigned).difference(aliases.keys(), type_vars),
         shadowed=frozenset() if installed else frozenset(names) & taken_names(tree)[1],
         bases={} if installed else classvars.bases(tree),
@@ -558,10 +532,10 @@ def read(path: Path, name: str | None = None) -> Module | None:
         partial_methods=own.order.flattened(own.partial_methods),
         tuples=own.tuples,
         unions=own.unions,
-        fixtures=_fixtures(tree),
+        fixtures=bindings.fixtures(tree),
         overloads={} if installed else overloads(tree),
         folder="" if installed else str(path.resolve().parent),
-        managers={} if installed else _managers(tree),
+        managers={} if installed else bindings.managers(tree),
         takers={} if installed else fills.takers(tree),
         emptied={} if installed else untouched(tree),
         annotated={} if installed else annotated.annotations(tree),
@@ -644,70 +618,6 @@ def checkable(path: Path, tree: ast.Module) -> Tables | None:
     return _spelled(module_tables(tree), beside[0], frozenset(names).union(guarded))
 
 
-def _loose(body: Sequence[ast.stmt]) -> frozenset[str]:
-    """Name a class's methods whose `return`s could type their calls, as the files calling them name them.
-
-    Returns:
-      Each one's name, an `async def`'s after `AWAIT` (see `used.attributes`).
-
-    """
-    return unannotated(body) | {
-        f"{AWAIT}{stmt.name}"
-        for stmt in body
-        if isinstance(stmt, ast.AsyncFunctionDef) and stmt.returns is None
-    }
-
-
-def _managers(tree: ast.Module) -> dict[str, str]:
-    """Find a module's top-level functions `@contextmanager` makes context managers.
-
-    Returns:
-      Each one's name, and what it declares it yields (`""`: nothing, see `entered.undeclared`).
-
-    """
-    declared: dict[str, str] = entered.managers(tree)
-    return {
-        **dict.fromkeys(entered.undeclared(tree), ""),
-        **{name: yielded for name, yielded in declared.items() if _DOT not in name},
-    }
-
-
-def _written(tree: ast.Module) -> dict[str, tuple[str, ...]]:
-    """Find the dotted names a module writes: each attribute chain on a name, and those its strings hold.
-
-    A string's (an annotation in quotes, a `cast`'s target) and a type comment's count: a type may
-    be written in either.
-
-    Returns:
-      Them, sorted, by their first name; each chain's own beginnings too (`pkg.m`, of `pkg.m.Row`).
-
-    """
-    found: set[str] = set()
-    node: ast.AST
-    for node in of_type(tree, ast.Attribute):
-        text: str | None
-        if (text := dotted(cast("ast.Attribute", node))) is not None:
-            found.add(text)
-    texts: list[str] = [
-        node.value
-        for node in cast("list[ast.Constant]", of_type(tree, ast.Constant))
-        if isinstance(node.value, str) and len(node.value) <= _ANNOTATION
-    ]
-    texts.extend(
-        cast("str | None", getattr(node, "type_comment", None)) or ""
-        for kind in (ast.FunctionDef, ast.AsyncFunctionDef, ast.Assign, ast.For, ast.With, ast.arg)
-        for node in of_type(tree, kind)
-    )
-    chain: str
-    for chain in cast("list[str]", used.DOTTED.findall("\n".join(texts))):
-        parts: list[str] = chain.split(".")
-        found.update(".".join(parts[:count]) for count in range(2, len(parts) + 1))
-    grouped: dict[str, list[str]] = {}
-    for chain in sorted(found):
-        grouped.setdefault(chain.partition(".")[0], []).append(chain)
-    return {root: tuple(chains) for root, chains in grouped.items()}
-
-
 def exported(module: Module) -> Mapping[str, Origin]:
     """Name what a module imports from others, which a file may import from it in turn.
 
@@ -785,183 +695,6 @@ def classes_under(catalog: Index, local: str, package: str, kind: str) -> Iterat
         if catalog.memo is not None:
             catalog.memo.under[package, kind] = found
     return ((f"{local}{suffix}", origin) for suffix, origin in found)
-
-
-def _fixtures(tree: ast.Module) -> dict[str, bool]:
-    """Find the module's top-level pytest fixtures.
-
-    Returns:
-      Each one's name, and whether it's a generator.
-
-    """
-    return {
-        stmt.name: yields_itself(stmt)
-        for stmt in tree.body
-        if isinstance(stmt, ast.FunctionDef) and is_fixture(stmt)
-    }
-
-
-def _aliases(tree: ast.Module) -> dict[str, bool]:
-    """Find a module's type aliases, at its top level or under an `if` or `try` there.
-
-    A name annotated `TypeAlias`, bound to a subscript or a union (`Json = dict[str, "Json"] | str`),
-    a `type` statement's, or one `TypeAliasType` makes with type parameters
-    (`Result = TypeAliasType("Result", Accepted[T] | Declined, type_params=(T,))`), which is generic.
-
-    Returns:
-      Each one's name, and whether it takes type arguments: its value names one of the module's type
-      variables, in a forward reference too, or it has type parameters of its own.
-
-    """
-    type_vars: frozenset[str] = defined_type_vars(tree)
-    found: dict[str, bool] = {}
-    stmt: ast.stmt
-    name: str
-    value: ast.expr
-    annotation: ast.expr
-    for stmt in top_level(tree.body):
-        match stmt:
-            case ast.AnnAssign(
-                target=ast.Name(id=name),
-                annotation=annotation,
-                value=ast.expr() as value,
-            ) if node_name(annotation) == _TYPE_ALIAS:
-                found[name] = _alias_names_any(value, type_vars)
-            case ast.Assign(targets=[ast.Name(id=name)], value=value) if is_composite(value):
-                found[name] = _alias_names_any(value, type_vars)
-            case _ if type(stmt).__name__ == _TYPE_ALIAS:
-                named: ast.Name = cast("ast.Name", getattr(stmt, "name", None))
-                found[named.id] = bool(cast("object", getattr(stmt, "type_params", ())))
-            case _:
-                pass
-    return found | dict.fromkeys(generic_alias_types(tree), True)
-
-
-def _assigned(body: Sequence[ast.stmt]) -> Counter[str]:
-    """Count how many times a run of a module's top level may assign each name, as a type checker reads it.
-
-    Under its `if`s and `try`s too: both arms of an `if`, but one of an `if` a checker decides
-    (`sys.version_info >= (3, 10)`, `TYPE_CHECKING`), and never the arm a constant rules out
-    (`elif False:`). A name assigned twice is a variable to it, not an alias (`if MYPY: X = A` /
-    `else: X = B`).
-
-    Returns:
-      Each name's count.
-
-    """
-    counts: Counter[str] = Counter()
-    stmt: ast.stmt
-    name: str
-    test: ast.expr
-    constant: bool
-    for stmt in body:
-        match stmt:
-            case (
-                ast.Assign(targets=[ast.Name(id=name)])
-                | ast.AnnAssign(target=ast.Name(id=name), value=ast.expr())
-            ):
-                counts[name] += 1
-            case ast.If(test=ast.Constant(value=bool() as constant)):
-                counts += _assigned(stmt.body if constant else stmt.orelse)
-            case ast.If(test=test):
-                arms: tuple[Counter[str], Counter[str]] = (_assigned(stmt.body), _assigned(stmt.orelse))
-                counts += (arms[0] | arms[1]) if _names_any(test, _DECIDED) else (arms[0] + arms[1])
-            case ast.Try() | ast.TryStar():
-                counts += _assigned(child_statements(stmt))
-            case _:
-                pass
-    return counts
-
-
-def _variables(body: Sequence[ast.stmt]) -> frozenset[str]:
-    """Name what a module's top level binds that a type checker reads as a variable, not a class.
-
-    A name bound to a call's result (`Observer = _get_observer_cls()`), unless the call makes a type
-    (`ShuffleId = NewType("ShuffleId", str)`, a `namedtuple`, an `Enum`; `_MAKERS`), or bound, by
-    assignment or import, in more than one arm of an `if` or a `try` (`if is_linux(): from .inotify
-    import InotifyObserver as Observer` / `else: ...`), whatever the test.
-
-    Returns:
-      Each such name.
-
-    """
-    called: set[str] = set()
-    counts: Counter[str] = Counter()
-    stmt: ast.stmt
-    name: str
-    func: ast.expr
-    for stmt in body:
-        match stmt:
-            case (
-                ast.Assign(targets=[ast.Name(id=name)], value=ast.Call(func=func))
-                | ast.AnnAssign(target=ast.Name(id=name), value=ast.Call(func=func))
-            ):
-                if node_name(func) not in _MAKERS:
-                    called.add(name)
-            case ast.If():
-                arms: list[Counter[str]] = [_bound(stmt.body), _bound(stmt.orelse)]
-                counts += Counter({each: 1 for arm in arms for each in arm})
-                called |= set().union(*(_variables(arm) for arm in (stmt.body, stmt.orelse)))
-            case ast.Try() | ast.TryStar():
-                handlers: list[Sequence[ast.stmt]] = [
-                    stmt.body,
-                    *(h.body for h in stmt.handlers),
-                    stmt.orelse,
-                ]
-                counts += Counter({each: 1 for arm in handlers for each in _bound(arm)})
-                called |= set().union(*(_variables(arm) for arm in handlers))
-            case _:
-                pass
-    return frozenset(called) | frozenset(each for each, count in counts.items() if count > 1)
-
-
-def _bound(body: Sequence[ast.stmt]) -> Counter[str]:
-    """Count the names a run of statements binds, by assignment or import, under its `if`s and `try`s too.
-
-    Returns:
-      Each name's count.
-
-    """
-    counts: Counter[str] = Counter()
-    stmt: ast.stmt
-    name: str
-    names: list[ast.alias]
-    alias: ast.alias
-    for stmt in top_level(body):
-        match stmt:
-            case (
-                ast.Assign(targets=[ast.Name(id=name)])
-                | ast.AnnAssign(target=ast.Name(id=name), value=ast.expr())
-            ):
-                counts[name] += 1
-            case ast.Import(names=names) | ast.ImportFrom(names=names):
-                for alias in names:
-                    counts[(alias.asname or alias.name).partition(".")[0]] += 1
-            case _:
-                pass
-    return counts
-
-
-def _names_any(value: ast.expr, names: frozenset[str]) -> bool:
-    return any(node_name(node) in names for node in ast.walk(value))
-
-
-def _alias_names_any(value: ast.expr, names: frozenset[str]) -> bool:
-    """Check whether a type alias's value names any of `names`, in a forward reference too (`"Mapper[_T]"`).
-
-    Returns:
-      Whether it does.
-
-    """
-    node: ast.AST
-    for node in ast.walk(value):
-        if node_name(node) in names:
-            return True
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            inner: ast.expr = quoted.parsed(node)
-            if inner is not node and _alias_names_any(inner, names):
-                return True
-    return False
 
 
 def _source(path: Path) -> str | None:

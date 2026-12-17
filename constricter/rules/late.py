@@ -129,7 +129,7 @@ def _known(found: str | None, guesses: "list[Late]", later: int) -> str | None:
     """Read the one type `T` a name's `later` bindings have, for `optionals`.
 
     A type allowing `None` itself is no `T`, unless every later binding's is a hint widened by a
-    test for `None` (see `Scope._optional`): then its other members are.
+    test for `None` (see `hints._optional`): then its other members are.
 
     Returns:
       `T`, or `None` where there's none.

@@ -1,6 +1,6 @@
 """`--fix` for a plain class's variables across its line: one type in every class that binds it.
 
-A class variable's type is invariant, so a base's and its overrides' are joined (`classvars.joined`);
+A class variable's type is invariant, so a base's and its overrides' are joined (`lineage.joined`);
 and a class under a metaclass or decorator that reads no annotations (`source.inert`) is plain too.
 """
 
@@ -11,7 +11,7 @@ from typing import Final, TypeAlias
 
 from constricter import Checks, Offence, check_source
 from constricter.fix.index import plain, project
-from constricter.fix.values import classvars
+from constricter.fix.values import classvars, lineage
 from constricter.source import inert
 from constricter.source.words import UTF8
 
@@ -82,7 +82,7 @@ def test_a_base_that_doesnt_bind_the_name_is_passed_over() -> None:
     """`Mid` and `Sub` bind `rate`, `Base` above them doesn't: those two are joined, `Base` isn't typed."""
     found: dict[str, tuple[str, ...]] = {"Base": (), "Mid": ("Base",), "Sub": ("Mid",)}
     typed: dict[str, dict[str, str]] = {"Mid": {"rate": "int"}, "Sub": {"rate": "float"}}
-    assert classvars.joined(typed, {}, found, {}) == {"Mid": {"rate": "float"}, "Sub": {"rate": "float"}}
+    assert lineage.joined(typed, {}, found, {}) == {"Mid": {"rate": "float"}, "Sub": {"rate": "float"}}
 
 
 def test_the_join_spans_the_checked_files_and_a_class_of_several_bases(tmp_path: Path) -> None:
@@ -365,7 +365,7 @@ def test_a_none_bound_variable_of_an_unreached_class_is_left_out_alone() -> None
     """Of a class not reached, only its `None`-bound variables are left out where its line defines them."""
     kept: dict[str, dict[str, str]]
     nones: dict[str, frozenset[str]]
-    kept, nones = classvars.unshadowed(
+    kept, nones = lineage.unshadowed(
         {"Base": {"size": "int"}},
         {"Sub": frozenset({"shown", "label"})},
         ({"Base": frozenset({"shown"})}, {"Base": (), "Sub": ("Base",)}),

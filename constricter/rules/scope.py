@@ -1,39 +1,34 @@
 """One scope being checked: what it binds and reports, what `--fix` knows of it, and its late fixes."""
 
 import ast
-import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import Final
 
 from constricter.fix.core.imports import guarded_imports, imports_of, through, unwritable
-from constricter.fix.core.known import Hints, ImportPlan, Inference, Typed
+from constricter.fix.core.known import ImportPlan, Inference, Typed
 from constricter.fix.libraries import stdlib
 from constricter.fix.libraries.library import chains
-from constricter.fix.values import aliased, callables, classvars, fills, hinted
+from constricter.fix.values import aliased, callables, fills, hinted, lineage
 from constricter.fix.values.doubts import (
     FINAL_KIND,
     TYPING_FINAL,
     Facts,
     Owner,
     as_declared,
-    bare,
     binds_defaults,
     corrected,
     doubts,
     is_constant,
     narrowed_first,
-    narrowing,
-    none_tested,
     says_self,
     sentinel,
     tested,
-    undeclared,
 )
 from constricter.fix.values.guesses import guessed, guessing
 from constricter.fix.values.inference import inference, inferred
 from constricter.fix.values.members import fits, parsed
-from constricter.fix.values.narrowed import checked_to, narrowed_at, narrowed_to, read_narrowed
+from constricter.fix.values.narrowed import narrowed_at
 from constricter.fix.values.refused import refused
 from constricter.offences import (
     LONG_TUPLE,
@@ -51,11 +46,10 @@ from constricter.offences import (
     Offence,
     at,
 )
-from constricter.rules import widened
+from constricter.rules import hints, narrowed_reads, widened
 from constricter.rules.scoped import Assignments, Inferred, Kind, Late, Settings
 from constricter.source.annotations import (
     depth,
-    is_composite,
     length,
     node_name,
     roots,
@@ -70,10 +64,8 @@ _HELD_REASON: Final = "what its class's line holds it to"
 _SELF: Final = "self"
 _NONE: Final = "None"
 _STATICMETHOD: Final = "staticmethod"
-_SELF_WORD: Final = re.compile(r"\bSelf\b")  # `Self` in an annotation, `typing.Self` too
 _LITERAL_DOUBT: Final = frozenset({"literal"})  # a constant's literal, which `doubts` makes a guess
 _READS: Final = (ast.Name, ast.Attribute, ast.Subscript)  # a read of a value a type checker may narrow
-TESTED: Final = "tested"  # the fix kind of a read a test around it narrows
 
 
 class Scope:
@@ -265,7 +257,7 @@ class Scope:
         elif called is not None:
             found = called[0], *guesses_in(self, [called[1]])
         hint: Inference | None
-        if found is None and (hint := self.hint(target, value)) is not None:
+        if found is None and (hint := hints.hint(self, target, value)) is not None:
             final: Inference | None = (
                 None
                 if function is not None or owner is not None
@@ -297,11 +289,11 @@ class Scope:
         # A checked file's class, by name: the index typed it so (`plain.settled`).
         if fix is None and typed is not None and isinstance(value, ast.Name) and typed == f"type[{value.id}]":
             fix = Inference(typed, f"the class `{value.id}` it names", frozenset())
-        # A value under the type `classvars.joined` widens it to (`priority = 0`, a `float`).
+        # A value under the type `lineage.joined` widens it to (`priority = 0`, a `float`).
         if (
             fix is None
             or typed is None
-            or not (fix.annotation in held or classvars.promoted(fix.annotation, held))
+            or not (fix.annotation in held or lineage.promoted(fix.annotation, held))
         ):
             return None, False, frozenset()
         return fix._replace(annotation=typed, kinds=fix.kinds | {MEMBER}), True, frozenset({MEMBER})
@@ -336,7 +328,9 @@ class Scope:
             else fix._replace(annotation=self.inferred.unions.get(fix.annotation, fix.annotation))
         )
         left: Inference | None
-        if (left := None if named is None else self._tested(value, named, line)) is not None:
+        if (
+            left := None if named is None else narrowed_reads.narrowed_read(self, value, named, line)
+        ) is not None:
             fix = left
         elif named is not None and (
             (
@@ -344,7 +338,7 @@ class Scope:
                 and not (named.annotation != _NONE and as_declared(value, function, facts.tests))
             )
             or narrowed_at(facts.narrowed, value, line, union=len(members(named.annotation) or ()) > 1)
-            or self._takes_narrowed(value, named, line)
+            or narrowed_reads.takes_narrowed(self, value, named, line)
         ):
             fix = None
         if fix is None or named is None:
@@ -363,92 +357,6 @@ class Scope:
             )
             unsafe = bool(origins)
         return fix, unsafe, origins
-
-    def tested_read(self, value: ast.expr, found: Inference) -> Inference | None:
-        """Type a read the tests around it narrow, as a binding of it would be (see `_tested`).
-
-        Returns:
-          The inference, or `None` where no test narrows it, or one narrows it otherwise.
-
-        """
-        named: Inference = found._replace(
-            annotation=self.inferred.unions.get(found.annotation, found.annotation),
-        )
-        return self._tested(value, named, value.lineno)
-
-    def _tested(self, value: ast.expr, named: Inference, line: int) -> Inference | None:
-        """Type a read the tests around it narrow by what they leave of its union.
-
-        `conn = self.conn` after `if self.conn is None: return` is a `Conn`, of a `Conn | None`;
-        in `if isinstance(x, int):`, `y = x` is an `int`, of an `int | str`. Only a name's or an
-        attribute's read in a function (see `narrowed.narrowed_to`).
-
-        Returns:
-          The inference, or `None` where no test narrows it, or one narrows it otherwise.
-
-        """
-        function: FunctionDef | None = self.kind.function
-        if function is None or not isinstance(value, ast.Name | ast.Attribute):
-            return None
-        text: str = ast.unparse(value)
-        union: frozenset[str] = members(named.annotation) or frozenset()
-        if not union or not read_narrowed(self.settings.facts.narrowed, text, line, union=len(union) > 1):
-            return None
-        written: str = named.annotation
-        ordered: list[str] = sorted(union, key=lambda m: (written.find(m) < 0, written.find(m), m))
-        left: list[str] | None = narrowed_to(self.settings.facts.narrowed, text, line, ordered, function)
-        if left is None or len(left) == len(ordered):
-            return None
-        return Inference(
-            " | ".join(left),
-            f"{named.reason}, narrowed by the test around it",
-            named.kinds | {TESTED},
-            named.reads,
-        )
-
-    def _takes_narrowed(self, value: ast.expr, fix: Inference, line: int) -> bool:
-        """Check whether a fix takes its type from a read narrowed at `line`: `deepcopy(x)`, in `if x:`.
-
-        Or holds one in a display (`[x]`, `[self.x]`, there): its elements are the narrowed type's. Or
-        calls a method of one a check narrows that returns the receiver's own type (`node.copy()`,
-        a `Self`, in `if isinstance(node, Reference):`): it returns the narrowed one.
-
-        Returns:
-          Whether it does: the read has another type there than it's declared.
-
-        """
-        types: Mapping[str, str] = self.inferred.types
-        held: list[str] = [
-            ast.unparse(element)
-            for element in (value.elts if isinstance(value, ast.List | ast.Set | ast.Tuple) else ())
-            if isinstance(element, _READS)
-        ]
-        receiver: ast.expr | None = (
-            value.func.value
-            if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
-            else None
-        )
-        to: frozenset[str] | None = (
-            checked_to(self.settings.facts.narrowed, ast.unparse(receiver), line)
-            if isinstance(receiver, _READS)
-            else None
-        )
-        typed: Inference | None = (
-            None
-            if receiver is None or to is None or to == frozenset({fix.annotation})
-            else inference(receiver, self.settings.known, types)
-        )
-        if typed is not None and typed.annotation == fix.annotation:
-            return True
-        return any(
-            read_narrowed(
-                self.settings.facts.narrowed,
-                read,
-                line,
-                union=len(self.inferred.members(types.get(read, ""))) > 1,
-            )
-            for read in (*fix.reads, *held)
-        )
 
     def _constant(self, name: str, fix: Inference) -> Inference | None:
         """Declare an ALL_CAPS constant passed to a call `Final`, which keeps its literal's `Literal` type.
@@ -506,143 +414,6 @@ class Scope:
         ):
             return None
         return Owner(owner, args[0].arg, self.settings.known.class_side.lineage.selfish_of(owner))
-
-    def hint(self, target: ast.Name, value: ast.expr | None = None) -> Inference | None:
-        """Type `target` by the type checkers' hints for it (`--infer-with`): the first the file can use.
-
-        `value`: what a plain assignment binds it to. One hinted `TypeAlias` is declared an alias,
-        in a module body, where it's written as a type made of others (not a bare class's alias,
-        which declared one loses the class's type parameters). Where a later checker's usable hint
-        gives the same type, the fix rests on their agreement too (`hinted.AGREED`), a set of its own.
-        Where any checker's hint holds a flag's one value beside other types (`hinted.flagged`), no
-        checker's hint types it.
-
-        Returns:
-          The inference (a guess), or `None`.
-
-        """
-        where: tuple[int, int] = (target.lineno, target.end_col_offset or 0)
-        composite: bool = value is not None and self.kind.function is None and is_composite(value)
-        hints: tuple[Hints, ...] = self.settings.hints
-        flag: bool = any(
-            each.kind == hinted.KIND and hinted.flagged(each.types.get(where, "")) for each in hints
-        )
-        place: int
-        found: Hints
-        for place, found in enumerate(hints):
-            if flag and found.kind == hinted.KIND:
-                continue
-            # Not used at all where not offered: what follows from it would rest on it unseen.
-            text: str | None = (
-                found.types.get(where) if self.settings.checks.fixes.allows(frozenset({found.kind})) else None
-            )
-            typed: str | None
-            if text == hinted.ALIAS:
-                if composite and (typed := hinted.type_alias(self.settings.known, target.lineno)) is not None:
-                    return hinted.inference(typed, found)
-                continue
-            if text is None or (typed := self._usable(target, value, found, text)) is None:
-                continue
-            agreeing: int = 1
-            other: Hints
-            said: str | None
-            for other in hints[place + 1 :] if self._agreeable(found) else ():
-                said = other.types.get(where) if other.kind == hinted.KIND else None
-                agreeing += said is not None and self._usable(target, value, other, said) == typed
-            return hinted.inference(typed, found, agreeing)
-        return None
-
-    def _agreeable(self, found: Hints) -> bool:  # a checker's hint, where its agreement is offered
-        return found.kind == hinted.KIND and self.settings.checks.fixes.allows(frozenset({hinted.AGREED}))
-
-    def _usable(self, target: ast.Name, value: ast.expr | None, found: Hints, text: str) -> str | None:
-        """Write a checker's hint `text` for `target` as the file can use it (see `hint`).
-
-        Returns:
-          The annotation, `None` added where the function tests for it; `None` where it can't be used.
-
-        """
-        where: tuple[int, int] = (target.lineno, target.end_col_offset or 0)
-        typed: str | None = hinted.hinted(
-            text,
-            self.settings.known,
-            hinted.Site(
-                self.settings.checks.nesting,
-                # A module body's annotation is evaluated there: only what's bound before it.
-                target.lineno if self.kind.function is None else None,
-                isinstance(value, ast.BinOp),
-            ),
-            found.offered.get(where),
-        )
-        if typed is None:
-            return None
-        typed = self._optional(target.id, typed)
-        if (
-            # A generic class a checker prints bare has arguments it doesn't know.
-            bare(typed, self.settings.facts.generics)
-            or hinted.renames(target.id, typed, local=self.kind.function is not None)
-            or self._undeclared(typed)
-            or self._misread(target.id, typed)
-        ):
-            return None
-        return typed
-
-    def _optional(self, name: str, annotation: str) -> str:
-        """Add `None` to a hint for a name this scope's function compares with `None`, if it lacks one.
-
-        The hint is the first value's type as the checker reads it; a test for `None` says the author
-        expects one (`rec = fairy.record`, hinted `Record`, then `if rec is not None`), and the
-        package's own checker may read the value as `Record | None`.
-
-        Returns:
-          The annotation, `None` added where the test says so.
-
-        """
-        function: FunctionDef | None
-        if (function := self.kind.function) is None or name not in none_tested(function):
-            return annotation
-        return annotation if _NONE in (members(annotation) or ()) else f"{annotation} | {_NONE}"
-
-    def _misread(self, name: str, annotation: str) -> bool:
-        """Check whether a hint is one this scope's function reads otherwise than declared.
-
-        A union for a name it never tests: used as it is, it's taken for one of its members
-        (`opt.cb`, hinted `Option | None`), which the union declared would make an error; tested
-        (`if opt is None`), a checker narrows it. And any hint for a name it returns where its
-        signature says `Self`: the checker hints the class, which isn't `Self`. And a hint naming
-        `Self` where its signature doesn't: pyrefly takes `self` for `Self` everywhere
-        (`type(self)(...)`, `self[mask]`), mypy only there, and for its class elsewhere.
-
-        Returns:
-          Whether it is.
-
-        """
-        function: FunctionDef | None
-        if (function := self.kind.function) is None:
-            return False
-        if _SELF_WORD.search(annotation) is not None and not says_self(function):
-            return True
-        if len(self.inferred.members(annotation)) > 1:  # an alias of a union is one
-            return name not in narrowing(function)
-        return says_self(function) and any(
-            isinstance(node.value, ast.Name) and node.value.id == name
-            for node in ast.walk(function)
-            if isinstance(node, ast.Return)
-        )
-
-    def _undeclared(self, annotation: str) -> bool:
-        """Check whether a hint names a type variable this scope's function doesn't declare.
-
-        See `undeclared`.
-
-        Returns:
-          Whether it does.
-
-        """
-        facts: Facts = self.settings.facts
-        function: FunctionDef | None = self.kind.function
-        owner: str | None = None if function is None else self.settings.owners.get(id(function))
-        return undeclared(annotation, function, facts.type_vars, facts.bound.get(owner or "", frozenset()))
 
     def placed(self, name: str, fix: Inference, origins: frozenset[str], *, unsafe: bool) -> Fix | None:
         """Offer `name`'s fix where it can go: at its binding, or declared before a chained assignment.

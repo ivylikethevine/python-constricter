@@ -11,7 +11,7 @@ from typing import Final, TypeAlias, cast
 import pytest
 
 from constricter.source.words import UTF8
-from tests.corpus import blame, catalog, corpus_suite, jsonl, suite_checkouts, suite_steps
+from tests.corpus import blame, catalog, corpus_suite, jsonl, suite_checkouts, suite_checks, suite_steps
 from tests.corpus.catalog import PYTEST, Suite
 from tests.corpus.corpus_suite import Outcome
 from tests.corpus.pipeline import FIX_UNSAFE, IMPLIED, INFER_TRACE, TESTS, TRACED, TYPES, Job, Record, Store
@@ -39,7 +39,7 @@ _XFAILED: Final = "xfailed"
 
 _FIX: Final = "fix"
 _INSTALLED: Final = "installed"
-_OUTPUT: Final = "_output"
+_OUTPUT: Final = "command_output"
 
 _CALM: Final = "calm"
 _COMPLETED: Final = "_completed"
@@ -769,7 +769,7 @@ def test_a_new_error_is_blamed_on_the_fix_whose_type_it_quotes(
     def head(_args: Sequence[str], _cwd: Path) -> str:
         return _FILLED  # the file as `HEAD` has it
 
-    monkeypatch.setattr(corpus_suite, _OUTPUT, head)
+    monkeypatch.setattr(suite_checks, _OUTPUT, head)
     _ = (tmp_path / "m.py").write_text(_FILLED_FIXED, encoding=UTF8)
     message: str = (
         'Incompatible types in assignment (expression has type "int | str", target has type "int | float")'
@@ -778,7 +778,7 @@ def test_a_new_error_is_blamed_on_the_fix_whose_type_it_quotes(
         blame.Fix("m.py", 2, "params", "dict[str, int | float]", _COPY_FILLED, unsafe=True),
         blame.Fix("m.py", 3, _NAME, "str", _ASSIGNED_LOOP, unsafe=False, likely=True),
     ]
-    compared: corpus_suite.Compared = corpus_suite.blamed(
+    compared: suite_checks.Compared = suite_checks.blamed(
         tmp_path,
         [blame.Complaint("m.py", 9, message)],
         [],

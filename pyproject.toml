@@ -182,7 +182,7 @@ external = ["LVA"]
 # The corpus table runs each constricter version under test as a subprocess.
 "tests/corpus/corpus_table.py" = ["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # `--infer-with`'s tests start its guard and a fake server, and a constricter to kill.
-"tests/cli/lsp/{test_hints,test_guard}.py" = ["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
+"tests/cli/lsp/{test_guard,test_checkers}.py" = ["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 "tests/cli/test_paths.py" = ["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true", "start-process-with-partial-path"]
 # The trace's tests run a traced pytest, whose pytest-xdist workers are processes of its own.
 "tests/test_trace.py" = ["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
