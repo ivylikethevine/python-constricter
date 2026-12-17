@@ -633,6 +633,7 @@ def test_a_tracer_traces_until_stopped(tmp_path: Path) -> None:
 
 
 _Settrace: TypeAlias = "Callable[[FrameType, str, object], None]"  # a trace function, as set
+_Retrace: TypeAlias = "Callable[[FrameType, str, object], None] | None"  # or none, as `sys.settrace` takes
 
 
 def _thread_traced(_frame: FrameType, _event: str, _arg: object) -> None:
@@ -646,7 +647,7 @@ def _threads_traced(_frame: FrameType, _event: str, _arg: object) -> None:
 def test_a_tracer_hands_back_to_what_traced_before(tmp_path: Path) -> None:
     """A debugger's or a coverage tool's trace function, this thread's and new threads' each its own."""
     # As `sys.settrace` takes them back; `None` (nothing traced) for new threads too.
-    thread: _Settrace | None = cast("_Settrace | None", sys.gettrace())
+    thread: _Retrace = cast("_Retrace", sys.gettrace())
     threads: _Settrace = cast("_Settrace", threading.gettrace())
     sys.settrace(_thread_traced)
     threading.settrace(_threads_traced)
