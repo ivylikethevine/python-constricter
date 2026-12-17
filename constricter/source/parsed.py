@@ -1,11 +1,13 @@
-"""Parse a module once: the cross-file index and the check share its tree, in the same process.
+"""Parse a module, and keep its tree for a second check to resume from, in the same process.
 
-The CLI reads every file to index what it offers other files (`fix.index.project`), then checks each; both
-parse it the same way (`parse`), and the index's tree is kept (`keep`) for the check to take
-(`take`), which keeps it again where a second check may resume it (`checker.checked_source`). One `--fix`
-changed is freed (`take`, by the text it had). What's kept is capped (`budget`): a tree takes about
-26 bytes of memory for each byte of source, so past the cap a file is parsed again, as it always
-was. The cap is a quarter of the machine's memory (`sized`), and never under 1 GB of trees.
+The CLI reads every file to index what it offers other files (`fix.index.project`), then checks each;
+both parse it the same way (`parse`). The index keeps no tree: kept, every file's would be held at
+once as it ends. A check keeps a tree with the check on it (`keep`) where a second may resume it
+(`checker.checked_source`), and takes it again (`take`). One no resume will start from is freed as
+the first round shows it (`cli.schedule.forget_kept`), and one `--fix` changed (`take`, by the text it
+had). What's kept is capped (`budget`): a tree takes about 26 bytes of memory for each byte of source,
+so past the cap a file is parsed again. The cap is a quarter of the machine's memory (`sized`), and
+never under 1 GB of trees.
 """
 
 import ast

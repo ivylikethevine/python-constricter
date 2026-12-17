@@ -279,8 +279,8 @@ def test_a_worker_checks_again_only_what_imports_something_new(tmp_path: Path) -
         seen.append(path)
         return CheckRun()
 
-    assert schedule.check_asked(check, ([(first, ())], {}, Again.NO)) == [CheckRun()]
-    assert schedule.check_asked(check, ([(first, ())], {}, Again.RETURNED)) == [None]
+    assert schedule.check_asked(check, ([(first, ())], {}, Again.NO, ())) == [CheckRun()]
+    assert schedule.check_asked(check, ([(first, ())], {}, Again.RETURNED, ())) == [None]
     assert seen == [first]
 
 
@@ -297,11 +297,12 @@ def test_a_worker_checks_again_a_kept_file_only_where_it_knows_more(tmp_path: Pa
         seen.append(path)
         return CheckRun()
 
-    assert schedule.check_asked(check, ([(first, ())], {}, Again.OUTSIDE)) == [CheckRun()]  # never checked
-    assert schedule.check_asked(check, ([(first, ())], {}, Again.OUTSIDE)) == [None]
+    never: list[FileRun | None] = schedule.check_asked(check, ([(first, ())], {}, Again.OUTSIDE, ()))
+    assert never == [CheckRun()]  # never checked
+    assert schedule.check_asked(check, ([(first, ())], {}, Again.OUTSIDE, ())) == [None]
     _ = _write(second, "def f() -> str:\n    return ''\n")
     schedule.know(schedule.sent(project.spliced(project.index(paths), [project.read(second)])))
-    assert schedule.check_asked(check, ([(first, ())], {}, Again.OUTSIDE)) == [CheckRun()]
+    assert schedule.check_asked(check, ([(first, ())], {}, Again.OUTSIDE, ())) == [CheckRun()]
     assert seen == [first, first]
 
 

@@ -489,15 +489,22 @@ def tests(job: Job) -> Record:
     record[_VARIES] = any(each != released[0] for each in released[1:])
     record[_SAMPLES] = {name: _outcome(each) for name, each in samples.items()}
     if united(job.run):
-        record[UNION] = _union_run(job, released, named)
+        record[UNION] = _union_run(job, released, (suite, named))
     return record | {
         "released": _outcome(released[0]),
         "fixed": _fixed((patched, first, implied), again, released, named),
     }
 
 
-def _union_run(job: Job, released: Sequence[corpus_suite.Outcome], named: frozenset[str]) -> Record:
+def _union_run(
+    job: Job,
+    released: Sequence[corpus_suite.Outcome],
+    named: tuple[corpus_suite.Suite, frozenset[str]],
+) -> Record:
     """Lay the tests after every source's fixes at once out beside the released tests' (`weighed`).
+
+    `named`: the suite, and the tests it names that the other runs failed (`told`); those the union's
+    run alone failed are named too, as the other runs (not among `parts`) don't see them.
 
     Returns:
       Its record: the run weighed, where it ran; else why it didn't (`skipped`, or the patch refused).
@@ -506,7 +513,10 @@ def _union_run(job: Job, released: Sequence[corpus_suite.Outcome], named: frozen
     got: Record | None
     if (got := read_record(job, part(TESTS, INFER_UNION))) is None:
         return {SKIPPED: "it failed"}
-    return weighed([_ran(got)], released, named) if COUNTS in got else got
+    if COUNTS not in got:
+        return got
+    ran: corpus_suite.Outcome = _ran(got)
+    return weighed([ran], released, named[1] | told(named[0], [ran]))
 
 
 def union(job: Job) -> Record:

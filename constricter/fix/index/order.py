@@ -22,6 +22,7 @@ class Plan(NamedTuple):
     components: list[list[int]]  # files importing each other, by their index in the paths; callees first
     after: list[frozenset[int]]  # the components each one's files import unannotated functions from
     names: dict[int, str]  # each file's module name, if it's the only file with it
+    of: dict[int, int]  # each file's component
 
 
 def plan(catalog: Index, paths: Sequence[Path]) -> Plan:
@@ -32,7 +33,7 @@ def plan(catalog: Index, paths: Sequence[Path]) -> Plan:
     file `catalog` doesn't have, or one of several with the same module name, is one on its own.
 
     Returns:
-      The components, callees first, and what each comes after; and each file's module.
+      The components, callees first, and what each comes after; each file's module, and its component.
 
     """
     names: list[str | None] = [project.module_name(path) if path.suffix == SUFFIX else None for path in paths]
@@ -73,7 +74,12 @@ def plan(catalog: Index, paths: Sequence[Path]) -> Plan:
     for at in sorted(set(range(len(paths))) - set(unique.values())):
         components.append([at])
         after.append(frozenset())
-    return Plan(components, after, {at: name for name, at in unique.items()})
+    return Plan(
+        components,
+        after,
+        {at: name for name, at in unique.items()},
+        {at: part for part, files in enumerate(components) for at in files},
+    )
 
 
 class _Components:

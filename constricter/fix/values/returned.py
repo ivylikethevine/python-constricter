@@ -41,6 +41,7 @@ from constricter.fix.values.stored import (
 from constricter.source.annotations import roots
 from constricter.source.decorators import FIXTURES, spelled
 from constricter.source.flow import members
+from constricter.source.memos import per_file
 from constricter.source.syntax import FunctionDef, Start, own_returns, within
 from constricter.source.walked import classes, of_type
 
@@ -249,6 +250,7 @@ class Slot(NamedTuple):
     name: str
 
 
+@per_file
 @lru_cache(maxsize=4)
 def slots(module: ast.Module) -> dict[int, Slot]:
     """Find the functions whose `return`s can type their calls: plain, directly in the module or a class.
@@ -414,6 +416,7 @@ def _enter(slot: Slot, annotation: str, calls: dict[str, str], methods: dict[str
         methods.setdefault(slot.owner, {})[slot.name] = annotation
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked of the same module's functions, each round
 def _calls(module: ast.Module) -> tuple[list[tuple[int, int]], list[_Callee]]:
     """Find every call in the module, in source order, from its one shared walk (`nodes`).

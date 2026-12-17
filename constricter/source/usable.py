@@ -6,6 +6,7 @@ from functools import lru_cache
 from typing import Final, cast
 
 from constricter.source.annotations import is_vague, node_name
+from constricter.source.memos import per_file
 from constricter.source.quoted import written
 from constricter.source.syntax import declared_return
 
@@ -14,6 +15,7 @@ OVERLOADS: Final = frozenset({"overload"})  # an overload's decorator, which its
 
 # By the function alone: each class's body is read for its methods, its properties, its
 # classmethods and those held back, and a function's declared return is the same to them all.
+@per_file
 @lru_cache(maxsize=4096)
 def usable_return(func: ast.FunctionDef | ast.AsyncFunctionDef) -> tuple[str, bool] | None:
     """Read the return type `func` declares, if its calls always have it.

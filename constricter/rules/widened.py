@@ -22,6 +22,7 @@ from constricter.offences import (
     UNTYPED_PARAMETERS,
 )
 from constricter.source.annotations import dotted, node_name
+from constricter.source.memos import per_file
 from constricter.source.syntax import FUNCTION_DEFS, FunctionDef
 from constricter.source.walked import children, classes, walk
 
@@ -53,6 +54,7 @@ def marks(lines: Sequence[str]) -> dict[int, tuple[int, int]]:
     return found
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each of a function's assignments with no fix
 def untyped_parameters(function: FunctionDef) -> frozenset[str]:
     """Name a function's parameters nothing types: no annotation, no default, never bound again.
@@ -176,6 +178,7 @@ class Caller(NamedTuple):
     untyped: Collection[str] = ()
 
 
+@per_file
 @lru_cache(maxsize=2)  # asked of each scope of a module in turn
 def own(tree: ast.Module) -> Own:
     """Read a module's `Own`.

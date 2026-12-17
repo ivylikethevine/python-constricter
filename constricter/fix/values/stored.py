@@ -19,6 +19,7 @@ from constricter.fix.core.known import Inference, Returned
 from constricter.fix.values import fills
 from constricter.fix.values.inference import ASSIGNED
 from constricter.fix.values.shapes import NUMBERS
+from constricter.source.memos import per_file
 from constricter.source.syntax import FunctionDef, Start, within
 from constricter.source.walked import classes, of_type
 from constricter.source.words import Word
@@ -90,6 +91,7 @@ def untouched(tree: ast.Module) -> dict[str, dict[str, str]]:
     return found
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked once per round, of the same module
 def class_names(tree: ast.Module) -> Mapping[str, int]:
     """Count the classes the module defines by each name.
@@ -199,6 +201,7 @@ def _filled_under(
     return None if more is None else _filled((kind, bare + more[2]), [*own[0], *more[0]], [*own[1], *more[1]])
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of the same classes once per round, and of each method as it's checked
 def subclasses(module: ast.Module, node: ast.ClassDef) -> tuple[ast.ClassDef, ...]:
     """Find the module's classes under `node`, however far: each defined once, by a base named as it is.
@@ -222,6 +225,7 @@ def subclasses(module: ast.Module, node: ast.ClassDef) -> tuple[ast.ClassDef, ..
     return tuple(found)
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked of each of the module's classes
 def _in_order(module: ast.Module) -> tuple[ast.ClassDef, ...]:
     """List the module's classes in source order, once (sorted again for each class, most of `subclasses`).
@@ -243,6 +247,7 @@ def superclasses(module: ast.Module, node: ast.ClassDef) -> list[ast.ClassDef]:
     return list(_above(module).get(id(node), ()))
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked of each of the module's classes, and each method, as it's checked
 def _above(module: ast.Module) -> dict[int, list[ast.ClassDef]]:
     """Map each of the module's classes to those it's under (see `superclasses`), by its `id()`.
@@ -356,6 +361,7 @@ def _filled(
     return types.pop(), frozenset({ASSIGNED, _FILLED}).union(*(origins for _, origins in parts))
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked of the same module's classes, each round
 def _empties(module: ast.Module) -> tuple[list[Start], list[_Emptied]]:
     """Find the module's `self.x = []`s: each assignment of an empty container to an attribute of `self`.
@@ -380,6 +386,7 @@ def _empties(module: ast.Module) -> tuple[list[Start], list[_Emptied]]:
     return [start for start, _ in found], [each for _, each in found]
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of the same classes once per round, and of each method as it's checked
 def _emptied(module: ast.Module, node: ast.ClassDef) -> Mapping[str, tuple[str, int]]:
     """Find the attributes the class's code binds to an empty container, always of one kind.
@@ -410,6 +417,7 @@ def empties(module: ast.Module, func: FunctionDef) -> Mapping[str, str]:
     return {} if node is None else _class_empties(module, node)
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of each of a class's methods as it's checked
 def _class_empties(module: ast.Module, node: ast.ClassDef) -> Mapping[str, str]:
     """Find the attributes of `self` a class, or one above it, binds to an empty container.
@@ -465,6 +473,7 @@ def _widest(types: set[str]) -> str | None:
     return max(types, key=NUMBERS.index) if types <= set(NUMBERS) else None  # an attribute takes the widest
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked of each function as it's checked
 def owners(module: ast.Module) -> dict[int, ast.ClassDef]:
     """Map each class's own methods (see `self_methods`) to it, by the method's `id()`.
@@ -476,6 +485,7 @@ def owners(module: ast.Module) -> dict[int, ast.ClassDef]:
     return {id(method): node for node in classes(module) for method in self_methods(node)}
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of the same classes once per round
 def self_methods(node: ast.ClassDef) -> tuple[FunctionDef, ...]:
     """Find the class's own methods whose first parameter is `self`: not a static or class method.
@@ -493,6 +503,7 @@ def self_methods(node: ast.ClassDef) -> tuple[FunctionDef, ...]:
     )
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of the same classes once per round
 def class_bound(node: ast.ClassDef) -> frozenset[str]:
     """Find the names the class's own body binds: its class attributes, methods and nested classes.
@@ -560,6 +571,7 @@ def reads_own(tree: ast.Module, func: FunctionDef, classes_of: Mapping[int, str]
     return reads(tree, func, {attr for name in (owner, *above) for attr in found.attributes.get(name, {})})
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked of the same module's functions and classes, each round
 def _uses(module: ast.Module) -> tuple[_Uses, _Uses, _Uses]:
     """Find the module's attribute uses: reads of `self`'s (`self.a`), reads of any, stores to `self`'s.

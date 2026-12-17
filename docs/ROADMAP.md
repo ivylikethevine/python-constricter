@@ -28,8 +28,7 @@ fix steps and type checks alone against the latest mega run's records,
   fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
 - Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
   rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
-  hours), which the rerun of named mutants waits on (15, built); the peak and parallel timings
-  again, which predate the changes since 2026-10-28 (7, 8); a corpus run over the runner's use counting since it moved to `tests/corpus/scopes.py` (its tests
+  hours), which the rerun of named mutants waits on (15, built); a corpus run over the runner's use counting since it moved to `tests/corpus/scopes.py` (its tests
   patch the control groups; a real scope starts only outside the sandbox). Locally, the unit suite
   on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and
   the 3.14t and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and
@@ -50,7 +49,7 @@ fix steps and type checks alone against the latest mega run's records,
   unless one of them is fixed. 2: confirmed by a mega run where sqlalchemy's four fail, which turns
   on their order alone; they passed on the last seven runs (six mega, one super). Both wait on the
   next mega run, a quarter hour each to read.
-- 7, then 8: memory and speed, last by this file's rule; each timed again first.
+- 8, by 8a: speed, last by this file's rule; the order holds about 7s of the first round.
 
 ## Now
 
@@ -80,54 +79,32 @@ eight kept runs where its four failed. A fixed step's failures run again before 
 (`suite_steps.weighed`); the union's tests run once, so its report lists the four as new. Decided
 2026-11-17: the four named in the catalog (`[corpus.sqlalchemy.suite.differs]`), with the
 registry their order clears; the union's tests not run again. Built that day, by the names the runs
-record them under; done when a mega run where they fail lists them apart, not as new (they passed
-on `mega-11-17-2026-1924`, `mega-11-20-2026-1208`, `mega-11-27-2026-1715`, `mega-11-28-2026-1105`
-and `super-11-28-2026-1231`, with 11 workers, and on `mega-12-06-2026-1527` and
-`mega-12-16-2026-2258`, so it's still to see). A quarter hour to read the run that shows it; coverage unchanged.
+record them under, which a test holds to `mega-11-16-2026-1443`'s record. Built 2026-12-17, the
+half that was missing: the catalog's tests were named from the released runs and the other fixed
+steps' (`suite_steps.told`), never the union's, which isn't among them, so four failing after the
+union alone were still listed as new; the union's own failures are now named too (a test with a
+failure no other run has). Done when a mega run where they fail lists them apart, not as new (they
+passed on the seven runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` among them, so it's
+still to see). A quarter hour to read the run that shows it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
 
-#### 7. A check's peak, past the resumed files
-
-The standard library's check in one process (2026-10-24, 16CPU/60GB, `scripts/scratch/peak_rss.py`) peaked
-at 2.65 GiB: every file's tree, and its whole finished check (scopes, bindings, inferences: 84,624
-scopes), kept for a second round that resumes 242 of its 1,867 files. Both are now kept only for a
-module with an open function, the only one a resume can start from (the others checked again, 33,
-are parsed again), and a module's own node no longer keeps its tree in the shared walk: 2.03 GiB at
-41.2s, from 40.5s, findings the same on the standard library, pydantic and pandas
-(`scripts/scratch/equivalence.sh`). What's left, each weighed: no check kept at all, 1.97 GiB for 46.3s (the
-resumed files start over); the index keeping only the resumable files' trees too, 2.00 GiB for 43.6s
-(the peak is the index's end, 1.59 GiB of trees, and what the check frees is reused, not returned);
-no tree kept anywhere, 3.43 GiB for 52.4s (each tree parsed again and the resumes lost). Also
-weighed and left: `msgspec` or `orjson` for the pickled index, more `__slots__`, `sys.intern` of the
-annotations' text. Measured by phase on 2026-10-24 (`scripts/scratch/peak_phases.py`, its memory sampled
-each quarter second, one process beside a mega run, so its seconds don't count): the index ends at
-1.59 GiB, the first check round at 2.00; with the index keeping no tree (`--no-index-trees`) the
-index ends at 0.57 GiB, but the first round still reaches 2.02, with no resume kept. Of what the
-first round allocates, 0.74 GiB is still held as it ends (`--trace-check`, tracemalloc): the index's
-modules copied as each round links what its files return (`linked.with_returned`, 0.09), each file's
-results and source text (0.10), the order's class edges (`loose.needs`, 0.06). The allocator isn't
-what holds the rest: under `PYTHONMALLOC=malloc` with glibc's `malloc_trim` after each file's check
-(`--trim`), which gives free pages back from anywhere, the peak is 2.19 GiB (2.20 untrimmed, 2.04
-under pymalloc, 42s to 44s on a quiet 16CPU/60GB), so the memory is held, not freed. What holds it:
-688 of the standard library's 1,862 modules (21 of its 35 MiB of source) have an open function and
-keep their tree and whole first check for a resume, of which 242 resume. Under 1.5 GB then needs the
-resume kept from less than the whole check (each function's scope rebuilt from its findings, the
-tree parsed again), or kept only for a module some caller types a parameter of, known once its
-callers are checked. Built on 2026-10-27, the latter's cheap half: a check is kept only for a module
-whose open functions a checked file calls, itself included (`callers.resumable`, once for the index;
-`Outside.resumable`), 556 of the standard library's 688 modules with one; its peak 2.06 GiB from
-2.15 at 48s in one process on 16CPU/60GB (the tree after the day's changes: 2.15 where 2.03 was
-measured on 10-24), the listing identical. What's left is the resume kept from less than the whole
-check. Each timing here predates the changes since 2026-10-28: time it again first. About 6 hours;
-coverage unchanged.
-
 #### 8. A parallel check, past its longest chain
 
-With every CPU the standard library checks in 13.5 and 13.9s and in 47.6s in one process
-(2026-10-27, 16CPU/60GB), pandas in 11.3s and 50s; 29s in two processes, 18s in four, 13.7s and
-12.9s in eight, so about 10s of each doesn't shorten with more (pandas's and the scaling timed
-before a method's lookups were kept for a run: time them again first). It isn't the main process
+With every CPU the standard library checks in 18.5s and in 68.7s in one process, 43.2s in two, 28.7s
+in four and 19.0s in eight; pandas in 17.5s and 81.8s, 48.1s, 30.3s and 20.0s (2026-12-17,
+16CPU/60GB, best of two, `scripts/scratch/parallel_timings.py`): 1.4 to 1.6 times its timings of
+2026-10-27, so about 15s of each doesn't shorten with more. Where the standard library's 18.4s go
+with every CPU (`scripts/scratch/parallel_timeline.py`): the index 1.4s, the main process between
+phases 0.8s, the first round 11.3s, the second 2.2s and the third 1.3s. In the first, the workers
+are busy 48% of the time, none more than 6.3s, and none at all for 0.7s: it waits on the order. Its
+longest chain is 8.2s, and laid out on 16 workers the round takes 9.7s
+(`scripts/scratch/critical_path.py`, each file's time in one process); 4.2s of the chain is one
+component of 32 test files (`_test_multiprocessing.py`, `test_bytes.py`) that the edges by a
+method's name join. Without those edges the chain is 1.1s and the round 2.9s on 16 workers, 40.0s
+in one process where it's 46.4s with them, but the findings differ (11 files' on 2026-10-27). So
+the order holds about 7s of the round now, where it held 2s then. What follows predates that,
+measured when about 10s didn't shorten (13.5s with every CPU, 47.6s in one process). It isn't the main process
 (indexing, ordering and telling the workers take 2 to 3s) but the order: a file waits for those
 whose unannotated functions it calls, 29 deep in the standard library, and pandas's 217 files that
 call each other go round up to four times before the other 1,200 start. Most of those edges are by a
@@ -154,8 +131,21 @@ process's, but it took 13.3s against 13.4s with every CPU (16 workers, forked in
 files and checked 345 again, 2.4s, the order's 2s back, where 11 files' findings differ without the
 edges. What's left of that path is a recheck only where a binding with no fix waited on the method
 now known, which a check's results don't name: their reasons are kinds (`member`, `receiver`), not
-the class and method. Each timing here predates the changes since 2026-10-28: time them again first.
+the class and method.
 About 8 hours; coverage unchanged.
+
+#### 8a. The order without the edges by a method's name, checked again where they mattered
+
+Item 8's way to the 9s bar: the edges by a method's name alone (`loose.needs`) hold about 7s of the
+standard library's first round with every CPU, and dropped they change findings. How: a check's
+results name, for each binding left without a fix, the class and method it waited on (its reasons
+are kinds now: `member`, `receiver`); the order drops those edges; once it's done, the files with
+such a binding whose method a later file's check typed are checked again, and those reading what
+that changed. Done when the standard library checks in under 9s with every CPU on 16CPU/60GB, its
+findings, pydantic's and pandas's the same (`scripts/scratch/equivalence.py`, every CPU). Without
+the edges the first round lays out at 2.9s on 16 workers, from 9.7s
+(`scripts/scratch/critical_path.py`); the rest of the run, about 6s, stays. About 6 hours;
+coverage unchanged.
 
 ### Measurement
 
@@ -378,7 +368,9 @@ pass.
 
 - `typeguard` only as an optional extra for `--check`: the package has no dependency (5, done).
 - Weighed and left for a check's peak: `msgspec` or `orjson` for the pickled index, more
-  `__slots__`, `sys.intern` of the annotations' text (7).
+  `__slots__`, `sys.intern` of the annotations' text (7, done).
+- 2026-12-17: the index keeps no tree for the check, which parses each file again (5s of the
+  standard library's 69 in one process) for 0.5 GiB of its peak; the resume is kept (7, done).
 - Tried and dropped for a parallel check: a worker checking files ahead of their turn (slower), and
   the method-name edges dropped with late rechecks (no faster), both 2026-10-27 (8).
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).

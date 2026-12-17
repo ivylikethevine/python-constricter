@@ -918,6 +918,20 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   and the 1,569 with guesses that a check listed before it.
 - **Notebooks** (`.ipynb`), checked and fixed per cell; every JSON file read allows comments and
   trailing commas; every public entry point takes `str` or `bytes`.
+- **A check's peak under 1.5 GB** (7): the standard library's check in one process peaks at
+  1.34 GiB in 68.8s, from 2.10 GiB in 63.2s (2.65 GiB before a check was kept only for a module
+  with an open function a checked file calls), on 16CPU/60GB (`scripts/scratch/peak_rss.py`, by
+  phase `peak_phases.py`). The 38 caches keyed by a tree or its nodes are emptied after each file
+  (`memos.per_file`), where they held 300 trees past their check; the index keeps no tree, where it
+  held every file's at once as it ended (1.59 GiB), the check parsing each again (5s); and a check
+  kept for a resume is forgotten once every file calling its module is checked and none of their
+  calls types a parameter (`schedule.forget_kept`, a worker told with its next files), unhooked
+  from its tree, which its table holds (`checker.forget`): 255 kept at once at most, of 556, 245
+  resuming. The outputs on the standard library, pydantic and pandas, and pydantic's unsafe fixes,
+  the same with every CPU and in one process (`scripts/scratch/equivalence.py`). Measured and not
+  built: the kept checks slimmed, their trees kept alone, 1.47 GiB (`--trees-only`). With workers,
+  the whole process tree's peak is 2.08 GiB with 2, 2.72 with 4, 4.16 with 8 and 7.05 with 16
+  (`scripts/scratch/parallel_timings.py`).
 
 - **A walk that asks git**: a directory is walked once, entering no directory it skips (a project's
   `.venv` and `node_modules` aren't listed). In a git checkout only what git tracks there or would

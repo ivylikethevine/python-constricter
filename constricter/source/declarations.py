@@ -15,6 +15,7 @@ from constricter.source.annotations import is_vague, node_name, words
 from constricter.source.concrete import binds_all, unbound_names
 from constricter.source.decorators import Held, passing, spelled
 from constricter.source.keys import key, keys
+from constricter.source.memos import per_file
 from constricter.source.quoted import written
 from constricter.source.syntax import child_statements, made, own_classes, top_level
 from constricter.source.usable import OVERLOADS, agreed, usable_return
@@ -412,6 +413,7 @@ def _names(tree: ast.Module) -> _Reading:
     return _Reading(defined_type_vars(tree), own_classes(tree))
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked for a module's functions, then its classes' methods
 def _passing(tree: ast.Module) -> frozenset[str]:
     """Spell the decorators the module alone vouches for (see `decorators.passing`).

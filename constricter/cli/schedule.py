@@ -6,6 +6,7 @@ files are checked again, up to `CYCLE_ROUNDS` times, before it settles. With wor
 component starts as soon as it can, rather than in lockstep with the others.
 """
 
+import contextlib
 import pickle
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -13,19 +14,24 @@ from pathlib import Path
 from typing import Final, NamedTuple, cast
 
 from constricter.cli import collecting
+from constricter.cli.reading import READ_ERRORS, read_text
 from constricter.cli.runs import CheckRun, CoverageRun, FileRun, shifted
 from constricter.cli.workers import Again, Answering, Asked, File, Told, Workers, first_done
 from constricter.empty import Empty
-from constricter.fix.core.known import Hints, Outside, Returns
+from constricter.fix.core.known import Hints, Observed, Outside, Returns
 from constricter.fix.index import (
+    callers,
     linked,
     order,
     project,
 )
 from constricter.fix.index.across import outside
 from constricter.fix.index.modules import Memo
+from constricter.rules import checker
+from constricter.source import parsed
 
 CYCLE_ROUNDS: Final = 3  # how many times to check again files calling each other's functions
+_PY: Final = ".py"  # a module's file: what a check keeps a tree for (not a notebook's)
 
 
 class Rounds(NamedTuple):
@@ -33,11 +39,80 @@ class Rounds(NamedTuple):
 
     `merge` joins a file's two rounds' runs (`None`: the later one's stands). `kept`: the last runs
     of those whose text is as it was then, by index: each is checked only if it knows anything else
-    from outside now, else that run is its own.
+    from outside now, else that run is its own. `first`: the run's first round, whose kept checks
+    no resume will start from are forgotten as soon as that's known (see `_Planned.forgotten`).
     """
 
     merge: Callable[[FileRun, FileRun], FileRun] | None = None
     kept: Mapping[int, FileRun] = Empty()
+    first: bool = False
+
+
+@dataclass
+class _Resumes:
+    """The modules a resume may start from, and what each waits on before that's known.
+
+    Those whose open functions a checked file calls (`callers.calling`), each with: `callers`, those
+    files, by index (itself among them where it calls its own); `waiting`, the modules not yet
+    checked for good of it and them; `at`, its file. `calls`: the modules each one's settling tells.
+    """
+
+    callers: dict[str, list[int]] = field(default_factory=dict[str, list[int]])
+    waiting: dict[str, set[str]] = field(default_factory=dict[str, set[str]])
+    at: dict[str, int] = field(default_factory=dict[str, int])
+    calls: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+
+    @classmethod
+    def of(cls, modules: project.Index, plan: order.Plan) -> "_Resumes":
+        """Find them among the files `plan` orders: each with its callers, all checked here.
+
+        Returns:
+          Them; not one a file this check doesn't have calls (or one of several files of a name).
+
+        """
+        at: dict[str, int] = {name: index for index, name in plan.names.items()}
+        found: _Resumes = cls()
+        name: str
+        calling: frozenset[str]
+        for name, calling in callers.calling(modules).items():
+            if name in at and calling <= at.keys():
+                found.at[name] = at[name]
+                found.callers[name] = [at[caller] for caller in sorted(calling)]
+                found.waiting[name] = {*calling, name}
+                caller: str
+                for caller in sorted(found.waiting[name]):
+                    found.calls.setdefault(caller, []).append(name)
+        return found
+
+    def settled(self, names: Sequence[str]) -> list[str]:
+        """Note the modules `names` checked for good.
+
+        Returns:
+          The modules that waited on them and wait on nothing more: whether they resume is known.
+
+        """
+        ready: list[str] = []
+        name: str
+        for name in names:
+            called: str
+            for called in self.calls.pop(name, ()):  # each module settles once
+                left: set[str] = self.waiting[called]
+                left.discard(name)
+                if not left:
+                    del self.waiting[called]
+                    ready.append(called)
+        return ready
+
+
+def forget_kept(path: Path) -> None:
+    """Free the tree and check kept for `path`'s text (see `parsed.keep`): no resume will start from it."""
+    if path.suffix != _PY:
+        return
+    kept: parsed.Kept | None = None
+    with contextlib.suppress(*READ_ERRORS):
+        kept = parsed.take(read_text(path))
+    if kept is not None:
+        checker.forget(kept[0])
 
 
 class _Planned:
@@ -59,10 +134,7 @@ class _Planned:
         self.earlier: Rounds = rounds
         self.given: dict[int, Outside] = {}  # what each file was last checked knowing
         self.rounds: list[int] = [0] * len(self.plan.components)
-        # Each file's component.
-        self.of: dict[int, int] = {
-            at: part for part, files in enumerate(self.plan.components) for at in files
-        }
+        self.resumes: _Resumes = _Resumes.of(modules, self.plan) if rounds.first else _Resumes()
 
     def start(self, component: int) -> dict[int, Outside]:
         """Find what the component's files are to be checked knowing, now that it can start.
@@ -128,6 +200,31 @@ class _Planned:
         self.rounds[component] += 1
         return returned
 
+    def forgotten(self, component: int) -> list[int]:
+        """Find the files whose kept check no resume will start from, now the component has settled.
+
+        A module's check is kept for a resume where a checked file calls its open functions
+        (`callers.calling`); the resume is for those the calls type a parameter of (`callers.parameters`).
+        Once the module and every file calling it are checked, what they pass says: a module none of
+        their calls types is forgotten here, its kept tree and check freed, where the rest of the
+        round would hold them (`forget_kept`).
+
+        Returns:
+          Their indexes in the paths.
+
+        """
+        names: list[str] = [
+            self.plan.names[at] for at in self.plan.components[component] if at in self.plan.names
+        ]
+        found: list[int] = []
+        name: str
+        for name in self.resumes.settled(names):
+            runs: list[FileRun] = [self.runs[at] for at in self.resumes.callers[name]]
+            observed: list[Observed] = [run.calls for run in runs if isinstance(run, CheckRun)]
+            if name not in callers.parameters(observed, self.modules):
+                found.append(self.resumes.at[name])
+        return found
+
     def settled(self, component: int) -> bool:
         """Check whether the component has no more rounds to run: one file, or `CYCLE_ROUNDS` done.
 
@@ -176,6 +273,9 @@ def checked(
         component: int
         for component in range(len(planned.plan.components)):
             _in_process(planned, check, component, planned.start(component))
+            at: int
+            for at in planned.forgotten(component):
+                forget_kept(planned.paths[at])
     else:
         _Pooled(planned, check, pool).run()
     runs: list[FileRun] = [planned.runs.get(at) or planned.earlier.kept[at] for at in range(len(paths))]
@@ -213,10 +313,26 @@ class _Worker:
 
 @dataclass
 class _News:
-    """What each recorded round's modules return, and how much of it each worker has been told."""
+    """What each recorded round's modules return, and how much of it each worker has been told.
+
+    `gone`: the files of each worker whose kept check it's to forget, till it's next asked
+    (see `_Planned.forgotten`).
+    """
 
     returned: list[dict[str, Returns]]
     told: list[int]
+    gone: list[list[Path]]
+
+    def forgotten(self, worker: int) -> list[Path]:
+        """Gather the files a worker is to forget, which it's told now.
+
+        Returns:
+          Them.
+
+        """
+        found: list[Path] = self.gone[worker]
+        self.gone[worker] = []
+        return found
 
     def since(self, worker: int) -> dict[str, Returns]:
         """Gather what a worker hasn't been told yet, which it's told now.
@@ -267,7 +383,11 @@ def check_asked(check: Callable[[Path, Outside], FileRun], asked: Asked) -> list
     files: Sequence[File]
     returned: Mapping[str, Returns]
     again: Again
-    files, returned, again = asked
+    forgotten: Sequence[Path]
+    files, returned, again, forgotten = asked
+    gone: Path
+    for gone in forgotten:
+        forget_kept(gone)
     _WORKER.modules = linked.with_returned(_WORKER.modules, returned)
     found: list[FileRun | None] = []
     path: Path
@@ -291,7 +411,8 @@ class _Pooled:
     """Checking files in the workers, in `order.plan`'s order: each component once all it follows settle.
 
     Each worker has the index, and works out what its files know from outside as it reaches them:
-    it's told what the checked modules' functions return since it was last asked (`told`).
+    it's told what the checked modules' functions return since it was last asked, and which of its
+    files' kept checks to forget (`_News`).
     """
 
     def __init__(self, planned: _Planned, check: Callable[[Path, Outside], FileRun], pool: Workers) -> None:
@@ -310,7 +431,7 @@ class _Pooled:
         self.left: list[int] = [0] * len(planned.plan.components)  # each component's files being checked
         self.found: dict[int, dict[int, FileRun]] = {}  # what they've found so far
         self.active: dict[Answering, list[int]] = {}  # what each worker is checking
-        self.news: _News = _News([], [0] * len(pool.shares))
+        self.news: _News = _News([], [0] * len(pool.shares), [[] for _ in pool.shares])
 
     def run(self) -> None:
         """Check every file: start what waits for nothing, then whatever each answer lets start."""
@@ -376,11 +497,11 @@ class _Pooled:
                     given: list[File] = [
                         (paths[at], self.planned.hints_of(at).get(paths[at], ())) for at in each
                     ]
-                    asked: Asked = (given, self.news.since(worker), how)
+                    asked: Asked = (given, self.news.since(worker), how, self.news.forgotten(worker))
                     self.active[self.pool.ask(worker, check_asked, self.check, asked)] = each
         at: int
         for at in files:
-            self.left[self.planned.of[at]] += 1
+            self.left[self.planned.plan.of[at]] += 1
 
     def _answered(self, at: int, run: FileRun | None) -> tuple[list[int], bool]:
         """Record what file `at` found (`None`: left unchecked); its component's round done, settle it.
@@ -390,7 +511,7 @@ class _Pooled:
           anew) or for the first time (those of the components it let start).
 
         """
-        component: int = self.planned.of[at]
+        component: int = self.planned.plan.of[at]
         if run is not None:
             self.found.setdefault(component, {})[at] = run
         self.left[component] -= 1
@@ -402,6 +523,9 @@ class _Pooled:
             self.news.returned.append(self.planned.record(component, found))
             if not self.planned.settled(component):
                 return list(self.planned.plan.components[component]), True
+        gone: int
+        for gone in self.planned.forgotten(component):
+            self.news.gone[self.pool.worker(gone)].append(self.planned.paths[gone])
         started: list[int] = []
         follower: int
         for follower in self.followers[component]:

@@ -5,6 +5,7 @@ from functools import lru_cache
 from typing import Final
 
 from constricter.offences import BUILTIN_GENERICS, UNION_SYNTAX
+from constricter.source.memos import per_file
 from constricter.source.words import EVAL
 
 _LITERAL: Final = "Literal"  # its strings are values, not quoted types
@@ -23,6 +24,7 @@ def _head(node: ast.expr) -> str:
     return ast.unparse(node).rpartition(".")[2]
 
 
+@per_file
 @lru_cache(maxsize=256)
 def parsed(annotation: ast.expr) -> ast.expr:
     """Unwrap a string annotation.

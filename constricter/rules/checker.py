@@ -89,23 +89,24 @@ def checked_source(
     tree: ast.Module
     own: Tables | None
     tree, own = _parse(source, filename)
-    # A text the index kept nothing for still reads its module's own stub.
-    read: Tables | None = own or checkable(Path(filename), tree)
+    # Its own tables, its module's own stub's among them (`checkable`).
+    read: Tables = own or checkable(Path(filename), tree) or module_tables(tree)
     found: Checked = checked_tree(tree, checks, lines=as_text(source).splitlines(), outside=outside, own=read)
-    if own is not None and isinstance(source, str) and _KEPT in vars(tree):
-        # Kept again with its check, which a second one resumes once callers type its parameters
-        # (see `_resumed`). A file checked again for anything else (its cycle's files, or the
-        # functions it calls, return something new) starts over, parsed again, as does one `--fix`
-        # changed since: it's no longer this text.
-        parsed.keep(source, (tree, own))
+    if outside is not None and isinstance(source, str) and _KEPT in vars(tree):
+        # Kept with its check, which a second one resumes once callers type its parameters (see
+        # `_resumed`): for the command, which says what's known from outside. A file checked again
+        # for anything else (its cycle's files, or the functions it calls, return something new)
+        # starts over on the tree; one `--fix` changed since is parsed again: it's no longer this
+        # text. The command forgets a check no resume will start from (`cli.schedule.forget_kept`).
+        parsed.keep(source, (tree, read))
     return found
 
 
 def _parse(source: str | bytes, filename: str) -> tuple[ast.Module, Tables | None]:
-    """Parse `source` (see `parsed.parse`), or take the tree the index kept for it (`parsed.take`).
+    """Parse `source` (see `parsed.parse`), or take the tree an earlier check kept for it (`parsed.take`).
 
     Returns:
-      The module, and the tables the index read from it if it was kept. Raises `SyntaxError`.
+      The module, and its tables if it was kept. Raises `SyntaxError`.
 
     """
     kept: parsed.Kept | None = parsed.take(source) if isinstance(source, str) else None
@@ -262,6 +263,15 @@ def _kept(tree: ast.Module) -> "_Kept | None":
 
     """
     return cast("_Kept | None", vars(tree).get(_KEPT))
+
+
+def forget(tree: ast.Module) -> None:
+    """Drop the check kept on a module's tree (see `_Kept`): no second check will resume from it.
+
+    Its table holds the tree, which holds it: dropped, both are freed as they're let go, rather
+    than left to a full collection, which the command doesn't run (see `cli.collecting`).
+    """
+    del vars(tree)[_KEPT]  # what's kept is a tree a check kept its check on (see `checked_source`)
 
 
 def _kept_scopes(tree: ast.Module) -> frozenset[int]:

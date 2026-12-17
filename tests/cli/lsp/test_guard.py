@@ -9,7 +9,7 @@ import sys
 import textwrap
 import time
 from pathlib import Path
-from typing import IO, Final, cast
+from typing import IO, Final, TypeAlias, cast
 
 import pytest
 
@@ -32,6 +32,7 @@ _RUN: Final = "run"
 _TASKKILL: Final = "taskkill.exe"
 
 _STATUS: Final = 3  # a server's exit status, passed on
+_Ran: TypeAlias = tuple[list[str], dict[str, bool]]  # a command run, and its options
 
 
 _WINDOWS: Final = "win32"
@@ -179,9 +180,9 @@ def test_without_process_groups_the_guard_kills_the_server(monkeypatch: pytest.M
 def test_without_process_groups_taskkill_ends_the_servers_tree(monkeypatch: pytest.MonkeyPatch) -> None:
     """Windows' `taskkill`, forced, over the server's tree by its id: output kept, failure not raised."""
     monkeypatch.delattr(os, _KILLPG, raising=False)
-    ran: list[tuple[list[str], dict[str, object]]] = []
+    ran: list[_Ran] = []
 
-    def run(command: list[str], **options: object) -> None:
+    def run(command: list[str], **options: bool) -> None:
         ran.append((command, options))
 
     monkeypatch.setattr(subprocess, _RUN, run)
@@ -191,7 +192,7 @@ def test_without_process_groups_taskkill_ends_the_servers_tree(monkeypatch: pyte
         guard.kill(server)
     assert len(ran) == 1
     command: list[str]
-    options: dict[str, object]
+    options: dict[str, bool]
     command, options = ran[0]
     assert Path(command[0]).name == _TASKKILL
     assert command[1:] == ["/F", "/T", "/PID", str(server.pid)]

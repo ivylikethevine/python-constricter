@@ -41,8 +41,9 @@ class Again(enum.Enum):
 
 
 # A worker's files to check: each with its hints; what checked modules' functions return since it
-# was last told; and which of them it checks.
-Asked: TypeAlias = tuple[Sequence[File], Mapping[str, Returns], Again]
+# was last told; which of them it checks; and the files of its whose kept check no resume will
+# start from since it was last told, to forget (see `schedule.forget`).
+Asked: TypeAlias = tuple[Sequence[File], Mapping[str, Returns], Again, Sequence[Path]]
 Answering: TypeAlias = "Future[list[FileRun | None]]"  # a worker's answer for the files it was asked
 _Wait: TypeAlias = Callable[..., tuple[set[object], set[object]]]  # `concurrent.futures.wait`: done, and not
 _FORKSERVER: Final = "forkserver"  # Python 3.14's start method on Linux
@@ -54,8 +55,8 @@ Told: TypeAlias = bytes | mmap.mmap  # what `Workers.tell` gives each worker: a 
 class Workers:
     """Worker processes, each with its own share of the files, which it indexes and then checks.
 
-    The trees a worker parsed to index its files are still there to check (`parsed.keep`), within its
-    part of the budget: sharing the files out anew for the check (a pool's way) would parse them again.
+    The checks a worker keeps for a resume (`parsed.keep`), within its part of the budget, are its
+    files': sharing the files out anew for each round (a pool's way) would start them over.
     """
 
     def __init__(self, paths: Sequence[Path], jobs: int) -> None:
@@ -120,7 +121,7 @@ class Workers:
         return project.indexed(self.read())
 
     def read(self) -> list[project.Module | None]:
-        """Read every file, each worker its share, keeping its tree to check (see `project.read`).
+        """Read every file, each worker its share (see `project.read`).
 
         Returns:
           Each file's module, in their order, as one process reads them.
@@ -163,6 +164,15 @@ class Workers:
 
         """
         return self.pools[worker].submit(function, check, asked)
+
+    def worker(self, at: int) -> int:
+        """Find the worker whose share has the file at `at` (an index in the paths).
+
+        Returns:
+          Its index.
+
+        """
+        return next(worker for worker, share in enumerate(self.shares) if at in share)
 
 
 @dataclass

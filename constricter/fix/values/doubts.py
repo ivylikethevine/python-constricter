@@ -30,6 +30,7 @@ from constricter.offences import CONSTRUCTOR
 from constricter.source.annotations import node_name, roots
 from constricter.source.declarations import generic_classes
 from constricter.source.flow import members
+from constricter.source.memos import per_file
 from constricter.source.quoted import parsed
 from constricter.source.syntax import FunctionDef, Start, own_nodes, within
 from constricter.source.walked import classes, of_type, walk
@@ -352,6 +353,7 @@ def as_declared(value: ast.expr, function: FunctionDef | None, found: Tests) -> 
     )
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each read of an `X | None` in the function's scope
 def _stored(function: FunctionDef) -> frozenset[str]:
     """List what a function stores, the functions inside it too: `x`, `self.x`, `d[k]`.
@@ -454,6 +456,7 @@ def tests(tree: ast.Module) -> Tests:
     return Tests(tuple(start for start, _ in found), tuple(text for _, text in found))
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked by each assignment in the function's scope
 def tested(function: FunctionDef, found: Tests) -> frozenset[str]:
     """List what a function tests, where a type checker may narrow it: `x`, `self.x`, `d[k]`.
@@ -473,6 +476,7 @@ def tested(function: FunctionDef, found: Tests) -> frozenset[str]:
     return frozenset(found.texts[within(found.starts, function, begin)])
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked by each hinted union in the function's scope
 def narrowing(function: FunctionDef) -> frozenset[str]:
     """List the names a function's tests narrow themselves: `x is None`, `isinstance(x, C)`, `if x`.

@@ -288,9 +288,9 @@ class Memo:
     named: dict[str, tuple[str, str]] | None = None
     # The installed modules pytest defines its own fixtures in, by name (see `fixtures`).
     pytest: tuple[str, ...] | None = None
-    # The checked modules whose open functions a checked file calls: those a resume can start from
-    # (see `callers.resumable`).
-    resumable: frozenset[str] | None = None
+    # The checked modules whose open functions a checked file calls, each with those files' modules:
+    # those a resume can start from (see `callers.calling`).
+    calling: dict[str, frozenset[str]] | None = None
 
 
 class Index(NamedTuple):
@@ -503,7 +503,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
     names: dict[str, Origin]
     guarded: dict[str, Origin]
     stub_names: frozenset[str]
-    own, names, guarded, stub_names = _own(path, (source, tree), named, installed=installed)
+    own, names, guarded, stub_names = _own(path, tree, named, installed=installed)
     aliases: dict[str, bool] = _aliases(tree)
     defaulted: frozenset[str] = defaulted_type_vars(tree)
     type_vars: frozenset[str] = defined_type_vars(tree)
@@ -578,24 +578,23 @@ def read(path: Path, name: str | None = None) -> Module | None:
 
 def _own(
     path: Path,
-    text: tuple[str, ast.Module],
+    tree: ast.Module,
     named: str,
     *,
     installed: bool,
 ) -> tuple[Tables, dict[str, Origin], dict[str, Origin], frozenset[str]]:
-    """Read a module's own tables and names, a checked one's kept for its check (see `parsed.keep`).
+    """Read a module's own tables and names.
 
-    With its own stub's, where it has one (see `own_stubs.beside`): its importers read every type the stub
-    declares, its check only those it can write as they are (its names', and the builtins').
+    With its own stub's, where it has one (see `own_stubs.beside`): its importers read every type the
+    stub declares (its check reads those it can write as they are, `checkable`). The tree isn't kept
+    for the check, which parses the file again: kept, every file's would be held at once as the index
+    ends, the run's peak.
 
     Returns:
       Its tables; what each name it binds refers to; each name it imports for type checking alone,
       its stub's imports among them; and those of them only its stub imports.
 
     """
-    source: str
-    tree: ast.Module
-    source, tree = text
     is_package: bool = path.stem == PACKAGE
     own: Tables = module_tables(tree)
     names: dict[str, Origin] = origins_of(tree, named, is_package=is_package)
@@ -603,15 +602,12 @@ def _own(
     guarded: dict[str, Origin] = guarded_origins(tree, named, is_package=is_package)
     if installed:
         return own, names, guarded, frozenset()
-    kept: Tables = own
     only: frozenset[str] = frozenset()
     beside: tuple[Tables, dict[str, Origin]] | None
     if (beside := own_stubs.beside(path, named, is_package=is_package)) is not None:  # `mod.pyi`, read first
-        kept = _spelled(own, beside[0], frozenset(names).union(guarded))
         own = own_stubs.stubbed(own, beside[0])
         only = frozenset(each for each in beside[1] if each not in names and each not in guarded)
         guarded = {**{each: at for each, at in beside[1].items() if each not in names}, **guarded}
-    parsed.keep(source, (tree, kept))  # for the check to take, rather than parse it and read it again
     return own, names, guarded, only
 
 
@@ -627,14 +623,12 @@ def _spelled(own: Tables, stub: Tables, names: frozenset[str]) -> Tables:
 
 
 def checkable(path: Path, tree: ast.Module) -> Tables | None:
-    """Read what a module with its own stub is checked with, from a tree the index kept no tables for.
+    """Read what a module with its own stub is checked with: its stub's types it can write as they are.
 
-    The index keeps them for the text it read (`_own`): a file checked as any other text, `--fix`'s
-    since, or once more as the same, would know none of its stub's types.
+    Its names' and the builtins' (its importers read every type the stub declares, `_own`).
 
     Returns:
-      Its tables with its stub's, as `_own` keeps them; `None` where it has no stub
-      (see `own_stubs.beside`).
+      Its tables with its stub's; `None` where it has no stub (see `own_stubs.beside`).
 
     """
     if path.suffix != SUFFIX:  # a notebook, standard input, a text with no file

@@ -9,6 +9,7 @@ from typing import Final, TypeAlias, cast
 
 from constricter.offences import at
 from constricter.source.annotations import GENERIC_HOMES, GENERICS, node_name
+from constricter.source.memos import per_file
 from constricter.source.walked import children as child_nodes
 from constricter.source.walked import classes, of_type
 from constricter.source.words import EVAL
@@ -570,6 +571,7 @@ def type_comment_span(lines: Sequence[str], stmt: Commented) -> tuple[int, int, 
     return line, len(raw[: found.start()].rstrip()), len(raw.rstrip(b"\r\n"))
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked for a module's functions, then its classes' methods
 def own_classes(tree: ast.Module) -> frozenset[str]:
     """Name the module's own classes that share a typing generic's name: numpy's `Generator`.
@@ -594,6 +596,7 @@ def own_classes(tree: ast.Module) -> frozenset[str]:
     return frozenset(found)
 
 
+@per_file
 @lru_cache(maxsize=4)
 def generic_named(tree: ast.Module) -> frozenset[str]:
     """Name the module's top-level classes of a typing generic's name that are generic themselves.

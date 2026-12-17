@@ -407,6 +407,45 @@ def test_the_tests_gather_their_parts(tmp_path: Path, monkeypatch: pytest.Monkey
     }
 
 
+_UNITED: Final = "t::u"  # a test the catalog names, failed after every fix at once alone
+
+
+def test_a_test_the_catalog_names_the_union_alone_failed_is_listed_apart(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No other run failed it, so only the union's own run can name it: not new, and no difference."""
+    job: Job = _job(tmp_path)
+    job = job._replace(tree=job.tree._replace(suite=_SUITE._replace(differs=((_UNITED, "its order"),))))
+    name: str
+    job.store.write("a", job.recorded, _RELEASED, _PASSED | {"tag": "1", "seconds": 3.0, "stopped": False})
+    for name in ("tests-fix-unsafe", "tests-infer-ty", "tests-infer-trace", "tests-fix-certain"):
+        job.store.write("a", job.recorded, name, _PASSED)
+    job.store.write("a", job.recorded, _TESTS_INFER_UNION, _FAILED | {"failed": [_UNITED]})
+
+    def tested(_root: Path, _suite: Suite, _keep: Path | None, _data: Path | None) -> corpus_suite.Outcome:
+        return corpus_suite.Outcome({"passed": 2}, frozenset())
+
+    monkeypatch.setattr(corpus_suite, _TESTED, tested)
+    union: Record = cast("Record", suite_steps.tests(job)["union"])
+    assert (union[_NEW], union[_NAMED], union[_DIFFERS]) == ([], [_UNITED], False)
+
+
+def test_sqlalchemys_order_dependent_failures_are_named_as_a_run_records_them() -> None:
+    """The four `test_compare.py` failures a worker given `test_metadata.py` first has, as recorded then."""
+    sqlalchemy: catalog.Suite | None = catalog.load().entries["sqlalchemy"].suite
+    assert sqlalchemy is not None
+    recorded: frozenset[str] = frozenset(
+        {  # `mega-11-16-2026-1443`'s `tests-infer-union.json`, `failed`
+            "test/sql/test_compare.py::CacheKeyTest::test_cache_key",
+            "test/sql/test_compare.py::CompareAndCopyTest::test_all_present",
+            "test/sql/test_compare.py::CompareAndCopyTest::test_compare_labels",
+            "test/sql/test_compare.py::CompareAndCopyTest::test_copy_internals",
+        },
+    )
+    assert suite_steps.told(sqlalchemy, [Outcome({"failed": len(recorded)}, recorded)]) == recorded
+
+
 _Asked: TypeAlias = tuple[str, list[str]]  # a fix step asked for, and its extra options
 
 
