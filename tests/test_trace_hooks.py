@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Final, NamedTuple, TypeAlias, cast
 import pytest
 
 from constricter import recording, trace
+from constricter.overrides import override
 from constricter.source.words import UTF8
 from tests.traces import (
     ONE,
@@ -195,18 +196,20 @@ class _Monitoring:
     DISABLE: _Sentinel = "disable"
     events: trace.Events = _Events()
 
-    def __init__(self) -> None:
+    def __init__(self, taken: int = 1) -> None:
+        """Have another tool hold the first `taken` ids a monitor asks of."""
         self.asked: _Asked = []
+        self.taken: int = taken
 
     def get_tool(self, tool_id: int, /) -> str | None:
         """Name the tool that has an id.
 
         Returns:
-          One, for the first id a monitor asks of.
+          One, for the first `taken` ids a monitor asks of.
 
         """
         self.asked.append(("get", tool_id))
-        return "other" if len(self.asked) == 1 else None
+        return "other" if len(self.asked) <= self.taken else None
 
     def use_tool_id(self, tool_id: int, name: str, /) -> None:
         """List a tool's id claimed."""
@@ -566,6 +569,28 @@ def test_a_monitor_asks_for_its_functions_lines(tmp_path: Path) -> None:
     ]
 
 
+def test_a_monitor_with_no_id_free_claims_the_first(tmp_path: Path) -> None:
+    """Where another tool has each id it takes, the first: `sys.monitoring` refuses it, as any taken one."""
+    monitoring: _Monitoring = _Monitoring(taken=2)
+    trace.Monitor(recording.Recorder(tmp_path), monitoring).start()
+    assert monitoring.asked[:3] == [("get", 4), ("get", 3), ("use", 4, "constricter")]
+
+
+def test_a_monitor_tells_the_recorder_the_line_reported(tmp_path: Path) -> None:
+    """The line `sys.monitoring` names, not one read again from the frame."""
+    told: list[int] = []
+
+    class _Told(recording.Recorder):
+        @override
+        def line(self, frame: FrameType, at: int = 0) -> bool:
+            told.append(at)
+            return super().line(frame, at)
+
+    monitor: trace.Monitor = trace.Monitor(_Told(tmp_path), _Monitoring())
+    _ = monitor.line(_caller.__code__, 7)
+    assert told == [7]
+
+
 def test_a_monitor_disables_what_isnt_recorded(tmp_path: Path) -> None:
     """A line or a return of a function that isn't, or is no longer; a line of one binding no name."""
     monitoring: _Monitoring = _Monitoring()
@@ -605,3 +630,48 @@ def test_a_tracer_traces_until_stopped(tmp_path: Path) -> None:
     assert frame is not None
     assert tracer.entered(frame, _CALL, None) is None
     assert tracer.within(frame, _OPCODE, None) == tracer.within
+
+
+_Settrace: TypeAlias = "Callable[[FrameType, str, object], None]"  # a trace function, as set
+
+
+def _thread_traced(_frame: FrameType, _event: str, _arg: object) -> None:
+    """Trace nothing: what traced this thread before a tracer."""
+
+
+def _threads_traced(_frame: FrameType, _event: str, _arg: object) -> None:
+    """Trace nothing: what traced new threads before a tracer."""
+
+
+def test_a_tracer_hands_back_to_what_traced_before(tmp_path: Path) -> None:
+    """A debugger's or a coverage tool's trace function, this thread's and new threads' each its own."""
+    # As `sys.settrace` takes them back; `None` (nothing traced) for new threads too.
+    thread: _Settrace | None = cast("_Settrace | None", sys.gettrace())
+    threads: _Settrace = cast("_Settrace", threading.gettrace())
+    sys.settrace(_thread_traced)
+    threading.settrace(_threads_traced)
+    try:
+        after: Tracing = _traced_and_stopped(tmp_path)
+    finally:
+        sys.settrace(thread)
+        threading.settrace(threads)
+    assert after == (_thread_traced, _threads_traced)
+
+
+def _traced_and_stopped(tmp_path: Path) -> Tracing:
+    """Start a tracer and stop it.
+
+    Returns:
+      What traces this thread and new threads then.
+
+    """
+    tracer: trace.Tracer = trace.Tracer(recording.Recorder(tmp_path))
+    tracer.start()
+    tracer.stop()
+    return (sys.gettrace(), threading.gettrace())
+
+
+def test_a_run_follows_by_sys_monitoring_where_there_is_one(tmp_path: Path) -> None:
+    """From Python 3.12; by `sys.settrace` before."""
+    follower: trace.Monitor | trace.Tracer = trace.following(recording.Recorder(tmp_path))
+    assert isinstance(follower, trace.Tracer if trace.MONITORING is None else trace.Monitor)

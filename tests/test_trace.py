@@ -114,6 +114,27 @@ def test_double(value):
     assert double(value) == value * 2
 """
 _PLUGINS: Final = "PYTEST_PLUGINS"
+# A module that writes what `sys.argv` starts with as it runs.
+_ARGV0: Final = "import sys\nfrom pathlib import Path\n\nPath('argv0.txt').write_text(sys.argv[0])\n"
+_BESIDE: Final = "beside_the_script"  # a module in a script's folder, which it imports
+_FOUND: Final = "found"  # what that module holds
+# A script importing it, that writes what it found and what's first on the path.
+_USES: Final = (
+    f"import sys\nfrom pathlib import Path\n\nimport {_BESIDE}\n\n"
+    f"Path('found.txt').write_text({_BESIDE}.VALUE)\nPath('first.txt').write_text(sys.path[0])\n"
+)
+# A function whose parameter is bound to what its annotation doesn't hold.
+_DIFFERS: Final = "def f(x: int) -> None:\n    y = x\n\n\nf('a')\n"
+# What tells a run's pytest processes, written where the test reads it.
+_TELLS: Final = (
+    "import os\nfrom pathlib import Path\n\nPath('told.json').write_text(os.environ['CONSTRICTER_TRACE'])\n"
+)
+# Code removing the folder a run's pytest processes write to.
+_REMOVES_PARTS: Final = (
+    "import json, os, shutil; shutil.rmtree(json.loads(os.environ['CONSTRICTER_TRACE'])[2])"
+)
+_AT_FORK_ATTRIBUTE: Final = "_at_fork"
+_FORKING_HOOKED: Final = "constricter.trace._FORKING.hooked"
 _STATUS: Final = 3  # what it exits with
 _NOTHING: Final = "nothing to run"
 # What a forked child registers to write its trace: at its exit, after a fork, and as a finalizer.
@@ -353,6 +374,94 @@ def test_code_is_run_as_python_c_runs_it(tmp_path: Path, monkeypatch: pytest.Mon
     found: Found = cast("Found", json.loads((tmp_path / OUTPUT).read_text(encoding="utf-8")))
     bindings: Bindings = cast("Bindings", bound_files(found)[sha256_of(_MODULE)][recording.BINDINGS])
     assert bindings[line_of(_MODULE, "    count = len(argv)")] == {"count": ONE}
+
+
+def test_code_runs_as_main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """In globals of its own, named `__main__`, as `python -c` runs it."""
+    _ = _module(tmp_path, monkeypatch)
+    code: str = "from pathlib import Path; Path('name.txt').write_text(__name__)"
+    assert trace.main(["--output", OUTPUT, "-c", code]) == 0
+    assert (tmp_path / "name.txt").read_text(encoding=UTF8) == "__main__"
+
+
+def test_a_module_sees_its_own_path_first_in_argv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """As `python -m` has it."""
+    path: Path = _module(tmp_path, monkeypatch)
+    _ = path.write_text(_ARGV0, encoding=UTF8, newline="\n")
+    assert trace.main(["--output", OUTPUT, "-m", "traced_module"]) == 0
+    assert (tmp_path / "argv0.txt").read_text(encoding=UTF8) == str(path)
+
+
+def test_a_script_imports_from_its_own_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its folder first on the path, as `python SCRIPT` has it, wherever the run starts."""
+    _ = _module(tmp_path, monkeypatch)
+    folder: Path = tmp_path / "scripts"
+    folder.mkdir()
+    _ = (folder / f"{_BESIDE}.py").write_text(f"VALUE = {_FOUND!r}\n", encoding=UTF8, newline="\n")
+    _ = (folder / "uses.py").write_text(_USES, encoding=UTF8, newline="\n")
+    try:
+        assert trace.main(["--output", OUTPUT, str(folder / "uses.py")]) == 0
+    finally:
+        _ = sys.modules.pop(_BESIDE, None)
+    assert (tmp_path / "found.txt").read_text(encoding=UTF8) == _FOUND
+    assert (tmp_path / "first.txt").read_text(encoding=UTF8) == str(folder.resolve())
+
+
+def test_what_exits_0_leaves_by_exiting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unchecked, what ran left with is the run's, `SystemExit(0)` too, as `python` would."""
+    _ = _module(tmp_path, monkeypatch)
+    exited: pytest.ExceptionInfo[SystemExit]
+    with pytest.raises(SystemExit) as exited:
+        _ = trace.main(["--output", OUTPUT, "-c", "raise SystemExit(0)"])
+    assert exited.value.code == 0
+
+
+def test_an_unchecked_run_holds_nothing_to_its_annotations(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A value its annotation doesn't hold is recorded, and nothing reported."""
+    path: Path = _module(tmp_path, monkeypatch)
+    _ = path.write_text(_DIFFERS, encoding=UTF8, newline="\n")
+    assert trace.main(["--output", OUTPUT, path.name]) == 0
+    assert not capsys.readouterr().out
+
+
+def test_a_checked_run_tells_its_pytest_processes_to_check(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """By the environment's last word, so that each holds its values to their annotations too."""
+    path: Path = _module(tmp_path, monkeypatch)
+    _ = path.write_text(_TELLS, encoding=UTF8, newline="\n")
+    monkeypatch.delenv(trace.ENVIRONMENT, raising=False)
+    assert trace.main(["--check", path.name]) == 0
+    told: list[str] = cast("list[str]", json.loads((tmp_path / "told.json").read_text(encoding=UTF8)))
+    assert told[3:] == ["check"]
+
+
+def test_a_run_whose_parts_are_gone_ends_as_usual(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """What ran may remove the folder its pytest processes write to: there's nothing to read, or remove."""
+    _ = _module(tmp_path, monkeypatch)
+    assert trace.main(["--output", OUTPUT, "-c", _REMOVES_PARTS]) == 0
+    assert (tmp_path / OUTPUT).is_file()
+
+
+def test_a_process_hooks_its_forks_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`os.register_at_fork` takes no hook back: one, however often the process sets who records."""
+    path: Path = _module(tmp_path, monkeypatch)
+    _ = path.write_text("x = 1\n", encoding=UTF8, newline="\n")
+    hooked: list[Callable[[], None]] = []
+
+    def at_fork(*, after_in_child: "Callable[[], None]") -> None:
+        hooked.append(after_in_child)
+
+    monkeypatch.setattr(_FORKING_HOOKED, False)
+    monkeypatch.setattr(trace, _AT_FORK_ATTRIBUTE, at_fork)
+    assert trace.main(["--output", OUTPUT, path.name]) == 0
+    assert trace.main(["--output", OUTPUT, path.name]) == 0
+    assert hooked == [trace.forked]
 
 
 def test_a_forked_child_writes_as_it_ends(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

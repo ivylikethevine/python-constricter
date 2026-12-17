@@ -13,90 +13,43 @@ measurement. What an item cites from the census (`corpus_untyped`) is the 0.4.0 
 corpora or the 0.4.0-rc.3 mega run's on all 47; its finer counts are as first measured. Where an
 item cites a sample, it's 41 directories of the standard library, pandas, django and sqlalchemy,
 each checked alone: 28,931 bindings with no fix. First what's built and waits on a run, last what to
-measure before building.
+measure before building. What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
+([basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 74 to 102 minutes, the longest
+with every suite's released tests run again; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the
+fix steps and type checks alone against the latest mega run's records,
+`scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt-fresh` run of the
+8 alt corpora about 7. A new item takes 23.
 
 ## Where it stands
 
-2026-12-11, at `c1dcba5` on `dev` (`origin/dev`), one commit past `335a2a2`, where `origin/main` is
-(PRs #104 and 105, merged 2026-12-10), with item 22's close uncommitted on it. Past tag `v0.4.10`
-(PR #102, the last release, 2026-12-04), none of it released: the deletion of 32 one-off scratch
-scripts (21), item 22, the run folders `mega-12-06-2026-1527` replaces no longer tracked, filelock
-4.3.2 in `uv.lock`, the CodeQL and Scorecard workflows' and plan-scan's update, and a test fixture's
-LF newlines for Windows. v0.4.10 holds LVA017 (13), constricter's own strings named for it, item 6's
-first tests, plan-scan in the Docs job and `scripts/check.sh`. `v0.4.9` (PR #101) was tagged but
-never published: its Release run failed 2026-12-03 with two macOS compiled wheels (cp313, cp314)
-cancelled, so PyPI and the GitHub release were skipped; v0.4.10 shipped its code.
-
-- The latest mega run is `mega-12-06-2026-1527` (`8601efa`, a clean tree, 102 minutes on
-  16CPU/60GB with every suite's released tests run again for the new tag, no step failed), the
-  first over the corpus runner since its strings were named: offences the same as
-  `mega-11-28-2026-1105`'s, and every fix's counts but the checker-inferred steps' (19 rows, each
-  by a few, where the two November runs differed in 31); the suites' new type errors the same 663,
-  two langchain-core errors blamed on each other's fix; the union step's guesses 91,668 for
-  91,697, `constructor` blamed 15 and `method` 1 as before; no new test failure but nibabel's
-  `infer-trace`, one test gone, and urllib3's `EADDRINUSE` error not seen; sqlalchemy's four passed
-  again (2: 29,521 passed after `infer-union`, as released); agreement 13 blamed of 12,384, 0.105
-  per 100, one over its bar still (10). Only `mega-11-27-2026-1715` of the mega runs since
-  `mega-11-16-2026-1443` is in [COMPLETED.md](COMPLETED.md#corpus); the others are read in the
-  items.
-- Nothing since `8601efa` changes a fix, a check or a blame: `constricter/` is untouched, and the
-  corpus runner only by item 22's naming and the move of its counting to `tests/corpus/scopes.py`.
-  A mega run now would read items 10 and 2 as `mega-12-06-2026-1527` did, unless sqlalchemy's four
-  fail by their order.
-- Items 1, 3 (with 3a and 3b), 4, 14 and 17 to 20 are done ([COMPLETED.md](COMPLETED.md#corpus)),
-  13 and 22 ([COMPLETED.md](COMPLETED.md#rules)) and 21 ([COMPLETED.md](COMPLETED.md#project))
-  too. A new item is 23.
-- Verified: CI, CodeQL and Security green on `main` at `335a2a2` (GitHub, 2026-12-10), the test
-  matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows,
-  the compiled builds on 3.11 and 3.14 on each, and the corpus and profile jobs included; no CI run
-  is listed for `c1dcba5`. The last Release run is `v0.4.10`'s, green.
-- Local runs, 16CPU/60GB, in the sandbox, on item 22's close (2026-12-11): mypy over the project,
-  basedpyright, pylint, flake8 in one process and ruff on the touched modules, `tests/corpus` and
-  `tests/scripts` (206 passed, 8 workers, on Python 3.14 and on 3.11 outside the sandbox); LVA017
-  over `tests` and `scripts` 1,507, all test data or kept. Not run: the whole suite, and a corpus
-  run over the moved counting (its tests patch the control groups; a real scope starts only outside
-  the sandbox). The whole suite and lint outside the sandbox last ran on `28c1bb6`, 2026-11-22; in the sandbox the whole suite last ran on item 22's first pass,
-  2026-12-06 (5,721 passed but 13 `--jobs` cases). The unit suite on Python 3.11 fails 8
-  `distutils` cases of `test_every_table_function_exists` in that venv, as its runs since
-  2026-11-17 did. The local 3.14t and PyPy venvs predated `filelock` in the `test` group on
-  2026-12-06, so `tests/corpus` and `tests/scripts` didn't import there; CI installs it.
-- What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
-  (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 74 to
-  102 minutes, the longest with every suite's released tests run again; `mega-fixes`
-  (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
-  run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an
-  `alt-fresh` run of the 8 alt corpora about 7.
-- The latest super run is `super-11-28-2026-1231` (`9ac9f68`, a clean tree), made in four stages
-  hours apart, 50 minutes in all, no step failed: item 1 is done
-  ([COMPLETED.md](COMPLETED.md#corpus)). The 6 new test failures it lists on botocore after every
-  fix are no fix's: a developer's AWS settings, which no suite is given any more
-  ([COMPLETED.md](COMPLETED.md#corpus)). botocore's released tests run afresh without them
-  (`botocore-11-29-2026-1704`) fail none, the record later runs take; the earlier runs' 7 failures,
-  on the same checkout, are still among the samples a fix's failures are weighed against.
-- Not done or not run: the mutation run's triage, begun and deferred 2026-12-02 (6: of 5,886
-  survivors 1,626 settled by a rule, 44 killed by the suite in fresh processes, 24 read with 21
-  killed, 4,192 left, about 40 hours), which the rerun of named mutants waits on (15, built); the
-  two modules mutmut can't reach (16); the peak and parallel timings again, which predate
-  2026-10-28 (7, 8).
+- Verified by CI on each pull request to `main`: the test matrix's Python 3.11 to 3.14, 3.14t and
+  PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows, the compiled builds on 3.11 and 3.14 on
+  each, and the corpus and profile jobs; CodeQL and Security beside it. What the corpus finds and
+  fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
+- Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
+  rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
+  hours), which the rerun of named mutants waits on (15, built); the peak and parallel timings
+  again, which predate the changes since 2026-10-28 (7, 8); a corpus run over the runner's use counting since it moved to `tests/corpus/scopes.py` (its tests
+  patch the control groups; a real scope starts only outside the sandbox). Locally, the unit suite
+  on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and
+  the 3.14t and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and
+  `tests/scripts` don't import there; CI installs it.
 - Open questions, not looked into: the 41 a second pass still fixes after the hints on
   `mega-11-27-2026-1715` (the standard library's 4, 6 and 9, celery's 6, dask's 5 after
   basedpyright's where they were after pyrefly's), and twisted's 12 of `mega-11-16-2026-1443`;
   that run's matplotlib hinted steps' 99, 98 and 33 fewer fixes; nibabel's union step failing 2
   tests where it failed 1; whether a step whose hints were read from the store should count as
-  measured (asked afresh after a run that read them so, pip's `infer-basedpyright` held 4.1 GB
-  given 0.64 on `mega-11-11-2026-1113`, which took 95 minutes for 80).
-- Decided 2026-11-28: a hint widening a declared `Literal` refused
-  (10), and item 13's operands, exemptions, declarations and no fix. Decided 2026-12-02: item 6's
-  triage deferred, on hold. Nothing waits on a decision; items 9 and 11 are in Later.
+  measured (pip's `infer-basedpyright` held 4.1 GB given 0.64 on `mega-11-11-2026-1113`, which
+  took 95 minutes for 80); item 6's wording survivors (and the guard's and the trace's 16 `--help`
+  texts), a snapshot test of `--help` and of the reasons, or left.
 
 ## Order of work
 
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-06-2026-1527`,
-  as on the two runs before); with nothing changed that reaches it, a run reads the same 13 until
-  one of them is fixed. 2: confirmed by a mega run where sqlalchemy's four fail, which turns on
-  their order alone; they passed on the last six runs (five mega, one super). Both wait on the next mega run, a quarter hour
-  each to read.
-- 16: about 5 hours, what mutmut can't reach; 6's triage is on hold, and 15's rerun waits on it.
+  as on the two runs before); `constricter/` is unchanged since, and of the corpora only django's
+  pin moved, so the next run reads the same 13 unless one of them is fixed. 2: confirmed by a mega
+  run where sqlalchemy's four fail, which turns on their order alone; they passed on the last six
+  runs (five mega, one super). Both wait on the next mega run, a quarter hour each to read.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
 ## Now
@@ -130,38 +83,9 @@ registry their order clears; the union's tests not run again. Built that day, by
 record them under; done when a mega run where they fail lists them apart, not as new (they passed
 on `mega-11-17-2026-1924`, `mega-11-20-2026-1208`, `mega-11-27-2026-1715`, `mega-11-28-2026-1105`
 and `super-11-28-2026-1231`, with 11 workers, and on `mega-12-06-2026-1527`, so it's still to
-see). A quarter hour to read
-the run that shows it; coverage unchanged.
-
-#### 15. Rerun named mutants
-
-Item 6's survivors, once a test is written for each worth killing, are run again to show the tests
-kill them, not the whole run again. How: `scripts/mutation.py` takes mutant names
-(`mutmut run NAME...`, which runs those alone) and a file of them, as `mutmut results` lists them;
-the copy is made afresh, its mutants generated again (10 to 40 seconds), and the tree removed after
-unless `--keep`. With a name or two and `--keep`, it also makes the tree item 6's triage reads each
-mutant's change in (`mutmut show NAME`, the command it prints) without running them all. Built
-2026-11-29, with each named mutant's outcome in `local/mutation/rerun-<date>.txt` and exit 1 when
-one isn't killed; run on 90 of item 6's survivors from `cli/lsp` and `fix/index` with no test
-written for them, 5 and a half minutes with 14 workers on 16CPU/60GB, all 90 survived again and a
-made-up name was reported. The tests it runs are HEAD's, so a new one is committed first. Done when
-a rerun of item 6's tested survivors gives each one killed. Minutes a rerun; coverage unchanged.
+see). A quarter hour to read the run that shows it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
-
-#### 16. Mutation testing where mutmut can't reach
-
-Item 6's run leaves out two modules and two tests, since mutmut 3.8 can't work there: the language
-servers' guard (`cli/lsp/guard.py`) runs on the interpreter a venv is made from, with no mutmut to
-import; `trace.py`'s `sys.monitoring` callbacks read the traced code's frame one up from theirs,
-where mutmut's trampolines put frames; and `test_trace.py`'s
-`test_pytest_xdists_workers_are_recorded` and `test_a_runs_forked_children_are_recorded` run
-`constricter` in subprocesses from a temporary directory, where mutmut's code finds no `setup.cfg`.
-How: a `scripts/scratch/` script that writes each of mutmut's mutations of a file into a copy of
-the checkout one at a time, with no trampoline, and runs the tests that cover it (the guard's,
-the trace's, those two included); triage the survivors as item 6 does. Done when the two modules'
-mutants are each killed or recorded as equivalent. About 5 hours beside the runs; coverage
-unchanged.
 
 #### 7. A check's peak, past the resumed files
 
@@ -345,8 +269,24 @@ written here. Deferred 2026-12-02, as not worth that time now: the scripts, the 
 record stay, and the kept tree is removed (`mutation.py NAME --keep` makes it again, 3 minutes with
 2 workers on 16CPU/60GB). Left: the modules in that order, each survivor killed, or recorded in
 that file as equivalent or left with its reason; the wording's decision. Item 15 reruns under
-mutmut the survivors a test was written for; item 16 covers what mutmut can't. About 40 hours;
-coverage unchanged.
+mutmut the survivors a test was written for; what mutmut can't reach is done
+([COMPLETED.md](COMPLETED.md#project)). About 40 hours; coverage unchanged.
+
+### Built, waiting on item 6
+
+#### 15. Rerun named mutants
+
+Item 6's survivors, once a test is written for each worth killing, are run again to show the tests
+kill them, not the whole run again. How: `scripts/mutation.py` takes mutant names
+(`mutmut run NAME...`, which runs those alone) and a file of them, as `mutmut results` lists them;
+the copy is made afresh, its mutants generated again (10 to 40 seconds), and the tree removed after
+unless `--keep`. With a name or two and `--keep`, it also makes the tree item 6's triage reads each
+mutant's change in (`mutmut show NAME`, the command it prints) without running them all. Built
+2026-11-29, with each named mutant's outcome in `local/mutation/rerun-<date>.txt` and exit 1 when
+one isn't killed; run on 90 of item 6's survivors from `cli/lsp` and `fix/index` with no test
+written for them, 5 and a half minutes with 14 workers on 16CPU/60GB, all 90 survived again and a
+made-up name was reported. The tests it runs are HEAD's, so a new one is committed first. Done when
+a rerun of item 6's tested survivors gives each one killed. Minutes a rerun; coverage unchanged.
 
 ## Later
 
@@ -422,15 +362,16 @@ measured.
 
 #### 12. Revisit the disabled rules
 
-The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-11-27,
+The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-12-16,
 none to turn on: zizmor's `self-repository` still waits on actionlint, whose newest is still
-1.7.12, rejecting `$/`; scorecard-action v2.6.0 (Scorecard 5.7.0) and zizmor 1.33.1 (a fix for a
-`services:` expression) are out, the repo since 2026-11-29 (PR #97) on v2.6.0 and zizmor 1.33.0,
-and none of their notes touch the `$/` form; harden-runner's
-block policy is proven in `build.yml`'s wheels, its run on `dev` of 2026-11-16 passing on every
-macOS and Windows job; astroid 4.3.4, still the newest, ships no `py.typed`; fastjsonschema 2.22.3,
-still the newest, ships one, locked, so mypy reads it, while basedpyright still allows it as
-untyped, `validate`'s parameters being unannotated). About an hour a pass.
+1.7.12, rejecting `$/`, and on Scorecard reading `$/` as a third-party action; scorecard-action
+v2.6.0 and zizmor 1.33.1, the repo's, are still the newest; harden-runner's block policy is proven
+in `build.yml`'s wheels, and the weekly link check stays on `audit`, its links going anywhere;
+astroid 4.4.1, the newest, ships no `py.typed` (its wheel's file list), the repo locked to 4.3.4;
+fastjsonschema 2.22.3, still the newest, ships one, locked, so mypy reads it, while basedpyright
+still allows it as untyped, `validate`'s parameters being unannotated; the ruff pairs, `S101` in
+the tests, pylint's three records and the typos exclusions hold by their nature). About an hour a
+pass.
 
 ## Decisions
 

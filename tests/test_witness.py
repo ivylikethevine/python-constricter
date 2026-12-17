@@ -108,6 +108,14 @@ def double(value: int) -> int:
 double(2)
 sys.exit({status})
 """
+# One parameter bound to what its annotation doesn't hold: a report of one line, then the count.
+_ONE_DIFFERS: Final = """\
+def double(value: int) -> None:
+    pass
+
+
+double("a")
+"""
 _MANY: Final = """\
 def taken(value: int) -> None:
     held: int = value
@@ -199,6 +207,19 @@ def test_a_checked_run_lists_each_binding_a_value_differed_from(
         "16 annotated bindings held to a run's values: 8 differed, 4 couldn't be told",
     ]
     assert not (tmp_path / trace.DEFAULT).exists()
+
+
+def test_one_binding_that_differed_is_enough_to_exit_1(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Its line, then the count."""
+    path: Path = _script(tmp_path, monkeypatch, _ONE_DIFFERS)
+    assert trace.main(["--check", f"--root={tmp_path}", path.name]) == 1
+    lines: list[str] = capsys.readouterr().out.splitlines()
+    assert len(lines) == len(["its line", "the count"])
+    assert lines[-1].endswith(": 1 differed, 0 couldn't be told")
 
 
 @pytest.mark.parametrize(_STATUS, [0, 3])
