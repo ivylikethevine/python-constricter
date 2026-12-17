@@ -17,8 +17,8 @@ _Walk: TypeAlias = dict[type[ast.AST], list[ast.AST]]  # a module's nodes, by th
 _FIELDS: dict[type[ast.AST], tuple[str, ...]] = {}
 
 
-# Each module's walk, for as long as its tree lives: the cross-file index's walk of a file is the
-# check's too, when the index kept its tree (`parsed.keep`), however many files came between.
+# Each module's walk, for as long as its tree lives: a first check's walk of a file is a second's
+# too, when it kept the tree for a resume (`parsed.keep`), however many files came between.
 _WALKS: Final[WeakKeyDictionary[ast.Module, "_Walk"]] = WeakKeyDictionary()
 
 

@@ -131,20 +131,21 @@ def _callees(catalog: project.Index, target: project.Module) -> dict[str, Callee
     return found
 
 
-def resumable(catalog: project.Index) -> frozenset[str]:
-    """Name the checked modules whose open functions a checked file calls, as it spells them.
+def calling(catalog: project.Index) -> dict[str, frozenset[str]]:
+    """Find the checked modules calling each checked module's open functions, as they spell them.
 
-    Only such a module's check is resumed knowing its parameters (`rules.checker._resumed`): the
-    others needn't keep theirs. Worked out once for the index (`Memo.resumable`).
+    Only a module called so is resumed knowing its parameters (`rules.checker._resumed`): the others
+    needn't keep their check. Once each of its callers has been checked, what they pass says whether
+    it is (see `parameters`). Worked out once for the index (`Memo.calling`).
 
     Returns:
-      Their names.
+      Each called module's callers, by name; a module calling its own functions among them.
 
     """
     memo: Memo | None = catalog.memo
-    if memo is not None and memo.resumable is not None:
-        return memo.resumable
-    found: set[str] = set()
+    if memo is not None and memo.calling is not None:
+        return memo.calling
+    found: dict[str, set[str]] = {}
     target: project.Module
     for target in catalog.modules.values():
         if target.installed:
@@ -153,10 +154,11 @@ def resumable(catalog: project.Index) -> frozenset[str]:
         callee: Callee
         for key, callee in _callees(catalog, target).items():
             if key in target.called:
-                found.add(callee[0])
+                found.setdefault(callee[0], set()).add(target.name)
+    every: dict[str, frozenset[str]] = {name: frozenset(names) for name, names in found.items()}
     if memo is not None:
-        memo.resumable = frozenset(found)
-    return frozenset(found)
+        memo.calling = every
+    return every
 
 
 def own_parameters(catalog: project.Index, path: Path) -> Seeds:

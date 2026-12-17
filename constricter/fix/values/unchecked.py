@@ -16,6 +16,7 @@ from functools import lru_cache
 from typing import Final, NamedTuple, TypeAlias
 
 from constricter.fix.values.narrowed import Regions, read_narrowed, tested_lines
+from constricter.source.memos import per_file
 from constricter.source.syntax import FunctionDef
 from constricter.source.walked import classes, walk
 
@@ -30,6 +31,7 @@ _FORMAT: Final = "format"
 _BITWISE: Final = (ast.BitAnd, ast.BitOr, ast.BitXor)
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each of a function's guesses
 def uses(function: FunctionDef) -> Mapping[str, tuple[Use, ...]]:
     """Find where a function takes an attribute or an item of a name: `x.attr`, `x[0]`.
@@ -88,6 +90,7 @@ class _Misuses(NamedTuple):
     restored: frozenset[str]
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each of a function's guesses
 def _misuses(function: FunctionDef) -> _Misuses:
     compared: set[str] = set()
@@ -213,6 +216,7 @@ def closed(tree: ast.Module, name: str) -> frozenset[str] | None:
     return found[name]
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked of the same module's functions
 def _classes(
     tree: ast.Module,

@@ -918,6 +918,20 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   and the 1,569 with guesses that a check listed before it.
 - **Notebooks** (`.ipynb`), checked and fixed per cell; every JSON file read allows comments and
   trailing commas; every public entry point takes `str` or `bytes`.
+- **A check's peak under 1.5 GB** (7): the standard library's check in one process peaks at
+  1.34 GiB in 68.8s, from 2.10 GiB in 63.2s (2.65 GiB before a check was kept only for a module
+  with an open function a checked file calls), on 16CPU/60GB (`scripts/scratch/peak_rss.py`, by
+  phase `peak_phases.py`). The 38 caches keyed by a tree or its nodes are emptied after each file
+  (`memos.per_file`), where they held 300 trees past their check; the index keeps no tree, where it
+  held every file's at once as it ended (1.59 GiB), the check parsing each again (5s); and a check
+  kept for a resume is forgotten once every file calling its module is checked and none of their
+  calls types a parameter (`schedule.forget_kept`, a worker told with its next files), unhooked
+  from its tree, which its table holds (`checker.forget`): 255 kept at once at most, of 556, 245
+  resuming. The outputs on the standard library, pydantic and pandas, and pydantic's unsafe fixes,
+  the same with every CPU and in one process (`scripts/scratch/equivalence.py`). Measured and not
+  built: the kept checks slimmed, their trees kept alone, 1.47 GiB (`--trees-only`). With workers,
+  the whole process tree's peak is 2.08 GiB with 2, 2.72 with 4, 4.16 with 8 and 7.05 with 16
+  (`scripts/scratch/parallel_timings.py`).
 
 - **A walk that asks git**: a directory is walked once, entering no directory it skips (a project's
   `.venv` and `node_modules` aren't listed). In a git checkout only what git tracks there or would
@@ -2090,6 +2104,28 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   workers, the default, on 16CPU/60GB); 4 workers on an 8 GiB machine with 5 free. Its log leaves
   out mutmut's progress redraws but one a minute, and shows a traceback once, counted after: the
   whole run's 5.6 MB is 4 KB, its 9,397 `TypeError`s from `trace.py`'s callback one entry.
+- **Mutation testing where mutmut can't reach** (16): the language servers' guard and `trace.py`,
+  which `scripts/mutation.py` leaves unmutated, by `scripts/scratch/flat_mutants.py`: mutmut 3.8's
+  own mutations, named as mutmut names them, each written whole into a copy of the package and its
+  tests with no trampoline, the copy first on `PYTHONPATH` so the guard run by its path and the
+  trace's subprocesses run it too. Of 625 mutants (the guard's 121, the trace's 504; 35 minutes, 2
+  at once on 16CPU/60GB) 455 were killed and 48 timed out, all the guard's, whose tests hang on a
+  relay or a read that never ends
+  ([mutation-flat-12-16-2026-2121.txt](runs/mutation-flat-12-16-2026-2121.txt)). Of the 122 that
+  survived, 63 are settled as item 6's are (42 a `cast`'s type, 3 `zip`'s `strict`, 2 an
+  `encoding`, and 16 `--help` wording, with item 6's open decision on it); 7 are equivalent:
+  `pytest_unconfigure`'s `or` as `and` (a recorder and a follower are set and cleared together),
+  `_split`'s `valued` starting `None`, `main`'s `left` starting `None` and `_forking(None, None)`
+  (no part is written with no recorder), `_asked`'s `sys.argv[0]` always `-c` (`runpy` sets it
+  afresh for a module or a script), and `exec` given globals with no `__builtins__` (it adds them).
+  The other 52 ([mutation-flat-12-16-2026-2121-tested.txt](runs/mutation-flat-12-16-2026-2121-tested.txt))
+  are killed by 17 tests: Windows' `taskkill` command, the relay a daemon thread, a closed input
+  and output for a constricter gone; a monitor with no id free and the line it's told, a tracer's
+  predecessors restored, the follower chosen by Python's version, a fork hook taken once, an
+  unchecked run's plain recorder, `--check` told to the pytest processes, a module's `argv[0]`,
+  code's `__name__`, a script's folder first on the path, `SystemExit(0)` passed on, the parts'
+  folder gone, and one differing binding failing a checked run. 51 on their first rerun; the
+  script's folder at `sys.path[1]`, still found by the import, once the test read what's first.
 - **`Module` and `Outside`, by name**: frozen dataclasses with slots, every field given by keyword
   (they were tuples of 25 to 40 fields built by position). A check is no slower: the standard
   library's 48.3s in one process and 13.0s on 16 CPUs (48.5s and 13.0s before), pandas's 51.6s and

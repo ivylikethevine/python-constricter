@@ -2,13 +2,14 @@
 
 Its module's `Settings` (and the parameters' types given from outside, `Seeded`); its `Kind` of
 body; its plain bindings (`Assignments`), which LVA012 and `--fix` read; and what `--fix` has typed
-in it so far (`Inferred`), late fixes included (`Late`).
+in it so far (`Inferred`), late fixes included (`Late`); and the three a scope is read by
+(`Reading`).
 """
 
 import ast
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import NamedTuple, TypeAlias
+from typing import NamedTuple, Protocol, TypeAlias
 
 from constricter.empty import Empty
 from constricter.fix.core.known import Hints, Inference, Known, Passed, Typed
@@ -235,3 +236,14 @@ class Inferred:
         self.types.forget(name)
         self.guesses.discard(name)
         _ = self.origins.pop(name, None)
+
+
+class Reading(Protocol):  # pylint: disable=too-few-public-methods
+    """What a scope's bindings and reads are typed against: its `Kind`, its `Settings` and `Inferred`.
+
+    `constricter.rules.scope.Scope` has them; `hints` and `narrowed_reads` take one by this alone.
+    """
+
+    kind: Kind
+    settings: Settings
+    inferred: Inferred

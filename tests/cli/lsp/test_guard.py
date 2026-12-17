@@ -9,11 +9,12 @@ import sys
 import textwrap
 import time
 from pathlib import Path
-from typing import IO, Final, cast
+from typing import IO, Final, TypeAlias, cast
 
 import pytest
 
 from constricter.cli.lsp import guard
+from constricter.overrides import override
 from constricter.source.words import UTF8
 from tests.cli.sources import FAKE_SERVER
 
@@ -27,8 +28,11 @@ _STDIN: Final = "stdin"
 _ARGV: Final = "argv"
 
 _KILLPG: Final = "killpg"
+_RUN: Final = "run"
+_TASKKILL: Final = "taskkill.exe"
 
 _STATUS: Final = 3  # a server's exit status, passed on
+_Ran: TypeAlias = tuple[list[str], dict[str, bool]]  # a command run, and its options
 
 
 _WINDOWS: Final = "win32"
@@ -171,6 +175,76 @@ def test_without_process_groups_the_guard_kills_the_server(monkeypatch: pytest.M
     monkeypatch.delattr(os, _KILLPG, raising=False)
     script: str = "import sys, time; sys.stdin.read(); time.sleep(60)"
     assert guard.main(["0.2", sys.executable, "-c", script], io.BytesIO(b"")) != 0
+
+
+def test_without_process_groups_taskkill_ends_the_servers_tree(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows' `taskkill`, forced, over the server's tree by its id: output kept, failure not raised."""
+    monkeypatch.delattr(os, _KILLPG, raising=False)
+    ran: list[_Ran] = []
+
+    def run(command: list[str], **options: bool) -> None:
+        ran.append((command, options))
+
+    monkeypatch.setattr(subprocess, _RUN, run)
+    server: subprocess.Popen[bytes]
+    with subprocess.Popen([sys.executable, "-c", "pass"]) as server:
+        _ = server.wait()
+        guard.kill(server)
+    assert len(ran) == 1
+    command: list[str]
+    options: dict[str, bool]
+    command, options = ran[0]
+    assert Path(command[0]).name == _TASKKILL
+    assert command[1:] == ["/F", "/T", "/PID", str(server.pid)]
+    assert options == {"capture_output": True, "check": False}
+
+
+def test_the_guard_ends_with_a_server_that_ends_while_constricter_is_there() -> None:
+    """Its input still open, the guard exits with the server's status: its relay doesn't hold it."""
+    command: list[str] = [
+        sys.executable,
+        guard.__file__,
+        "5",
+        sys.executable,
+        "-c",
+        f"raise SystemExit({_STATUS})",
+    ]
+    running: subprocess.Popen[bytes]
+    with subprocess.Popen(command, stdin=subprocess.PIPE) as running:
+        assert running.wait(timeout=30) == _STATUS
+
+
+def test_output_for_a_constricter_gone_is_dropped() -> None:
+    """The server's output, once constricter's end of it has gone, is no error of the guard's."""
+    gone: _Gone = _Gone()
+    assert guard.main(["5", sys.executable, "-c", "print('x')"], io.BytesIO(b""), gone) == 0
+    assert gone.tried == 1  # then no more is passed on
+
+
+def test_input_from_a_constricter_closed_ends_the_servers() -> None:
+    """Constricter's end read once closed (`ValueError`) ends the server's input, as its end does."""
+    closed: io.BytesIO = io.BytesIO(b"x")
+    closed.close()
+    reads: list[str] = [sys.executable, "-c", "import sys; sys.stdin.read()"]
+    server: subprocess.Popen[bytes]
+    with subprocess.Popen(reads, stdin=subprocess.PIPE) as server:
+        guard.relay_to(closed, server, 5.0)
+        assert cast("IO[bytes]", server.stdin).closed
+        assert server.wait() == 0
+
+
+class _Gone(io.BytesIO):
+    """Constricter's end of the server's output, gone: each write tried fails."""
+
+    def __init__(self) -> None:
+        """Count the writes tried."""
+        super().__init__()
+        self.tried: int = 0
+
+    @override
+    def write(self, _data: object, /) -> int:
+        self.tried += 1
+        raise BrokenPipeError
 
 
 def test_a_server_already_gone_is_not_an_error() -> None:

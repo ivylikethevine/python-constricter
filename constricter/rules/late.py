@@ -45,6 +45,7 @@ from constricter.rules.rebound import apart, converted, emptied, heads, looped, 
 from constricter.rules.scope import Scope, guesses_in
 from constricter.source.annotations import node_name, roots
 from constricter.source.flow import Binding, Lifetime, members
+from constricter.source.memos import per_file
 from constricter.source.syntax import FunctionDef
 from constricter.source.walked import children
 
@@ -128,7 +129,7 @@ def _known(found: str | None, guesses: "list[Late]", later: int) -> str | None:
     """Read the one type `T` a name's `later` bindings have, for `optionals`.
 
     A type allowing `None` itself is no `T`, unless every later binding's is a hint widened by a
-    test for `None` (see `Scope._optional`): then its other members are.
+    test for `None` (see `hints._optional`): then its other members are.
 
     Returns:
       `T`, or `None` where there's none.
@@ -673,6 +674,7 @@ def _final_fix(fix: Fix, plan: ImportPlan) -> Fix:
     return fix._replace(imports=imports_of(fix.annotation, plan), after=plan.after)
 
 
+@per_file
 @lru_cache(maxsize=1024)  # a function is finished twice: as it's checked, and with its module
 def _enclosed_reads(function: FunctionDef) -> frozenset[str]:
     """Name what the functions and lambdas inside a function's body read.

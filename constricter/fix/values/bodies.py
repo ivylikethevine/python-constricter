@@ -9,6 +9,7 @@ from collections.abc import Iterator, Sequence
 from functools import lru_cache
 from typing import cast
 
+from constricter.source.memos import per_file
 from constricter.source.syntax import FunctionDef, Start, has_within, own_nodes
 from constricter.source.walked import classes, of_type
 
@@ -61,6 +62,7 @@ def is_generator(module: ast.Module, func: FunctionDef) -> bool:
 # By the function alone, not its module too: a cache holding modules keeps checked trees alive, and
 # the garbage collector then looks through them again and again (the standard library's check took
 # 10% longer).
+@per_file
 @lru_cache(maxsize=4096)  # asked of the same functions once per round
 def yields_itself(func: FunctionDef) -> bool:
     """Check whether a `yield` is in `func`'s own body, not a nested function's.
@@ -72,6 +74,7 @@ def yields_itself(func: FunctionDef) -> bool:
     return any(isinstance(node, ast.Yield | ast.YieldFrom) for node in own_nodes(func.body))
 
 
+@per_file
 @lru_cache(maxsize=4)  # asked of the same module's functions, each round
 def _yields(module: ast.Module) -> list[Start]:
     """Find where each of the module's `yield`s starts.

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Final, TypeAlias
 
 from constricter.fix.index.modules import Index, Module, module_at
 from constricter.fix.index.project import CLASS, INERT, definition
-from constricter.fix.values import classvars
+from constricter.fix.values import classvars, lineage
 from constricter.source import inert
 
 if TYPE_CHECKING:
@@ -132,7 +132,7 @@ def _named(catalog: Index, found: Mapping[str, tuple[str, ...]]) -> Index:
                 under = _under(found) if under is None else under
                 if not any(
                     variable in binds.get(other, ())
-                    for other in (*classvars.ancestors(key, found), *under[key])
+                    for other in (*lineage.ancestors(key, found), *under[key])
                 ):
                     added.setdefault(owner, {})[variable] = f"type[{value}]"
         if added:
@@ -149,8 +149,8 @@ def _joined(
 ) -> Index:
     """Type a plain class's variable alike in every checked file's class above and under it that binds it.
 
-    As `classvars.joined` does in one module, across them all, after leaving out what
-    `classvars.unshadowed` does. `found`: each checked class's bases, resolved; `seen`: each one's
+    As `lineage.joined` does in one module, across them all, after leaving out what
+    `lineage.unshadowed` does. `found`: each checked class's bases, resolved; `seen`: each one's
     annotated attributes, and the classes plain only by their marks.
 
     Returns:
@@ -173,8 +173,8 @@ def _joined(
         defined.update({f"{module.name}.{name}": names for name, names in module.defined.items()})
     kept: dict[str, dict[str, str]]
     nones: dict[str, frozenset[str]]
-    kept, nones = classvars.unshadowed(typed, bare, (defined, found), frozenset(every))
-    joined: dict[str, dict[str, str]] = classvars.joined(kept, nones, found, seen[0], seen[1])
+    kept, nones = lineage.unshadowed(typed, bare, (defined, found), frozenset(every))
+    joined: dict[str, dict[str, str]] = lineage.joined(kept, nones, found, seen[0], seen[1])
     return _written(catalog, joined, typed)
 
 
@@ -241,7 +241,7 @@ def _closed(key: str, found: Mapping[str, tuple[str, ...]]) -> bool:
     """
     return all(
         base in found or base in _ROOTS
-        for owner in (key, *classvars.ancestors(key, found))
+        for owner in (key, *lineage.ancestors(key, found))
         for base in found[owner]
     )
 
@@ -257,7 +257,7 @@ def _under(found: Mapping[str, tuple[str, ...]]) -> dict[str, set[str]]:
     name: str
     for name in found:
         above: str
-        for above in classvars.ancestors(name, found):
+        for above in lineage.ancestors(name, found):
             under[above].add(name)
     return under
 
@@ -278,7 +278,7 @@ def _unheld(
 
     """
     typed: Mapping[str, str] = module.members.get(key.rpartition(_DOT)[2], {})
-    above: list[Mapping[str, str]] = [declared[each] for each in classvars.ancestors(key, found)]
+    above: list[Mapping[str, str]] = [declared[each] for each in lineage.ancestors(key, found)]
     return not typed.keys() & classvars.reserved(key, found) and classvars.agreeing(typed, above) == typed
 
 

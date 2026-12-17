@@ -13,91 +13,43 @@ measurement. What an item cites from the census (`corpus_untyped`) is the 0.4.0 
 corpora or the 0.4.0-rc.3 mega run's on all 47; its finer counts are as first measured. Where an
 item cites a sample, it's 41 directories of the standard library, pandas, django and sqlalchemy,
 each checked alone: 28,931 bindings with no fix. First what's built and waits on a run, last what to
-measure before building.
+measure before building. What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
+([basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 74 to 102 minutes, the longest
+with every suite's released tests run again; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the
+fix steps and type checks alone against the latest mega run's records,
+`scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt-fresh` run of the
+8 alt corpora about 7. A new item takes 23.
 
 ## Where it stands
 
-2026-12-11, at `c1dcba5` on `dev` (`origin/dev`), one commit past `335a2a2`, where `origin/main` is
-(PRs #104 and 105, merged 2026-12-10), with item 22's close uncommitted on it. Past tag `v0.4.10`
-(PR #102, the last release, 2026-12-04), none of it released: the deletion of 32 one-off scratch
-scripts (21), item 22, the run folders `mega-12-06-2026-1527` replaces no longer tracked, filelock
-4.3.2 in `uv.lock`, the CodeQL and Scorecard workflows' and plan-scan's update, and a test fixture's
-LF newlines for Windows. v0.4.10 holds LVA017 (13), constricter's own strings named for it, item 6's
-first tests, plan-scan in the Docs job and `scripts/check.sh`. `v0.4.9` (PR #101) was tagged but
-never published: its Release run failed 2026-12-03 with two macOS compiled wheels (cp313, cp314)
-cancelled, so PyPI and the GitHub release were skipped; v0.4.10 shipped its code.
-
-- The latest mega run is `mega-12-06-2026-1527` (`8601efa`, a clean tree, 102 minutes on
-  16CPU/60GB with every suite's released tests run again for the new tag, no step failed), the
-  first over the corpus runner since its strings were named: offences the same as
-  `mega-11-28-2026-1105`'s, and every fix's counts but the checker-inferred steps' (19 rows, each
-  by a few, where the two November runs differed in 31); the suites' new type errors the same 663,
-  two langchain-core errors blamed on each other's fix; the union step's guesses 91,668 for
-  91,697, `constructor` blamed 15 and `method` 1 as before; no new test failure but nibabel's
-  `infer-trace`, one test gone, and urllib3's `EADDRINUSE` error not seen; sqlalchemy's four passed
-  again (2: 29,521 passed after `infer-union`, as released); agreement 13 blamed of 12,384, 0.105
-  per 100, one over its bar still (10). Only `mega-11-27-2026-1715` of the mega runs since
-  `mega-11-16-2026-1443` is in [COMPLETED.md](COMPLETED.md#corpus); the others are read in the
-  items.
-- Nothing since `8601efa` changes a fix, a check or a blame: `constricter/` is untouched, and the
-  corpus runner only by item 22's naming and the move of its counting to `tests/corpus/scopes.py`.
-  A mega run now would read items 10 and 2 as `mega-12-06-2026-1527` did, unless sqlalchemy's four
-  fail by their order.
-- Items 1, 3 (with 3a and 3b), 4, 14 and 17 to 20 are done ([COMPLETED.md](COMPLETED.md#corpus)),
-  13 and 22 ([COMPLETED.md](COMPLETED.md#rules)) and 21 ([COMPLETED.md](COMPLETED.md#project))
-  too. A new item is 23.
-- Verified: CI, CodeQL and Security green on `main` at `335a2a2` (GitHub, 2026-12-10), the test
-  matrix's Python 3.11 to 3.14, 3.14t and PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows,
-  the compiled builds on 3.11 and 3.14 on each, and the corpus and profile jobs included; no CI run
-  is listed for `c1dcba5`. The last Release run is `v0.4.10`'s, green.
-- Local runs, 16CPU/60GB, in the sandbox, on item 22's close (2026-12-11): mypy over the project,
-  basedpyright, pylint, flake8 in one process and ruff on the touched modules, `tests/corpus` and
-  `tests/scripts` (206 passed, 8 workers, on Python 3.14 and on 3.11 outside the sandbox); LVA017
-  over `tests` and `scripts` 1,507, all test data or kept. Not run: the whole suite, and a corpus
-  run over the moved counting (its tests patch the control groups; a real scope starts only outside
-  the sandbox). The whole suite and lint outside the sandbox last ran on `28c1bb6`, 2026-11-22; in the sandbox the whole suite last ran on item 22's first pass,
-  2026-12-06 (5,721 passed but 13 `--jobs` cases). The unit suite on Python 3.11 fails 8
-  `distutils` cases of `test_every_table_function_exists` in that venv, as its runs since
-  2026-11-17 did. The local 3.14t and PyPy venvs predated `filelock` in the `test` group on
-  2026-12-06, so `tests/corpus` and `tests/scripts` didn't import there; CI installs it.
-- What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
-  (`basic-11-03-2026-2103`, [basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 74 to
-  102 minutes, the longest with every suite's released tests run again; `mega-fixes`
-  (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
-  run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an
-  `alt-fresh` run of the 8 alt corpora about 7.
-- The latest super run is `super-11-28-2026-1231` (`9ac9f68`, a clean tree), made in four stages
-  hours apart, 50 minutes in all, no step failed: item 1 is done
-  ([COMPLETED.md](COMPLETED.md#corpus)). The 6 new test failures it lists on botocore after every
-  fix are no fix's: a developer's AWS settings, which no suite is given any more
-  ([COMPLETED.md](COMPLETED.md#corpus)). botocore's released tests run afresh without them
-  (`botocore-11-29-2026-1704`) fail none, the record later runs take; the earlier runs' 7 failures,
-  on the same checkout, are still among the samples a fix's failures are weighed against.
-- Not done or not run: the mutation run's triage, begun and deferred 2026-12-02 (6: of 5,886
-  survivors 1,626 settled by a rule, 44 killed by the suite in fresh processes, 24 read with 21
-  killed, 4,192 left, about 40 hours), which the rerun of named mutants waits on (15, built); the
-  two modules mutmut can't reach (16); the peak and parallel timings again, which predate
-  2026-10-28 (7, 8).
+- Verified by CI on each pull request to `main`: the test matrix's Python 3.11 to 3.14, 3.14t and
+  PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows, the compiled builds on 3.11 and 3.14 on
+  each, and the corpus and profile jobs; CodeQL and Security beside it. What the corpus finds and
+  fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
+- Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
+  rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
+  hours), which the rerun of named mutants waits on (15, built); a corpus run over the runner's use counting since it moved to `tests/corpus/scopes.py` (its tests
+  patch the control groups; a real scope starts only outside the sandbox). Locally, the unit suite
+  on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and
+  the 3.14t and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and
+  `tests/scripts` don't import there; CI installs it.
 - Open questions, not looked into: the 41 a second pass still fixes after the hints on
   `mega-11-27-2026-1715` (the standard library's 4, 6 and 9, celery's 6, dask's 5 after
   basedpyright's where they were after pyrefly's), and twisted's 12 of `mega-11-16-2026-1443`;
   that run's matplotlib hinted steps' 99, 98 and 33 fewer fixes; nibabel's union step failing 2
   tests where it failed 1; whether a step whose hints were read from the store should count as
-  measured (asked afresh after a run that read them so, pip's `infer-basedpyright` held 4.1 GB
-  given 0.64 on `mega-11-11-2026-1113`, which took 95 minutes for 80).
-- Decided 2026-11-28: a hint widening a declared `Literal` refused
-  (10), and item 13's operands, exemptions, declarations and no fix. Decided 2026-12-02: item 6's
-  triage deferred, on hold. Nothing waits on a decision; items 9 and 11 are in Later.
+  measured (pip's `infer-basedpyright` held 4.1 GB given 0.64 on `mega-11-11-2026-1113`, which
+  took 95 minutes for 80); item 6's wording survivors (and the guard's and the trace's 16 `--help`
+  texts), a snapshot test of `--help` and of the reasons, or left.
 
 ## Order of work
 
-- 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-06-2026-1527`,
-  as on the two runs before); with nothing changed that reaches it, a run reads the same 13 until
-  one of them is fixed. 2: confirmed by a mega run where sqlalchemy's four fail, which turns on
-  their order alone; they passed on the last six runs (five mega, one super). Both wait on the next mega run, a quarter hour
-  each to read.
-- 16: about 5 hours, what mutmut can't reach; 6's triage is on hold, and 15's rerun waits on it.
-- 7, then 8: memory and speed, last by this file's rule; each timed again first.
+- 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-16-2026-2258`,
+  as on the three runs before); with nothing changed that reaches it, a run reads the same 13
+  unless one of them is fixed. 2: confirmed by a mega run where sqlalchemy's four fail, which turns
+  on their order alone; they passed on the last seven runs (six mega, one super). Both wait on the
+  next mega run, a quarter hour each to read.
+- 8, by 8a: speed, last by this file's rule; the order holds about 7s of the first round.
 
 ## Now
 
@@ -127,83 +79,32 @@ eight kept runs where its four failed. A fixed step's failures run again before 
 (`suite_steps.weighed`); the union's tests run once, so its report lists the four as new. Decided
 2026-11-17: the four named in the catalog (`[corpus.sqlalchemy.suite.differs]`), with the
 registry their order clears; the union's tests not run again. Built that day, by the names the runs
-record them under; done when a mega run where they fail lists them apart, not as new (they passed
-on `mega-11-17-2026-1924`, `mega-11-20-2026-1208`, `mega-11-27-2026-1715`, `mega-11-28-2026-1105`
-and `super-11-28-2026-1231`, with 11 workers, and on `mega-12-06-2026-1527`, so it's still to
-see). A quarter hour to read
-the run that shows it; coverage unchanged.
-
-#### 15. Rerun named mutants
-
-Item 6's survivors, once a test is written for each worth killing, are run again to show the tests
-kill them, not the whole run again. How: `scripts/mutation.py` takes mutant names
-(`mutmut run NAME...`, which runs those alone) and a file of them, as `mutmut results` lists them;
-the copy is made afresh, its mutants generated again (10 to 40 seconds), and the tree removed after
-unless `--keep`. With a name or two and `--keep`, it also makes the tree item 6's triage reads each
-mutant's change in (`mutmut show NAME`, the command it prints) without running them all. Built
-2026-11-29, with each named mutant's outcome in `local/mutation/rerun-<date>.txt` and exit 1 when
-one isn't killed; run on 90 of item 6's survivors from `cli/lsp` and `fix/index` with no test
-written for them, 5 and a half minutes with 14 workers on 16CPU/60GB, all 90 survived again and a
-made-up name was reported. The tests it runs are HEAD's, so a new one is committed first. Done when
-a rerun of item 6's tested survivors gives each one killed. Minutes a rerun; coverage unchanged.
+record them under, which a test holds to `mega-11-16-2026-1443`'s record. Built 2026-12-17, the
+half that was missing: the catalog's tests were named from the released runs and the other fixed
+steps' (`suite_steps.told`), never the union's, which isn't among them, so four failing after the
+union alone were still listed as new; the union's own failures are now named too (a test with a
+failure no other run has). Done when a mega run where they fail lists them apart, not as new (they
+passed on the seven runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` among them, so it's
+still to see). A quarter hour to read the run that shows it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
 
-#### 16. Mutation testing where mutmut can't reach
-
-Item 6's run leaves out two modules and two tests, since mutmut 3.8 can't work there: the language
-servers' guard (`cli/lsp/guard.py`) runs on the interpreter a venv is made from, with no mutmut to
-import; `trace.py`'s `sys.monitoring` callbacks read the traced code's frame one up from theirs,
-where mutmut's trampolines put frames; and `test_trace.py`'s
-`test_pytest_xdists_workers_are_recorded` and `test_a_runs_forked_children_are_recorded` run
-`constricter` in subprocesses from a temporary directory, where mutmut's code finds no `setup.cfg`.
-How: a `scripts/scratch/` script that writes each of mutmut's mutations of a file into a copy of
-the checkout one at a time, with no trampoline, and runs the tests that cover it (the guard's,
-the trace's, those two included); triage the survivors as item 6 does. Done when the two modules'
-mutants are each killed or recorded as equivalent. About 5 hours beside the runs; coverage
-unchanged.
-
-#### 7. A check's peak, past the resumed files
-
-The standard library's check in one process (2026-10-24, 16CPU/60GB, `scripts/scratch/peak_rss.py`) peaked
-at 2.65 GiB: every file's tree, and its whole finished check (scopes, bindings, inferences: 84,624
-scopes), kept for a second round that resumes 242 of its 1,867 files. Both are now kept only for a
-module with an open function, the only one a resume can start from (the others checked again, 33,
-are parsed again), and a module's own node no longer keeps its tree in the shared walk: 2.03 GiB at
-41.2s, from 40.5s, findings the same on the standard library, pydantic and pandas
-(`scripts/scratch/equivalence.sh`). What's left, each weighed: no check kept at all, 1.97 GiB for 46.3s (the
-resumed files start over); the index keeping only the resumable files' trees too, 2.00 GiB for 43.6s
-(the peak is the index's end, 1.59 GiB of trees, and what the check frees is reused, not returned);
-no tree kept anywhere, 3.43 GiB for 52.4s (each tree parsed again and the resumes lost). Also
-weighed and left: `msgspec` or `orjson` for the pickled index, more `__slots__`, `sys.intern` of the
-annotations' text. Measured by phase on 2026-10-24 (`scripts/scratch/peak_phases.py`, its memory sampled
-each quarter second, one process beside a mega run, so its seconds don't count): the index ends at
-1.59 GiB, the first check round at 2.00; with the index keeping no tree (`--no-index-trees`) the
-index ends at 0.57 GiB, but the first round still reaches 2.02, with no resume kept. Of what the
-first round allocates, 0.74 GiB is still held as it ends (`--trace-check`, tracemalloc): the index's
-modules copied as each round links what its files return (`linked.with_returned`, 0.09), each file's
-results and source text (0.10), the order's class edges (`loose.needs`, 0.06). The allocator isn't
-what holds the rest: under `PYTHONMALLOC=malloc` with glibc's `malloc_trim` after each file's check
-(`--trim`), which gives free pages back from anywhere, the peak is 2.19 GiB (2.20 untrimmed, 2.04
-under pymalloc, 42s to 44s on a quiet 16CPU/60GB), so the memory is held, not freed. What holds it:
-688 of the standard library's 1,862 modules (21 of its 35 MiB of source) have an open function and
-keep their tree and whole first check for a resume, of which 242 resume. Under 1.5 GB then needs the
-resume kept from less than the whole check (each function's scope rebuilt from its findings, the
-tree parsed again), or kept only for a module some caller types a parameter of, known once its
-callers are checked. Built on 2026-10-27, the latter's cheap half: a check is kept only for a module
-whose open functions a checked file calls, itself included (`callers.resumable`, once for the index;
-`Outside.resumable`), 556 of the standard library's 688 modules with one; its peak 2.06 GiB from
-2.15 at 48s in one process on 16CPU/60GB (the tree after the day's changes: 2.15 where 2.03 was
-measured on 10-24), the listing identical. What's left is the resume kept from less than the whole
-check. Each timing here predates the changes since 2026-10-28: time it again first. About 6 hours;
-coverage unchanged.
-
 #### 8. A parallel check, past its longest chain
 
-With every CPU the standard library checks in 13.5 and 13.9s and in 47.6s in one process
-(2026-10-27, 16CPU/60GB), pandas in 11.3s and 50s; 29s in two processes, 18s in four, 13.7s and
-12.9s in eight, so about 10s of each doesn't shorten with more (pandas's and the scaling timed
-before a method's lookups were kept for a run: time them again first). It isn't the main process
+With every CPU the standard library checks in 18.5s and in 68.7s in one process, 43.2s in two, 28.7s
+in four and 19.0s in eight; pandas in 17.5s and 81.8s, 48.1s, 30.3s and 20.0s (2026-12-17,
+16CPU/60GB, best of two, `scripts/scratch/parallel_timings.py`): 1.4 to 1.6 times its timings of
+2026-10-27, so about 15s of each doesn't shorten with more. Where the standard library's 18.4s go
+with every CPU (`scripts/scratch/parallel_timeline.py`): the index 1.4s, the main process between
+phases 0.8s, the first round 11.3s, the second 2.2s and the third 1.3s. In the first, the workers
+are busy 48% of the time, none more than 6.3s, and none at all for 0.7s: it waits on the order. Its
+longest chain is 8.2s, and laid out on 16 workers the round takes 9.7s
+(`scripts/scratch/critical_path.py`, each file's time in one process); 4.2s of the chain is one
+component of 32 test files (`_test_multiprocessing.py`, `test_bytes.py`) that the edges by a
+method's name join. Without those edges the chain is 1.1s and the round 2.9s on 16 workers, 40.0s
+in one process where it's 46.4s with them, but the findings differ (11 files' on 2026-10-27). So
+the order holds about 7s of the round now, where it held 2s then. What follows predates that,
+measured when about 10s didn't shorten (13.5s with every CPU, 47.6s in one process). It isn't the main process
 (indexing, ordering and telling the workers take 2 to 3s) but the order: a file waits for those
 whose unannotated functions it calls, 29 deep in the standard library, and pandas's 217 files that
 call each other go round up to four times before the other 1,200 start. Most of those edges are by a
@@ -230,8 +131,21 @@ process's, but it took 13.3s against 13.4s with every CPU (16 workers, forked in
 files and checked 345 again, 2.4s, the order's 2s back, where 11 files' findings differ without the
 edges. What's left of that path is a recheck only where a binding with no fix waited on the method
 now known, which a check's results don't name: their reasons are kinds (`member`, `receiver`), not
-the class and method. Each timing here predates the changes since 2026-10-28: time them again first.
+the class and method.
 About 8 hours; coverage unchanged.
+
+#### 8a. The order without the edges by a method's name, checked again where they mattered
+
+Item 8's way to the 9s bar: the edges by a method's name alone (`loose.needs`) hold about 7s of the
+standard library's first round with every CPU, and dropped they change findings. How: a check's
+results name, for each binding left without a fix, the class and method it waited on (its reasons
+are kinds now: `member`, `receiver`); the order drops those edges; once it's done, the files with
+such a binding whose method a later file's check typed are checked again, and those reading what
+that changed. Done when the standard library checks in under 9s with every CPU on 16CPU/60GB, its
+findings, pydantic's and pandas's the same (`scripts/scratch/equivalence.py`, every CPU). Without
+the edges the first round lays out at 2.9s on 16 workers, from 9.7s
+(`scripts/scratch/critical_path.py`); the rest of the run, about 6s, stays. About 6 hours;
+coverage unchanged.
 
 ### Measurement
 
@@ -255,6 +169,7 @@ with `scripts/guess_report.py --from FOLDER --step infer-union`:
 | `mega-11-27-2026-1715` |  12,387 |             16 |           0.13 | 10,986 |     98.4 |
 | `mega-11-28-2026-1105` |  12,382 |             13 |          0.105 | 10,986 |     98.3 |
 | `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
+| `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
 
 The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass.
 The 13 on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two tests,
@@ -345,8 +260,24 @@ written here. Deferred 2026-12-02, as not worth that time now: the scripts, the 
 record stay, and the kept tree is removed (`mutation.py NAME --keep` makes it again, 3 minutes with
 2 workers on 16CPU/60GB). Left: the modules in that order, each survivor killed, or recorded in
 that file as equivalent or left with its reason; the wording's decision. Item 15 reruns under
-mutmut the survivors a test was written for; item 16 covers what mutmut can't. About 40 hours;
-coverage unchanged.
+mutmut the survivors a test was written for; what mutmut can't reach is done
+([COMPLETED.md](COMPLETED.md#project)). About 40 hours; coverage unchanged.
+
+### Built, waiting on item 6
+
+#### 15. Rerun named mutants
+
+Item 6's survivors, once a test is written for each worth killing, are run again to show the tests
+kill them, not the whole run again. How: `scripts/mutation.py` takes mutant names
+(`mutmut run NAME...`, which runs those alone) and a file of them, as `mutmut results` lists them;
+the copy is made afresh, its mutants generated again (10 to 40 seconds), and the tree removed after
+unless `--keep`. With a name or two and `--keep`, it also makes the tree item 6's triage reads each
+mutant's change in (`mutmut show NAME`, the command it prints) without running them all. Built
+2026-11-29, with each named mutant's outcome in `local/mutation/rerun-<date>.txt` and exit 1 when
+one isn't killed; run on 90 of item 6's survivors from `cli/lsp` and `fix/index` with no test
+written for them, 5 and a half minutes with 14 workers on 16CPU/60GB, all 90 survived again and a
+made-up name was reported. The tests it runs are HEAD's, so a new one is committed first. Done when
+a rerun of item 6's tested survivors gives each one killed. Minutes a rerun; coverage unchanged.
 
 ## Later
 
@@ -422,21 +353,24 @@ measured.
 
 #### 12. Revisit the disabled rules
 
-The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-11-27,
+The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-12-16,
 none to turn on: zizmor's `self-repository` still waits on actionlint, whose newest is still
-1.7.12, rejecting `$/`; scorecard-action v2.6.0 (Scorecard 5.7.0) and zizmor 1.33.1 (a fix for a
-`services:` expression) are out, the repo since 2026-11-29 (PR #97) on v2.6.0 and zizmor 1.33.0,
-and none of their notes touch the `$/` form; harden-runner's
-block policy is proven in `build.yml`'s wheels, its run on `dev` of 2026-11-16 passing on every
-macOS and Windows job; astroid 4.3.4, still the newest, ships no `py.typed`; fastjsonschema 2.22.3,
-still the newest, ships one, locked, so mypy reads it, while basedpyright still allows it as
-untyped, `validate`'s parameters being unannotated). About an hour a pass.
+1.7.12, rejecting `$/`, and on Scorecard reading `$/` as a third-party action; scorecard-action
+v2.6.0 and zizmor 1.33.1, the repo's, are still the newest; harden-runner's block policy is proven
+in `build.yml`'s wheels, and the weekly link check stays on `audit`, its links going anywhere;
+astroid 4.4.1, the newest, ships no `py.typed` (its wheel's file list), the repo locked to 4.3.4;
+fastjsonschema 2.22.3, still the newest, ships one, locked, so mypy reads it, while basedpyright
+still allows it as untyped, `validate`'s parameters being unannotated; the ruff pairs, `S101` in
+the tests, pylint's three records and the typos exclusions hold by their nature). About an hour a
+pass.
 
 ## Decisions
 
 - `typeguard` only as an optional extra for `--check`: the package has no dependency (5, done).
 - Weighed and left for a check's peak: `msgspec` or `orjson` for the pickled index, more
-  `__slots__`, `sys.intern` of the annotations' text (7).
+  `__slots__`, `sys.intern` of the annotations' text (7, done).
+- 2026-12-17: the index keeps no tree for the check, which parses each file again (5s of the
+  standard library's 69 in one process) for 0.5 GiB of its peak; the resume is kept (7, done).
 - Tried and dropped for a parallel check: a worker checking files ahead of their turn (slower), and
   the method-name edges dropped with late rechecks (no faster), both 2026-10-27 (8).
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).

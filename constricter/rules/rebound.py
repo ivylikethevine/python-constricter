@@ -16,6 +16,7 @@ from constricter.offences import (
 )
 from constricter.rules.scope import Scope
 from constricter.source.flow import members
+from constricter.source.memos import per_file
 from constricter.source.syntax import NESTED_SCOPES, FunctionDef
 from constricter.source.walked import walk
 
@@ -42,6 +43,7 @@ def unites(scope: Scope, name: str) -> bool:
     )
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each of a function's names bound again
 def _augmented(function: FunctionDef) -> frozenset[str]:
     """Name what a function changes in place: `name += more`.
@@ -57,6 +59,7 @@ def _augmented(function: FunctionDef) -> frozenset[str]:
     )
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of each of a function's names bound again
 def converted(function: FunctionDef) -> frozenset[tuple[int, int]]:
     """Find where a function binds a name to a call on the name itself.
@@ -120,6 +123,7 @@ def _base(node: ast.expr) -> ast.expr:
 _EMPTY: Final = frozenset({"dict", "list", "set", "tuple"})
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of each of a function's names bound again
 def emptied(function: FunctionDef) -> Mapping[tuple[int, int], str]:
     """Find where a function binds a name to an empty display: `{}`, `[]`, `()` or `set()`, `dict()`.
@@ -171,6 +175,7 @@ def heads(annotation: str) -> frozenset[str]:
     return frozenset(member.split("[", 1)[0] for member in members(annotation) or ())
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of each of a function's names bound again
 def operated(function: FunctionDef) -> frozenset[tuple[int, int]]:
     """Find where a function binds a name by an augmented assignment: `factor *= other`.
@@ -191,6 +196,7 @@ def operated(function: FunctionDef) -> frozenset[tuple[int, int]]:
     return frozenset(found)
 
 
+@per_file
 @lru_cache(maxsize=1024)  # asked of each of a function's names bound again
 def looped(function: FunctionDef) -> Mapping[tuple[int, int], int]:
     """Find a function's loops' targets: `for name in names`, `for key, value in pairs`.
@@ -222,6 +228,7 @@ def apart(function: FunctionDef, first: tuple[int, int], later: tuple[int, int])
     return any(taken.get(branch, arm) != arm for branch, arm in arms.get(later, ()))
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each of a function's names bound again
 def _arms(function: FunctionDef) -> Mapping[tuple[int, int], _Arms]:
     """Find, for each name a function's branches bind, the arms its binding is in.

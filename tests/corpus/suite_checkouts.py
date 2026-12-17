@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Final, TypeAlias, cast
 
-from tests.corpus import blame, corpus_suite, jsonl
+from tests.corpus import blame, corpus_suite, jsonl, suite_checks
 from tests.corpus.pipeline import (
     FIX,
     FIX_UNSAFE,
@@ -191,7 +191,7 @@ def fixes_made(job: Job, step: str) -> dict[str, list[blame.Fix]]:
     return found
 
 
-def _error(each: corpus_suite.Blamed) -> Record:
+def _error(each: suite_checks.Blamed) -> Record:
     """Lay a new type error out for a record, with the fix it's traced to.
 
     Returns:
@@ -267,7 +267,7 @@ def types_part(job: Job, name: str) -> Record:
     """Run a part of a suite's own type checks on their checkout: as released, or after a fix.
 
     An error the fixed run has that the released one hasn't is new, and is traced to the fix it's
-    about (`corpus_suite.blamed`).
+    about (`suite_checks.blamed`).
 
     Returns:
       As released, its errors and its checkout's environment; after a fix, their count, those gone
@@ -282,7 +282,7 @@ def types_part(job: Job, name: str) -> Record:
     corpus_suite.reset(base, suite)
     if (step := name.removeprefix(f"{TYPES}-")) == RELEASED:
         start: float = time.perf_counter()
-        found: list[blame.Complaint] = corpus_suite.complaints(base, suite)
+        found: list[blame.Complaint] = suite_checks.complaints(base, suite)
         return {
             "seconds": round(time.perf_counter() - start, 1),
             "errors": [list(each) for each in found],
@@ -309,9 +309,9 @@ def types_part(job: Job, name: str) -> Record:
         cwd=base,
     ).stdout.strip()
     errors: list[list[str | int]] = cast("list[list[str | int]]", released["errors"])
-    compared: corpus_suite.Compared = corpus_suite.blamed(
+    compared: suite_checks.Compared = suite_checks.blamed(
         base,
-        corpus_suite.complaints(base, suite),
+        suite_checks.complaints(base, suite),
         [blame.Complaint(str(path), int(line), str(said)) for path, line, said in errors],
         (fixes_made(job, step), change),
     )

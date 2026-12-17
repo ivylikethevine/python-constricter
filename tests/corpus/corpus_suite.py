@@ -4,7 +4,7 @@ Each package's source is cloned at its pinned tag into `local/corpus-suites/` (`
 there with its test dependencies as its CI installs them (its own `uv.lock` where it has one, its
 pins or requirements where it hasn't). It needs `git`, `uv`, a C compiler and Rust (pandas,
 SQLAlchemy and pydantic-core are built) and the network, once. `suite_steps` runs its tests
-(`tested`), its tests traced (`traced`) and its type checks (`complaints`) as released and after
+(`tested`), its tests traced (`traced`) and its type checks (`suite_checks.complaints`) as released and after
 each of a run's fixes, whose patch it applies to the checkout.
 
 A local variable's annotation is never evaluated at runtime (PEP 526), so the tests catch a fix
@@ -27,7 +27,6 @@ its workers forked, each recording itself), or the suite names a script that doe
 (`Suite.script`).
 """
 
-import difflib
 import functools
 import hashlib
 import inspect
@@ -40,7 +39,7 @@ import subprocess  # runs git, uv, the tests, the type checkers and constricter
 import tempfile
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Final, NamedTuple, TypeAlias, cast
 
@@ -48,26 +47,20 @@ from typing import Final, NamedTuple, TypeAlias, cast
 from xml.etree import ElementTree as ET  # ruff: ignore[suspicious-xml-etree-import]
 
 from constricter import recording
-from constricter.offences import Tier
 from constricter.source.words import UTF8
 from tests.corpus import catalog, checker_settings, jsonl
-from tests.corpus.blame import Complaint, Fix, Fixed, scopes
-from tests.corpus.blame import blamed as blamed_on
 from tests.corpus.run_config import scrubbed
 
-_ANY_LINE: Final = "line N"
 _AWS: Final = "AWS_"
 _CLASSNAME: Final = "classname"
 _ERROR_2: Final = "error"
 _FILE: Final = "file"
 _FORCE_COLOR: Final = "FORCE_COLOR"
 _ID: Final = "id"
-_LINE: Final = "line"
 _MESSAGE: Final = "message"
 _MPLBACKEND: Final = "MPLBACKEND"
 _NAME: Final = "name"
 _OUTCOME: Final = "outcome"
-_PATH: Final = "path"
 _PATH_2: Final = "PATH"
 _PYTHONHASHSEED: Final = "PYTHONHASHSEED"
 _PY_SUFFIX: Final = ".py"
@@ -151,15 +144,6 @@ _RAN: Final = re.compile(r"^Ran (\d+) tests?", re.MULTILINE)  # unittest's summa
 # All of it: how many ran, and after a blank line how they went.
 _RAN_SUMMARY: Final = re.compile(r"^(Ran \d+ tests?) in \d[\d.]*s\n+((?:OK|FAILED).*)$", re.MULTILINE)
 _UNITTEST: Final = re.compile(r"(failures|errors|skipped|expected failures|unexpected successes)=(\d+)")
-# mypy's `path:line: error: message` and pyright's `  /path:line:column - error: message`
-_ERROR: Final = re.compile(
-    r"^[ \t]*(?P<path>[^:\s][^:\n]*\.pyi?):(?P<line>\d+)(?::\d+)?:? (?:- )?error: (?P<message>.+)$",
-    re.MULTILINE,
-)
-_OTHER_LINE: Final = re.compile(r"\bline \d+")  # a message's reference to another line, which a fix moves
-_INSERTED: Final = "insert"  # difflib's opcode for lines only the fixed file has
-_EQUAL: Final = "equal"  # and for lines both have
-_Fixes: TypeAlias = dict[str, list[Fix]]  # those `--fix` makes, per file
 # What `constricter.trace` runs for a suite's tests, part by part, what it needs on the path, and
 # the interpreter's own options before it (`-Wall`).
 _Traceable: TypeAlias = tuple[list[list[str]], list[str], list[str]]
@@ -262,7 +246,7 @@ def _run(args: Sequence[str], cwd: Path, given: str = "") -> tuple[int, str]:
     return done.returncode, done.stdout + done.stderr
 
 
-def _output(args: Sequence[str], cwd: Path) -> str:
+def command_output(args: Sequence[str], cwd: Path) -> str:
     """Run a command in `cwd`.
 
     Returns:
@@ -272,7 +256,7 @@ def _output(args: Sequence[str], cwd: Path) -> str:
     return _run(args, cwd)[1]
 
 
-def _venv(root: Path, command: Sequence[str]) -> list[str]:
+def in_venv(root: Path, command: Sequence[str]) -> list[str]:
     """Take `command`'s first word from the checkout's `.venv/bin`.
 
     Returns:
@@ -282,7 +266,7 @@ def _venv(root: Path, command: Sequence[str]) -> list[str]:
     return [str(root / ".venv" / "bin" / command[0]), *command[1:]]
 
 
-def _own(check: Sequence[str]) -> list[str]:
+def own_command(check: Sequence[str]) -> list[str]:
     """Hold Pyright's command to the checkout's settings.
 
     Run with none named, it reads a `pyrightconfig.json` above the checkout (this project's) before
@@ -321,7 +305,7 @@ def checkout(
     uv: str = os.environ.get(_UV_2) or shutil.which(_UV) or "uv"
     if not root.is_dir():
         WORK.mkdir(parents=True, exist_ok=True)
-        _ = _output(
+        _ = command_output(
             ["git", "clone", "-q", "--depth", "1", "--branch", suite.tag, suite.repository, str(root)],
             WORK,
         )
@@ -333,7 +317,7 @@ def checkout(
     done: str | None = marker.read_text(encoding=UTF8) if marker.exists() else None
     if done is None or (done and done != wanted):  # an empty one is from before it held the hash
         if suite.submodules:
-            _ = _output(["git", "submodule", "update", "-q", "--init", "--depth", "1"], root)
+            _ = command_output(["git", "submodule", "update", "-q", "--init", "--depth", "1"], root)
         command: tuple[str, ...]
         for command in suite.install:
             status: int
@@ -393,8 +377,8 @@ def installed(root: Path) -> str:
     if not python.exists():
         return hashlib.sha256(b"").hexdigest()
     uv: str = os.environ.get(_UV_2) or shutil.which(_UV) or "uv"
-    version: str = _output([str(python), "--version"], root)
-    listed: str = _output([uv, "pip", "freeze", "--python", str(python)], root)
+    version: str = command_output([str(python), "--version"], root)
+    listed: str = command_output([uv, "pip", "freeze", "--python", str(python)], root)
     return hashlib.sha256(f"{version}\n{listed}".encode()).hexdigest()
 
 
@@ -457,7 +441,11 @@ def tested(root: Path, suite: Suite, keep: Path | None, data: Path | None) -> Ou
     reports.mkdir(parents=True, exist_ok=True)
 
     def run(command: list[str]) -> str:
-        done: subprocess.CompletedProcess[str] = _completed(_venv(root, command), root, seconds=_TEST_SECONDS)
+        done: subprocess.CompletedProcess[str] = _completed(
+            in_venv(root, command),
+            root,
+            seconds=_TEST_SECONDS,
+        )
         return _COLOUR.sub("", done.stdout + done.stderr)
 
     commands: list[list[str]] = _commands(suite, reports)
@@ -751,7 +739,7 @@ def traced(root: Path, suite: Suite, keep: Path | None = None) -> tuple[str, Out
         (root / trace).unlink(missing_ok=True)
         words: list[str] = [tracer[0], _TRACER[1], trace, *_TRACER[3:], *part]
         done: subprocess.CompletedProcess[str] = _completed(
-            _venv(root, [_PYTHON, *target[2], *_MODULE[1:], *words]),
+            in_venv(root, [_PYTHON, *target[2], *_MODULE[1:], *words]),
             root,
             seconds=_TEST_SECONDS,
             more={"PYTHONPATH": os.pathsep.join(path)},
@@ -780,166 +768,4 @@ def traced(root: Path, suite: Suite, keep: Path | None = None) -> tuple[str, Out
 
 def reset(root: Path, suite: Suite) -> None:
     """Take the checkout's source back to its tag's."""
-    _ = _output(["git", "checkout", "-q", "--", suite.source], root)
-
-
-def complaints(root: Path, suite: Suite) -> list[Complaint]:
-    """Run the checkout's type checks, together.
-
-    Returns:
-      Their errors, each file relative to the checkout.
-
-    """
-    found: list[Complaint] = []
-    pool: ThreadPoolExecutor
-    with ThreadPoolExecutor(max(1, len(suite.checks))) as pool:
-        checking: list[Future[str]] = [
-            pool.submit(_output, _venv(root, _own(check)), root) for check in suite.checks
-        ]
-    checked: Future[str]
-    for checked in checking:
-        match: re.Match[str]
-        for match in _ERROR.finditer(checked.result()):
-            path: Path = Path(match[_PATH])
-            relative: str = str(path.relative_to(root) if path.is_relative_to(root) else path)
-            found.append(Complaint(relative, int(match[_LINE]), match[_MESSAGE].strip()))
-    return found
-
-
-def _key(complaint: Complaint) -> tuple[str, str]:
-    """Identify an error across a fix, which moves lines.
-
-    Returns:
-      Its file and message, any line it refers to left out.
-
-    """
-    return complaint.path, _OTHER_LINE.sub(_ANY_LINE, complaint.message)
-
-
-def _origins(original: list[str], changed: list[str]) -> tuple[list[int], frozenset[int]]:
-    """Map each line of a fixed file to the original line it came from (1-based).
-
-    A changed line maps to the line it replaced; an inserted one (a declaration) to the statement
-    after it, which it declares a name for.
-
-    Returns:
-      The original line of each fixed one, the first at index 1; and the fixed lines a fix changed
-      or inserted.
-
-    """
-    origins: list[int] = [0] * (len(changed) + 1)
-    edited: set[int] = set()
-    tag: str
-    i1: int
-    i2: int
-    j1: int
-    j2: int
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, original, changed, autojunk=False).get_opcodes():
-        j: int
-        for j in range(j1, j2):
-            origins[j + 1] = i1 + 1 if tag == _INSERTED else i1 + 1 + min(j - j1, max(i2 - i1 - 1, 0))
-            if tag != _EQUAL:
-                edited.add(j + 1)
-    return origins, frozenset(edited)
-
-
-def _fixed_file(root: Path, path: str) -> Fixed:
-    """Read a fixed file, and map it to its original (`HEAD`'s).
-
-    Returns:
-      It.
-
-    """
-    original: str = _output(["git", "show", f"HEAD:{path}"], root)
-    lines: list[str] = (root / path).read_text(UTF8).splitlines()
-    return Fixed(lines, *_origins(original.splitlines(), lines), scopes(original))
-
-
-def _file(root: Path, files: dict[str, Fixed], path: str) -> Fixed:
-    """Read a fixed file (see `_fixed_file`), once: `files` keeps each read.
-
-    Returns:
-      It.
-
-    """
-    if path not in files:
-        files[path] = _fixed_file(root, path)
-    return files[path]
-
-
-def _new(
-    root: Path,
-    after: list[Complaint],
-    added: Counter[tuple[str, str]],
-    files: dict[str, Fixed],
-) -> list[Complaint]:
-    """Pick the errors of `after` that are new: `added`'s count of each file's alike ones (see `_key`).
-
-    Which of a file's alike errors are new can't be told for sure: those on a line a fix changed or
-    inserted first, then the first in the file.
-
-    Returns:
-      Them.
-
-    """
-    alike: dict[tuple[str, str], list[Complaint]] = {}
-    complaint: Complaint
-    for complaint in after:
-        alike.setdefault(_key(complaint), []).append(complaint)
-    new: list[Complaint] = []
-    key: tuple[str, str]
-    count: int
-    for key, count in added.items():
-        found: list[Complaint] = alike[key]
-        if count < len(found):
-            edited: frozenset[int] = _file(root, files, key[0]).edited
-            found = [each for each in found if each.line in edited] + [
-                each for each in found if each.line not in edited
-            ]
-        new.extend(found[:count])
-    return new
-
-
-class Blamed(NamedTuple):
-    """A new error, the fix it's traced to (`None`: untraced), and that fix's mechanisms."""
-
-    complaint: Complaint
-    fix: Fix | None
-    kind: str  # `fix.kinds`, with ` (likely)` or ` (guess)` for a guess's; `(untraced)`
-
-
-class Compared(NamedTuple):
-    """What type-checking a fixed checkout gave beside the released one's errors."""
-
-    change: str  # the fix's size, as `git diff --shortstat` puts it
-    errors: int
-    gone: int
-    new: list[Blamed]
-
-
-def blamed(
-    root: Path,
-    after: list[Complaint],
-    released: list[Complaint],
-    made: tuple[_Fixes, str],
-) -> Compared:
-    """Trace what's new in `after`, the fixed checkout's errors, since `released`, to the fixes `made`.
-
-    `made`: the fixes in the checkout, per file, and the size of their change.
-
-    Returns:
-      The comparison.
-
-    """
-    before: Counter[tuple[str, str]] = Counter(_key(complaint) for complaint in released)
-    now: Counter[tuple[str, str]] = Counter(_key(complaint) for complaint in after)
-    files: dict[str, Fixed] = {}
-    new: list[Blamed] = []
-    complaint: Complaint
-    for complaint in _new(root, after, now - before, files):
-        file: Fixed = _file(root, files, complaint.path)
-        fix: Fix | None = blamed_on(complaint, file, made[0].get(complaint.path, []))
-        tier: Tier = Tier.of(unsafe=bool(fix and fix.unsafe), likely=bool(fix and fix.likely))
-        guess: str = "" if tier is Tier.CERTAIN else f" ({tier.value})"
-        new.append(Blamed(complaint, fix, "(untraced)" if fix is None else fix.kinds + guess))
-    return Compared(made[1], len(after), (before - now).total(), new)
+    _ = command_output(["git", "checkout", "-q", "--", suite.source], root)

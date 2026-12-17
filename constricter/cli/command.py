@@ -31,7 +31,7 @@ from constricter.offences import (
     Edit,
     Offence,
 )
-from constricter.rules.checker import Checked, Coverage, annotation_coverage, checked_source
+from constricter.rules.checker import Checked, Coverage, annotation_coverage, checked_source, forget
 from constricter.source import parsed
 
 if TYPE_CHECKING:  # slow to import, and only needed for `--infer-with`
@@ -287,8 +287,9 @@ def _handled(path: Path, text: tuple[str, Path], offences: list[Offence], option
         encoding: str = codecs.lookup(failure.encoding).name
         message: str = f"an annotation can't be written in its encoding, {encoding}; left as it was"
         return CheckRun(results, baselined, error=f"{name}: error: {message}")
-    if fixed:
-        _ = parsed.take(raw)  # the tree of the text it had: no check will ask for it again
+    held: parsed.Kept | None
+    if fixed and (held := parsed.take(raw)) is not None:  # the tree of the text it had: no check asks for it
+        forget(held[0])
     return CheckRun(
         left,
         baselined,

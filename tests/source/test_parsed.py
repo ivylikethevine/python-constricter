@@ -2,20 +2,19 @@
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 import pytest
 
+from constricter.fix.core.known import Outside
 from constricter.fix.values.tables import module_tables
 from constricter.rules import checker
 from constricter.source import parsed
 
 _ASCII: Final = "ascii"
+_OPEN: Final = "def f(x):\n    return x\n"  # an open function: its callers may type `x`
 _GROUP_LIMIT: Final = "_GROUP_LIMIT"
 _SYSCONF: Final = "sysconf"
-
-if TYPE_CHECKING:
-    import ast
 
 _GB: Final = 1 << 30
 _PAGE: Final = 4096
@@ -93,15 +92,49 @@ def test_memory_isnt_known_where_sysconf_fails(
         ("x = 1\n", False),
     ],
 )
-def test_a_tree_is_kept_again_only_where_a_second_check_resumes_its_first(
+def test_a_tree_is_kept_only_where_a_second_check_may_resume_its_first(
     source: str,
     again: bool,  # ruff: ignore[boolean-type-hint-positional-argument]  # a parameter pytest fills in
 ) -> None:
     """Only callers typing an open function's parameters resume a check; any other is parsed again."""
     parsed.budget(1)
-    tree: ast.Module = parsed.parse(source)
-    parsed.keep(source, (tree, module_tables(tree)))
-    _ = checker.checked_source(source)
+    _ = checker.checked_source(source, outside=Outside())
     kept: parsed.Kept | None = parsed.take(source)
     assert (kept is not None) is again
-    assert kept is None or kept[0] is tree
+
+
+def test_a_second_check_takes_the_tree_and_keeps_it_again() -> None:
+    """Resumed or not, a check of the same text starts from the kept tree, and keeps it once more."""
+    parsed.budget(1)
+    _ = checker.checked_source(_OPEN, outside=Outside())
+    first: parsed.Kept | None = parsed.take(_OPEN)
+    assert first is not None
+    parsed.keep(_OPEN, first)
+    _ = checker.checked_source(_OPEN, outside=Outside())
+    second: parsed.Kept | None = parsed.take(_OPEN)
+    assert second is not None
+    assert second[0] is first[0]
+
+
+def test_a_text_kept_already_or_past_the_budget_isnt_kept() -> None:
+    """Two files alike in every byte share the first's tree; a share with no room left keeps nothing."""
+    parsed.budget(1)
+    first: parsed.Kept = (parsed.parse(_OPEN), module_tables(parsed.parse(_OPEN)))
+    parsed.keep(_OPEN, first)
+    parsed.keep(_OPEN, (parsed.parse(_OPEN), first[1]))
+    taken: parsed.Kept | None = parsed.take(_OPEN)
+    assert taken is not None
+    # Compiled, a tuple is rebuilt on its way out; what it holds is the first's.
+    assert taken[0] is first[0]
+    assert taken[1] is first[1]
+    parsed.budget(parsed.BUDGET + 1)  # each process's share: nothing
+    parsed.keep(_OPEN, first)
+    assert parsed.take(_OPEN) is None
+    parsed.budget(1)
+
+
+def test_a_check_told_nothing_from_outside_keeps_nothing() -> None:
+    """A check outside the command (a linter's plugin) has no second check to resume it."""
+    parsed.budget(1)
+    _ = checker.checked_source(_OPEN)
+    assert parsed.take(_OPEN) is None

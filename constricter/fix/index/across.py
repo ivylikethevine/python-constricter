@@ -163,11 +163,11 @@ def factories(modules: project.Index, path: Path) -> frozenset[str]:
 
 
 def _resumable(modules: project.Index, path: Path) -> bool:
-    """Check whether the file at `path`'s check is to be kept for a resume (see `callers.resumable`).
+    """Check whether the file at `path`'s check is to be kept for a resume (see `callers.calling`).
 
     Returns:
       Whether a checked file calls one of its open functions; yes for a file `modules` doesn't have.
 
     """
     target: project.Module | None = module_at(modules, path)
-    return target is None or target.name in callers.resumable(modules)
+    return target is None or target.name in callers.calling(modules)

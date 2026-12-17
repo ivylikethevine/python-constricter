@@ -107,6 +107,7 @@ INPUTS: Final = (
     "constricter/source/decorators.py",
     "constricter/source/flow.py",
     "constricter/source/keys.py",
+    "constricter/source/memos.py",
     "constricter/source/quoted.py",
     "constricter/source/syntax.py",
     "constricter/source/walked.py",

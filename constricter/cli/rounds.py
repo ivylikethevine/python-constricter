@@ -391,7 +391,7 @@ def checked_all(
         check,
         pool,
         (modules, hinted),
-        schedule.Rounds(merged if options.mode is Mode.FIX else None, known.kept),
+        schedule.Rounds(merged if options.mode is Mode.FIX else None, known.kept, first=known is _FIRST),
     )
 
 

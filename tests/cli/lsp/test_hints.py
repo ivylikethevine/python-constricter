@@ -5,23 +5,21 @@ import json
 import os
 import shutil
 import signal
-import subprocess
 import sys
 import textwrap
-import warnings
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Final, TypeAlias
 
 import pytest
 
-from constricter import check_source
 from constricter.cli import command as cli
 from constricter.cli import rounds
 from constricter.cli.lsp import connection, guard, hints, protocol
 from constricter.cli.options import Options
 from constricter.fix.core.known import Hints, Offered
-from constricter.source.words import ASCII, UTF8
+from constricter.source.words import UTF8
+from tests.cli.lsp.fakes import command_running, fake
 from tests.cli.sources import FAKE_SERVER
 
 _ASK: Final = "ask"
@@ -32,33 +30,24 @@ _CLINGY: Final = "clingy"
 _CRASH: Final = "crash"
 _DEAF: Final = "deaf"
 _DIFF_OPTION: Final = "--diff"
-_ERROR: Final = "error"
-_EXECUTABLE: Final = "executable"
 _EXIT: Final = "exit"
 _FAIL: Final = "fail"
 _FAKE_SERVER_HUNG: Final = "FAKE_SERVER_HUNG"
 _FAKE_SERVER_PID: Final = "FAKE_SERVER_PID"
 _HINTS_ATTRIBUTE: Final = "hints"
 _LANGSERVER: Final = "basedpyright-langserver"
-_MEMINFO_ATTRIBUTE: Final = "_MEMINFO"
 _MOST_ABANDONED_ATTRIBUTE: Final = "_MOST_ABANDONED"
 _NOT_INSTALLED: Final = "basedpyright isn't installed"
 _PAST_END: Final = "past-end"
-_POLL_ATTRIBUTE: Final = "_POLL"
-_RUN: Final = "run"
-_RUNS_TARGET: Final = "constricter.cli.options.runs"
 _SHOW_FIXES_OPTION: Final = "--show-fixes"
 _SILENT: Final = "silent"
-_SLOW: Final = "slow"
 _START_ATTRIBUTE: Final = "_start"
 _STUBBORN: Final = "stubborn"
 _SWAP: Final = "swap"
-_SYSCONF: Final = "sysconf"
 
 _COMMAND: Final = "command"
 _FIX_OPTION: Final = "--fix"
 _GRACE_ATTRIBUTE: Final = "GRACE"
-_PYREFLY: Final = "pyrefly"
 _QUIET: Final = "-q"
 _TIMEOUT_ATTRIBUTE: Final = "_TIMEOUT"
 _UNSAFE_FIXES_OPTION: Final = "--unsafe-fixes"
@@ -72,28 +61,6 @@ _Asks: TypeAlias = Callable[[hints.Session, Mapping[Path, str]], _Found]
 _CHECKER: Final = "basedpyright"
 _IMPATIENT: Final = 2.0  # seconds a hang is waited out: a server on a slow machine still starts within it
 _TY: Final = "ty"
-
-
-def _runs(*argv: str) -> Callable[[str], list[str]]:
-    """Make a stand-in for `hints.command` that runs `argv` for every checker.
-
-    Returns:
-      It.
-
-    """
-
-    def command(_checker: str) -> list[str]:
-        return list(argv)
-
-    return command
-
-
-def _fake(monkeypatch: pytest.MonkeyPatch, *behaviours: str) -> None:
-    """Make every checker the fake server, behaving as `behaviours` say."""
-    monkeypatch.setattr(hints, _COMMAND, _runs(sys.executable, str(FAKE_SERVER), *behaviours))
-    monkeypatch.setattr(connection, _TIMEOUT_ATTRIBUTE, 5.0)
-    monkeypatch.setattr(guard, _GRACE_ATTRIBUTE, 0.5)
-    monkeypatch.setattr(connection, _POLL_ATTRIBUTE, 0.05)
 
 
 def _session_hints(tmp_path: Path, text: str, checker: str = _CHECKER) -> Hints:
@@ -111,7 +78,7 @@ def _session_hints(tmp_path: Path, text: str, checker: str = _CHECKER) -> Hints:
 
 def test_a_hint_is_keyed_by_where_its_name_ends(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A position in UTF-16 code units becomes `ast`'s UTF-8 byte column, past any wide character."""
-    _fake(monkeypatch, _ASK, _PAST_END)
+    fake(monkeypatch, _ASK, _PAST_END)
     text: str = 's = "😀é"; x = 1  # hint: int\ny = 2  # parts: list[str]\nz = 3  # kinds: bytes\n'
     found: Hints = _session_hints(tmp_path, text)
     assert found.checker == _CHECKER
@@ -124,14 +91,14 @@ def test_a_hint_is_keyed_by_where_its_name_ends(monkeypatch: pytest.MonkeyPatch,
 
 def test_utf8_positions_are_taken_as_they_are(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A server that negotiates UTF-8 positions counts bytes already."""
-    _fake(monkeypatch, UTF8)
+    fake(monkeypatch, UTF8)
     text: str = 's = "😀"; x = 1  # hint: int\n'
     assert _session_hints(tmp_path, text).types == {(1, len('s = "😀"; x'.encode())): "int"}
 
 
 def test_a_hints_edits_are_read_with_it(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """What a hint's edits would write comes with it: the annotation, and the imports its names take."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     text: str = (
         "from shapes import make\n"
         "x = make()  # edits: Shape @ 0:23 , Shape\n"
@@ -148,7 +115,7 @@ def test_a_hints_edits_are_read_with_it(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
 def test_a_file_asked_about_again_is_changed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The second time a file is asked about, its new text replaces the old: its hints follow it."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     path: Path = tmp_path / "again.py"
     session: hints.Session
     with hints.Session([_CHECKER], tmp_path) as session:
@@ -163,7 +130,7 @@ def _no_servers(_files: Mapping[Path, str], checkers: list[hints.Checker]) -> No
 
 def test_a_round_asked_before_is_read_from_the_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The same files, settings and checker: no server is started. A changed file is asked about."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     path: Path = tmp_path / "hinted.py"  # as `_session_hints` asks
     text: str = "from shapes import make\nx = make()  # edits: Shape @ 0:23 , Shape\n"
     _ = (tmp_path / "pyproject.toml").write_text("[project]\n", encoding=UTF8)
@@ -213,7 +180,7 @@ def test_a_failing_server_stops_the_run(
 
     A server whose heap isn't capped (not Node's): one that is may exit past its cap.
     """
-    _fake(monkeypatch, behaviour)
+    fake(monkeypatch, behaviour)
     monkeypatch.setattr(connection, _TIMEOUT_ATTRIBUTE, _IMPATIENT)
     with pytest.raises(protocol.HintError, match=message):
         _ = _session_hints(tmp_path, "x = 1  # hint: int\n", _TY)
@@ -228,7 +195,7 @@ def test_a_file_a_restarted_server_hangs_on_again_has_no_hints(
     The rest keep their hints, the file is never asked about again, and one it hangs on only once,
     the restarted server answers.
     """
-    _fake(monkeypatch)
+    fake(monkeypatch)
     monkeypatch.setattr(connection, _TIMEOUT_ATTRIBUTE, _IMPATIENT)
     monkeypatch.setenv(_FAKE_SERVER_HUNG, str(tmp_path / "hung"))
     hung: Path = tmp_path / "hung.py"
@@ -264,7 +231,7 @@ def test_a_checker_that_hangs_on_too_many_files_stops_the_run(
     tmp_path: Path,
 ) -> None:
     """A server that hangs on every file, each alone, is broken: the run stops."""
-    _fake(monkeypatch, _SILENT)
+    fake(monkeypatch, _SILENT)
     monkeypatch.setattr(connection, _TIMEOUT_ATTRIBUTE, _IMPATIENT)
     monkeypatch.setattr(hints, _MOST_ABANDONED_ATTRIBUTE, 1)
     files: dict[Path, str] = {tmp_path / f"m{n}.py": "x = 1  # hint: int\n" for n in range(2)}
@@ -283,7 +250,7 @@ def test_a_request_the_server_dropped_is_asked_again(
     behaviour: str,
 ) -> None:
     """A request dropped as later files open (ty's "content modified", pyrefly's cancel) is asked again."""
-    _fake(monkeypatch, behaviour)
+    fake(monkeypatch, behaviour)
     assert _session_hints(tmp_path, "x = 1  # hint: int\n").types == {(1, 1): "int"}
 
 
@@ -292,7 +259,7 @@ def test_a_hint_without_edits_says_where_its_classes_are_defined(
     tmp_path: Path,
 ) -> None:
     """A hint with no edits (pyrefly's, for a loop's target) names each class's file in its label's parts."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     shapes: Path = tmp_path / "shapes.py"
     text: str = f"x = make()  # located: dict[str, Shape] @ Shape={shapes} @ str=/stubs/builtins.pyi\n"
     found: Hints = _session_hints(tmp_path, text)
@@ -302,14 +269,14 @@ def test_a_hint_without_edits_says_where_its_classes_are_defined(
 
 def test_a_server_that_wont_stop_is_killed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A server ignoring `shutdown` is killed once it's had time to answer."""
-    _fake(monkeypatch, _STUBBORN)
+    fake(monkeypatch, _STUBBORN)
     monkeypatch.setattr(connection, _TIMEOUT_ATTRIBUTE, _IMPATIENT)
     assert _session_hints(tmp_path, "x = 1  # hint: int\n").types == {(1, 1): "int"}
 
 
 def test_a_stopped_server_is_shut_down_quietly(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A server stopped for a restart that failed is still the session's: shutting it down is no error."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     server: connection.Connection = connection.Connection(hints.command(_CHECKER), tmp_path)
     server.close(graceful=False)
     server.close()
@@ -329,20 +296,20 @@ def test_a_server_that_cant_start_is_an_error(monkeypatch: pytest.MonkeyPatch, t
             match="needs `basedpyright-langserver`, which isn't installed",
         ):
             _ = hints.Session([_CHECKER], tmp_path)
-    monkeypatch.setattr(hints, _COMMAND, _runs(str(tmp_path / "missing")))
+    monkeypatch.setattr(hints, _COMMAND, command_running(str(tmp_path / "missing")))
     with pytest.raises(protocol.HintError, match="couldn't be started"):
         _ = _session_hints(tmp_path, "x = 1\n")
-    _fake(monkeypatch, _CRASH)
+    fake(monkeypatch, _CRASH)
     with pytest.raises(protocol.HintError, match="exited while answering `initialize`"):
         _ = _session_hints(tmp_path, "x = 1\n")
-    _fake(monkeypatch, _DEAF)
+    fake(monkeypatch, _DEAF)
     with pytest.raises(protocol.HintError, match="exited while answering `initialize`"):
         _ = _session_hints(tmp_path, "x = 1\n")
 
 
 def test_a_server_that_closes_its_input_is_an_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Writing to a server that has gone is an error, not a crash."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     session: hints.Session
     with hints.Session([_CHECKER], tmp_path) as session:
         _ = session.hints({tmp_path / "one.py": "x = 1\n"})
@@ -355,7 +322,7 @@ def test_a_server_that_closes_its_input_is_an_error(monkeypatch: pytest.MonkeyPa
 
 def test_every_checker_is_asked_in_the_order_named(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Each file gets one set of hints per checker, in the order they were named."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     path: Path = tmp_path / "both.py"
     session: hints.Session
     with hints.Session(["ty", _CHECKER], tmp_path) as session:
@@ -371,7 +338,7 @@ def test_files_are_shared_among_servers_and_stay_with_theirs(
     tmp_path: Path,
 ) -> None:
     """Many files are shared among a checker's servers, a file staying with its own the next time."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     monkeypatch.setattr(hints, _AVAILABLE_MEMORY, lambda: 64 << 30)  # plenty, whatever the machine has
     files: dict[Path, str] = {tmp_path / f"m{n}.py": f"x{n} = 1  # hint: int\n" * (n + 1) for n in range(40)}
     session: hints.Session
@@ -430,7 +397,7 @@ def test_fix_repeats_while_the_hints_change(
     `b`'s hint comes only once the file has changed, as a checker's can once `a` is annotated: the
     second round fixes it, the third changes nothing, and the rounds stop.
     """
-    _fake(monkeypatch)
+    fake(monkeypatch)
     source: str = """
     def f(q) -> None:
         a = q.make()  # hint: int
@@ -458,7 +425,7 @@ def test_every_file_is_asked_again_once_a_round_changes_one(
     `uses.py`'s hint comes only once `made.py`'s `a` is annotated, as a checker's can: the second
     round asks about every file, and fixes it.
     """
-    _fake(monkeypatch)
+    fake(monkeypatch)
     made: str = "def f(q) -> None:\n    a = q.make()  # hint: int\n"
     _ = (tmp_path / "made.py").write_text(made, encoding=UTF8)
     uses: Path = tmp_path / "uses.py"
@@ -480,7 +447,7 @@ def test_fix_stops_after_its_last_round(
 
     Every round's hints bring another fix here: the fifth's is left, reported.
     """
-    _fake(monkeypatch)
+    fake(monkeypatch)
     source: str = "".join(f"def f{n}(q) -> None:\n    x = q()  # round {n}: int\n" for n in range(1, 6))
     paths: list[Path] = [tmp_path / "one.py", tmp_path / "two.py"]
     path: Path
@@ -502,7 +469,7 @@ def test_a_file_checked_again_within_a_round_has_its_hints_moved(
     The round's hints were asked on the text before those fixes: `yy`'s hint sits where `zz` is
     once `m` and `n` are declared above, and `zz` must not take it.
     """
-    _fake(monkeypatch)
+    fake(monkeypatch)
     first: str = """
     from b import f
 
@@ -541,7 +508,7 @@ def test_hints_are_guesses_only_unsafe_fixes_apply(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A hint's fix is a guess: `--show-fixes` names the checker, and plain `--fix` leaves it."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     source: str = "def f(q) -> None:\n    a = q.make()  # hint: int\n"
     output: str
     text: str
@@ -564,7 +531,7 @@ def test_a_class_a_hints_edit_imports_is_imported_for_type_checking(
 
     One naming what isn't a class there (the checker shows a module by its name) is left.
     """
-    _fake(monkeypatch)
+    fake(monkeypatch)
     shapes: str = "sizes = 3\nclass Shape: ...\ndef make(q):\n    return q.shape\n"
     _ = (tmp_path / "shapes.py").write_text(shapes, encoding=UTF8)
     source: str = """
@@ -600,7 +567,7 @@ def test_a_failing_checker_is_the_commands_error(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The checker's failure is reported, and the run exits 2."""
-    _fake(monkeypatch, _FAIL)
+    fake(monkeypatch, _FAIL)
     path: Path = tmp_path / "module.py"
     _ = path.write_text("x = 1\n", encoding=UTF8)
     assert cli.main(["--infer-with", _CHECKER, str(path)]) == cli.EXIT_ERROR
@@ -616,7 +583,7 @@ def test_a_file_the_checker_hung_on_is_the_commands_warning(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A file left without hints is named on standard error; the run goes on, its status the check's."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     monkeypatch.setattr(connection, _TIMEOUT_ATTRIBUTE, _IMPATIENT)
     path: Path = tmp_path / "module.py"
     _ = path.write_text("x: int = 1\n# hang\n", encoding=UTF8)
@@ -631,7 +598,7 @@ def test_a_round_read_from_the_store_is_the_commands_note(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A second run on the same text reads its round from the store, and says so."""
-    _fake(monkeypatch)
+    fake(monkeypatch)
     path: Path = tmp_path / "module.py"
     _ = path.write_text("x: int = 1\n", encoding=UTF8)
     assert cli.main(["--infer-with", _CHECKER, str(path)]) == cli.EXIT_CLEAN
@@ -653,7 +620,7 @@ def test_only_files_it_can_read_are_asked_about(
 ) -> None:
     """A notebook, standard input, or a file that can't be decoded isn't sent to the checker."""
     asked: list[Path] = []
-    monkeypatch.setattr(hints, _COMMAND, _runs(sys.executable, str(FAKE_SERVER)))
+    monkeypatch.setattr(hints, _COMMAND, command_running(sys.executable, str(FAKE_SERVER)))
     original: _Asks = hints.Session.hints
 
     def recorded(self: hints.Session, files: Mapping[Path, str]) -> dict[Path, tuple[Hints, ...]]:
@@ -678,7 +645,7 @@ def test_baseline_and_coverage_dont_ask(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Hints change what `--fix` offers, never what's reported or counted: no checker is started."""
-    monkeypatch.setattr(hints, _COMMAND, _runs(str(tmp_path / "missing")))
+    monkeypatch.setattr(hints, _COMMAND, command_running(str(tmp_path / "missing")))
     path: Path = tmp_path / "module.py"
     _ = path.write_text("def f() -> None:\n    x = 1\n", encoding=UTF8)
     assert cli.main(["--infer-with", _CHECKER, "--coverage", str(path)]) == cli.EXIT_CLEAN
@@ -741,7 +708,7 @@ def test_a_guard_that_wont_exit_is_killed(monkeypatch: pytest.MonkeyPatch, tmp_p
 
     That leaves the server (its input ended): the last resort, when shutting down takes too long.
     """
-    _fake(monkeypatch, _STUBBORN, _CLINGY)
+    fake(monkeypatch, _STUBBORN, _CLINGY)
     monkeypatch.setattr(guard, _GRACE_ATTRIBUTE, 30.0)  # the guard's, as it's started
     pid_file: Path = tmp_path / "server.pid"
     monkeypatch.setenv(_FAKE_SERVER_PID, str(pid_file))
@@ -758,7 +725,7 @@ def test_a_guard_that_wont_exit_is_killed(monkeypatch: pytest.MonkeyPatch, tmp_p
 
 def test_answers_that_come_out_of_order_are_kept(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A server may answer a later request first: that answer waits for its turn."""
-    _fake(monkeypatch, _SWAP)
+    fake(monkeypatch, _SWAP)
     # A batch each: the second's asked before the first's answered.
     monkeypatch.setattr(hints, _BATCH_ATTRIBUTE, 1)
     files: dict[Path, str] = {
@@ -769,157 +736,3 @@ def test_answers_that_come_out_of_order_are_kept(monkeypatch: pytest.MonkeyPatch
     with hints.Session([_CHECKER], tmp_path) as session:
         found: dict[Path, tuple[Hints, ...]] = session.hints(files)
     assert [found[path][0].types for path in files] == [{(1, 1): "int"}, {(1, 1): "str"}]
-
-
-@pytest.mark.parametrize(
-    ("asked", "available", "budget"),
-    [
-        (None, 64 << 30, hints.MEMORY),  # the default, where there's plenty
-        (None, 6 << 30, 3 << 30),  # half what's available, where that's less
-        (None, None, 0),  # nothing known: one server
-        (32 << 30, 64 << 30, 32 << 30),  # asked for, and there
-        (32 << 30, 16 << 30, 16 << 30),  # asked for, but only what's there
-        (32 << 30, None, 32 << 30),
-    ],
-)
-def test_a_checkers_memory_is_asked_for_or_a_sensible_share(
-    asked: int | None,
-    available: int | None,
-    budget: int,
-) -> None:
-    """`--infer-memory`, within what's available; by default 8 GB, within half of it."""
-    assert hints.budget(asked, available) == budget
-
-
-def test_servers_are_as_many_as_fit_in_memory(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Big files take more memory a server: fewer of them fit, but one always does."""
-    _fake(monkeypatch)  # no checker needs installing to count its servers
-    monkeypatch.setattr(hints, _AVAILABLE_MEMORY, lambda: 64 << 30)
-    small: dict[Path, str] = {tmp_path / f"m{n}.py": "x = 1\n" for n in range(200)}
-    big: dict[Path, str] = {tmp_path / f"m{n}.py": "x" * (1 << 20) for n in range(200)}  # 200 MB of files
-    checker: hints.Checker = hints.Checker(_CHECKER, tmp_path, 8, 8 << 30)
-    assert [checker.wanted(small), checker.wanted(big)] == [4, 1]
-    assert hints.Checker(_CHECKER, tmp_path, 8, 1 << 20).wanted(small) == 1
-    # One whose servers each hold their share of the files: their memory is counted once among them.
-    sharing: hints.Checker = hints.Checker(_PYREFLY, tmp_path, 8, 40 << 30)
-    tight: hints.Checker = hints.Checker(_PYREFLY, tmp_path, 8, 24 << 30)
-    assert [sharing.wanted(small), sharing.wanted(big), tight.wanted(big)] == [4, 4, 1]
-    assert protocol.SERVERS[_PYREFLY].fitting(1 << 30, 200 << 20) == 0
-
-
-def test_available_memory_is_what_the_system_says(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Linux's `MemAvailable`; elsewhere half of all the memory there is; or nothing known."""
-    meminfo: Path = tmp_path / "meminfo"
-    _ = meminfo.write_text("MemTotal: 4000 kB\nMemAvailable: 3000 kB\n", encoding=ASCII)
-    monkeypatch.setattr(hints, _MEMINFO_ATTRIBUTE, meminfo)
-    assert hints.available_memory() == 3000 * 1024
-    monkeypatch.setattr(hints, _MEMINFO_ATTRIBUTE, tmp_path / "missing")
-    sizes: dict[str, int] = {"SC_PHYS_PAGES": 1000, "SC_PAGE_SIZE": 4096}
-    monkeypatch.setattr(os, _SYSCONF, sizes.__getitem__, raising=False)
-    assert hints.available_memory() == 1000 * 4096 // 2
-    monkeypatch.delattr(os, _SYSCONF, raising=False)
-    assert hints.available_memory() is None
-
-
-def test_a_server_reporting_progress_is_waited_for(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A server that takes longer than the timeout to answer, but reports its progress, isn't hung."""
-    _fake(monkeypatch, _SLOW)
-    path: Path = tmp_path / "hinted.py"
-    session: hints.Session
-    with hints.Session([_CHECKER], tmp_path) as session:
-        _ = session.hints({path: "x = 1  # hint: int\n"})  # started: starting isn't what's timed
-        monkeypatch.setattr(connection, _TIMEOUT_ATTRIBUTE, 0.5)
-        assert session.hints({path: "x = 2  # hint: str\n"})[path][0].types == {(1, 1): "str"}
-
-
-def test_infer_fresh_asks_the_checkers_again() -> None:
-    """`--infer-fresh`: no hints kept from an earlier run."""
-    assert not Options.parse([]).infer_fresh
-    assert Options.parse(["--infer-fresh"]).infer_fresh
-
-
-def test_infer_memory_is_an_option_and_a_setting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """`--infer-memory GB` (`infer-memory`): what each checker's servers may use; a positive number."""
-    monkeypatch.chdir(tmp_path)
-    assert Options.parse([]).infer_memory is None
-    assert Options.parse(["--infer-memory", "1.5"]).infer_memory == 3 << 29
-    pyproject: Path = tmp_path / "pyproject.toml"
-    _ = pyproject.write_text("[tool.constricter]\ninfer-memory = 32\n", encoding=UTF8)
-    assert Options.parse([]).infer_memory == 32 << 30
-    wrong: str
-    for wrong in ("0", "-2", "lots"):
-        with pytest.raises(SystemExit):
-            _ = Options.parse(["--infer-memory", wrong])
-    for wrong in ("0", "true", '"32"'):
-        _ = pyproject.write_text(f"[tool.constricter]\ninfer-memory = {wrong}\n", encoding=UTF8)
-        with pytest.raises(SystemExit):
-            _ = Options.parse([])
-
-
-def test_parsing_says_nothing_about_the_codes_escapes(capsys: pytest.CaptureFixture[str]) -> None:
-    """An invalid escape sequence in the checked code is its own business: no warning is printed."""
-    with warnings.catch_warnings():
-        warnings.simplefilter(_ERROR)
-        _ = check_source('def f() -> None:\n    x = "\\d"\n')
-    assert not capsys.readouterr().err
-
-
-def test_a_checker_that_runs_is_preferred(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A shim found first that can't run (126) gives way to one that does; with none running, the first."""
-    shim: str = str(tmp_path / "shim")
-    real: str = sys.executable
-
-    def found(_name: str, path: str | None = None) -> str:
-        return shim if path is None else real
-
-    def ran(argv: list[str], **_options: object) -> subprocess.CompletedProcess[bytes]:
-        return subprocess.CompletedProcess(argv, 126 if argv[0] == shim else 1)
-
-    monkeypatch.setattr(shutil, _WHICH, found)
-    monkeypatch.setattr(subprocess, _RUN, ran)
-    assert protocol.executable(_TY) == real
-    assert protocol.runs(_TY)
-    monkeypatch.setattr(sys, _EXECUTABLE, str(tmp_path / "python"))
-    real = shim
-    assert protocol.executable(_TY) == shim
-    assert not protocol.runs(_TY)
-
-
-def test_a_checker_that_cant_be_started_or_hangs_doesnt_run(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """Not installed, not executable, or no answer to `--version` within the time allowed."""
-    where: list[str | None] = [None]
-
-    def found(_name: str, path: str | None = None) -> str | None:
-        return where[0] if path is None else None
-
-    monkeypatch.setattr(shutil, _WHICH, found)
-    assert protocol.executable(_CHECKER) is None
-    assert not protocol.runs(_CHECKER)
-    where[0] = str(tmp_path / "missing")
-    assert not protocol.runs(_CHECKER)
-
-    def hangs(argv: list[str], **_options: object) -> subprocess.CompletedProcess[bytes]:
-        raise subprocess.TimeoutExpired(argv, 0)
-
-    where[0] = sys.executable
-    monkeypatch.setattr(subprocess, _RUN, hangs)
-    assert not protocol.runs(_CHECKER)
-
-
-def test_max_fix_fixes_everything_with_every_checker_that_runs(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`--max-fix`: `--max`, `--fix --unsafe-fixes`, and each checker that runs after those named."""
-
-    def runs(checker: str) -> bool:
-        return checker == _TY
-
-    monkeypatch.setattr(_RUNS_TARGET, runs)
-    options: Options = Options.parse(["--max-fix", "x.py"])
-    assert (options.mode.name, options.guesses.name, options.infer_with) == ("FIX", "ALL", (_TY,))
-    assert options.checks.all_scopes
-    assert Options.parse(["--max-fix", "--infer-with=ty,basedpyright", "x.py"]).infer_with == (
-        "ty",
-        "basedpyright",
-    )

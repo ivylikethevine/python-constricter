@@ -21,6 +21,7 @@ from constricter.fix.values.inference import inference
 from constricter.fix.values.loops import LoopPart, looped, looped_parts
 from constricter.fix.values.targets import iterated, unpacked
 from constricter.offences import COMMENT_TYPED_TARGET, UNTYPED_TARGET, VAGUE_TYPE, Edit, Fix, Offence, at
+from constricter.rules.hints import hint as checker_hint
 from constricter.rules.scope import Scope, certain_type, guessed_type, guesses_in
 from constricter.rules.scoped import Bare, Late
 from constricter.source.annotations import roots
@@ -408,7 +409,7 @@ def _bind_declaration(
     origins: frozenset[str]
     found, unsafe, origins = typed
     hint: Inference | None
-    if (found is None or not scope.writable(found)) and (hint := scope.hint(name)) is not None:
+    if (found is None or not scope.writable(found)) and (hint := checker_hint(scope, name)) is not None:
         found, unsafe, origins = hint, True, hinted.resting(hint)
     fix: Fix | None = None
     noted: Bare | None = scope.assignments.bare.get(name.id)

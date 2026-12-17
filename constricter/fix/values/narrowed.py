@@ -17,6 +17,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from functools import lru_cache
 from typing import Final, NamedTuple, TypeAlias, cast
 
+from constricter.source.memos import per_file
 from constricter.source.syntax import NESTED_SCOPES
 from constricter.source.walked import walk
 from constricter.source.words import Word
@@ -161,6 +162,7 @@ def _lost(region: Region, line: int, stores: Sequence[int], loops: Sequence[tupl
     )
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each narrowed read in the function
 def _stores(function: ast.AST) -> Mapping[str, tuple[int, ...]]:
     """List what a function stores (`x`, `self.x`, `d[k]`), and on which lines: 0 in a function inside.
@@ -211,6 +213,7 @@ def _stored(node: ast.AST) -> list[str]:
             return []
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each narrowed read in the function
 def _loops(function: ast.AST) -> tuple[tuple[int, int], ...]:  # every loop's lines in a function
     return tuple(
@@ -224,6 +227,7 @@ def _class(member: str) -> str:  # a union member's class: `dict[str, int]`'s `d
     return member.split("[", 1)[0]
 
 
+@per_file
 @lru_cache(maxsize=64)  # asked of each of a function's guessed unions
 def tested_lines(function: ast.AST) -> Mapping[str, frozenset[int]]:
     """Find the lines on which a test of a function's own narrows a value it goes on to read.

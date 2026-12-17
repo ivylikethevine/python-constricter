@@ -9,6 +9,7 @@ from constricter.offences import NARROW, Edit, Fix, FixPolicy, Offence
 from constricter.rules.scope import Scope
 from constricter.source.annotations import node_name
 from constricter.source.flow import Finding, Kind
+from constricter.source.memos import per_file
 from constricter.source.walked import of_type
 
 _TYPE_CHECKING: Final = "TYPE_CHECKING"
@@ -73,6 +74,7 @@ def module_flow(tree: ast.Module, scopes: Sequence[Scope]) -> list[Finding]:
     return sorted(found for scope in scopes for found in scope.value_flow(escaped, checking_only))
 
 
+@per_file
 @lru_cache(maxsize=16)  # `module_flow` runs once per round of the checker's `_returned`, on the same tree
 def module_names(tree: ast.Module) -> tuple[frozenset[str], frozenset[str]]:
     """Find the names value flow leaves alone in a module.

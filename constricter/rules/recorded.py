@@ -12,6 +12,7 @@ from constricter.fix.values import bodies, entered, fills, stored
 from constricter.fix.values.inference import RETURNED, inference
 from constricter.fix.values.loops import looped
 from constricter.fix.values.targets import iterated
+from constricter.rules.narrowed_reads import tested_read
 from constricter.rules.scope import Scope, guesses_in
 from constricter.source.syntax import FunctionDef, own_nodes
 from constricter.source.walked import walk
@@ -103,7 +104,7 @@ def _recorded(scope: Scope, value: ast.expr) -> stored.Recorded:
     """
     found: Inference | None
     if (found := inference(value, scope.settings.known, scope.inferred.types)) is not None:
-        found = scope.tested_read(value, found) or found
+        found = tested_read(scope, value, found) or found
     # What it rests on counts only for a typed value (see `returned`).
     return found, frozenset() if found is None else guesses_in(scope, [value])[1]
 

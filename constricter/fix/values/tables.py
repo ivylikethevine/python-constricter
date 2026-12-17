@@ -62,7 +62,7 @@ class Tables(NamedTuple):
 
 
 def module_tables(tree: ast.Module) -> Tables:
-    """Read the module's own tables, once for the cross-file index and the check (see `parsed.keep`).
+    """Read the module's own tables, for the cross-file index and the check (see `parsed.keep`).
 
     Returns:
       Them.
