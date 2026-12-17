@@ -45,11 +45,11 @@ fix steps and type checks alone against the latest mega run's records,
 
 ## Order of work
 
-- 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-06-2026-1527`,
-  as on the two runs before); `constricter/` is unchanged since, and of the corpora only django's
-  pin moved, so the next run reads the same 13 unless one of them is fixed. 2: confirmed by a mega
-  run where sqlalchemy's four fail, which turns on their order alone; they passed on the last six
-  runs (five mega, one super). Both wait on the next mega run, a quarter hour each to read.
+- 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-16-2026-2258`,
+  as on the three runs before); with nothing changed that reaches it, a run reads the same 13
+  unless one of them is fixed. 2: confirmed by a mega run where sqlalchemy's four fail, which turns
+  on their order alone; they passed on the last seven runs (six mega, one super). Both wait on the
+  next mega run, a quarter hour each to read.
 - 7, then 8: memory and speed, last by this file's rule; each timed again first.
 
 ## Now
@@ -82,8 +82,8 @@ eight kept runs where its four failed. A fixed step's failures run again before 
 registry their order clears; the union's tests not run again. Built that day, by the names the runs
 record them under; done when a mega run where they fail lists them apart, not as new (they passed
 on `mega-11-17-2026-1924`, `mega-11-20-2026-1208`, `mega-11-27-2026-1715`, `mega-11-28-2026-1105`
-and `super-11-28-2026-1231`, with 11 workers, and on `mega-12-06-2026-1527`, so it's still to
-see). A quarter hour to read the run that shows it; coverage unchanged.
+and `super-11-28-2026-1231`, with 11 workers, and on `mega-12-06-2026-1527` and
+`mega-12-16-2026-2258`, so it's still to see). A quarter hour to read the run that shows it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
 
@@ -179,6 +179,7 @@ with `scripts/guess_report.py --from FOLDER --step infer-union`:
 | `mega-11-27-2026-1715` |  12,387 |             16 |           0.13 | 10,986 |     98.4 |
 | `mega-11-28-2026-1105` |  12,382 |             13 |          0.105 | 10,986 |     98.3 |
 | `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
+| `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
 
 The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass.
 The 13 on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two tests,
