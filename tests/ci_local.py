@@ -13,7 +13,7 @@ finding 10.00/10), and every failing step's output is printed in full at the end
 exits 1 if any failed. A passing step's warnings (the `::warning` commands it prints for the
 runner: a module past 800 lines) are listed after. What only makes sense on a runner is adapted:
 `npm ci` runs only when `.github/node_modules` is missing, a tool CI installs from
-`.github/actions/setup-tool/tools.txt` (zizmor, actionlint, gitleaks, lychee, osv-scanner, rg) is
+`.config/mise/conf.d/ci-tools.toml` (zizmor, actionlint, gitleaks, lychee, osv-scanner, rg) is
 the one on `PATH` (the step is skipped without it), a step's `${{ ... }}` environment takes the
 shell's variable of the same name (`GH_TOKEN`; without one zizmor runs `--offline`; `PLAN_SCAN_DIR`,
 so the scan of the plans and agent rules reads this machine's own lists), and the Test job's
@@ -36,6 +36,7 @@ import subprocess  # runs each step's shell command, as the runner does
 import sys
 import sysconfig
 import time
+import tomllib
 from collections.abc import Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -70,8 +71,8 @@ _PYPY: Final = "pypy"  # `sys.implementation.name`, the prefix of its matrix nam
 _RUN: Final = "run"  # a step's shell command
 _EXPRESSION: Final = "${{"  # the start of a GitHub Actions expression
 _NPM_CI: Final = "npm ci --prefix .github"
-# The tools CI installs from tools.txt (`./.github/actions/setup-tool`): the first column of each row.
-_TOOLS_TXT: Final = _ROOT / ".github" / "actions" / "setup-tool" / "tools.txt"
+# The tools CI installs with mise (`./.github/actions/setup-tools`): the `[tools]` keys of this list.
+_CI_TOOLS: Final = _ROOT / ".config" / "mise" / "conf.d" / "ci-tools.toml"
 _ZIZMOR: Final = "zizmor "
 # zizmor without a token: its online audits can't run, and it refuses an empty one
 _OFFLINE: Final = "--offline"
@@ -259,17 +260,20 @@ def _adapted(command: str) -> str | None:
 
 
 def _pinned_tools() -> frozenset[str]:
-    """Name the tools CI installs from tools.txt, which run here only when they're on `PATH`.
+    """Name the tools CI installs with mise, which run here only when they're on `PATH`.
+
+    A key with a backend (`aqua:rhysd/actionlint`) names its tool by its last segment, as
+    setup-tools resolves it.
 
     Returns:
       Their names.
 
     """
-    return frozenset(
-        line.split("|", 1)[0]
-        for line in _TOOLS_TXT.read_text(encoding=UTF8).splitlines()
-        if line and not line.startswith("#")
+    listed: dict[str, _Yaml] = cast(
+        "dict[str, _Yaml]",
+        tomllib.loads(_CI_TOOLS.read_text(encoding=UTF8)).get("tools", {}),
     )
+    return frozenset(re.split(r"[:/]", key)[-1] for key in listed)
 
 
 def _run(step: Step) -> Outcome:

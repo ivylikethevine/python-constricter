@@ -2,8 +2,8 @@ name: Security
 
 # The repository's own security gates: the workflow audit, the dependency audits, dependency review
 # and the secrets scan. CodeQL runs from codeql.yml and the weekly external link check from
-# link-check.yml, both shared. Every tool here is a tools.txt row (sha256-verified, cached,
-# drift-checked by tool-versions.yml).
+# link-check.yml, both shared. Every tool here is in .config/mise/mise.lock (checksum-verified,
+# cached).
 
 on:
   push:
