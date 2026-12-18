@@ -7,7 +7,8 @@
 #
 # uv  setup-uv's `version:` input, in the setup action and in the published
 #     action.yml - the action's SHA does not cover the binary it downloads.
-# Every other CI tool is a tools.txt row, which the section above reads.
+# Every other CI tool is in .config/mise/mise.lock, which the shared-file
+# sync bumps.
 # shellcheck disable=SC2034 # read by check_tool_versions.sh
 CI_WORKFLOW_ROSTER='uv (setup action)|.github/actions/setup/action.yml| version: "\([0-9][0-9.]*\)"|github:astral-sh/uv|
 uv (action.yml)|action.yml| version: "\([0-9][0-9.]*\)"|github:astral-sh/uv|'
