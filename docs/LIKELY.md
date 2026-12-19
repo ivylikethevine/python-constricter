@@ -150,6 +150,35 @@ docstring names (`documented`).
 | --------------------- | ------: | -------: | ------: | -----: | ---: | ---: | ----: |
 | `documented+returned` |     102 |        8 |      72 |      0 |   41 |   39 | 95.1% |
 
+And by the mega run of 2026-12-16 (`mega-12-16-2026-2258`, 57,192 guesses in 49 packages), 16 sets
+that pass the three bars there, 1,170 guesses. Three were short of the blamed bar below
+(`literal+rebound`, `method+rebound`, `builtin+rebound`) and have none blamed now; the rest had
+fewer than 20 told.
+
+| Mechanisms                     | Guesses | Packages | Checked | Blamed | Told | Held |  Share |
+| ------------------------------ | ------: | -------: | ------: | -----: | ---: | ---: | -----: |
+| `literal+rebound`              |     311 |       38 |     207 |      0 |  245 |  245 | 100.0% |
+| `member`                       |     147 |       18 |      25 |      0 |   21 |   21 | 100.0% |
+| `literal+operand`              |     129 |       29 |      68 |      0 |   66 |   66 | 100.0% |
+| `method+rebound`               |     102 |       21 |      86 |      0 |   74 |   74 | 100.0% |
+| `stdlib+text`                  |      99 |       20 |      34 |      0 |   60 |   60 | 100.0% |
+| `assigned+attribute`           |      75 |       16 |      50 |      0 |   51 |   50 |  98.0% |
+| `builtin+rebound`              |      40 |       19 |      24 |      0 |   30 |   29 |  96.7% |
+| `attribute+method`             |      40 |       10 |      32 |      0 |   20 |   20 | 100.0% |
+| `copy+filled+loop`             |      34 |       12 |      27 |      0 |   26 |   26 | 100.0% |
+| `stdlib+text+unpack`           |      33 |        8 |       9 |      0 |   20 |   20 | 100.0% |
+| `attribute+unpack`             |      32 |        8 |      17 |      0 |   20 |   20 | 100.0% |
+| `assigned+attribute+method`    |      32 |       10 |      29 |      0 |   28 |   27 |  96.4% |
+| `call+constructor+copy+unpack` |      25 |        1 |      25 |      0 |   25 |   25 | 100.0% |
+| `filled+method`                |      24 |       10 |      22 |      0 |   21 |   21 | 100.0% |
+| `call+rebound+unpack`          |      24 |       11 |      20 |      0 |   20 |   20 | 100.0% |
+| `assigned+loop+method`         |      23 |        8 |      22 |      0 |   20 |   20 | 100.0% |
+
+On the same run four sets in `LIKELY` fall short of a bar: `constructor+returned` (358 guesses,
+93.2% held of 118 told) and `comprehension+constructor` (38, 87.1% of 31) of the share,
+`copy+loop` (368, 0.40 blamed per 100) and `copy+filled` (285, 0.56) of the blamed one. Twelve
+more have fewer than 20 told there. All are kept for now.
+
 ## What isn't likely
 
 Short of a bar, with what it missed:
@@ -167,6 +196,7 @@ Short of a bar, with what it missed:
 | `assigned+attribute` |      61 |                    0.00 |   37 |   35 |  94.6% | the share              |
 | `builtin+rebound`    |      42 |                    4.35 |   30 |   29 |  96.7% | a type checker's blame |
 
+`literal+rebound`, `method+rebound` and `builtin+rebound` have since joined (above).
 `returned`'s 39 that differed are 21 of Django's, 9 of pandas's and 9 more, among them
 `signature: bytes`, a `str` each of 82 times (botocore's `auth.py`); `subscript`'s 20 are pandas's
 tests' (`drop: str`, an `Index`). Each of the six blamed sets but `stdlib` has `rebound`: a name

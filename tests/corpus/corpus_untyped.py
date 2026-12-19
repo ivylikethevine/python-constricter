@@ -44,6 +44,7 @@ _PATH: Final = "path"
 _TOTAL_ROW: Final = "**Total**"
 _UNFIXED: Final = "unfixed"
 _UNSAFE: Final = "unsafe"
+_WAITED: Final = "waited"
 
 _Json: TypeAlias = "str | int | bool | list[_Json] | dict[str, _Json] | None"
 _Result: TypeAlias = dict[str, _Json]
@@ -96,6 +97,7 @@ class Binding(NamedTuple):
     origin: str  # where that comes from: `stdlib`, `own package`, `third-party`, or ""
     source: str  # the value's source, cut short
     unfixed: str = ""  # why a call has no fix, as the check says (`refused.REASONS`); "" for any other
+    waited: str = ""  # for `member` or `receiver`, the method it waited on: `Class.method`, or `method`
 
 
 def _read(path: Path) -> ast.Module | None:
@@ -206,6 +208,7 @@ def _classified(file: _File, result: _Result, scopes: dict[int, tuple[str, bool,
         fix is not None and bool(fix[_UNSAFE]),
         *described,
         str(result.get(_UNFIXED) or ""),
+        str(result.get(_WAITED) or ""),
     )
 
 
@@ -391,7 +394,8 @@ def _reasons(missed: Sequence[Binding], top: int) -> list[str]:
     """Tabulate the calls with no fix by why the check says they have none (`refused.REASONS`).
 
     Returns:
-      The table's lines: each reason's calls, those in annotated functions, and their commonest values.
+      The table's lines: each reason's calls, those in annotated functions, and their commonest values
+      (a method call's by what it waited on, `DataFrame.copy`).
 
     """
     calls: list[Binding] = [b for b in missed if b.unfixed]
@@ -400,7 +404,7 @@ def _reasons(missed: Sequence[Binding], top: int) -> list[str]:
     for reason in REASONS:
         mine: list[Binding] = [b for b in calls if b.unfixed == reason]
         in_annotated: int = sum(b.scope == _FUNCTION and b.annotated for b in mine)
-        values: Counter[str] = Counter(b.dotted or b.shape for b in mine)
+        values: Counter[str] = Counter(b.waited or b.dotted or b.shape for b in mine)
         common: str = ", ".join(f"`{name}` {count:,}" for name, count in _ranked(values, top))
         rows.append([f"`{reason}`", _share(len(mine), len(calls)), f"{in_annotated:,}", common])
     return [

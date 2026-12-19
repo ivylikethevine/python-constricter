@@ -226,7 +226,10 @@ What constricter does today and what was measured on the way, by scope. What's n
   1.84 times `fix-certain`'s seconds there, from 1.05 and 1.13. A fix's tier is decided in one place
   (`Offence.tier`). A checker's hint another checker gives alike (`agreed+checker`, `--infer-with`)
   joined on 2026-11-06, read on `mega-11-06-2026-0441`'s union step (14,445 guesses, 97.9% of 9,149
-  told held, 0.08 in each 100 read blamed); one checker's alone stays out (88.4%, 0.91).
+  told held, 0.08 in each 100 read blamed); one checker's alone stays out (88.4%, 0.91). Read again
+  on `mega-12-16-2026-2258` (`scripts/guess_report.py --likely`): 16 more sets pass, 1,170 guesses,
+  `literal+rebound` (311), `member` (147), `literal+operand` (129) and `method+rebound` (102) the
+  largest, so `--likely` applies 42,879 of the run's 57,192 guesses where it applied 41,709.
 - **Type-checker-backed inference** (`--infer-with basedpyright,ty,pyrefly`): the checkers' inlay
   hints type what `--fix` can't, as guesses, widened, checked and imported; with basedpyright it
   about doubles what `--fix --unsafe-fixes` types on the annotated corpora. A hint naming a class
@@ -1145,6 +1148,22 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   a subclass sets (`self.type2test()`, `self.dumps()`: 28%, left alone), or a library base's (5%).
   Of the 5,479 found, 4,078 have a `return` whose value has no type: a name (1,779: an unannotated
   parameter, or a local with no fix), a call on another value (823), another `self.method()` (408).
+- **Why a known class's method gives no fix, counted.** A `member` or `receiver` call with no fix
+  names the method it waited on (`--format=json`'s `waited`: `DataFrame.copy`, or `load`), which
+  the census's rows keep and its reasons table counts by. On pandas 3.0.6 and xarray 2026.09.0, each
+  checked alone in one process (`scripts/scratch/member_causes.py`, a minute or two each on
+  16CPU/60GB), every `member` call with no fix by the first cause that holds, pandas's 4,898 and
+  xarray's 976: a return declared on a base in a third file, the receiver's class in a second
+  (`df.copy()` in a test, `DataFrame` in `frame.py`, `copy` in `generic.py`, `-> Self`), 2,376 and
+  414, of which `Self` 2,019 and 408; a typed decorator passing the function through, 761 and 120
+  (`deprecate_nonkeyword_arguments` 531, `Appender` 270, `Substitution` 120, `doc` 47; xarray's
+  `deprecate_dims` 44, `_deprecate_positional_args` 41, `partial` 35); no return declared, 818 and
+  41; no `def` found in the class or its bases in the tree, 747 and 199 (an accessor, `df.plot` 102;
+  a numpy class's method, `Generator.integers`, `ndarray.astype`; a class-body alias,
+  `agg = aggregate`); an overload, 135 and 95; a return declared in the class's own file, 61 and 107.
+  The first two are items 32 and 33 of the roadmap; no return declared is item 27's, the numpy
+  methods and the overloads item 24's; the rest are left. On `mega-12-16-2026-2258`'s union step
+  the checkers' hints type 5,207 `member` calls, over 3,000 of them pandas's.
 - **Other type checkers' servers**, driven through `constricter.cli.lsp.hints` on pydantic,
   sqlalchemy and django (26,716 bindings with no fix): the share of them each one's hints type, as
   `--fix` judges hints now, is 8.2% for ty, 10.7% for basedpyright and 13.7% for pyrefly. Plain

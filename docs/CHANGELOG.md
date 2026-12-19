@@ -6,6 +6,16 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--format=json` names the method a call with no fix waited on, as `waited`, where its `unfixed`
+  is `member` (`DataFrame.copy`: the receiver's type and the method) or `receiver` (the method
+  alone); the corpus census keeps it on each row and counts those reasons' commonest calls by it.
+
+- `--likely` applies 16 more sets of guesses, those that pass LIKELY.md's bars on the mega run of
+  2026-12-16 (1,170 of its 57,192 guesses): among them a literal's name later bound to a wider type
+  (`literal+rebound`), a method call's the same (`method+rebound`), a plain class's variable by its
+  value in the class's body (`member`) and a string's `+` or `*` with a value of no known type
+  (`literal+operand`).
+
 - `uv.lock` moves filelock to 4.3.2, past the 30 advisories against 4.2.1 (29 fixed in 4.3.0, one in
   4.2.12), and the exceptions that held filelock and setuptools to their October releases
   (`[tool.uv] exclude-newer-package`) are gone.

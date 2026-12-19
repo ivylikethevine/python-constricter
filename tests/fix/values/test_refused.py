@@ -55,3 +55,29 @@ def test_a_call_with_no_fix_says_why() -> None:
         "listed": "",
     }
     assert set(found.values()) - {""} <= set(REASONS)
+
+
+def test_a_method_call_with_no_fix_names_what_it_waited_on() -> None:
+    """`Class.method` where the receiver's type is known, the method alone where it isn't; else none."""
+    waited: dict[str, str] = {
+        o.name: o.waited for o in check_source(textwrap.dedent(_SOURCE), checks=Checks())
+    }
+    assert waited["member"] == "Box.missing"
+    assert waited["receiver"] == "load"
+    assert {name: on for name, on in waited.items() if on} == {"member": "Box.missing", "receiver": "load"}
+
+
+def test_an_awaited_method_call_names_what_it_waited_on() -> None:
+    """An `await` of a method call is read as the call."""
+    source: str = """
+    class Box:
+        pass
+
+    async def f(box: Box, param) -> None:
+        member = await box.fetch()
+        receiver = await param.fetch()
+    """
+    waited: dict[str, str] = {
+        o.name: o.waited for o in check_source(textwrap.dedent(source), checks=Checks())
+    }
+    assert waited == {"member": "Box.fetch", "receiver": "fetch"}

@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Final
 
 from constricter.fix.core.imports import guarded_imports, imports_of, through, unwritable
-from constricter.fix.core.known import ImportPlan, Inference, Typed
+from constricter.fix.core.known import ImportPlan, Inference, Known, Typed
 from constricter.fix.libraries import stdlib
 from constricter.fix.libraries.library import chains
 from constricter.fix.values import aliased, callables, fills, hinted, lineage
@@ -29,7 +29,7 @@ from constricter.fix.values.guesses import guessed, guessing
 from constricter.fix.values.inference import inference, inferred
 from constricter.fix.values.members import fits, parsed
 from constricter.fix.values.narrowed import narrowed_at
-from constricter.fix.values.refused import refused
+from constricter.fix.values.refused import refused, waited
 from constricter.offences import (
     LONG_TUPLE,
     MEMBER,
@@ -543,13 +543,15 @@ class Scope:
         """Say why the offence just reported for `name`, bound to a call, has no fix (`refused`).
 
         Returns:
-          The offence, with the reason; any other as it is.
+          The offence, with the reason and the method it waited on (`waited`); any other as it is.
 
         """
         if offence.name != name or offence.edit is not None:
             return offence
-        why: str = refused(value, self.settings.known, self.inferred.types, self.settings.facts.untyped)
-        return replace(offence, unfixed=why) if why else offence
+        known: Known = self.settings.known
+        why: str = refused(value, known, self.inferred.types, self.settings.facts.untyped)
+        on: str = waited(value, known, self.inferred.types, why)
+        return replace(offence, unfixed=why, waited=on) if why else offence
 
     def declare(self, name: str) -> None:
         """Bind `name` by an annotation (`name: T`, `name: T = ...`): a typed first binding."""

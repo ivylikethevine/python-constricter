@@ -1064,6 +1064,10 @@ otherwise), for the corpus census to count the calls `--fix` can't type by their
 | `local`    | is of a local name or parameter of no known type                                           |
 | `other`    | is anything else: a call of a call, of a subscript, of a lambda                            |
 
+A `member` or `receiver` call also names the method it waited on, as `waited` (`null` otherwise):
+`Class.method` for `member`, the receiver's type as `--fix` writes it (`DataFrame.copy`), and the
+method alone for `receiver` (`load`). The census counts a reason's commonest calls by it.
+
 The type hierarchy LVA008–LVA010 compare through is the numeric tower (`bool` < `int` < `float` <
 `complex`) plus the classes a module defines, under the bases they name.
 `[tool.constricter.narrower]` (or the plugins' `narrower` option, as `B=A, int=`) replaces what

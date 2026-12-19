@@ -64,6 +64,25 @@ def refused(value: ast.expr, known: Known, types: Mapping[str, str], untyped: fr
     return _OTHER if callee is None else _callee(callee, known, (types, untyped))
 
 
+def waited(value: ast.expr, known: Known, types: Mapping[str, str], reason: str) -> str:
+    """Name the method a call with no fix waited on, for a `member` or `receiver` reason.
+
+    `types`: what the scope's names are typed as.
+
+    Returns:
+      `Class.method` for `member`, by the receiver's type as `--fix` writes it (`DataFrame.copy`);
+      the method alone for `receiver`; `""` for any other reason.
+
+    """
+    call: ast.expr = value.value if isinstance(value, ast.Await) else value
+    if reason not in {_MEMBER, _RECEIVER} or not (
+        isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+    ):
+        return ""
+    found: Inference | None = inference(call.func.value, known, types) if reason == _MEMBER else None
+    return call.func.attr if found is None else f"{found.annotation}.{call.func.attr}"
+
+
 def _callee(callee: str, known: Known, scope: tuple[Mapping[str, str], frozenset[str]]) -> str:
     """Say why a call of a name, or of a module's function (`os.path.join`), has no fix.
 

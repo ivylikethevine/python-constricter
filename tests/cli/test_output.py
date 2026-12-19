@@ -139,6 +139,7 @@ def test_json_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
             "imports": [],
         },
         "unfixed": None,
+        "waited": None,
     }
     assert [(r[_CODE], r[_SEVERITY]) for r in results] == [
         ("LVA001", "error"),

@@ -193,18 +193,22 @@ def f() -> None:
     a = Box()
     b = []
     b.append(1)
-    c = 1
+    c = a
     c = g()
     d = a
+    e = 1
+    e = g()
 """
 _LIKELY: Final = """\
 def f() -> None:
     a: Box = Box()
     b: list[int] = []
     b.append(1)
-    c = 1
+    c = a
     c = g()
     d: Box = a
+    e: int = 1
+    e = g()
 """
 
 
@@ -221,12 +225,13 @@ def test_likely_applies_the_guesses_measured_to_hold(
     assert [(fix["unsafe"], fix["likely"], fix["kinds"]) for fix in fixes] == [
         (True, True, ["constructor"]),
         (True, True, ["filled", "literal"]),
-        (True, False, ["literal", "rebound"]),
+        (True, False, ["copy", "rebound"]),
         (True, True, ["copy"]),
+        (True, True, ["literal", "rebound"]),
     ]
     assert cli.main(["--fix", "--likely", str(path)]) == cli.EXIT_FOUND
     assert path.read_text(encoding=UTF8) == _LIKELY
-    assert capsys.readouterr().out.endswith("; fixed 3; 1 more with --unsafe-fixes.\n")
+    assert capsys.readouterr().out.endswith("; fixed 4; 1 more with --unsafe-fixes.\n")
     _ = path.write_text(_GUESSED, encoding=UTF8)
     assert cli.main(["--fix", "--unsafe-fixes", "-q", str(path)]) == cli.EXIT_CLEAN
     guessed: str = path.read_text(encoding=UTF8)

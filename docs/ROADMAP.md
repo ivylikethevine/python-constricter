@@ -18,7 +18,7 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 with every suite's released tests run again; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the
 fix steps and type checks alone against the latest mega run's records,
 `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt-fresh` run of the
-8 alt corpora about 7. A new item takes 23.
+8 alt corpora about 7. A new item takes 35.
 
 ## Where it stands
 
@@ -44,6 +44,9 @@ fix steps and type checks alone against the latest mega run's records,
 
 ## Order of work
 
+- 34, a wrong likely guess, then 23, which turns on it; 31, a decision first.
+- 32 and 33: the commonest causes of a `member` call with no fix.
+- 16, before the next mutation run.
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-16-2026-2258`,
   as on the three runs before); with nothing changed that reaches it, a run reads the same 13
   unless one of them is fixed. 2: confirmed by a mega run where sqlalchemy's four fail, which turns
@@ -87,7 +90,143 @@ failure no other run has). Done when a mega run where they fail lists them apart
 passed on the seven runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` among them, so it's
 still to see). A quarter hour to read the run that shows it; coverage unchanged.
 
+### Small: under 4 hours
+
+#### 23. The likely sets short of a bar
+
+Read again on `mega-12-16-2026-2258` (`scripts/guess_report.py --from FOLDER --likely`), 16 sets
+joined `LIKELY` ([COMPLETED.md](COMPLETED.md#--fix)), and four already in it fall short of a bar
+there: `constructor+returned` (358 guesses, 93.2% of 118 told held) and `comprehension+constructor`
+(38, 87.1% of 31) of the share, `copy+loop` (368, 0.40 blamed per 100 checked) and `copy+filled`
+(285, 0.56) of the blamed one. LIKELY.md lets a set leave by a listing alone, which takes these
+1,049 guesses out of `--likely`. Read (`--differ KIND`, `--blamed KIND`), the four fall short by
+causes no set's own:
+
+- `constructor+returned`: 7 of its 8 differed are one pandas test helper, `gen_obj(klass, index)`
+  (`tests/indexing/test_floats.py`), whose `obj` is a `Series` in an `if` and a `DataFrame` in its
+  `else`, then returned: typed by the `else` alone, item 34. Without it, 110 of 111 held.
+- `copy+filled`: its one blamed is optuna's `params = {}` (`_transform.py`), filled with a `param`
+  bound in an `if` and its `else` to different types and typed by the `else`'s, item 34 again.
+- `comprehension+constructor`: its 4 differed are one pandas test's `Timestamp`s that are `NaT`,
+  `constructor`'s known miss (LIKELY.md); 31 told in all.
+- `copy+loop`: its one blamed is rich's `for renderable in renderables:` (`console.py`), the list
+  bound again by each render hook (`renderables = hook.process_renderables(renderables)`). One
+  error fails the bar where fewer than 1,000 are checked: it has 248.
+
+To decide: keep the four until item 34 is built and a mega run reads them again, or drop them now.
+Done when each is kept or dropped and [LIKELY.md](LIKELY.md) says so. About an hour; coverage at
+`--likely` down by about 0.2% of the mega run's bindings if all four leave.
+
+#### 34. A name read after branches that bind it to different types
+
+`if flag: value = "a"`, `else: value = 1`, then `other = value` is offered `other: int`, a likely
+`copy` guess, where `value` is a `str` or an `int`; a function returning such a name is typed by
+its last binding the same way (`s = gen(flag)`, a `B` where `gen` gives an `A` or a `B`). Two of
+item 23's four sets fall short by it on `mega-12-16-2026-2258`: pandas's `gen_obj` and optuna's
+`param`. How: a read after an `if`, a `try` or a `match` takes every branch's binding that reaches
+it, as LVA009 reads a name's lifetime (`source.flow`): one type where they agree, else no fix, or
+their union under `fix-widen = ["unions"]`. Done when both cases give no fix (or the union), with
+a test of each, and a mega run reads item 23's sets again. About 3 hours; coverage down by the
+wrong guesses withdrawn, a few hundred at most, a guess.
+
+#### 31. `--likely` from the pre-commit hook and the config
+
+A plain `--fix` types 35.2% of the mega run's bindings, `--likely` 46.2%, `--fix --unsafe-fixes`
+51.2% and `--max-fix` up to 59.4% (`mega-12-16-2026-2258`), but `.pre-commit-hooks.yaml`'s
+`constricter-fix` runs `--fix` alone and `[tool.constricter]` has no key for the guesses a fix
+applies, so a user who doesn't pass the flag gets the certain fixes alone. To decide first, since it
+changes what an existing setup writes: a `fix-guesses = "likely"` key (and a `constricter-fix-likely`
+hook beside the one there), or the likely guesses by default. Done when the chosen form is built,
+documented in the README's options table and tested. About 2 hours; coverage for users who take it
+up 11 points of the mega run's bindings, none on the corpus runs, which pass the flags.
+
 ### Medium: 4 to 8 hours
+
+#### 25. An installed generic class written bare, by a hint and by LVA005
+
+`--fix`'s own inference never writes an installed generic class without its arguments (`np.ndarray`,
+[FIXES.md](FIXES.md)), but `hinted._way` offers any class outside the standard library written bare,
+and LVA005's `vague_parts` counts a bare generic only among `GENERICS`, so neither sees the `Any`
+it holds. On `mega-12-16-2026-2258`'s union step the checkers' hints write `np.ndarray` 2,206 times
+(and `DataFrame`, `Series`, which pandas-stubs makes generic, more). How: read whether an installed
+class is generic from its stub (`stubs/signatures.py` reads the type parameters already), and hold
+hints and LVA005 to it; then either refuse a bare one in a hint, or let `--fix` write the class with
+`Any` arguments where `vague` allows one (`npt.NDArray[Any]` at 0). To decide first: which. Done
+when a hint and an own fix write an installed generic class the same way, and LVA005 reports a bare
+one in a user's annotation. About 6 hours; coverage down by up to 2,206 hinted fixes if refused, up
+by what item 24 gives if written with `Any`.
+
+#### 28. Corpora of application code
+
+The 55 corpora are libraries and frameworks with their tests. An application's code differs: its
+signatures are annotated more often, it calls an ORM or a framework where a library defines one,
+and its notebooks and scripts bind most of their names at module level. How: two or three
+applications in `tests/corpus/corpora.toml`, open-source and licence-checked, run with the alt set
+first (`runs/alt.toml`): a Django one, a FastAPI one on SQLAlchemy 2.0, and one mostly notebooks;
+their census then sizes items 29 and 30. Done when an alt run reports them and their census is
+recorded in [RUNS.md](RUNS.md). About 6 hours, their suites apart; coverage unchanged, its measure
+of users' code new.
+
+#### 30. The stub packages that would type a user's calls, named
+
+typeshed's third-party stubs are read only where basedpyright is installed on the same path
+([FIXES.md](FIXES.md)), so a user with constricter alone gets none, and an untyped import
+(`yaml.safe_load`, `dateutil.parser.parse`) gives no fix with no word of why. How: `--statistics`
+(and `--show-fixes`) names each untyped installed package a typeshed stub set, or a known
+`-stubs` package (`pandas-stubs`, `scipy-stubs`), covers, with the calls into it left without a fix:
+`types-PyYAML: 14`. The list of distributions is a small table generated with the standard
+library's, no runtime dependency. Done when a check of a file importing an untyped package with a
+stub set names the package and its count, tested. About 4 hours; coverage unchanged by itself, up
+on users' code by what they install.
+
+#### 32. A method on a base in a third file
+
+A class another checked file defines is followed to the bases its own file defines and no further
+([FIXES.md](FIXES.md)), so `df.copy()` in a test, `DataFrame` in `frame.py` and `copy` declared
+`-> Self` on `NDFrame` in `generic.py`, has no fix, nor has a base's `-> int` there. On pandas 3.0.6
+and xarray 2026.09.0, each checked alone, it is the commonest cause of a `member` call with no fix:
+2,376 of pandas's 4,898 and 414 of xarray's 976 ([COMPLETED.md](COMPLETED.md#corpus),
+`scripts/scratch/member_causes.py`). How: the index carries each class's bases through the checked
+files, so a method or attribute is looked up along the whole line, each base's file's own classes
+and then its imports', as the method resolution order goes, a class defined twice or out of sight
+still ending it. Certain where the return is declared, a `Self` the receiver's class. Done when a
+three-file test types both, and pandas's and xarray's counts are taken again with the script. About
+6 hours; coverage up to 0.5% of the mega run's bindings, certain fixes, a guess.
+
+#### 33. A typed decorator that passes the function through
+
+A method under a decorator other than `staticmethod`, `classmethod`, `property`, `final` or
+`override` has no type for its calls, though pandas's and xarray's commonest are typed to return
+the function they're given: `deprecate_nonkeyword_arguments(...) -> Callable[[F], F]`, `Appender`
+and `Substitution`, whose `__call__(self, func: F) -> F`. 761 of pandas's 4,898 `member` calls with
+no fix and 120 of xarray's 976 ([COMPLETED.md](COMPLETED.md#corpus)). How: a decorator a checked
+file or an installed package declares as taking a callable of a type variable and returning that
+variable (a function, a factory's return, a class's `__call__`) is read through, as `final` is.
+Done when a test types a call through each of the three forms. About 4 hours; coverage up to 0.2%
+of the mega run's bindings, a guess.
+
+#### 16. Mutation runs and kills held to the run's own processes
+
+A signal that reaches a process the run did not start can stop any process of the user's, and
+mutated code can send one: a mutant may turn a kill's target into -1 or 0, every process of the
+user or the caller's group. Found by a search of every tracked file for `kill`, `killpg`,
+`start_new_session` and the mutation tools:
+
+- `scripts/mutation.py` runs mutmut, and `scripts/mutant_tests.py` and
+  `scripts/scratch/flat_mutants.py` pytest once a mutant, on the machine itself, so each mutant,
+  `constricter/cli/lsp/guard.py`'s `kill` among them, runs with every process of the user's in
+  reach. Each is to run inside a PID and network namespace of its own (`bwrap --unshare-pid
+--unshare-net --die-with-parent`, or `unshare --pid --net --fork --mount-proc`), and before a
+  run the mutants of process, deletion and network code are listed and excluded or confirmed
+  contained.
+- `guard.kill` sends SIGKILL to `server.pid`'s group with no refusal of a target of 1 or below.
+- `tests/cli/lsp/test_hints.py`'s `test_a_guard_that_wont_exit_is_killed` sends SIGTERM to a
+  number read from the fake server's pid file, unchecked.
+
+`connection.py`'s `process.kill()` and `flat_mutants.py`'s `killpg` of its own new session reach
+only the run's own. Done when the three runs above start inside their namespace, `guard.kill`
+refuses a target of 1 or below with a test feeding it -1, 0 and 1, and the test checks the pid
+file's number is its fake server before the signal.
 
 #### 8. A parallel check, past its longest chain
 
@@ -138,10 +277,10 @@ About 8 hours; coverage unchanged.
 
 Item 8's way to the 9s bar: the edges by a method's name alone (`loose.needs`) hold about 7s of the
 standard library's first round with every CPU, and dropped they change findings. How: a check's
-results name, for each binding left without a fix, the class and method it waited on (its reasons
-are kinds now: `member`, `receiver`); the order drops those edges; once it's done, the files with
-such a binding whose method a later file's check typed are checked again, and those reading what
-that changed. Done when the standard library checks in under 9s with every CPU on 16CPU/60GB, its
+results name, for each call left without a fix, the class and method it waited on (`waited`, built:
+`DataFrame.copy` for `member`, the method alone for `receiver`); the order drops those edges; once
+it's done, the files with such a binding whose method a later file's check typed are checked again,
+and those reading what that changed. Done when the standard library checks in under 9s with every CPU on 16CPU/60GB, its
 findings, pydantic's and pandas's the same (`scripts/scratch/equivalence.py`, every CPU). Without
 the edges the first round lays out at 2.9s on 16 workers, from 9.7s
 (`scripts/scratch/critical_path.py`); the rest of the run, about 6s, stays. About 6 hours;
@@ -335,6 +474,42 @@ built for now, the first the one worth building:
   [COMPLETED.md](COMPLETED.md#corpus)).
 
 ### To measure, some time
+
+#### 24. An overloaded library call with an argument of no known type
+
+On `mega-12-16-2026-2258`'s census, 14,773 calls into numpy, pandas, xarray, dask and scipy have no
+fix (9,268 of them `imported`): `np.array` 1,909, `np.arange` 248, `np.asarray` 224, `np.zeros` 218,
+and `np.array([4, 6, 5])` among them, since a `list[int]` is no `_ArrayLike` of a numpy scalar and
+the overload it falls to returns `NDArray[Any]`. The checkers' hints type about 1,600 of the numpy
+calls in the suites, and `pd.concat`, `pd.read_excel` and `xr.concat`'s, by picking an overload.
+How: the overloads the known arguments leave, where an unknown one could match several; where they
+agree on the returned class, that class, with `Any` for the arguments they differ in, written as
+item 25 decides. Measure first, the fixes and the new errors on pandas, xarray and dask, a guess's
+tier. Done when measured and built or declined. About 10 hours; coverage up to 0.3% of the mega
+run's bindings, a guess.
+
+#### 27. A callee's return by each call's arguments
+
+pyright types a call of a function with unannotated parameters by its `return`s read again with the
+call's arguments' types; `--fix` reads them once, unbound, and `echoed` (a method returning a
+parameter as given) is the only such case it takes (71 bindings on the mega corpora). Of the
+`self.method()` bindings with no fix, 1,779 return a parameter or a local with no fix
+([COMPLETED.md](COMPLETED.md#corpus)), and the checker-only hints of reason `member`, `receiver`
+and `untyped` on `mega-12-16-2026-2258`'s union step are about 8,700. How: a call whose callee's
+`return`s rest on its parameters reads them again with the arguments' types bound, one level deep,
+as a guess. Measure first on pydantic and pandas against the checkers' hints: the fixes, the new
+errors. Done when measured and built or declined. About 12 hours; coverage unknown until measured.
+
+#### 29. Framework conventions in application code
+
+Waits on item 28. Measured on Django's own test apps, django-stubs types 1,024 bindings through a
+checker's hints ([COMPLETED.md](COMPLETED.md#corpus)), none without one. Two conventions to
+measure on item 28's applications: Django's managers, on a class whose bases reach
+`django.db.models.Model` (`Book.objects.get()` and `create()` a `Book`, `first()` a `Book | None`,
+`filter()` a `QuerySet[Book]`), and SQLAlchemy 2.0's `Mapped[T]` attributes read on an instance as
+`T` (an installed descriptor's `__get__`; a checked file's alone is read now,
+[FIXES.md](FIXES.md)). Done when each is measured on those applications and built or declined.
+About 8 hours; coverage unknown until item 28's census.
 
 #### 11. Types from a model
 

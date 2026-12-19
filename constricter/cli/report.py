@@ -238,6 +238,7 @@ def _json(results: Sequence[Result]) -> Iterator[str]:
                     "imports": [*r.offence.edit.imports, *r.offence.edit.guarded] if r.offence.edit else [],
                 },
                 "unfixed": r.offence.unfixed if r.offence.fix is None and r.offence.unfixed else None,
+                "waited": r.offence.waited if r.offence.fix is None and r.offence.waited else None,
             }
             for r in results
         ],
