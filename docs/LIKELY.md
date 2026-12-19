@@ -181,6 +181,26 @@ the blamed one. Two fell short by a name read past branches that bind it to diff
 typed by the last (pandas's `gen_obj`, optuna's `params`), which `--fix` no longer does; a later
 run may bring them back. Twelve more have fewer than 20 told there, and stay.
 
+And by the mega run of 2026-12-19 (`mega-12-19-2026-0325`, 61,180 guesses in 49 packages), eight
+sets that pass the three bars there. Two are back, held by the branch fix above; the rest reach 20
+told by the calls a base in another checked file or a decorated method now types.
+
+| Mechanisms                   | Guesses | Packages | Checked | Blamed | Told | Held |  Share |
+| ---------------------------- | ------: | -------: | ------: | -----: | ---: | ---: | -----: |
+| `constructor+returned`       |     347 |       13 |     154 |      0 |  104 |  103 |  99.0% |
+| `copy+filled`                |     282 |       31 |     178 |      0 |  216 |  216 | 100.0% |
+| `constructor+fixture+method` |      89 |        2 |      83 |      0 |   68 |   67 |  98.5% |
+| `fixture+method`             |      64 |        2 |      57 |      0 |   53 |   52 |  98.1% |
+| `call+method`                |      60 |        2 |      59 |      0 |   26 |   26 | 100.0% |
+| `loop+method`                |      40 |       13 |      33 |      0 |   22 |   21 |  95.5% |
+| `constructor+joined+method`  |      38 |        3 |      37 |      0 |   31 |   31 | 100.0% |
+| `constructor+method+unpack`  |      23 |        4 |      21 |      0 |   23 |   23 | 100.0% |
+
+On the same run `assigned+attribute` falls short of the share (50 of 53 told held, 94.3%) and
+leaves; `copy+loop` (0.39 blamed per 100) and `comprehension+constructor` (87.1% held) are still
+short. 70 sets pass, 45,848 of the 61,180 guesses (74.9%); 14 more in `LIKELY` have fewer than 20
+told there, and stay.
+
 ## What isn't likely
 
 Short of a bar, with what it missed:

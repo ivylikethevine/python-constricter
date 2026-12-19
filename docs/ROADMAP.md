@@ -45,13 +45,11 @@ fix steps and type checks alone against the latest mega run's records,
 ## Order of work
 
 - 35: the commonest declared cause left of a `member` call with no fix.
-- 34, by the next mega run's reading of the two sets it held back.
 - 16, before the next mutation run.
-- 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-16-2026-2258`,
-  as on the three runs before); with nothing changed that reaches it, a run reads the same 13
-  unless one of them is fixed. 2: confirmed by a mega run where sqlalchemy's four fail, which turns
-  on their order alone; they passed on the last seven runs (six mega, one super). Both wait on the
-  next mega run, a quarter hour each to read.
+- 10: agreement read again on each mega run (0.15 blamed for under 0.1 on `mega-12-19-2026-0325`,
+  0.105 on the four runs before); 2: confirmed by a mega run where sqlalchemy's four fail, which
+  turns on their order alone; they passed on the last eight runs (seven mega, one super). Both wait
+  on the next mega run, a quarter hour each to read.
 - 8, by 8a: speed, last by this file's rule; the order holds about 7s of the first round.
 
 ## Now
@@ -87,22 +85,8 @@ half that was missing: the catalog's tests were named from the released runs and
 steps' (`suite_steps.told`), never the union's, which isn't among them, so four failing after the
 union alone were still listed as new; the union's own failures are now named too (a test with a
 failure no other run has). Done when a mega run where they fail lists them apart, not as new (they
-passed on the seven runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` among them, so it's
-still to see). A quarter hour to read the run that shows it; coverage unchanged.
-
-#### 34. A name read after branches that bind it to different types
-
-`if flag: value = "a"`, `else: value = 1`, then `other = value` was offered `other: int`, a likely
-`copy` guess, and a function returning such a name was typed by its last arm the same way: two
-likely sets fell short by it on `mega-12-16-2026-2258` and left `LIKELY` (`constructor+returned`
-by pandas's `gen_obj`, `copy+filled` by optuna's `param`; [LIKELY.md](LIKELY.md)). Built: past an
-`if`, a `try` or a `match`, a name the arms type anew is untyped where two arms that reach past it
-leave it different types (`scoping._visit`), with a test of each statement and of agreeing arms.
-pydantic's 1,616 fixes are the same (`scripts/scratch/fix_diff.py`, one worker on 16CPU/60GB); in
-the two files behind those sets, pandas's five `gen_obj` bindings and optuna's `params` have no fix
-now. Done when a mega run reads the two sets again (`scripts/guess_report.py --likely`), and they
-rejoin `LIKELY` where they pass. A quarter hour to read that run; coverage down by the wrong
-guesses withdrawn, not counted beyond those.
+passed on the eight runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` and
+`mega-12-19-2026-0325` among them, so it's still to see). A quarter hour to read the run that shows it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
 
@@ -260,6 +244,10 @@ with `scripts/guess_report.py --from FOLDER --step infer-union`:
 | `mega-11-28-2026-1105` |  12,382 |             13 |          0.105 | 10,986 |     98.3 |
 | `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
 | `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
+| `mega-12-19-2026-0325` |   9,580 |             14 |           0.15 |  8,491 |     98.2 |
+
+On `mega-12-19-2026-0325` the step checked 9,580 where the runs before checked about 12,400 (why
+not read yet), and one more was blamed; 9 blamed would pass at that count.
 
 The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass.
 The 13 on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two tests,

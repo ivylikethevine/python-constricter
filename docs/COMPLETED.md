@@ -232,7 +232,10 @@ What constricter does today and what was measured on the way, by scope. What's n
   largest; and four sets short of a bar there left it, 1,049 guesses (`constructor+returned`,
   `comprehension+constructor`, `copy+loop`, `copy+filled`), two of them by a name read past
   branches typed by the last, since fixed. So `--likely` applies 41,830 of the run's 57,192
-  guesses where it applied 41,709. Without the flag: `fix-guesses` in `[tool.constricter]`
+  guesses where it applied 41,709. Read again on `mega-12-19-2026-0325`: those two pass once the
+  fix holds them (`constructor+returned` 99.0% of 104 told, `copy+filled` 100% of 216, none
+  blamed), six sets with a method call pass too, and `assigned+attribute` left (94.3% of 53);
+  70 sets pass there, 45,848 of 61,180 guesses. Without the flag: `fix-guesses` in `[tool.constricter]`
   (`"likely"`, `"all"`), which the flags only widen, and a `constricter-fix-likely` hook running
   `--fix --likely` in one process; an existing setup writes what it did.
 - **Type-checker-backed inference** (`--infer-with basedpyright,ty,pyrefly`): the checkers' inlay
@@ -787,6 +790,16 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   `rebound` too); 7 a test told of, 6 held, 1 differed once in 191 observations (zarr's
   `shard_dict: ShardMapping`), none blamed for an error. The optuna fix is a `dict` filled in
   branches, not a copy. Too few to build a join for; left as it is unless a run shows more.
+- **A name read after branches that bind it to different types** (built 2026-12-18, replacing the
+  decision above once two likely sets fell short by it on `mega-12-16-2026-2258`: pandas's
+  `gen_obj`, a `constructor+returned` guess, and optuna's `params`, `copy+filled`). Past an `if`, a
+  `try` or a `match`, a name the arms type anew is untyped where two arms that reach past it leave
+  it different types (`scoping._visit`); arms that agree still type it. No join: the name has no
+  fix, nor what copies or returns it. pydantic's 1,616 fixes unchanged. On `mega-12-19-2026-0325`
+  both sets pass again (`constructor+returned` 99.0% of 104 told held, `copy+filled` 100% of 216,
+  none blamed) and rejoined `LIKELY`; coverage across the mega corpora is level or up at every tier
+  (certain 35.3% from 35.2, likely 47.2% from 46.2, unsafe 52.1% from 51.2), with the base and
+  decorator items of the same run.
 - **A `str` literal's `split()`.** `macros = """a b""".split()` was fixed `list[str]` (certain,
   `literal+method`), but typeshed's `LiteralString` overload gives a literal's `split()`
   `list[LiteralString]`, which basedpyright holds invariant against `list[str]` (5 of pygments'

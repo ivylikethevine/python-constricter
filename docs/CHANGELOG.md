@@ -6,6 +6,11 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--likely` applies 8 more sets of guesses, those that pass LIKELY.md's bars on the mega run of
+  2026-12-19: `constructor+returned` and `copy+filled` again, since a name past branches is no
+  longer typed by the last arm, and six with a method call (`fixture+method`, `loop+method`,
+  `call+method` and three more). `assigned+attribute` falls short of the share there and leaves it.
+
 - LVA015's fix types a bare parameter no guess types by its literal default, certain: `x=0` an
   `int`, `flag=False` a `bool`, `-1.5` a `float`, `"a"` a `str`, `b""` a `bytes` (fix kind
   `default`); not a `None` default, nor a parameter its function binds again. Its function's own
