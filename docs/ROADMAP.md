@@ -44,7 +44,7 @@ fix steps and type checks alone against the latest mega run's records,
 
 ## Order of work
 
-- 34, a wrong likely guess, then 23, which turns on it; 31, a decision first.
+- 23, by the next mega run's reading of its sets with 34 built; 31, a decision first.
 - 32 and 33: the commonest causes of a `member` call with no fix.
 - 16, before the next mutation run.
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-16-2026-2258`,
@@ -90,6 +90,18 @@ failure no other run has). Done when a mega run where they fail lists them apart
 passed on the seven runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` among them, so it's
 still to see). A quarter hour to read the run that shows it; coverage unchanged.
 
+#### 34. A name read after branches that bind it to different types
+
+`if flag: value = "a"`, `else: value = 1`, then `other = value` was offered `other: int`, a likely
+`copy` guess, and a function returning such a name was typed by its last arm the same way: two of
+item 23's four sets fell short by it on `mega-12-16-2026-2258` (pandas's `gen_obj`, optuna's
+`param`). Built: past an `if`, a `try` or a `match`, a name the arms type anew is untyped where two
+arms that reach past it leave it different types (`scoping._visit`), with a test of each statement
+and of agreeing arms. pydantic's 1,616 fixes are the same (`scripts/scratch/fix_diff.py`, one
+worker on 16CPU/60GB); in the two files behind item 23, pandas's five `gen_obj` bindings and
+optuna's `params` have no fix now. Done when a mega run reads item 23's sets again. A quarter hour
+to read that run; coverage down by the wrong guesses withdrawn, not counted beyond those.
+
 ### Small: under 4 hours
 
 #### 23. The likely sets short of a bar
@@ -113,21 +125,9 @@ causes no set's own:
   bound again by each render hook (`renderables = hook.process_renderables(renderables)`). One
   error fails the bar where fewer than 1,000 are checked: it has 248.
 
-To decide: keep the four until item 34 is built and a mega run reads them again, or drop them now.
+To decide: keep the four until a mega run reads them again with item 34 built, or drop them now.
 Done when each is kept or dropped and [LIKELY.md](LIKELY.md) says so. About an hour; coverage at
 `--likely` down by about 0.2% of the mega run's bindings if all four leave.
-
-#### 34. A name read after branches that bind it to different types
-
-`if flag: value = "a"`, `else: value = 1`, then `other = value` is offered `other: int`, a likely
-`copy` guess, where `value` is a `str` or an `int`; a function returning such a name is typed by
-its last binding the same way (`s = gen(flag)`, a `B` where `gen` gives an `A` or a `B`). Two of
-item 23's four sets fall short by it on `mega-12-16-2026-2258`: pandas's `gen_obj` and optuna's
-`param`. How: a read after an `if`, a `try` or a `match` takes every branch's binding that reaches
-it, as LVA009 reads a name's lifetime (`source.flow`): one type where they agree, else no fix, or
-their union under `fix-widen = ["unions"]`. Done when both cases give no fix (or the union), with
-a test of each, and a mega run reads item 23's sets again. About 3 hours; coverage down by the
-wrong guesses withdrawn, a few hundred at most, a guess.
 
 #### 31. `--likely` from the pre-commit hook and the config
 

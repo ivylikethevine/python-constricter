@@ -6,6 +6,17 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` follows another checked file's class up its bases through every checked file, in Python's
+  method resolution order, where it stopped at the bases its own file defines: `df.copy()` in a
+  test, `DataFrame` defined in one file and `copy` (`-> Self`) on its base in another, is a
+  `DataFrame`, and a base's attributes and declared returns type the same way. A base out of sight
+  (another package's, a builtin, a generic class, a computed one) still ends the search.
+
+- `--fix` no longer types a name past an `if`, a `try` or a `match` whose arms bind it anew to
+  different types by the last arm's type: `other = value`, after `value = "a"` and `else: value = 1`,
+  was a likely `int`, and a function returning such a name was typed the same way (pandas's
+  `gen_obj`, a `Series` or a `DataFrame` by its argument). Arms that agree still type it.
+
 - `--format=json` names the method a call with no fix waited on, as `waited`, where its `unfixed`
   is `member` (`DataFrame.copy`: the receiver's type and the method) or `receiver` (the method
   alone); the corpus census keeps it on each row and counts those reasons' commonest calls by it.

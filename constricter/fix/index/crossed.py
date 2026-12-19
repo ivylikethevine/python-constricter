@@ -8,12 +8,22 @@ only where every name in a type means the same in the file as where it was writt
 """
 
 import ast
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Final, NamedTuple, TypeAlias
 
 from constricter.fix.core.known import Classes, Guarded, Origin, Partial, Returns
-from constricter.fix.index.modules import Index, Memo, Module, classes_under, exported, module_at
+from constricter.fix.index import plain
+from constricter.fix.index.modules import (
+    Above,
+    ClassKey,
+    Index,
+    Memo,
+    Module,
+    classes_under,
+    exported,
+    module_at,
+)
 from constricter.fix.index.project import (
     BUILTINS,
     CLASS,
@@ -33,11 +43,31 @@ from constricter.fix.index.spelling import (
     returned,
     typed_calls,
 )
+from constricter.fix.values import classvars
 from constricter.source.annotations import roots
 from constricter.source.declarations import GenericClass
 
 _Named: TypeAlias = tuple[Mapping[str, Origin], frozenset[str] | None]  # see `spelled_classes`
 _GET: Final = "__get__"
+_OUT: Final = "?"  # before a base out of sight, which ends a class's order (see `above`)
+_PASSED: Final = frozenset({classvars.OBJECT, *classvars.PASSED_OVER})  # bases that bind nothing
+_Table: TypeAlias = Callable[[Module], Mapping[str, Mapping[str, str]]]  # a kind of member, by class
+
+
+def _attributes_of(module: Module) -> Mapping[str, Mapping[str, str]]:
+    return module.classes
+
+
+def _methods_of(module: Module) -> Mapping[str, Mapping[str, str]]:
+    return module.methods
+
+
+def _partial_of(module: Module) -> Mapping[str, Mapping[str, str]]:
+    return module.partial_methods
+
+
+# What `_take` takes of a class: its attributes, its methods' returns, and its partial methods'.
+_TABLES: Final[tuple[_Table, ...]] = (_attributes_of, _methods_of, _partial_of)
 
 
 def imported(
@@ -248,9 +278,164 @@ def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded:
                 taken.attributes[key], taken.methods[key], taken.partial[key] = {}, {}, {}
             continue
         taken.attributes[key], taken.methods[key], taken.partial[key] = (
-            _used(catalog.modules, (target, defined), key, table.get(defined[1]), guarded)
-            for table in (defined[0].classes, defined[0].methods, defined[0].partial_methods)
+            _inherited(catalog, (target, defined), key, table, guarded) for table in _TABLES
         )
+
+
+def _inherited(
+    catalog: Index,
+    where: tuple[Module, tuple[Module, str]],
+    key: str,
+    table: "_Table",
+    guarded: dict[str, Guarded],
+) -> dict[str, str]:
+    """Keep what the file (`where[0]`) takes of a class's members of a kind (`table`, one of `_TABLES`).
+
+    The class's own, with those it takes from its own file's classes (see `_used`), then each
+    class above it in another checked file (see `above`), in its order: a member no class before
+    binds, its type written as the file can from where it's declared. A method declared to return a
+    bare `Self` there gives the receiver's class (`key`).
+
+    Returns:
+      Each kept member's type.
+
+    """
+    defined: tuple[Module, str] = where[1]
+    kept: dict[str, str] = _used(catalog.modules, where, key, table(defined[0]).get(defined[1]), guarded)
+    lines: tuple[tuple[Module, str], ...] = above(catalog, defined)
+    if not lines:
+        return kept
+    hidden: set[str] = {*_bound_members(defined[0], defined[1], set()), *kept}
+    each: tuple[Module, str]
+    for each in lines:
+        members: Mapping[str, str] = table(each[0]).get(each[1], {})
+        fresh: dict[str, str] = {
+            name: typed
+            for name, typed in members.items()
+            if name not in hidden and name in where[0].attributes
+        }
+        selfish: frozenset[str] = _selfish(each) if table is _methods_of else frozenset()
+        kept.update({name: key for name in fresh if name in selfish})
+        others: dict[str, str] = {name: typed for name, typed in fresh.items() if name not in selfish}
+        if others:  # `""`: no member is the class itself, which `portable` would write as `key`
+            kept.update(portable(catalog.modules, (where[0], (each[0], "")), key, others, guarded))
+        hidden.update(_bound_members(each[0], each[1], set()), members)
+    return kept
+
+
+def _selfish(defined: tuple[Module, str]) -> frozenset[str]:
+    """Name a class's methods declared to return a bare `Self`, its own file's classes above it's too.
+
+    Returns:
+      Them.
+
+    """
+    module: Module
+    name: str
+    module, name = defined
+    found: set[str] = set()
+    seen: set[str] = set()
+    todo: list[str] = [name]
+    while todo:
+        owner: str = todo.pop()
+        if owner in seen:
+            continue
+        seen.add(owner)
+        found.update(module.selfish.get(owner, ()))
+        todo.extend(base for base in module.bases.get(owner, ()) if base in module.bases)
+    return frozenset(found)
+
+
+def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, str], ...]:
+    """Name the classes other checked files define above a class, in its method resolution order.
+
+    Python's (C3), over the checked files' classes, passing over `object`, `abc.ABC` and
+    `typing.Generic`, up to the first base out of sight: another package's, a builtin, a generic
+    class, a computed one, or one given a keyword, which may bind any name, and so ends it. A
+    decorated class, or one given a metaclass, is followed: neither unbinds what its body binds. The
+    class's own file's classes are left out: its module's tables hold their members already.
+
+    Returns:
+      Each one's module and name; none where the order can't be made.
+
+    """
+    memo: Memo | None = catalog.memo
+    kept: ClassKey = (defined[0].name, defined[1])
+    found: Above | None
+    if (found := None if memo is None else memo.above.get(kept)) is None:
+        order: list[str] = _order(catalog.modules, f"{defined[0].name}.{defined[1]}", frozenset())
+        lines: list[ClassKey] = []
+        each: str
+        for each in order[1:]:
+            if each.startswith(_OUT):
+                break
+            module: str
+            name: str
+            module, _, name = each.rpartition(".")
+            if module != defined[0].name:
+                lines.append((module, name))
+        found = tuple(lines)
+        if memo is not None:
+            memo.above[kept] = found
+    return tuple((catalog.modules[module], name) for module, name in found)
+
+
+def _order(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) -> list[str]:
+    """Make a class's method resolution order (`defined`: its dotted path), as Python's C3 does.
+
+    Returns:
+      Its path, then its bases' in order; one out of sight as `_OUT` and its path, as is a class whose
+      order can't be made (inconsistent, or a cycle).
+
+    """
+    where: str
+    name: str
+    where, _, name = defined.rpartition(".")
+    module: Module | None = modules.get(where)
+    if (
+        module is None
+        or module.installed
+        or name not in module.bases
+        or name in module.generics
+        or defined in seen
+    ):
+        return [f"{_OUT}{defined}"]
+    written: tuple[str, ...] = module.bases[name]
+    if classvars.SPECIAL in written and not module.marks.get(name):
+        return [defined, f"{_OUT}{defined}"]  # a computed base, or a keyword: out of sight
+    orders: list[list[str]] = [
+        _order(modules, base, seen | {defined})
+        for base in (plain.resolved(modules, module, each) for each in written if each != classvars.SPECIAL)
+        if base not in _PASSED
+    ]
+    # Each base as its own order begins: one out of sight is `_OUT` and its path in both.
+    merged: list[str] | None = _merged([*orders, [order[0] for order in orders]])
+    return [defined, *(merged if merged is not None else [f"{_OUT}{defined}"])]
+
+
+def _merged(orders: list[list[str]]) -> list[str] | None:
+    """Merge bases' orders and the bases themselves, as C3 does.
+
+    Returns:
+      The merged order; `None` where there's none (Python raises `TypeError`). A base out of sight
+      ends it, and what can't follow it is left out.
+
+    """
+    pending: list[list[str]] = [list(order) for order in orders if order]
+    found: list[str] = []
+    while pending:
+        head: str | None = next(
+            (order[0] for order in pending if not any(order[0] in other[1:] for other in pending)),
+            None,
+        )
+        if head is None:
+            return None
+        found.append(head)
+        if head.startswith(_OUT):
+            return found
+        pending = [[each for each in order if each != head] for order in pending]
+        pending = [order for order in pending if order]
+    return found
 
 
 def reads_imported(catalog: Index, path: Path, statements: Iterable[str]) -> bool:
@@ -334,10 +519,10 @@ def _variables(
 
 
 def _declared_members(catalog: Index, defined: tuple[Module, str]) -> frozenset[str]:
-    """Name the members a class declares a type for, once for the index.
+    """Name the members a class declares a type for, those above it in other files too, once for the index.
 
     Returns:
-      Its attributes' and methods' names.
+      Their attributes' and methods' names.
 
     """
     module: Module
@@ -347,7 +532,11 @@ def _declared_members(catalog: Index, defined: tuple[Module, str]) -> frozenset[
     found: frozenset[str] | None
     if (found := None if memo is None else memo.members.get((module.name, name))) is None:
         found = frozenset[str]().union(
-            *(table.get(name, ()) for table in (module.classes, module.methods, module.partial_methods)),
+            *(
+                table(each[0]).get(each[1], ())
+                for each in (defined, *above(catalog, defined))
+                for table in _TABLES
+            ),
         )
         if memo is not None:
             memo.members[module.name, name] = found

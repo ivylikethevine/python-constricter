@@ -119,9 +119,13 @@ the value decides it, for a plain `name = value` in a function or module body:
   where `__get__` is overloaded, declares no return or names a type variable;
 - a method a class doesn't define, called on `self` or any value typed as the class: the base's that
   defines it, in Python's method resolution order, among the module's own classes (each defined
-  once, not generic) and then a class another checked file defines (the CLI only), which ends the
-  search with what it takes from its own file's classes, or a standard-library class the tables hold
-  whole (past which the order goes on, for what it doesn't have, to a second one that shares no
+  once, not generic) and then a class another checked file defines (the CLI only), with what it
+  takes from its own file's classes and then from the classes above it in other checked files, in
+  its order, up to a base out of sight (another package's, a builtin, a generic class, a computed
+  one), which ends the search; a method declared there to return a bare `Self` gives the receiver's
+  class (`df.copy()`, `DataFrame` in one file and `copy` on its base in another). Or a
+  standard-library class the tables hold whole (past which the order goes on, for what it doesn't
+  have, to a second one that shares no
   ancestor with it: `class Both(threading.Thread, unittest.TestCase)`), by its members there
   (`self.id()` in a `unittest.TestCase` is a `str`, `self.name` in a `threading.Thread` a `str`),
   which another checked file's class is followed to as well, through its own bases in any checked
@@ -144,7 +148,8 @@ the value decides it, for a plain `name = value` in a function or module body:
 - an attribute a class doesn't declare, read of `self` or any value typed as the class: the base's
   that does (an annotation, a `self.x: T`, a `@property`), found as an inherited method is, among
   the module's own classes and then a class another checked file defines (the CLI only), with what
-  that takes from its own file's classes; a class's own attribute (`cls.limit`) the same way, among
+  that takes from its own file's classes and from those above it in other checked files, as for a
+  method; a class's own attribute (`cls.limit`) the same way, among
   the module's classes. A property declared to return `Self` is the receiver's class. Nothing for a
   name a class before it binds another way, past a generic base or one out of sight, or for another
   file's attribute typed as its own class (a property's `Self`, perhaps);
@@ -784,8 +789,11 @@ than the fix says, the fix is changed, made a guess, or not offered:
   parameter, in `if flag: x = float(x)`) has none past the branch, where it may hold either; nor has
   one an arm of an `if`, a `try` or a `match` leaves with no known type, whatever another arm binds
   it to (`levels = index.multi()` under an `if`, `levels = ["a"]` under its `else`), unless that arm
-  leaves (`return`, `raise`, ...). A union bound to a value of no known type is narrowed to it: the
-  name has no type until its branch ends, and is the union again past it, as a guess;
+  leaves (`return`, `raise`, ...); nor has one the arms bind anew to different types
+  (`value = "a"` under an `if`, `value = 1` under its `else`: `other = value` past it, or a
+  function's `return value`), which agreeing arms type. A union bound to a value of no known type is
+  narrowed to it: the name has no type until its branch ends, and is the union again past it, as a
+  guess;
 - a guess isn't offered where, once declared, it makes an error of what the function goes on to do
   with the name, by an unannotated function's `return`s, which a checker took for anything: a union
   of which an attribute or an item is taken where no test narrows it (`opt = registered(key)`, then

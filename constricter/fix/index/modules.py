@@ -235,6 +235,8 @@ class Module:  # pylint: disable=too-many-instance-attributes
 _Spelled: TypeAlias = tuple[list[tuple[str, str, str]], list[str]]
 _ByClass: TypeAlias = dict[str, frozenset[str]]  # each class's methods of a kind, by its name
 _Under: TypeAlias = list[tuple[str, Origin]]  # classes' spellings after a package's name, and what each is
+ClassKey: TypeAlias = tuple[str, str]  # a checked file's class: its module's name, and its own
+Above: TypeAlias = tuple[ClassKey, ...]  # the classes above one, in its order (see `crossed.above`)
 
 
 @dataclass
@@ -255,6 +257,9 @@ class Memo:
     lines: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # The members a class declares a type for (attributes, methods' returns), by its module and name.
     members: dict[tuple[str, str], frozenset[str]] = field(default_factory=dict)
+    # The classes other checked files define above a class, in its method resolution order (see
+    # `crossed.above`), each by its module and name, by the class's module and name.
+    above: dict[ClassKey, Above] = field(default_factory=dict)
     # The methods a module's classes overload, by class (see `own_methods`), by its name and folder.
     overloaded: dict[tuple[str, str], _ByClass] = field(default_factory=dict)
     # Each name the checked files annotate alike, with a module's annotation of it (see `consistent`).
