@@ -199,7 +199,7 @@ Options:
 | vague            | `--vague LEVEL` (LVA005, and the fixes offered): -1 none (the default), 0 one `Any` inside a type that says the rest (`tuple[str, Any]`), N from 1 N + 1, or one alone                                                                                                                                                     | `vague`                                         | `--constricter-vague`           | `constricter-vague`               |
 | min python       | `--min-python VERSION` (the oldest Python the code runs on, whose syntax `--fix` writes; default: `requires-python`'s)                                                                                                                                                                                                     | `min-python`                                    | -                               | -                                 |
 | type hierarchy   | -                                                                                                                                                                                                                                                                                                                          | `narrower` (a table)                            | `--constricter-narrower`        | `constricter-narrower`            |
-| fix              | `--fix` (`--unsafe-fixes` for guesses, `--likely` for those measured to hold), `--diff` to preview                                                                                                                                                                                                                         | -                                               | -                               | -                                 |
+| fix              | `--fix` (`--unsafe-fixes` for guesses, `--likely` for those measured to hold), `--diff` to preview                                                                                                                                                                                                                         | `fix-guesses` (`"none"`, `"likely"`, `"all"`)   | -                               | -                                 |
 | infer with       | `--infer-with CHECKERS` (`basedpyright`, `ty`, `pyrefly`, several: inferred types, as guesses)                                                                                                                                                                                                                             | `infer-with`                                    | -                               | -                                 |
 | infer from       | `--infer-from FILE` (the types `python -m constricter.trace -m pytest` recorded from a run, as guesses)                                                                                                                                                                                                                    | `infer-from`                                    | -                               | -                                 |
 | show fixes       | `--show-fixes` (each fix and how it was decided; with `--fix`, those made too)                                                                                                                                                                                                                                             | -                                               | -                               | -                                 |
@@ -236,6 +236,7 @@ nesting = 3
 max-length = 4
 vague = -1 # the default: no `Any`; 0 lets `dict[str, Any]` through, 1 `Any` itself
 min-python = "3.11" # the default: your `requires-python`'s lower bound
+fix-guesses = "likely" # --fix applies the likely guesses too; --likely and --unsafe-fixes only widen it
 jobs = 0
 baseline = "constricter-baseline.json" # the default; relative to this pyproject.toml
 
@@ -296,7 +297,8 @@ Under a directory in a git checkout it checks only what git tracks or would, so 
 unreadable or unparsable file, a `--fix` its encoding can't hold, or a bad `pyproject.toml`. A
 module is read in its PEP 263 declaration's encoding.
 
-pre-commit, after ruff's hooks (or `constricter-fix`, which runs `--fix` first):
+pre-commit, after ruff's hooks (or `constricter-fix`, which runs `--fix` first, or
+`constricter-fix-likely`, `--fix --likely`):
 
 ```yaml
 - repo: https://github.com/ivylikethevine/python-constricter

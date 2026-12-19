@@ -156,14 +156,16 @@ class Guesses(Enum):
     ALL = "all"
 
     @classmethod
-    def of(cls, *, unsafe: bool, likely: bool) -> "Guesses":
-        """Read the two flags.
+    def of(cls, *, unsafe: bool, likely: bool, configured: str | None = None) -> "Guesses":
+        """Read the two flags over `fix-guesses` (`configured`), which they only widen.
 
         Returns:
-          `ALL` with `--unsafe-fixes`, whatever `--likely` says.
+          The wider of the flags' (`ALL` with `--unsafe-fixes`, whatever `--likely` says; `LIKELY`
+          with `--likely`; else `NONE`) and `fix-guesses`' (`NONE` where it says nothing).
 
         """
-        return cls.ALL if unsafe else cls.LIKELY if likely else cls.NONE
+        chosen: Guesses = cls.ALL if unsafe else cls.LIKELY if likely else cls.NONE
+        return max(chosen, cls(configured or cls.NONE.value), key=_WIDTH.index)
 
     def applies(self, offence: Offence) -> bool:
         """Check whether `offence`'s fix is one to apply.
@@ -178,6 +180,9 @@ class Guesses(Enum):
             or tier in {None, Tier.CERTAIN}
             or (self is Guesses.LIKELY and tier is Tier.LIKELY)
         )
+
+
+_WIDTH: Final = (Guesses.NONE, Guesses.LIKELY, Guesses.ALL)  # each applies those before it too
 
 
 @dataclass(frozen=True)
@@ -250,7 +255,11 @@ class Options:  # pylint: disable=too-many-instance-attributes
                 min_python=cast("tuple[int, int] | None", args.min_python),
                 plain_bases=(*PLAIN_BASES, *cast("list[str]", args.fix_plain_bases)),
             ),
-            guesses=Guesses.of(unsafe=cast("bool", args.unsafe_fixes), likely=cast("bool", args.likely)),
+            guesses=Guesses.of(
+                unsafe=cast("bool", args.unsafe_fixes),
+                likely=cast("bool", args.likely),
+                configured=cast("str | None", getattr(args, "fix_guesses", None)),
+            ),
             filter=_filter(parser, args, mode),
             output=Output(
                 fmt=cast("Format", args.format),

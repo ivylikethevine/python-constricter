@@ -6,6 +6,11 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `fix-guesses` in `[tool.constricter]` (`"none"`, `"likely"` or `"all"`) sets the guesses `--fix`
+  and `--diff` apply without the flags, which only widen it: `fix-guesses = "likely"` is `--likely`
+  for every run. And a `constricter-fix-likely` pre-commit hook runs `--fix --likely`, in one
+  process as `constricter-fix` does. Nothing changes for a project that sets neither.
+
 - A method under a decorator another checked file or installed package declares to give the
   function back now types its calls, as a function and a classmethod under one did: pandas's
   `@deprecate_nonkeyword_arguments(...)` `DataFrame.groupby`. A class whose `__call__` takes `F`
@@ -30,7 +35,8 @@ Notable changes, newest first. Each release's full notes are generated from its 
   2026-12-16 (1,170 of its 57,192 guesses): among them a literal's name later bound to a wider type
   (`literal+rebound`), a method call's the same (`method+rebound`), a plain class's variable by its
   value in the class's body (`member`) and a string's `+` or `*` with a value of no known type
-  (`literal+operand`).
+  (`literal+operand`). Four that fall short of a bar there leave it (1,049 guesses):
+  `constructor+returned`, `comprehension+constructor`, `copy+loop` and `copy+filled`.
 
 - `uv.lock` moves filelock to 4.3.2, past the 30 advisories against 4.2.1 (29 fixed in 4.3.0, one in
   4.2.12), and the exceptions that held filelock and setuptools to their October releases

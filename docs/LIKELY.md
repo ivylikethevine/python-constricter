@@ -174,10 +174,12 @@ fewer than 20 told.
 | `call+rebound+unpack`          |      24 |       11 |      20 |      0 |   20 |   20 | 100.0% |
 | `assigned+loop+method`         |      23 |        8 |      22 |      0 |   20 |   20 | 100.0% |
 
-On the same run four sets in `LIKELY` fall short of a bar: `constructor+returned` (358 guesses,
-93.2% held of 118 told) and `comprehension+constructor` (38, 87.1% of 31) of the share,
-`copy+loop` (368, 0.40 blamed per 100) and `copy+filled` (285, 0.56) of the blamed one. Twelve
-more have fewer than 20 told there. All are kept for now.
+On the same run four sets in the table above fall short of a bar, and have left `LIKELY`:
+`constructor+returned` (358 guesses, 93.2% held of 118 told) and `comprehension+constructor` (38,
+87.1% of 31) of the share, `copy+loop` (368, 0.40 blamed per 100) and `copy+filled` (285, 0.56) of
+the blamed one. Two fell short by a name read past branches that bind it to different types,
+typed by the last (pandas's `gen_obj`, optuna's `params`), which `--fix` no longer does; a later
+run may bring them back. Twelve more have fewer than 20 told there, and stay.
 
 ## What isn't likely
 

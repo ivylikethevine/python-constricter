@@ -12,3 +12,11 @@
   types_or: [python, jupyter]
   # One process for every file: split across several, each one's cross-module --fix sees only part.
   require_serial: true
+- id: constricter-fix-likely
+  name: constricter (fix, likely guesses too)
+  description: Add the annotations a value makes unambiguous and the guesses measured to hold, then report the rest.
+  entry: constricter --fix --likely --quiet
+  language: python
+  types_or: [python, jupyter]
+  # One process for every file: split across several, each one's cross-module --fix sees only part.
+  require_serial: true

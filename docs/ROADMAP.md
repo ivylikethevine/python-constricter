@@ -44,8 +44,8 @@ fix steps and type checks alone against the latest mega run's records,
 
 ## Order of work
 
-- 23, by the next mega run's reading of its sets with 34 built; 31, a decision first.
 - 35: the commonest declared cause left of a `member` call with no fix.
+- 34, by the next mega run's reading of the two sets it held back.
 - 16, before the next mutation run.
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-16-2026-2258`,
   as on the three runs before); with nothing changed that reaches it, a run reads the same 13
@@ -93,52 +93,16 @@ still to see). A quarter hour to read the run that shows it; coverage unchanged.
 #### 34. A name read after branches that bind it to different types
 
 `if flag: value = "a"`, `else: value = 1`, then `other = value` was offered `other: int`, a likely
-`copy` guess, and a function returning such a name was typed by its last arm the same way: two of
-item 23's four sets fell short by it on `mega-12-16-2026-2258` (pandas's `gen_obj`, optuna's
-`param`). Built: past an `if`, a `try` or a `match`, a name the arms type anew is untyped where two
-arms that reach past it leave it different types (`scoping._visit`), with a test of each statement
-and of agreeing arms. pydantic's 1,616 fixes are the same (`scripts/scratch/fix_diff.py`, one
-worker on 16CPU/60GB); in the two files behind item 23, pandas's five `gen_obj` bindings and
-optuna's `params` have no fix now. Done when a mega run reads item 23's sets again. A quarter hour
-to read that run; coverage down by the wrong guesses withdrawn, not counted beyond those.
-
-### Small: under 4 hours
-
-#### 23. The likely sets short of a bar
-
-Read again on `mega-12-16-2026-2258` (`scripts/guess_report.py --from FOLDER --likely`), 16 sets
-joined `LIKELY` ([COMPLETED.md](COMPLETED.md#--fix)), and four already in it fall short of a bar
-there: `constructor+returned` (358 guesses, 93.2% of 118 told held) and `comprehension+constructor`
-(38, 87.1% of 31) of the share, `copy+loop` (368, 0.40 blamed per 100 checked) and `copy+filled`
-(285, 0.56) of the blamed one. LIKELY.md lets a set leave by a listing alone, which takes these
-1,049 guesses out of `--likely`. Read (`--differ KIND`, `--blamed KIND`), the four fall short by
-causes no set's own:
-
-- `constructor+returned`: 7 of its 8 differed are one pandas test helper, `gen_obj(klass, index)`
-  (`tests/indexing/test_floats.py`), whose `obj` is a `Series` in an `if` and a `DataFrame` in its
-  `else`, then returned: typed by the `else` alone, item 34. Without it, 110 of 111 held.
-- `copy+filled`: its one blamed is optuna's `params = {}` (`_transform.py`), filled with a `param`
-  bound in an `if` and its `else` to different types and typed by the `else`'s, item 34 again.
-- `comprehension+constructor`: its 4 differed are one pandas test's `Timestamp`s that are `NaT`,
-  `constructor`'s known miss (LIKELY.md); 31 told in all.
-- `copy+loop`: its one blamed is rich's `for renderable in renderables:` (`console.py`), the list
-  bound again by each render hook (`renderables = hook.process_renderables(renderables)`). One
-  error fails the bar where fewer than 1,000 are checked: it has 248.
-
-To decide: keep the four until a mega run reads them again with item 34 built, or drop them now.
-Done when each is kept or dropped and [LIKELY.md](LIKELY.md) says so. About an hour; coverage at
-`--likely` down by about 0.2% of the mega run's bindings if all four leave.
-
-#### 31. `--likely` from the pre-commit hook and the config
-
-A plain `--fix` types 35.2% of the mega run's bindings, `--likely` 46.2%, `--fix --unsafe-fixes`
-51.2% and `--max-fix` up to 59.4% (`mega-12-16-2026-2258`), but `.pre-commit-hooks.yaml`'s
-`constricter-fix` runs `--fix` alone and `[tool.constricter]` has no key for the guesses a fix
-applies, so a user who doesn't pass the flag gets the certain fixes alone. To decide first, since it
-changes what an existing setup writes: a `fix-guesses = "likely"` key (and a `constricter-fix-likely`
-hook beside the one there), or the likely guesses by default. Done when the chosen form is built,
-documented in the README's options table and tested. About 2 hours; coverage for users who take it
-up 11 points of the mega run's bindings, none on the corpus runs, which pass the flags.
+`copy` guess, and a function returning such a name was typed by its last arm the same way: two
+likely sets fell short by it on `mega-12-16-2026-2258` and left `LIKELY` (`constructor+returned`
+by pandas's `gen_obj`, `copy+filled` by optuna's `param`; [LIKELY.md](LIKELY.md)). Built: past an
+`if`, a `try` or a `match`, a name the arms type anew is untyped where two arms that reach past it
+leave it different types (`scoping._visit`), with a test of each statement and of agreeing arms.
+pydantic's 1,616 fixes are the same (`scripts/scratch/fix_diff.py`, one worker on 16CPU/60GB); in
+the two files behind those sets, pandas's five `gen_obj` bindings and optuna's `params` have no fix
+now. Done when a mega run reads the two sets again (`scripts/guess_report.py --likely`), and they
+rejoin `LIKELY` where they pass. A quarter hour to read that run; coverage down by the wrong
+guesses withdrawn, not counted beyond those.
 
 ### Medium: 4 to 8 hours
 
@@ -570,6 +534,10 @@ pass.
   `Literal` parameter; and only reports (13).
 - 2026-12-02: the mutation run's triage deferred to a later date, not worth about 40 hours for its
   4,192 survivors now; its wording survivors' snapshot tests left undecided with it (6).
+- 2026-12-18: the four likely sets short of a bar on `mega-12-16-2026-2258` leave `LIKELY` at once,
+  not kept for a later run, two of them to come back once a run shows they pass (23, done; 34).
+- 2026-12-18: `--likely` reaches users who don't pass the flag by an opt-in config key and a second
+  pre-commit hook, not by default: an existing setup writes what it did (31, done).
 
 ## Done
 

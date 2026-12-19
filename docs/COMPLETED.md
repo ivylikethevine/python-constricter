@@ -229,7 +229,12 @@ What constricter does today and what was measured on the way, by scope. What's n
   told held, 0.08 in each 100 read blamed); one checker's alone stays out (88.4%, 0.91). Read again
   on `mega-12-16-2026-2258` (`scripts/guess_report.py --likely`): 16 more sets pass, 1,170 guesses,
   `literal+rebound` (311), `member` (147), `literal+operand` (129) and `method+rebound` (102) the
-  largest, so `--likely` applies 42,879 of the run's 57,192 guesses where it applied 41,709.
+  largest; and four sets short of a bar there left it, 1,049 guesses (`constructor+returned`,
+  `comprehension+constructor`, `copy+loop`, `copy+filled`), two of them by a name read past
+  branches typed by the last, since fixed. So `--likely` applies 41,830 of the run's 57,192
+  guesses where it applied 41,709. Without the flag: `fix-guesses` in `[tool.constricter]`
+  (`"likely"`, `"all"`), which the flags only widen, and a `constricter-fix-likely` hook running
+  `--fix --likely` in one process; an existing setup writes what it did.
 - **Type-checker-backed inference** (`--infer-with basedpyright,ty,pyrefly`): the checkers' inlay
   hints type what `--fix` can't, as guesses, widened, checked and imported; with basedpyright it
   about doubles what `--fix --unsafe-fixes` types on the annotated corpora. A hint naming a class

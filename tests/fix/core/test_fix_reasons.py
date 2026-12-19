@@ -8,6 +8,8 @@ import pytest
 
 from constricter import check_source
 from constricter.cli import command as cli
+from constricter.cli.config import FIX_GUESSES
+from constricter.cli.options import Guesses
 from constricter.cli.report import Result
 from constricter.cli.runs import CheckRun, merged
 from constricter.offences import Level, Offence
@@ -238,3 +240,48 @@ def test_likely_applies_the_guesses_measured_to_hold(
     _ = path.write_text(_GUESSED, encoding=UTF8)
     assert cli.main(["--fix", "--likely", "--unsafe-fixes", "-q", str(path)]) == cli.EXIT_CLEAN
     assert path.read_text(encoding=UTF8) == guessed != _LIKELY
+
+
+def test_fix_guesses_in_pyproject_is_what_the_flags_widen(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`fix-guesses = "likely"` is `--likely` unasked; `--unsafe-fixes` widens it; a bad one exits 2."""
+    monkeypatch.chdir(tmp_path)
+    pyproject: Path = tmp_path / "pyproject.toml"
+    path: Path = tmp_path / "demo.py"
+    _ = pyproject.write_text('[tool.constricter]\nfix-guesses = "likely"\n', encoding=UTF8)
+    _ = path.write_text(_GUESSED, encoding=UTF8)
+    assert cli.main(["--fix", "-q", str(path)]) == cli.EXIT_FOUND
+    assert path.read_text(encoding=UTF8) == _LIKELY
+    _ = path.write_text(_GUESSED, encoding=UTF8)
+    assert cli.main(["--fix", "--unsafe-fixes", "-q", str(path)]) == cli.EXIT_CLEAN
+    assert path.read_text(encoding=UTF8) != _LIKELY
+    _ = pyproject.write_text('[tool.constricter]\nfix-guesses = "all"\n', encoding=UTF8)
+    _ = path.write_text(_GUESSED, encoding=UTF8)
+    assert cli.main(["--fix", "-q", str(path)]) == cli.EXIT_CLEAN
+    _ = pyproject.write_text('[tool.constricter]\nfix-guesses = "some"\n', encoding=UTF8)
+    _ = capsys.readouterr()
+    exited: pytest.ExceptionInfo[SystemExit]
+    with pytest.raises(SystemExit) as exited:
+        _ = cli.main(["--fix", "-q", str(path)])
+    assert exited.value.code == cli.EXIT_ERROR
+    assert capsys.readouterr().err.endswith("[tool.constricter] has an invalid fix-guesses = 'some'\n")
+
+
+def test_fix_guesses_takes_what_the_guesses_are() -> None:
+    """Its values are `Guesses`' own, each wider than the one before."""
+    assert {each.value for each in Guesses} == FIX_GUESSES
+    assert Guesses.of(unsafe=False, likely=True, configured="all") is Guesses.ALL
+    assert Guesses.of(unsafe=False, likely=False, configured=None) is Guesses.NONE
+
+
+def test_the_likely_hook_runs_fix_with_likely_in_one_process() -> None:
+    """`constricter-fix-likely`: `--fix --likely`, serial as `constricter-fix` is."""
+    hooks: list[str] = (
+        (Path(__file__).parents[3] / ".pre-commit-hooks.yaml").read_text(encoding=UTF8).split("- id: ")
+    )
+    likely: str = next(hook for hook in hooks if hook.startswith("constricter-fix-likely\n"))
+    assert "entry: constricter --fix --likely --quiet\n" in likely
+    assert "require_serial: true" in likely
