@@ -14,7 +14,9 @@ module imports for type checking alone, imported for it.
 `holds` says whether a value is what an annotation names: an instance of its class, or of one of a
 union's. A builtin container is held to its annotation's arguments too, by its first elements
 (`_elements`); any other subscripted class to the class alone; a protocol `isinstance` can't check
-to its members' names. It can't tell (`None`) of an annotation that can't be evaluated there, a
+to its members' names. A value's class is checked by typeguard where the `check` extra installs it
+(`_checked`: a protocol by its members' signatures), the rest here, so a mock or a stand-in inside
+a container still says nothing. It can't tell (`None`) of an annotation that can't be evaluated there, a
 type variable with no bound, a value that's a test's mock, a `SimpleNamespace`, an in-memory file
 where `io`'s or `typing`'s file class is named (`_in_memory`) or of a class a test module defines
 (`_stand_in`; a package's `pytest` plugin module is one), and of an annotation that names such a
@@ -33,6 +35,7 @@ import collections
 import collections.abc
 import contextlib
 import enum
+import importlib
 import io
 import itertools
 import json
@@ -109,6 +112,7 @@ _Names: TypeAlias = Mapping[str, object]  # a module's or a class's names, and w
 # A module's or a class's body, what holds its names, and what its annotations are evaluated among
 # besides the module's names (a class's own).
 _Owned: TypeAlias = tuple[Sequence[ast.stmt], _Names, _Names]
+_Check: TypeAlias = "collections.abc.Callable[[object, type], object]"  # typeguard's `check_type`
 
 
 def holds(value: object, hint: object) -> bool | None:
@@ -220,10 +224,65 @@ def _instance(value: object, hint: object) -> bool | None:
         return None
     fit: bool | None
     try:
-        fit = isinstance(value, _TAKEN.get(hint, hint)) or _redefined(type(value), hint)
+        fit = _checked(value, hint) or _redefined(type(value), hint)
     except TypeError:  # a protocol that isn't checked at run time
         fit = _membered(value, hint)
     return fit if fit is not False or not (_stand_in(type(value)) or _in_memory(type(value), hint)) else None
+
+
+def _checked(value: object, hint: type) -> bool:
+    """Check whether `value` is an instance of the class `hint`: by typeguard, where it's installed.
+
+    typeguard's `check_type` (the `check` extra) checks a protocol by its members' signatures; else,
+    or where it can't check the class at all (raising anything but its own refusal), `isinstance`,
+    a number's narrower numbers taken (`_TAKEN`) as `check_type` takes them, which raises
+    `TypeError` for a protocol it can't check.
+
+    Returns:
+      Whether it is.
+
+    """
+    if _CHECK is None:
+        return _built_in(value, hint)
+    check: _Check
+    refused: type[Exception]
+    check, refused = _CHECK
+    try:
+        _ = check(value, hint)
+    except refused:
+        return False
+    except Exception:  # ruff: ignore[blind-except]  # pylint: disable=broad-exception-caught
+        return _built_in(value, hint)  # a class it can't read
+    return True
+
+
+def _built_in(value: object, hint: type) -> bool:
+    """Check whether `value` is an instance of the class `hint`, a number's narrower numbers taken (`_TAKEN`).
+
+    `isinstance`'s `TypeError` for a protocol it can't check reaches the caller (`_instance`).
+
+    Returns:
+      Whether it is.
+
+    """
+    return isinstance(value, _TAKEN.get(hint, hint))
+
+
+def typeguard() -> tuple["_Check", type[Exception]] | None:
+    """Find typeguard's `check_type` and the error it raises, where the `check` extra installs it.
+
+    Returns:
+      Them; `None` where typeguard isn't installed.
+
+    """
+    try:
+        module: types.ModuleType = importlib.import_module("typeguard")
+    except ImportError:
+        return None
+    return cast("_Check", module.check_type), cast("type[Exception]", module.TypeCheckError)
+
+
+_CHECK: Final = typeguard()  # see `_checked`
 
 
 def _membered(value: object, hint: type) -> bool | None:

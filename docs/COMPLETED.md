@@ -1169,6 +1169,31 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   The first two are items 32 and 33 of the roadmap; no return declared is item 27's, the numpy
   methods and the overloads item 24's; the rest are left. On `mega-12-16-2026-2258`'s union step
   the checkers' hints type 5,207 `member` calls, over 3,000 of them pandas's.
+- **The witness's check beside typeguard's and beartype's, and typeguard behind the `check`
+  extra.** On 36 cases the witness's docstring and tests name (`scripts/scratch/holds_compare.py`,
+  run by `compare_tools.sh` with both installed for the one run), typeguard 4.7.0's `check_type`
+  (every element) agrees with `witness.holds` on 30, each of its 6 differences one the witness
+  can't tell of by design (a mock, which typeguard takes for any type; a `SimpleNamespace`, an
+  in-memory file as a real one's class, a class made again; a type variable with no bound); and
+  beartype's `is_bearable` on 22, reading one element of a container, refusing `1` as a `float`
+  and raising on a protocol `isinstance` can't check. Built: a `check` extra (`typeguard>=4`, in
+  the `test` group too, locked with `uv lock --no-config`, the global `exclude-newer` left out of
+  `uv.lock`), with which `_checked` hands a value's class to `check_type`, a protocol checked by
+  its members' signatures (a `str` isn't a protocol's whose `join` takes nothing), anything it
+  can't read and every install without it held as before; unions, containers, literals and what
+  can't be told stay the witness's, so a mock in a `list[Path]` says nothing either way. Removes
+  no code: the built-in path stays for installs without the extra.
+- **The signature fixes beside autotyping's and infer-types'.** Each run on its own copy of
+  networkx 3.7's package (`scripts/scratch/compare_tools.sh`, which installs both for the one run,
+  autotyping `--aggressive`; then `signature_compare.py`), beside `--fix --unsafe-fixes` of LVA014
+  and LVA015 alone, of its 7,505 functions: returns added 4,307 (`None` 4,151), 5,320 (5,100) and
+  6,189 (5,092), parameters 163, 1,425 and none. Where two add a return, they agree but for 2 or 3
+  (`__iter__` as its class or `Iterator`, infer-types' bare `list` and `dict`). Of the returns only
+  autotyping adds, 1,089 of 1,113 are on a function with a parameter left bare, as are 1,932 of
+  infer-types' 1,961: a signature written whole leaves those. autotyping's parameters are by a
+  literal default, mostly (`str` 460, `bool` 342, `int` 251, `float` 134, `Optional[int]` 130),
+  the fixes' by callers and classes (`nx.Graph` 81, `Path` 49): item 38. Not pydantic, which
+  declares nearly every signature (29 returns of its 1,891 functions left for the fixes).
 - **A method on a base in a third file.** Another checked file's class is followed up its bases
   through every checked file, in Python's method resolution order (`crossed.above`, kept once
   for the index), up to a base out of sight, where its own file's bases ended it: a member no class

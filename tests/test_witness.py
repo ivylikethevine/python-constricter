@@ -1,10 +1,12 @@
 """`python -m constricter.trace --check`: a run's values held to the annotations its functions declare."""
 
 import collections.abc
+import importlib
 import importlib.abc
 import importlib.machinery
 import importlib.util
 import inspect
+import io
 import json
 import os
 import runpy
@@ -13,6 +15,7 @@ import typing
 from pathlib import Path
 from types import FrameType, ModuleType
 from typing import TYPE_CHECKING, Final, NoReturn, Protocol, TypeAlias, cast
+from unittest import mock as unittest_mock
 
 import pytest
 
@@ -27,6 +30,9 @@ _SPELLED: Final = "spelled"
 
 _ARGV: Final = "argv"
 _ATTRIBUTES_ATTRIBUTE: Final = "_attributes"
+_CHECK_ATTRIBUTE: Final = "_CHECK"
+_TYPEGUARD: Final = "typeguard"  # the witness's check with the `check` extra
+_BUILT_IN: Final = "built-in"  # and without it
 _MOST_ATTRIBUTE: Final = "_MOST"
 
 if TYPE_CHECKING:
@@ -570,6 +576,14 @@ class _Whole:  # pylint: disable=too-few-public-methods
         """Close it."""
 
 
+class _Joins(Protocol):  # pylint: disable=too-few-public-methods
+    """A protocol a `str` has by its members' names, its `join` taking more than this one's."""
+
+    def join(self) -> str:
+        """Join nothing."""
+        ...
+
+
 class _Refusing(type):
     """A class's class that can't say what its instances are, or what module it's of."""
 
@@ -713,3 +727,55 @@ def test_a_binding_marked_noqa_is_passed_over_and_counted(tmp_path: Path) -> Non
     lines: list[str] = witness.report(found, tmp_path)
     assert [line.split(":", 1)[0] for line in lines[:-1]] == ["gone.py", "marked.py"]
     assert lines[-1].endswith(": 2 differed, 1 passed over by `# noqa`, 0 couldn't be told")
+
+
+# What the witness says of each, with typeguard (the `check` extra) and without: the same.
+_BOTH_WAYS: Final[tuple[_Case, ...]] = (
+    (1, int, True),
+    (True, int, True),
+    (1, float, True),
+    ("a", int, False),
+    (None, int | None, True),
+    ([1, "a"], list[int], False),
+    ({"a": "x"}, dict[str, int], False),
+    ((1, "a"), tuple[int, str], True),
+    (_Whole(), _Unchecked, True),
+    (Path(), _Unchecked, False),
+    (unittest_mock.Mock(), int, None),
+    ([unittest_mock.Mock()], list[Path], None),
+    (io.StringIO(), io.TextIOWrapper, None),
+)
+
+
+@pytest.mark.parametrize(("value", "hint", "held"), _BOTH_WAYS)
+@pytest.mark.parametrize("checker", [_TYPEGUARD, _BUILT_IN])
+def test_a_value_is_held_alike_with_typeguard_and_without(
+    monkeypatch: pytest.MonkeyPatch,
+    checker: str,
+    value: object,
+    hint: object,
+    held: bool | None,  # ruff: ignore[boolean-type-hint-positional-argument]
+) -> None:
+    """Its own checks come first at every level: a mock, a stand-in, an in-memory file say nothing."""
+    if checker == _BUILT_IN:
+        monkeypatch.setattr(witness, _CHECK_ATTRIBUTE, None)
+    else:
+        assert witness.typeguard() is not None  # the `test` group installs it
+    assert witness.holds(value, hint) is held
+
+
+def test_typeguard_checks_a_protocols_members_by_their_signatures(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A member taking more than the protocol's differs to typeguard; by name alone, it fits."""
+    assert witness.holds("a", _Joins) is False
+    monkeypatch.setattr(witness, _CHECK_ATTRIBUTE, None)
+    assert witness.holds("a", _Joins) is True
+
+
+def test_without_typeguard_the_built_in_check_is_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Where it can't be imported there's nothing to hand over to."""
+
+    def refused(name: str) -> ModuleType:
+        raise ImportError(name)
+
+    monkeypatch.setattr(importlib, "import_module", refused)
+    assert witness.typeguard() is None

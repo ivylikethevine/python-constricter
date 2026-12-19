@@ -6,6 +6,12 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- A `check` extra (`pip install python-constricter[check]`): with it, `trace --check` holds a
+  value's class to its annotation by typeguard's `check_type`, a protocol by its members'
+  signatures rather than their names alone. Unions, containers, literals and the values it can't
+  tell of (a test's mock or stand-in, an in-memory file, a class made again) are read as before,
+  with or without it.
+
 - `fix-guesses` in `[tool.constricter]` (`"none"`, `"likely"` or `"all"`) sets the guesses `--fix`
   and `--diff` apply without the flags, which only widen it: `fix-guesses = "likely"` is `--likely`
   for every run. And a `constricter-fix-likely` pre-commit hook runs `--fix --likely`, in one

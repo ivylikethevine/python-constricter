@@ -27,6 +27,8 @@ classifiers = [
 [project.optional-dependencies]
 flake8 = ["flake8>=7"]
 pylint = ["pylint>=3"]
+# What `trace --check` holds values to annotations with, where installed; its own checks otherwise.
+check = ["typeguard>=4"]
 
 [dependency-groups]
 # Locked with hashes in uv.lock (see README, Development).
@@ -51,6 +53,7 @@ test = [
     "pytest",
     "pytest-cov",
     "tomli-w", # tests/corpus/resume.py writes a run's facts
+    "typeguard>=4", # the `check` extra's path of the witness, held to its own
 ]
 # A pinned, reproducible corpus of real code for the corpus runner (`python -m tests.corpus`) to check
 # and --fix, alongside the running interpreter's own standard library: a web framework, an ORM, a
@@ -357,7 +360,9 @@ forbidden_modules = [
 known_first_party = ["constricter", "hatch_build", "scripts", "stdlib_tables", "tests"]
 
 [tool.deptry.per_rule_ignores]
-DEP002 = ["flake8"] # the flake8 extra's plugin is an entry point, importing flake8 for its types alone
+# The flake8 extra's plugin is an entry point, importing flake8 for its types alone; the check
+# extra's typeguard is imported by name where it's installed (`witness.typeguard`).
+DEP002 = ["flake8", "typeguard"]
 DEP003 = ["astroid"] # pylint's AST, the API a pylint plugin is written against, versioned by pylint
 
 [tool.coverage.run]
