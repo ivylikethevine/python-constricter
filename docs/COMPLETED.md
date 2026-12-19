@@ -2233,6 +2233,22 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   workers, the default, on 16CPU/60GB); 4 workers on an 8 GiB machine with 5 free. Its log leaves
   out mutmut's progress redraws but one a minute, and shows a traceback once, counted after: the
   whole run's 5.6 MB is 4 KB, its 9,397 `TypeError`s from `trace.py`'s callback one entry.
+- **Mutation runs and kills held to the run's own processes.** A mutant may turn a kill's target
+  into -1 or 0, every process of the user's or the caller's group, and the three runners ran each
+  on the machine itself. `scripts/contained.py` wraps a command in `bwrap` (its own PID, network
+  and IPC namespace, dying with its parent, a root built up from `/usr`, `/etc` and the system's
+  links, what it reads read-only, its copy and a fresh `/tmp` the only writable folders, the
+  environment cleared) inside a `systemd-run --user --scope` capping its memory with no swap, its
+  tasks and its CPU share; `python -m scripts.contained` checks it from inside on the machine
+  (process id 2, no network, a read-only folder not written: passed 2026-12-19 on 16CPU/60GB).
+  mutmut's whole run (`scripts/mutation.py`), each of `scripts/mutant_tests.py`'s mutants and
+  each of `scripts/scratch/flat_mutants.py`'s run in it, on mutmut's `uv run --with` environment
+  made first, outside: the mutants of process, deletion and network code (`guard.kill`,
+  `connection`'s kill, the installed packages' cache sweep, the language servers' sockets) are
+  contained, not excluded, and a timeout kills the sandbox's own process, not a group.
+  `guard.kill` signals a group only through `guard.killable` (none of 1 or below, its own process,
+  or a group its leader doesn't lead) and only while the server is its unreaped child, tested with
+  -1, 0 and 1; `test_hints.py` signals its fake server's pid only where `ps` says it still is one.
 - **Mutation testing where mutmut can't reach** (16): the language servers' guard and `trace.py`,
   which `scripts/mutation.py` leaves unmutated, by `scripts/scratch/flat_mutants.py`: mutmut 3.8's
   own mutations, named as mutmut names them, each written whole into a copy of the package and its

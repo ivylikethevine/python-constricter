@@ -6,6 +6,10 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--infer-with`'s guard kills a language server's process group only while the server is still
+  its own running child, and only a group the server leads: never a target of 1 or below, its own
+  process or its own group.
+
 - `--statistics` and `--show-fixes` name the stub packages that would type the calls into untyped
   imports left without a fix, with each one's count (`3  types-xmltodict`): typeshed's stub sets
   and a few known `-stubs` packages (`pandas-stubs`), by the module the callee is imported from.

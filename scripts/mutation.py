@@ -8,8 +8,12 @@ flipped, a constant changed) the unit tests survive does. mutmut 3.8 (`uv run --
 `local/.venv`'s Python) mutates a copy of the checkout at HEAD made under `local/mutation/tree`,
 with the tables the build generates copied in, and runs the unit tests (not `tests/corpus`, whose
 suites are the corpus runs') for each mutant, `--children` processes at once. `--only` mutates the
-files matching each pattern (`constricter/fix/values/*`), for a first pass. Its forked workers need
-what the sandbox denies: run it from a shell, or outside the sandbox. It writes
+files matching each pattern (`constricter/fix/values/*`), for a first pass. mutmut and every mutant
+run inside a sandbox of their own (`scripts/contained.py`: a PID and network namespace, the tree the
+one writable folder, memory and tasks capped), so a mutant that kills by reach (a group of -1 or 0:
+`guard.kill`'s, `connection`'s), deletes (the installed packages' cache sweep, under the sandbox's
+own `/tmp`) or connects reaches only the run. Its forked workers and the sandbox need what a
+session's sandbox denies: run it from a shell. It writes
 `local/mutation/survivors-<date>.txt` (`mutmut results`); the copy is removed after unless `--keep`.
 A full pass is hours of every CPU: no corpus run beside it.
 
@@ -44,6 +48,7 @@ from typing import Final, cast
 
 from constricter.overrides import override
 from constricter.source.words import UTF8
+from scripts import contained
 
 _ADDRESS: Final = "0x..."
 _ADDRESSES: Final = "0x[0-9a-f]+"
@@ -108,6 +113,8 @@ UNMUTATED_FILES: Final = ("constricter/cli/lsp/guard.py", "constricter/trace.py"
 # on 90 of `cli/lsp`'s and `fix/index`'s survivors (2026-11-29, 14 workers on 16CPU/60GB), and half
 # as much again. Set it from a run's "heaviest worker" line, should a heavier one be seen.
 WORKER_GIB: Final = 1.0
+TASKS: Final = 512  # the processes and threads one worker may hold, with what its tests start
+_PREFIX: Final = "import sys; print(sys.prefix)"  # an environment's folder, as its Python prints it
 GIB: Final = 1024**3
 KIB: Final = 1024
 EVERY: Final = 2.0  # seconds between two samples of the memory
@@ -454,8 +461,38 @@ def _copied(tree: Path) -> None:
         )
 
 
+def mutmut_prefix() -> Path:
+    """Find the environment `uv run --with mutmut` runs in, made outside any sandbox: it runs no mutant.
+
+    Returns:
+      Its folder, whose `bin/python` has mutmut and `local/.venv`'s packages.
+
+    """
+    found: subprocess.CompletedProcess[str] = subprocess.run(
+        ["uv", "run", "--no-project", "--python", str(PYTHON), "--with", MUTMUT, "python", "-c", _PREFIX],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return Path(found.stdout.strip())
+
+
+def reads(prefix: Path) -> list[Path]:
+    """List what a sandboxed run of the tests reads beside its copy: never a folder with a live socket.
+
+    Returns:
+      The venv, the interpreter it's made from, mutmut's environment at `prefix`, and the
+      checkout's git folder (a worktree's link to it).
+
+    """
+    return [PYTHON.parents[1], contained.base(PYTHON.parents[1]), prefix, ROOT / ".git"]
+
+
 def tested(names: list[str], args: argparse.Namespace) -> int:
     """Mutate the tree and run the tests on its mutants, then record what survived.
+
+    mutmut runs in a sandbox of its own (`scripts.contained`): its PID and network namespace, the
+    tree its one writable folder, its memory capped at its workers' `WORKER_GIB` and one more.
 
     Returns:
       1 where named mutants aren't all killed, else 0.
@@ -470,8 +507,18 @@ def tested(names: list[str], args: argparse.Namespace) -> int:
         memory(_AVAILABLE),
     )
     print(f"{workers} workers")
+    prefix: Path = mutmut_prefix()
     started: datetime = datetime.now(UTC).astimezone()
-    mutated: int = mutate([*uv, "run", "--max-children", str(workers), *names], TREE)
+    mutated: int = mutate(
+        contained.wrapped(
+            [str(prefix / "bin" / "python"), "-m", "mutmut", "run", "--max-children", str(workers), *names],
+            cwd=TREE,
+            places=(reads(prefix), [TREE]),
+            environment={},
+            caps=(workers * WORKER_GIB + 1, workers * TASKS),
+        ),
+        TREE,
+    )
     print(f"mutmut run: exit {mutated}, {datetime.now(UTC).astimezone() - started}")
     results: subprocess.CompletedProcess[str] = run(
         [*uv, "results", *(["--all=true"] if names else [])],

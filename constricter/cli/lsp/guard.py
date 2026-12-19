@@ -107,8 +107,29 @@ def kill(server: "subprocess.Popen[bytes]") -> None:
             )
         server.kill()
         return
-    with contextlib.suppress(ProcessLookupError):  # it has gone, with all it started
-        killpg(server.pid, signal.SIGKILL)
+    # Still this process's child, not yet waited for: its id can't be another process's.
+    if server.poll() is None and killable(server.pid):
+        with contextlib.suppress(ProcessLookupError):  # it has gone, with all it started
+            killpg(server.pid, signal.SIGKILL)
+
+
+def killable(group: int) -> bool:
+    """Check that a process group is one to kill as a server's: a group of its own, led by it (POSIX).
+
+    Every group `kill` sends a signal to is checked here. Never 1 or below (`init`, or every process
+    of the user's, or the caller's own group, as `killpg` reads them), this process, or a group that
+    isn't its leader's own (this process's among them).
+
+    Returns:
+      Whether it is.
+
+    """
+    if group <= 1 or group == os.getpid():
+        return False
+    try:
+        return os.getpgid(group) == group != os.getpgrp()
+    except ProcessLookupError:  # gone
+        return False
 
 
 def _write(target: IO[bytes], chunk: bytes) -> None:

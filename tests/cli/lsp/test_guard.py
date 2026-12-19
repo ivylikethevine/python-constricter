@@ -32,6 +32,7 @@ _RUN: Final = "run"
 _TASKKILL: Final = "taskkill.exe"
 
 _STATUS: Final = 3  # a server's exit status, passed on
+_SLEEPS: Final = [sys.executable, "-c", "import time; time.sleep(60)"]  # a server that stays, till killed
 _Ran: TypeAlias = tuple[list[str], dict[str, bool]]  # a command run, and its options
 
 
@@ -255,8 +256,9 @@ def test_a_server_already_gone_is_not_an_error() -> None:
         guard.kill(server)
 
 
+@pytest.mark.skipif(sys.platform == _WINDOWS, reason=_POSIX_GROUP)
 def test_a_process_group_is_killed_where_there_are_groups(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Where there are process groups (POSIX), the server's is killed; one already gone is fine."""
+    """Where there are process groups (POSIX), a running server's own is killed; one already gone is fine."""
     killed: list[tuple[int, int]] = []
 
     def killpg(group: int, number: int) -> None:
@@ -266,7 +268,39 @@ def test_a_process_group_is_killed_where_there_are_groups(monkeypatch: pytest.Mo
     monkeypatch.setattr(os, _KILLPG, killpg, raising=False)
     monkeypatch.setattr(signal, _SIGKILL, 9, raising=False)
     server: subprocess.Popen[bytes]
-    with subprocess.Popen([sys.executable, "-c", "pass"]) as server:
+    with subprocess.Popen(_SLEEPS, start_new_session=True) as server:
+        guard.kill(server)
+        server.kill()
+    assert killed == [(server.pid, 9)]
+
+
+def test_a_server_waited_for_is_never_signalled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Once a server is waited for its id may be another process's: no group is killed by it."""
+    killed: list[int] = []
+
+    def killpg(group: int, _number: int) -> None:
+        killed.append(group)
+
+    monkeypatch.setattr(os, _KILLPG, killpg, raising=False)
+    server: subprocess.Popen[bytes]
+    with subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True) as server:
         _ = server.wait()
         guard.kill(server)
-    assert killed == [(server.pid, 9)]
+    assert not killed
+
+
+@pytest.mark.skipif(sys.platform == _WINDOWS, reason=_POSIX_GROUP)
+def test_only_a_group_of_its_own_is_killable() -> None:
+    """Never 1 or below (every process, the caller's group, `init`), this process, or a group not its own."""
+    assert not any(guard.killable(group) for group in (-1, 0, 1))
+    assert not guard.killable(os.getpid())
+    alone: subprocess.Popen[bytes]
+    shared: subprocess.Popen[bytes]
+    with (
+        subprocess.Popen(_SLEEPS, start_new_session=True) as alone,
+        subprocess.Popen(_SLEEPS) as shared,
+    ):
+        assert guard.killable(alone.pid)
+        assert not guard.killable(shared.pid)  # in this process's group
+        alone.kill()
+        shared.kill()

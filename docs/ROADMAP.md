@@ -45,7 +45,6 @@ fix steps and type checks alone against the latest mega run's records,
 
 - 25, once it's decided whether a bare installed generic is refused or written with `Any`.
 - 28, then 29 after it: users' code, which the corpora don't stand for.
-- 16, before the next mutation run.
 - 10: agreement read again on each mega run (0.15 blamed for under 0.1 on the latest, 0.105 on the
   three before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last eight runs (seven mega, one super). Both wait on the next mega run,
@@ -112,32 +111,16 @@ signatures are annotated more often, it calls an ORM or a framework where a libr
 and its notebooks and scripts bind most of their names at module level. How: two or three
 applications in `tests/corpus/corpora.toml`, open-source and licence-checked, run with the alt set
 first (`runs/alt.toml`): a Django one, a FastAPI one on SQLAlchemy 2.0, and one mostly notebooks;
-their census then sizes item 29, and the stub packages `--statistics` names there. Done when an alt run reports them and their census is
-recorded in [RUNS.md](RUNS.md). About 6 hours, their suites apart; coverage unchanged, its measure
-of users' code new.
-
-#### 16. Mutation runs and kills held to the run's own processes
-
-A signal that reaches a process the run did not start can stop any process of the user's, and
-mutated code can send one: a mutant may turn a kill's target into -1 or 0, every process of the
-user or the caller's group. Found by a search of every tracked file for `kill`, `killpg`,
-`start_new_session` and the mutation tools:
-
-- `scripts/mutation.py` runs mutmut, and `scripts/mutant_tests.py` and
-  `scripts/scratch/flat_mutants.py` pytest once a mutant, on the machine itself, so each mutant,
-  `constricter/cli/lsp/guard.py`'s `kill` among them, runs with every process of the user's in
-  reach. Each is to run inside a PID and network namespace of its own (`bwrap --unshare-pid
---unshare-net --die-with-parent`, or `unshare --pid --net --fork --mount-proc`), and before a
-  run the mutants of process, deletion and network code are listed and excluded or confirmed
-  contained.
-- `guard.kill` sends SIGKILL to `server.pid`'s group with no refusal of a target of 1 or below.
-- `tests/cli/lsp/test_hints.py`'s `test_a_guard_that_wont_exit_is_killed` sends SIGTERM to a
-  number read from the fake server's pid file, unchecked.
-
-`connection.py`'s `process.kill()` and `flat_mutants.py`'s `killpg` of its own new session reach
-only the run's own. Done when the three runs above start inside their namespace, `guard.kill`
-refuses a target of 1 or below with a test feeding it -1, 0 and 1, and the test checks the pid
-file's number is its fake server before the signal. About 4 hours, a guess; coverage unchanged.
+their census then sizes item 29, and the stub packages `--statistics` names there. Candidates,
+read from their repositories (licence files, CI, settings), none yet run: Django, healthchecks
+(BSD-3-Clause, `manage.py test` on SQLite by default, `pycurl` built from source); FastAPI on
+SQLAlchemy 2.0's `Mapped`, mealie (AGPL-3.0, pytest on SQLite by default, Python 3.14 alone; its
+LDAP tests' need of a server not checked); notebooks, rasbt/LLMs-from-scratch (Apache-2.0, 69
+notebooks and 157 modules, per-chapter tests and `--nbval` on three, torch to install, some tests
+likely downloading weights or data). Behind each: paperless-ngx (GPL-3.0, OCR packages to
+install), prefect (Apache-2.0, a framework more than an application), handson-ml3 (no suite).
+Done when an alt run reports them and their census is recorded in [RUNS.md](RUNS.md). About 6
+hours, their suites apart; coverage unchanged, its measure of users' code new.
 
 #### 8. A parallel check, past its longest chain
 
