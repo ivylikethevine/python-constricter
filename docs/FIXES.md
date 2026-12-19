@@ -1064,6 +1064,14 @@ too) on each result. With `--fix`, `--show-fixes` lists the fixes made too, afte
 `fixed 'b'` as text, and in `--format=json` an entry whose `fixed` is true. Each is on the line it
 had before any fix, whichever round of `--fix` made it.
 
+`--show-fixes` and `--statistics` then name the stub packages that would type the calls into
+imported packages left without a fix, each with its count (`3  types-xmltodict`): a typeshed stub
+set (`types-PyYAML` for `yaml`) or a known `-stubs` package (`pandas-stubs`, `scipy-stubs`,
+`django-stubs`, `djangorestframework-stubs`, `lxml-stubs`), by the module the callee is imported
+from, as a table generated with the standard library's (`stub_sets`). Installed beside the code,
+the stubs type those calls. A set its package has replaced with its own types (`obsolete-since`)
+isn't named.
+
 A result whose value is a call with no fix carries why in `--format=json`, as `unfixed` (`null`
 otherwise), for the corpus census to count the calls `--fix` can't type by their reason:
 
@@ -1079,9 +1087,11 @@ otherwise), for the corpus census to count the calls `--fix` can't type by their
 | `local`    | is of a local name or parameter of no known type                                           |
 | `other`    | is anything else: a call of a call, of a subscript, of a lambda                            |
 
-A `member` or `receiver` call also names the method it waited on, as `waited` (`null` otherwise):
-`Class.method` for `member`, the receiver's type as `--fix` writes it (`DataFrame.copy`), and the
-method alone for `receiver` (`load`). The census counts a reason's commonest calls by it.
+A `member`, `receiver` or `imported` call also names what it waited on, as `waited` (`null`
+otherwise): `Class.method` for `member`, the receiver's type as `--fix` writes it (`DataFrame.copy`),
+the method alone for `receiver` (`load`), and the callee by the module it's imported from for
+`imported` (`yaml.safe_load`, after `import yaml as y`, `y.safe_load()`). The census counts a
+reason's commonest calls by it.
 
 The type hierarchy LVA008–LVA010 compare through is the numeric tower (`bool` < `int` < `float` <
 `complex`) plus the classes a module defines, under the bases they name.

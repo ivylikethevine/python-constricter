@@ -9,6 +9,8 @@ Reads a check's `--format=json` output and the tree it checked. Each result with
 classes, and the method in it or, by name, in its bases there, depth first. Each call is counted
 under the first cause that holds:
 
+- `an alias, ...`: no `def` of the method, but a class body binding it to another method's name
+  (`agg = aggregate`), with the cause that method's call would have;
 - `not found`: no class of that name, or no `def` of the method in it or its bases in the tree
   (an attribute, an accessor, a base outside the tree);
 - `overloaded`: the method is defined with `@overload`;
@@ -68,6 +70,18 @@ def _defs(each: _Class, method: str) -> list[ast.FunctionDef | ast.AsyncFunction
     ]
 
 
+def _aliased(each: _Class, method: str) -> str | None:
+    """Name the method a class body binds `method` to (`agg = aggregate`), where it does."""
+    node: ast.stmt
+    for node in each.node.body:
+        match node:
+            case ast.Assign(targets=[ast.Name(id=name)], value=ast.Name(id=other)) if name == method:
+                return other
+            case _:
+                pass
+    return None
+
+
 def _find(
     classes: dict[str, list[_Class]],
     name: str,
@@ -92,6 +106,28 @@ def _find(
     return None
 
 
+def _alias_of(classes: dict[str, list[_Class]], name: str, method: str, seen: set[str]) -> str | None:
+    """Find what a class or its bases bind `method` to by a plain assignment, depth first."""
+    if name in seen or name not in classes:
+        return None
+    seen.add(name)
+    each: _Class
+    other: str | None
+    for each in classes[name]:
+        if (other := _aliased(each, method)) is not None:
+            return other
+    for each in classes[name]:
+        base: ast.expr
+        for base in each.node.bases:
+            if (
+                other := _alias_of(
+                    classes, _name(base.value if isinstance(base, ast.Subscript) else base), method, seen
+                )
+            ) is not None:
+                return other
+    return None
+
+
 def _cause(classes: dict[str, list[_Class]], waited: str, decorators: Counter[str]) -> str:
     owner: str
     method: str
@@ -100,6 +136,9 @@ def _cause(classes: dict[str, list[_Class]], waited: str, decorators: Counter[st
     found: tuple[_Class, list[ast.FunctionDef | ast.AsyncFunctionDef]] | None = _find(
         classes, owner, method, set()
     )
+    other: str | None
+    if found is None and (other := _alias_of(classes, owner, method, set())) is not None:
+        return "an alias, " + _cause(classes, f"{owner}.{other}", decorators).removeprefix("an alias, ")
     if found is None:
         return "not found"
     where: _Class

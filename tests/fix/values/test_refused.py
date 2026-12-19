@@ -62,9 +62,33 @@ def test_a_method_call_with_no_fix_names_what_it_waited_on() -> None:
     waited: dict[str, str] = {
         o.name: o.waited for o in check_source(textwrap.dedent(_SOURCE), checks=Checks())
     }
-    assert waited["member"] == "Box.missing"
-    assert waited["receiver"] == "load"
-    assert {name: on for name, on in waited.items() if on} == {"member": "Box.missing", "receiver": "load"}
+    assert {name: on for name, on in waited.items() if on} == {
+        "member": "Box.missing",
+        "receiver": "load",
+        "imported": "requests.get",
+    }
+
+
+def test_an_imported_call_with_no_fix_names_its_module() -> None:
+    """By what its first name's import binds, however it's imported or renamed."""
+    source: str = """
+    import yaml as y
+    from xmltodict import parse
+    from google.protobuf import json_format
+
+    def f() -> None:
+        loaded = y.safe_load("")
+        parsed = parse("")
+        message = json_format.loads("")
+    """
+    waited: dict[str, str] = {
+        o.name: o.waited for o in check_source(textwrap.dedent(source), checks=Checks())
+    }
+    assert waited == {
+        "loaded": "yaml.safe_load",
+        "parsed": "xmltodict.parse",
+        "message": "google.protobuf.json_format.loads",
+    }
 
 
 def test_an_awaited_method_call_names_what_it_waited_on() -> None:

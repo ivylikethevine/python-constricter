@@ -18,7 +18,7 @@ from constricter.cli.lsp.protocol import HintError
 from constricter.cli.options import Mode, Options, Output
 from constricter.cli.paths import STDIN, python_files
 from constricter.cli.reading import READ_ERRORS, encoding_of, read_text
-from constricter.cli.report import Format, Result, fix_reasons, render, statistics
+from constricter.cli.report import Format, Result, fix_reasons, render, statistics, stub_sets
 from constricter.cli.rounds import checked_all, settled
 from constricter.cli.runs import Added, BaselineRun, CheckRun, CoverageRun, FileRun
 from constricter.cli.workers import kept
@@ -431,6 +431,8 @@ def _report(options: Options, runs: Sequence[FileRun], files: int) -> int:
     ):
         _ = sys.stdout.write(f"{line}\n")
     for line in fix_reasons(shown) if text and output.show_fixes else ():
+        _ = sys.stdout.write(f"{line}\n")
+    for line in stub_sets(results) if text and (output.statistics or output.show_fixes) else ():
         _ = sys.stdout.write(f"{line}\n")
     errors: int = sum(r.offence.is_error(r.level) for r in results)
     if text and not output.quiet:

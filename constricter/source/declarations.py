@@ -17,7 +17,15 @@ from constricter.source.decorators import Held, passing, spelled
 from constricter.source.keys import key, keys
 from constricter.source.memos import per_file
 from constricter.source.quoted import written
-from constricter.source.returned import NO_NAMES, UNDECORATED, Reading, declared_returns, vague_returns
+from constricter.source.returned import (
+    NO_NAMES,
+    UNDECORATED,
+    Reading,
+    aliased,
+    aliases,
+    declared_returns,
+    vague_returns,
+)
 from constricter.source.syntax import child_statements, made, own_classes, top_level
 from constricter.source.words import DEFAULT_VALUE, EVAL, Word
 
@@ -539,12 +547,15 @@ def _class_returns(
         if not _generic(node, tree):
             found[node.name] = {
                 name: node.name if _is_self(annotation) else annotation
-                for name, annotation in (vague_returns if partly else declared_returns)(
+                for name, annotation in aliased(
+                    (vague_returns if partly else declared_returns)(
+                        node.body,
+                        reading,
+                        awaited=awaited,
+                        decorators=decorators,
+                        vouched=None if anything else _passing(tree),
+                    ),
                     node.body,
-                    reading,
-                    awaited=awaited,
-                    decorators=decorators,
-                    vouched=None if anything else _passing(tree),
                 ).items()
                 if _is_self(annotation) or _SELF not in words(annotation)
             }
@@ -558,19 +569,22 @@ def self_returns(tree: ast.Module) -> dict[str, frozenset[str]]:
     a subclass's is too, so `--fix` writes that instead (see `constricter.fix.values.doubts`).
 
     Returns:
-      Each class's name, and those methods' names.
+      Each class's name, and those methods' names, and what its body binds to one of them (see
+      `returned.aliases`).
 
     """
-    return {
-        node.name: frozenset(
+    found: dict[str, frozenset[str]] = {}
+    node: ast.ClassDef
+    for node in _class_nodes(tree):
+        own: frozenset[str] = frozenset(
             stmt.name
             for stmt in node.body
             if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef)
             and stmt.returns is not None
             and _is_self(written(stmt.returns))
         )
-        for node in _class_nodes(tree)
-    }
+        found[node.name] = own | {alias for alias, other in aliases(node.body).items() if other in own}
+    return found
 
 
 def generic_classes(tree: ast.Module, defaulted: frozenset[str] | None = None) -> frozenset[str]:
@@ -787,9 +801,9 @@ def _generic_class(
 
     """
     reading: Reading = Reading(others, own_classes(read[0]))
-    methods: dict[str, str] = declared_returns(node.body, reading, vouched=read[1])
+    methods: dict[str, str] = aliased(declared_returns(node.body, reading, vouched=read[1]), node.body)
     attributes: dict[str, str] = {
-        **declared_returns(node.body, reading, decorators=_PROPERTIES, vouched=read[1]),
+        **aliased(declared_returns(node.body, reading, decorators=_PROPERTIES, vouched=read[1]), node.body),
         **_attributes(node),
     }
     return GenericClass(

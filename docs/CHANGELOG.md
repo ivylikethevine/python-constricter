@@ -6,6 +6,15 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--statistics` and `--show-fixes` name the stub packages that would type the calls into untyped
+  imports left without a fix, with each one's count (`3  types-xmltodict`): typeshed's stub sets
+  and a few known `-stubs` packages (`pandas-stubs`), by the module the callee is imported from.
+  `--format=json`'s `waited` names an `imported` call's callee that way (`yaml.safe_load`).
+
+- A method a class body binds to another of its methods' names (`agg = aggregate`,
+  `__radd__ = __add__`) has that method's declared return, `Self` and property type, where the
+  body binds the name once, after the `def`.
+
 - `--fix` follows another checked file's class up past a generic base, its parameters bound by the
   arguments a class below gives them: `grouped.count()`, `grouped` a
   `DataFrameGroupBy(GroupBy[DataFrame])` and `count` declared `-> NDFrameT` on `GroupBy`, is a

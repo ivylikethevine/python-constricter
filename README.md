@@ -265,7 +265,9 @@ method call of a local whose type is known, and values computed from those; a lo
 unpacking's names get a declaration on the line before. `--unsafe-fixes` adds guesses, `--likely`
 only those measured to hold as often as a certain fix
 ([docs/LIKELY.md](https://github.com/ivylikethevine/python-constricter/blob/main/docs/LIKELY.md)),
-and `--show-fixes` lists each fix and how its value decided it, and after `--fix` each one made.
+and `--show-fixes` lists each fix and how its value decided it, and after `--fix` each one made;
+it and `--statistics` name the stub packages (`types-PyYAML`) that would type the calls into
+untyped imports left without a fix.
 `--infer-with basedpyright` (or `ty`, or `pyrefly`, or several: `basedpyright,ty`; each installed
 alongside) asks those type checkers for what `--fix` can't type itself, as guesses;
 `--infer-from FILE` takes the types a run bound each name to, recorded by

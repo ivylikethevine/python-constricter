@@ -1258,6 +1258,22 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   alias, `agg = aggregate`, which the walk doesn't read) and `sum`, `transform` and `mean` 209
   (declaring no return). The fixes' count wasn't taken again (`scripts/scratch/fix_diff.py`); a
   mega run does.
+- **A method a class body binds to another method's name.** `agg = aggregate`, bound once in the
+  body after the `def`, takes the method's entry in each table (`returned.aliases`, through
+  `declarations._class_returns`, the generic records and `self_returns`), in its own file and
+  through another checked file's class. Measured first (`member_causes.py` now counts an alias apart,
+  by its method's cause): pandas's 237 `member` calls of an alias with no fix are 212 of a method
+  declaring no return (`DataFrameGroupBy.agg` 128, `SeriesGroupBy.agg` 29), 20 of one not found, 3
+  of one declaring its return and 2 of a decorated one; xarray has none. Built at the ask anyway:
+  the 3 have a fix now (pandas's `member` calls with no fix 2,764, from 2,767). The 212 are item
+  27's, the same method's own calls having none either (`DataFrameGroupBy.aggregate` 10).
+- **The stub packages that would type a user's calls, named.** `--statistics` and `--show-fixes`
+  count the calls left without a fix whose reason is `imported`, by the stub distribution covering
+  the callee's module (`stdlib.stub_set`, the longest covered prefix): typeshed's third-party stub
+  sets as basedpyright bundles them, one obsolete since its package typed itself left out
+  (`requests`), each namespace package's packages keyed apart (`google.protobuf`), and five known
+  `-stubs` packages, generated with the standard library's tables (`stub_sets`, 281 modules). The
+  callee's module is `waited`'s for `imported` now (`yaml.safe_load`, by what the import binds).
 - **Other type checkers' servers**, driven through `constricter.cli.lsp.hints` on pydantic,
   sqlalchemy and django (26,716 bindings with no fix): the share of them each one's hints type, as
   `--fix` judges hints now, is 8.2% for ty, 10.7% for basedpyright and 13.7% for pyrefly. Plain

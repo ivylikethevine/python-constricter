@@ -43,9 +43,8 @@ fix steps and type checks alone against the latest mega run's records,
 
 ## Order of work
 
-- 39: its reach measured first, since pandas's aliased method declares no return.
 - 25, once it's decided whether a bare installed generic is refused or written with `Any`.
-- 30, then 28 and 29 after it: users' code, which the corpora don't stand for.
+- 28, then 29 after it: users' code, which the corpora don't stand for.
 - 16, before the next mutation run.
 - 10: agreement read again on each mega run (0.15 blamed for under 0.1 on the latest, 0.105 on the
   three before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
@@ -92,22 +91,6 @@ it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
 
-#### 39. A method a class body binds to another method's name
-
-`agg = aggregate` in a class body makes `agg` the same function, but the tables read only a `def`,
-so a call of the alias finds no method (`member_causes.py`'s `not found`) and a name it binds has
-no fix: pandas's `DataFrameGroupBy.agg` and `SeriesGroupBy.agg`, 157 calls on its census
-([COMPLETED.md](COMPLETED.md#corpus)), and the other classes pandas and xarray alias that way, not
-counted. How: a class body's plain assignment of one of its own or its bases' methods to a name
-(`agg = aggregate`, `__radd__ = __add__`) gives the name that method's entry in each table
-(declared return, `Self`, held under a decorator), in the class's own file and through another
-checked file's (`crossed._inherited`), where nothing else in the body binds it. pandas's
-`aggregate` declares no return, so its 157 move to `no return declared` (item 27's) unless its
-`return`s give a guess; measure first how many aliased calls a declared or guessed return would
-type, on pandas and xarray (`scripts/scratch/member_causes.py`), and build or decline. Done when a
-test types a call of an alias in its own file and in another, and the count is taken again. About 4
-hours; coverage unknown until measured.
-
 #### 25. An installed generic class written bare, by a hint and by LVA005
 
 `--fix`'s own inference never writes an installed generic class without its arguments (`np.ndarray`,
@@ -129,21 +112,9 @@ signatures are annotated more often, it calls an ORM or a framework where a libr
 and its notebooks and scripts bind most of their names at module level. How: two or three
 applications in `tests/corpus/corpora.toml`, open-source and licence-checked, run with the alt set
 first (`runs/alt.toml`): a Django one, a FastAPI one on SQLAlchemy 2.0, and one mostly notebooks;
-their census then sizes items 29 and 30. Done when an alt run reports them and their census is
+their census then sizes item 29, and the stub packages `--statistics` names there. Done when an alt run reports them and their census is
 recorded in [RUNS.md](RUNS.md). About 6 hours, their suites apart; coverage unchanged, its measure
 of users' code new.
-
-#### 30. The stub packages that would type a user's calls, named
-
-typeshed's third-party stubs are read only where basedpyright is installed on the same path
-([FIXES.md](FIXES.md)), so a user with constricter alone gets none, and an untyped import
-(`yaml.safe_load`, `dateutil.parser.parse`) gives no fix with no word of why. How: `--statistics`
-(and `--show-fixes`) names each untyped installed package a typeshed stub set, or a known
-`-stubs` package (`pandas-stubs`, `scipy-stubs`), covers, with the calls into it left without a fix:
-`types-PyYAML: 14`. The list of distributions is a small table generated with the standard
-library's, no runtime dependency. Done when a check of a file importing an untyped package with a
-stub set names the package and its count, tested. About 4 hours; coverage unchanged by itself, up
-on users' code by what they install.
 
 #### 16. Mutation runs and kills held to the run's own processes
 
@@ -214,15 +185,25 @@ now known, which a check's results now name (`waited`): item 8a. About 8 hours; 
 #### 8a. The order without the edges by a method's name, checked again where they mattered
 
 Item 8's way to the 9s bar: the edges by a method's name alone (`loose.needs`) hold about 7s of the
-standard library's first round with every CPU, and dropped they change findings. How: a check's
-results name, for each call left without a fix, the class and method it waited on (`waited`, built:
-`DataFrame.copy` for `member`, the method alone for `receiver`); the order drops those edges; once
-it's done, the files with such a binding whose method a later file's check typed are checked again,
-and those reading what that changed. Done when the standard library checks in under 9s with every
-CPU on 16CPU/60GB, its findings, pydantic's and pandas's the same (`scripts/scratch/equivalence.py`, every CPU). Without
-the edges the first round lays out at 2.9s on 16 workers, from 9.7s
-(`scripts/scratch/critical_path.py`); the rest of the run, about 6s, stays. About 6 hours;
-coverage unchanged.
+standard library's first round with every CPU, and dropped they change findings. Built and
+measured 2026-12-19, then reverted as slower: the order dropped those edges, and once the first
+pass was done each file calling such a method was offered again, checked only where what it knew
+from outside differed from what it was checked knowing, then each file needing one, up to three
+rounds, before `_called_again`. Rechecking only the files whose `member` call left without a fix
+waited on a method now typed (`waited`) was tried first, and missed what such a method types
+without a call of its own: a return chain (asyncio's `polling`), an attribute's assignments
+(idlelib's `bracketing`). One process each on 16CPU/60GB, against the old order: the standard
+library's and pydantic's outputs the same, byte for byte; pandas's 376 more fixes, all guesses
+(certain the same, 18,214), 377 typed only in the new order and 1 only in the old (`_mixins.py`'s
+`flat`): the old order's cycles of pandas's files, joined by those edges, stop after three rounds
+before their checks settle. The first round laid out at 2.9s on 16 workers, from 9.7s, the late
+rounds not in it (`critical_path.py`). With every CPU, best of two on the same tree
+(`scripts/scratch/parallel_timings.py`): the standard library 21.4s against the old order's 18.7s,
+pandas 38.1s against 19.8s, its peak 9.79 GiB against 6.68; the outputs the same at every CPU as in
+one process (`late_order.sh`, since deleted). The late rounds cost more than the order held. Left:
+a recheck cheaper than a whole file's check, or the edges kept and item 8 met another way. Done
+when the standard library checks in under 9s with every CPU on 16CPU/60GB, its findings the same.
+About 6 hours; coverage unchanged.
 
 ### Measurement
 
@@ -475,6 +456,9 @@ pass.
   standard library's 69 in one process) for 0.5 GiB of its peak; the resume is kept (7, done).
 - Tried and dropped for a parallel check: a worker checking files ahead of their turn (slower), and
   the method-name edges dropped with late rechecks (no faster), both 2026-10-27 (8).
+- 2026-12-19: the method-name edges dropped with rechecks where what a file knows changed, reverted:
+  slower with every CPU (the standard library 21.4s against 18.7s, pandas 38.1s against 19.8s),
+  the measures kept in item 8a (8a).
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).
 - 2026-11-06: none of 9's four refusals built for now; the exhausted union first if any is (9).
   2026-11-17: kept so, the item moved to Later: 5 new errors in about 3,200 traced fixes.
