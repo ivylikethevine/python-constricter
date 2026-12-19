@@ -1232,6 +1232,7 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `reads`         | an unannotated parameter, by the one class with every member read of it (a guess)             |
 | `fixture`       | a test's parameter, by its pytest fixture's value or its `parametrize` literals (a guess)     |
 | `named`         | a bare parameter, by the one type the checked files annotate its name with (a guess)          |
+| `default`       | a bare parameter no guess types, by its literal default (`x=0`: `int`)                        |
 | `declared`      | an installed package's own annotation, or typeshed's stub for another version of it (a guess) |
 
 The wider types `fix-widen` adds are kinds too: see [below](#wider-types-fix-widen).

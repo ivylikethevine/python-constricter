@@ -45,7 +45,6 @@ fix steps and type checks alone against the latest mega run's records,
 ## Order of work
 
 - 35: the commonest declared cause left of a `member` call with no fix.
-- 38: a parameter typed by its literal default.
 - 34, by the next mega run's reading of the two sets it held back.
 - 16, before the next mutation run.
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-16-2026-2258`,
@@ -239,21 +238,6 @@ the edges the first round lays out at 2.9s on 16 workers, from 9.7s
 coverage unchanged.
 
 ### Measurement
-
-#### 38. LVA015's fix by a parameter's literal default
-
-A parameter with a literal default is the default's type to a checker that reads no annotation
-(`x=0` an `int`, `flag=False` a `bool`), but LVA015's fix types a parameter only by its callers,
-the class whose members it reads, a fixture or the name's annotation elsewhere: on networkx it types
-163 parameters (`nx.Graph` 81, `Path` 49), where autotyping types 1,425 by their defaults (`str`
-460, `bool` 342, `int` 251, `float` 134; [COMPLETED.md](COMPLETED.md#corpus)). How: a parameter
-whose default is a `str`, `bytes`, `bool`, `int` or `float` literal is that type, certain, and with
-`None` as the default not offered (autotyping's `Optional[int]` rests on the name); the signature
-still written whole, so a function gains its return and other parameters' types only where every
-one is typed. Measure first on networkx and pydantic beside the corpus's checkers: the fixes, the
-new errors (a default narrower than what callers pass: `x=0` given a `float`). Done when built and
-measured, or declined on the errors. About 4 hours; coverage up to the parameters' own and what
-their functions then type, a guess.
 
 #### 10. Two checkers' agreement, read again
 
@@ -558,7 +542,7 @@ pass.
   the witness's own can't-tell checks kept in front; beartype set aside, reading one element of a
   container (36, done).
 - 2026-12-19: of autotyping's and infer-types' signature rules, only a parameter typed by its
-  literal default is taken (38); a return on a function with bare parameters stays unwritten, a
+  literal default is taken (38, done); a return on a function with bare parameters stays unwritten, a
   signature being written whole (37, done).
 
 ## Done

@@ -27,6 +27,7 @@ TRACED: Final = "LVA016"
 UNNAMED_LITERAL: Final = "LVA017"
 # The guessing mechanisms that type a parameter (LVA015 writes what they give on it).
 PARAMETER_KINDS: Final = frozenset({"callers", "reads", "fixture", "named"})
+DEFAULT: Final = "default"  # LVA015's certain fix: a parameter by its literal default
 # Codes reported only when selected by their full code (`--select LVA012`), never by a prefix.
 OPT_IN: Final = frozenset(
     {CAN_BE_FINAL, UNANNOTATED_ATTRIBUTE, UNANNOTATED_RETURN, UNANNOTATED_PARAMETER, UNNAMED_LITERAL},
@@ -65,6 +66,7 @@ FIX_KINDS: dict[str, str] = {
     "member": "a plain class's variable, by its value in the class's body (a guess)",
     "fixture": "a test's parameter, by its pytest fixture's value or its `parametrize` literals (a guess)",
     "named": "a bare parameter, by the one type the checked files annotate its name with (a guess)",
+    "default": "a bare parameter no guess types, by its literal default (`x=0`: `int`)",
     "declared": "an installed package's own annotation, with no `py.typed` to vouch for it (a guess)",
     "alias": "a module's type alias, a subscript or a union of types: `TypeAlias`",
     "callable": "a function or a bound method bound to a name, by what its call gives",

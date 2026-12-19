@@ -49,6 +49,10 @@ _DEFINED: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)  # what 
 _REQUEST: Final = "request"  # the parameter pytest gives a fixture its request by
 _DOT: Final = "."  # in a class's spelling: what the module imports it through (`t.Row`)
 _PARAMS: Final = "params"  # `pytest.fixture`'s keyword: the values `request.param` takes in turn
+# A literal default's class, by its name, the annotation: not `None`'s, nor `complex`'s, nor `...`'s.
+_DEFAULTED: Final = frozenset({"bool", "int", "float", "str", "bytes"})
+_SIGNED: Final = (ast.USub, ast.UAdd)  # `-1`, `+1`: a number's sign around its literal
+_NUMBERS: Final = frozenset({"int", "float"})  # what a sign goes on
 
 
 class _Text(StrEnum):
@@ -303,6 +307,69 @@ def seed_parameters(scope: Scope, func: FunctionDef, named: Sequence[ast.arg]) -
             _learn_read(scope, arg.arg, read[arg.arg], seeded.reads)
         elif arg.arg in seeded.named and arg.arg in bare:
             scope.inferred.learn(arg.arg, *seeded.named[arg.arg])
+
+
+def seed_defaults(scope: Scope, func: FunctionDef, named: Sequence[ast.arg]) -> None:
+    """Type the bare parameters no guess typed by their literal defaults, for LVA015 (see `default_type`).
+
+    Certain, as a checker types one: `x=0` is an `int` in the function, so what it computes from `x`
+    is typed too, and LVA015's fix writes it where the check ends with it so. Not one the function
+    binds again, whose type its own bindings decide.
+    """
+    given: dict[int, ast.expr] = defaults(func.args)
+    candidates: dict[str, str] = {}
+    arg: ast.arg
+    for arg in named:
+        typed: str | None = default_type(given.get(id(arg)))
+        if typed is not None and arg.annotation is None and arg.arg not in scope.inferred.types:
+            candidates[arg.arg] = typed
+    if not candidates:  # most functions: no bare parameter with a literal default
+        return
+    rebound: set[str] = {
+        node.id
+        for node in own_nodes(func.body)
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load)
+    }
+    name: str
+    for name, typed in candidates.items():
+        if name not in rebound:
+            scope.inferred.learn(name, typed, None)
+
+
+def defaults(args: ast.arguments) -> dict[int, ast.expr]:
+    """Pair each parameter that has a default with it: the positional ones' last, the keyword-only ones'.
+
+    Returns:
+      Each default, by its parameter's `id()`.
+
+    """
+    positional: list[ast.arg] = [*args.posonlyargs, *args.args]
+    defaulted: list[ast.arg] = positional[len(positional) - len(args.defaults) :]
+    found: dict[int, ast.expr] = {
+        id(arg): default for arg, default in zip(defaulted, args.defaults, strict=True)
+    }
+    found.update(
+        (id(arg), default) for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=True) if default
+    )
+    return found
+
+
+def default_type(default: ast.expr | None) -> str | None:
+    """Name a literal default's type: a `bool`, `int`, `float`, `str` or `bytes`, a number signed or not.
+
+    Returns:
+      It; `None` for no default, `None` itself, or anything else.
+
+    """
+    value: ast.expr | None = default
+    if isinstance(value, ast.UnaryOp) and isinstance(value.op, _SIGNED):
+        value = value.operand
+        if not (isinstance(value, ast.Constant) and type(value.value).__name__ in _NUMBERS):
+            return None  # `-True`, `-x`: no number's literal
+    if not isinstance(value, ast.Constant):
+        return None
+    name: str = type(value.value).__name__
+    return name if name in _DEFAULTED else None
 
 
 def _learn_read(scope: Scope, name: str, owner: str, owned: Mapping[str, reads.Members]) -> None:

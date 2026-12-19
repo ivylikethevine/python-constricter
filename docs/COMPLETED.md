@@ -1183,6 +1183,20 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   can't read and every install without it held as before; unions, containers, literals and what
   can't be told stay the witness's, so a mock in a `list[Path]` says nothing either way. Removes
   no code: the built-in path stays for installs without the extra.
+- **LVA015's fix by a parameter's literal default.** Where no guess types a bare parameter, a
+  `bool`, `int`, `float`, `str` or `bytes` literal default does, signed or not, certain (fix kind
+  `default`, `rules.calls.seed_defaults`): seeded into its function's check where LVA015 is
+  selected and the kind allowed, so its return and its locals follow, and written where the check
+  ends with it so (not a parameter bound again). On networkx 3.7's package, with
+  `--extend-select LVA014,LVA015 --unsafe-fixes` (one process on 16CPU/60GB) beside
+  `--fix-ignore=default`: 66 more fixes, 21 parameters, 12 returns, 32 locals and a loop target,
+  a signature being written whole (autotyping's 1,425 parameters by a default are partial
+  signatures); networkx's own `mypy` reports 1,608 errors after the fixes against 1,594, the 14
+  each in a function whose signature is now written, so checked: `to_undirected`'s
+  `reciprocal: bool` and `as_view: bool` exposing its body's use of the cached-property
+  resetters (10) and an override already incompatible (3), and `configs.py`'s class-side
+  `_strict` (1); none a default's type wrong for its callers. The 1,594 are the existing
+  signature fixes' alike. pydantic 2.14.0: no change, its signatures declared.
 - **The signature fixes beside autotyping's and infer-types'.** Each run on its own copy of
   networkx 3.7's package (`scripts/scratch/compare_tools.sh`, which installs both for the one run,
   autotyping `--aggressive`; then `signature_compare.py`), beside `--fix --unsafe-fixes` of LVA014

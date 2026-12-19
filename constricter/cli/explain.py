@@ -104,8 +104,9 @@ _WHY: Final = {
         "A parameter with no annotation leaves the function's body to whatever a type checker\n"
         "infers of it. `--fix` writes what typed it from outside, a guess: what every call passes it,\n"
         "the one class with every member the function reads of it, its pytest fixture's value, or\n"
-        "the one type the checked files annotate its name with. Off unless selected by its full code\n"
-        "(`--extend-select LVA015`): ruff's ANN001 reports it too; this is for the fix."
+        "the one type the checked files annotate its name with; else, certain, its literal default's\n"
+        "(`x=0` an `int`). Off unless selected by its full code (`--extend-select LVA015`): ruff's\n"
+        "ANN001 reports it too; this is for the fix."
     ),
     UNNAMED_LITERAL: (
         "A string literal written where it's used (compared by `==` or `in`, matched by a `case`,\n"

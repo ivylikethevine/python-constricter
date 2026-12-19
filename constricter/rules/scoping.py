@@ -14,11 +14,12 @@ from constricter.fix.core.known import (
 )
 from constricter.fix.values import ordered, returned
 from constricter.offences import (
+    DEFAULT,
     UNANNOTATED,
     UNANNOTATED_MEMBER,
 )
 from constricter.rules import binding, late, recorded
-from constricter.rules.calls import seed_parameters, unshadowed
+from constricter.rules.calls import seed_defaults, seed_parameters, unshadowed
 from constricter.rules.narrowing import module_names
 from constricter.rules.scope import Scope
 from constricter.rules.scoped import Kind, Late, Seeded, Settings
@@ -212,6 +213,9 @@ def function_scope(
     if owner is not None and named and class_side(func):
         _ = scope.inferred.types.setdefault(named[0].arg, f"type[{owner}]")
     seed_parameters(scope, func, named)
+    # LVA015's fix by a literal default, and what the function computes of it, where its fix is allowed.
+    if settings.checks.parameters and settings.checks.fixes.allows(frozenset({DEFAULT})):
+        seed_defaults(scope, func, named)
     # What the module's top level binds once, the function reads as it's typed there.
     name: str
     passed: Passed

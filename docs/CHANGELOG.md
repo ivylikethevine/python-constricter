@@ -6,6 +6,12 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- LVA015's fix types a bare parameter no guess types by its literal default, certain: `x=0` an
+  `int`, `flag=False` a `bool`, `-1.5` a `float`, `"a"` a `str`, `b""` a `bytes` (fix kind
+  `default`); not a `None` default, nor a parameter its function binds again. Its function's own
+  check takes the type too, so its return and what it computes of it are typed, where LVA015 is
+  selected. A signature is still written whole.
+
 - A `check` extra (`pip install python-constricter[check]`): with it, `trace --check` holds a
   value's class to its annotation by typeguard's `check_type`, a protocol by its members'
   signatures rather than their names alone. Unions, containers, literals and the values it can't
