@@ -41,9 +41,11 @@ the value decides it, for a plain `name = value` in a function or module body:
   (`functools.cache`, `lru_cache`, `wraps(...)`, `abc.abstractmethod`, `typing.final`, `override`,
   `deprecated(...)`), and a function whose own signature says so, taking `F` and returning `F`, or
   (called to decorate, as `@set_module("pandas")`) returning a `Callable[[F], F]`, where `F` is a
-  type variable or a `Callable[P, T]` returning one. The module's own such decorators count
+  type variable or a `Callable[P, T]` returning one, or a class whose `__call__` takes `F` and
+  returns `F`, called to decorate (`@Appender(doc)`). The module's own such decorators count
   anywhere; one it imports from a checked file or an installed package, with the CLI, which finds
-  its type variables;
+  its type variables, on a function, a method (and the module's classes under its class that don't
+  bind the name), a classmethod or a staticmethod;
 - a classmethod or staticmethod called on its class, by its declared return: `Box.make()` is a `Box`
   (`Self` is the class), for a top-level class defined once whose name the module binds no other
   way, and a class that takes the method from a base in the module (`Sub.make()` is a `Sub` where

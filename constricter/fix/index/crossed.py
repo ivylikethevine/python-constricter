@@ -349,7 +349,7 @@ def _selfish(defined: tuple[Module, str]) -> frozenset[str]:
 def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, str], ...]:
     """Name the classes other checked files define above a class, in its method resolution order.
 
-    Python's (C3), over the checked files' classes, passing over `object`, `abc.ABC` and
+    Python's linearisation, over the checked files' classes, passing over `object`, `abc.ABC` and
     `typing.Generic`, up to the first base out of sight: another package's, a builtin, a generic
     class, a computed one, or one given a keyword, which may bind any name, and so ends it. A
     decorated class, or one given a metaclass, is followed: neither unbinds what its body binds. The
@@ -381,7 +381,7 @@ def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, st
 
 
 def _order(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) -> list[str]:
-    """Make a class's method resolution order (`defined`: its dotted path), as Python's C3 does.
+    """Make a class's method resolution order (`defined`: its dotted path), as Python does.
 
     Returns:
       Its path, then its bases' in order; one out of sight as `_OUT` and its path, as is a class whose
@@ -414,7 +414,7 @@ def _order(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) ->
 
 
 def _merged(orders: list[list[str]]) -> list[str] | None:
-    """Merge bases' orders and the bases themselves, as C3 does.
+    """Merge bases' orders and the bases themselves, as Python's linearisation does.
 
     Returns:
       The merged order; `None` where there's none (Python raises `TypeError`). A base out of sight

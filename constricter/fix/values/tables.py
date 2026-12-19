@@ -15,6 +15,7 @@ from constricter.source.declarations import (
     classes,
     held,
     held_class_methods,
+    held_methods,
     method_returns,
     partial_method_returns,
     partial_returns,
@@ -39,8 +40,8 @@ class Tables(NamedTuple):
     (see `Lineage`); `held`, the functions other modules' decorators may give back, and `passes`,
     its own such decorators; `sides`, its classes' classmethods' and staticmethods' returns, those
     each takes from the module's other classes included (see `Lineage`), and `held_sides`, those
-    other modules' decorators may give back; `side_calls`, `sides` as called on the class (see
-    `_side_calls`). `partial` and
+    other modules' decorators may give back; `held_methods`, its plain methods' those may;
+    `side_calls`, `sides` as called on the class (see `_side_calls`). `partial` and
     `partial_methods`: its functions' and methods' returns that are tuples with a vague part.
     `tuples`: its named tuples, each with the tuple unpacking one gives (see `named_tuples`).
     `unions`: its type aliases of a union, each with the union (see `aliased_unions`).
@@ -53,6 +54,7 @@ class Tables(NamedTuple):
     passes: dict[str, Pass]
     sides: dict[str, dict[str, str]]
     held_sides: dict[str, dict[str, Held]]
+    held_methods: dict[str, dict[str, Held]]
     side_calls: dict[str, str]
     partial: dict[str, str]
     partial_methods: dict[str, dict[str, str]]
@@ -94,6 +96,7 @@ def module_tables(tree: ast.Module) -> Tables:
         passes(tree),
         sides,
         held_class_methods(tree),
+        held_methods(tree),
         _side_calls(tree, sides),
         partial_returns(tree),
         partial_method_returns(tree),

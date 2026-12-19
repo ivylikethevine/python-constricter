@@ -36,7 +36,7 @@ def passed(catalog: Index) -> Index:
     found: dict[str, Module] = {}
     module: Module
     for module in catalog.modules.values():
-        if not (module.held or module.held_sides or module.decorated):
+        if not (module.held or module.held_sides or module.held_methods or module.decorated):
             continue
         trusted: frozenset[str] = frozenset(_vouched(catalog, module))
         more: dict[str, str] = {
@@ -46,6 +46,12 @@ def passed(catalog: Index) -> Index:
             (owner, name): held.returns
             for owner, methods in module.held_sides.items()
             for name, held in methods.items()
+            if trusted.issuperset(held.decorators)
+        }
+        methods: dict[tuple[str, str], str] = {
+            (owner, name): held.returns
+            for owner, each in module.held_methods.items()
+            for name, held in each.items()
             if trusted.issuperset(held.decorators)
         }
         freed: frozenset[str] = frozenset(
@@ -63,13 +69,14 @@ def passed(catalog: Index) -> Index:
                 ),
                 unannotated=module.unannotated | freed,
             )
-        elif more or sides or freed:
+        elif more or sides or methods or freed:
             found[module.name] = replace(
                 module,
                 returns={**module.returns, **more},
                 vouched=frozenset(more),
                 sides=_with_sides(module.sides, sides),
                 vouched_sides=frozenset(sides),
+                methods=_with_sides(module.methods, _inherited(module, methods)),
                 unannotated=module.unannotated | freed,
             )
     return catalog._replace(modules={**catalog.modules, **found}) if found else catalog
@@ -105,6 +112,49 @@ def _with_sides(
     for (owner, name), annotation in more.items():
         found.setdefault(owner, {})[name] = annotation
     return found
+
+
+def _inherited(module: Module, methods: Mapping[tuple[str, str], str]) -> dict[tuple[str, str], str]:
+    """Add to methods' returns (`methods`, by class and name) those the module's other classes take of them.
+
+    A class of the module's under the one defining a method, in its own file, whose first class to
+    bind the name, looking up its bases there in order, is that one: as `Lineage` takes the rest.
+
+    Returns:
+      Each class's, by class and name.
+
+    """
+    found: dict[tuple[str, str], str] = dict(methods)
+    owner: str
+    for owner in module.bases:
+        name: str
+        for name in {name for _, name in methods}:
+            if (owner, name) in found or name in module.methods.get(owner, {}):
+                continue
+            definer: str | None = _definer(module, owner, name, set())
+            if definer is not None and definer != owner and (definer, name) in methods:
+                found[owner, name] = methods[definer, name]
+    return found
+
+
+def _definer(module: Module, owner: str, name: str, seen: set[str]) -> str | None:
+    """Find the first of a class and its bases in its own file, depth first, whose body binds `name`.
+
+    Returns:
+      Its name, or `None` where none does.
+
+    """
+    if owner in seen or owner not in module.bases:
+        return None
+    seen.add(owner)
+    if name in module.bound.get(owner, ()):
+        return owner
+    base: str
+    for base in module.bases[owner]:
+        found: str | None = _definer(module, base, name, seen)
+        if found is not None:
+            return found
+    return None
 
 
 def _vouched(catalog: Index, module: Module) -> Iterator[str]:

@@ -6,6 +6,11 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- A method under a decorator another checked file or installed package declares to give the
+  function back now types its calls, as a function and a classmethod under one did: pandas's
+  `@deprecate_nonkeyword_arguments(...)` `DataFrame.groupby`. A class whose `__call__` takes `F`
+  and returns `F` is such a decorator, called to decorate (`@Appender(doc)`, `@Substitution(...)`).
+
 - `--fix` follows another checked file's class up its bases through every checked file, in Python's
   method resolution order, where it stopped at the bases its own file defines: `df.copy()` in a
   test, `DataFrame` defined in one file and `copy` (`-> Self`) on its base in another, is a

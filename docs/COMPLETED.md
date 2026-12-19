@@ -1164,6 +1164,28 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   The first two are items 32 and 33 of the roadmap; no return declared is item 27's, the numpy
   methods and the overloads item 24's; the rest are left. On `mega-12-16-2026-2258`'s union step
   the checkers' hints type 5,207 `member` calls, over 3,000 of them pandas's.
+- **A method on a base in a third file.** Another checked file's class is followed up its bases
+  through every checked file, in Python's method resolution order (`crossed.above`, kept once
+  for the index), up to a base out of sight, where its own file's bases ended it: a member no class
+  before binds, its type written from where it's declared, a bare `Self` the receiver's class
+  (`df.copy()` a `DataFrame`). Taken again as above, the `member` calls with no fix are pandas's
+  2,954 and xarray's 592, from 4,898 and 976; those declared on a base in a third file 58 and 24,
+  from 2,376 and 414. By `scripts/scratch/fix_diff.py` (one worker on 16CPU/60GB, against the
+  commit before this and the `--likely` and branch changes of the same pass): pandas 45,795 fixes
+  from 43,089 (296 more certain, 2,239 more likely), xarray 10,932 from 10,178 (158 and 418);
+  pydantic's 1,616 the same. Not yet held to the suites' type checkers: a mega run does.
+- **A typed decorator that passes the function through, on a method.** A plain method's declared
+  return under decorators its own module can't vouch for is held (`declarations.held_methods`), as
+  a function's and a classmethod's were, and the index vouches for it where each decorator gives
+  the function back (`decorated.passed`), the module's classes under its class taking it where they
+  don't bind the name; and a class whose `__call__` takes `F` and returns `F` is such a decorator,
+  called (`decorators._called`: `Appender`, `Substitution`). Taken again as above: the decorated
+  `member` calls with no fix are pandas's 58 and xarray's 82, from 779 and 121; fixes pandas 46,596
+  and xarray 10,990, from 45,795 and 10,932 (certain 18,212 and 4,815, from 18,163 and 4,809), and
+  pydantic's 1,616 the same. Left: xarray's `deprecate_dims` (45), whose first parameter is the
+  function but which takes a second with a default, and `partial` (35); and, now typed, pandas's
+  `DataFrameGroupBy` (241 calls) and xarray's `DataArrayGroupBy` and `DatasetGroupBy` (109), whose
+  methods are on a generic base (`GroupBy[DataFrame]`), which ends item 32's walk.
 - **Other type checkers' servers**, driven through `constricter.cli.lsp.hints` on pydantic,
   sqlalchemy and django (26,716 bindings with no fix): the share of them each one's hints type, as
   `--fix` judges hints now, is 8.2% for ty, 10.7% for basedpyright and 13.7% for pyrefly. Plain

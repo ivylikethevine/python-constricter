@@ -3,7 +3,8 @@
 One the standard library has (`functools.cache`, `abc.abstractmethod`, `unittest.skipIf(...)`,
 ...), or a function whose own signature says so: it takes `F` and returns `F`, or (a factory, called
 to decorate) returns a `Callable[[F], F]`, where `F` is a type variable, or a `Callable[P, T]`
-returning one. Or, unannotated, one whose body says so: every `return` gives its one parameter back
+returning one; or a class whose instance's `__call__` takes `F` and returns `F`, called to decorate
+(`@Appender(doc)`). Or, unannotated, one whose body says so: every `return` gives its one parameter back
 (`def _id(obj): return obj`), or what such a decorator gives (`return impl_detail(**g)(test)`); a
 factory's each gives such a decorator (`return unittest.skipUnless(ok, "why")`, `return _id`).
 """
@@ -20,6 +21,8 @@ _CALLED: Final = "()"  # after a decorator's name, as it's spelled when it's cal
 # How a pytest fixture's decorator is spelled (see `spelled`).
 FIXTURES: Final = frozenset({"pytest.fixture", "pytest.fixture()", "fixture", "fixture()"})
 _CALLABLE: Final = "Callable"
+_CALL: Final = "__call__"  # what calling an instance calls
+_SELF_AND_ONE: Final = 2  # a `__call__`'s parameters that give back what it's called with: `self, func`
 _DOTTED: Final = re.compile(r"[^\W\d]\w*(?:\.[^\W\d]\w*)*")  # `name`, `pkg.util.name`
 _Use: TypeAlias = tuple[bool, bool]  # whether a decorator decorates bare, and called
 _Uses: TypeAlias = dict[str, _Use]  # each decorator's, by its name
@@ -111,30 +114,25 @@ def passes(tree: ast.Module) -> dict[str, Pass]:
     A plain `def`, defined once, undecorated: one parameter annotated as its return is (bare), or a
     return of `Callable[[A], A]` (a factory), where `A` is a name or a `Callable[..., T]`. Or one
     with no annotation at all whose every `return` says so (see `_inferred`), by the standard
-    library's decorators the module imports and its own found before it, until no more are.
+    library's decorators the module imports and its own found before it, until no more are. Or a
+    class, defined once and undecorated, whose instance gives back what it's called with (see
+    `_called`): called to decorate, as a factory is (`@Appender(doc)`).
 
     Returns:
       Each one's name, and how it's used (see `Pass`).
 
     """
-    counts: Counter[str] = Counter()
-    found: dict[str, Pass] = {}
-    plain: list[ast.FunctionDef] = []
-    stmt: ast.stmt
-    for stmt in tree.body:
-        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
-            counts[stmt.name] += 1
-            read: Pass | None = _pass(stmt) if isinstance(stmt, ast.FunctionDef) else None
-            if read is not None and not stmt.decorator_list:
-                found[stmt.name] = read
-            elif isinstance(stmt, ast.FunctionDef) and not stmt.decorator_list and _unannotated(stmt):
-                plain.append(stmt)
+    counts: Counter[str]
+    found: dict[str, Pass]
+    plain: list[ast.FunctionDef]
+    counts, found, plain = _signed(tree)
     found = {name: read for name, read in found.items() if counts[name] == 1}
     library: frozenset[str] = _library(tree)
     pending: list[ast.FunctionDef] = [func for func in plain if counts[func.name] == 1]
     for _ in pending:  # each pass reads at least one more, or ends: as many passes as functions at most
         more: dict[str, Pass] = {}
         func: ast.FunctionDef
+        read: Pass | None
         for func in pending:
             if func.name not in found and (read := _inferred(func, library, found)) is not None:
                 more[func.name] = read
@@ -142,6 +140,39 @@ def passes(tree: ast.Module) -> dict[str, Pass]:
             break
         found.update(more)
     return found
+
+
+def _signed(tree: ast.Module) -> tuple[Counter[str], dict[str, Pass], list[ast.FunctionDef]]:
+    """Read the module's top-level functions and classes for `passes`.
+
+    Returns:
+      How often each name is defined; those whose signature makes them a decorator that gives
+      back what it's given (see `_pass`, `_called`); and the undecorated functions that annotate
+      nothing, whose `return`s may say so.
+
+    """
+    counts: Counter[str] = Counter()
+    found: dict[str, Pass] = {}
+    plain: list[ast.FunctionDef] = []
+    stmt: ast.stmt
+    for stmt in tree.body:
+        if not isinstance(stmt, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        counts[stmt.name] += 1
+        if stmt.decorator_list:
+            continue
+        read: Pass | None = (
+            _called(stmt)
+            if isinstance(stmt, ast.ClassDef)
+            else _pass(stmt)
+            if isinstance(stmt, ast.FunctionDef)
+            else None
+        )
+        if read is not None:
+            found[stmt.name] = read
+        elif isinstance(stmt, ast.FunctionDef) and _unannotated(stmt):
+            plain.append(stmt)
+    return counts, found, plain
 
 
 def _unannotated(func: ast.FunctionDef) -> bool:
@@ -264,6 +295,34 @@ def _pass(func: ast.FunctionDef) -> Pass | None:
     given: ast.expr | None = back if bare else _decorated(back)
     names: frozenset[str] | None = None if given is None else _type_vars(given)
     return None if names is None else Pass(called=not bare, type_vars=names)
+
+
+def _called(node: ast.ClassDef) -> Pass | None:
+    """Read a class as a decorator's factory: its instance gives back the function it's called with.
+
+    Its body defines `__call__` once, a plain undecorated `def` whose one parameter after `self` is
+    annotated as its return is (`def __call__(self, func: F) -> F`).
+
+    Returns:
+      How it's used, called; or `None` if it isn't one.
+
+    """
+    calls: list[ast.FunctionDef | ast.AsyncFunctionDef] = [
+        stmt
+        for stmt in node.body
+        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef) and stmt.name == _CALL
+    ]
+    if len(calls) != 1 or not isinstance(calls[0], ast.FunctionDef) or calls[0].decorator_list:
+        return None
+    args: ast.arguments = calls[0].args
+    named: list[ast.arg] = [*args.posonlyargs, *args.args]
+    plain: bool = not (args.kwonlyargs or args.vararg or args.kwarg)
+    taken: ast.expr | None = named[1].annotation if plain and len(named) == _SELF_AND_ONE else None
+    back: ast.expr | None = calls[0].returns
+    if taken is None or back is None or ast.dump(taken) != ast.dump(back):
+        return None
+    names: frozenset[str] | None = _type_vars(back)
+    return None if names is None else Pass(called=True, type_vars=names)
 
 
 def _decorated(returns: ast.expr | None) -> ast.expr | None:

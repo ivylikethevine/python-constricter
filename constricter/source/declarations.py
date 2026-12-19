@@ -338,6 +338,40 @@ def held_class_methods(tree: ast.Module) -> dict[str, dict[str, Held]]:
     return found
 
 
+def held_methods(tree: ast.Module) -> dict[str, dict[str, Held]]:
+    """Find the plain methods declaring a return under decorators the module can't vouch for.
+
+    As `method_returns` reads them, but for those decorators: another module's may give the method
+    back (see `held`). Not a property's, a classmethod's or a staticmethod's (see
+    `held_class_methods`).
+
+    Returns:
+      Each class's name, mapped to those methods' names, return annotations and decorators.
+
+    """
+    known: frozenset[str] = _passing(tree)
+    declared: dict[str, dict[str, str]] = _class_returns(tree, UNDECORATED, anything=True)
+    own: dict[str, dict[str, str]] = method_returns(tree)
+    sided: frozenset[str] = _PROPERTIES | _CLASS_SIDE
+    found: dict[str, dict[str, Held]] = {}
+    node: ast.ClassDef
+    for node in _class_nodes(tree):
+        methods: dict[str, Held] = {
+            stmt.name: Held(
+                declared[node.name][stmt.name],
+                tuple(sorted({spelled(d) or "" for d in stmt.decorator_list} - known)),
+            )
+            for stmt in node.body
+            if isinstance(stmt, ast.FunctionDef)
+            and stmt.name in declared.get(node.name, {})
+            and stmt.name not in own.get(node.name, {})
+            and not any(node_name(d) in sided for d in stmt.decorator_list)
+        }
+        if methods:
+            found[node.name] = methods
+    return found
+
+
 def _attributes(node: ast.ClassDef) -> dict[str, str]:
     attrs: dict[str, str] = {}
     stmt: ast.stmt

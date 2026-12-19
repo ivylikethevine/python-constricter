@@ -18,7 +18,7 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 with every suite's released tests run again; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the
 fix steps and type checks alone against the latest mega run's records,
 `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt-fresh` run of the
-8 alt corpora about 7. A new item takes 35.
+8 alt corpora about 7. A new item takes 36.
 
 ## Where it stands
 
@@ -45,7 +45,7 @@ fix steps and type checks alone against the latest mega run's records,
 ## Order of work
 
 - 23, by the next mega run's reading of its sets with 34 built; 31, a decision first.
-- 32 and 33: the commonest causes of a `member` call with no fix.
+- 35: the commonest declared cause left of a `member` call with no fix.
 - 16, before the next mutation run.
 - 10: agreement read again on each mega run (0.105 blamed for under 0.1 on `mega-12-16-2026-2258`,
   as on the three runs before); with nothing changed that reaches it, a run reads the same 13
@@ -179,31 +179,18 @@ library's, no runtime dependency. Done when a check of a file importing an untyp
 stub set names the package and its count, tested. About 4 hours; coverage unchanged by itself, up
 on users' code by what they install.
 
-#### 32. A method on a base in a third file
+#### 35. A method on a generic base in another file
 
-A class another checked file defines is followed to the bases its own file defines and no further
-([FIXES.md](FIXES.md)), so `df.copy()` in a test, `DataFrame` in `frame.py` and `copy` declared
-`-> Self` on `NDFrame` in `generic.py`, has no fix, nor has a base's `-> int` there. On pandas 3.0.6
-and xarray 2026.09.0, each checked alone, it is the commonest cause of a `member` call with no fix:
-2,376 of pandas's 4,898 and 414 of xarray's 976 ([COMPLETED.md](COMPLETED.md#corpus),
-`scripts/scratch/member_causes.py`). How: the index carries each class's bases through the checked
-files, so a method or attribute is looked up along the whole line, each base's file's own classes
-and then its imports', as the method resolution order goes, a class defined twice or out of sight
-still ending it. Certain where the return is declared, a `Self` the receiver's class. Done when a
-three-file test types both, and pandas's and xarray's counts are taken again with the script. About
-6 hours; coverage up to 0.5% of the mega run's bindings, certain fixes, a guess.
-
-#### 33. A typed decorator that passes the function through
-
-A method under a decorator other than `staticmethod`, `classmethod`, `property`, `final` or
-`override` has no type for its calls, though pandas's and xarray's commonest are typed to return
-the function they're given: `deprecate_nonkeyword_arguments(...) -> Callable[[F], F]`, `Appender`
-and `Substitution`, whose `__call__(self, func: F) -> F`. 761 of pandas's 4,898 `member` calls with
-no fix and 120 of xarray's 976 ([COMPLETED.md](COMPLETED.md#corpus)). How: a decorator a checked
-file or an installed package declares as taking a callable of a type variable and returning that
-variable (a function, a factory's return, a class's `__call__`) is read through, as `final` is.
-Done when a test types a call through each of the three forms. About 4 hours; coverage up to 0.2%
-of the mega run's bindings, a guess.
+Item 32 follows another checked file's class up its bases, but a generic base ends the walk, its
+members' types naming its type parameters: pandas's `DataFrameGroupBy(GroupBy[DataFrame])` has
+241 `member` calls with no fix (`apply` 94, `count` 20, `nth` 14), xarray's `DataArrayGroupBy` and
+`DatasetGroupBy` 109 (`sum`, `mean`), once item 33 typed `df.groupby(...)`
+([COMPLETED.md](COMPLETED.md#corpus)). How: a subscripted base's arguments bind its class's
+parameters (`GenericClass`, as an installed generic base's are), its members' types written with
+them, and the walk goes on past it. Done when a test types a method of a generic base two files
+away through a subclass that gives its arguments, and pandas's and xarray's counts are taken again
+with `scripts/scratch/member_causes.py`. About 5 hours; coverage up to 0.1% of the mega run's
+bindings, a guess.
 
 #### 16. Mutation runs and kills held to the run's own processes
 

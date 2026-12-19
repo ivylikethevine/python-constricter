@@ -147,6 +147,8 @@ class Module:  # pylint: disable=too-many-instance-attributes
     # Those held back as `held` are, and those of them the index vouched for, now among `sides`.
     sides: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     held_sides: Mapping[str, Mapping[str, Held]] = field(default_factory=dict[str, Mapping[str, Held]])
+    # Its classes' plain methods declaring a return under decorators other modules may vouch for.
+    held_methods: Mapping[str, Mapping[str, Held]] = field(default_factory=dict[str, Mapping[str, Held]])
     vouched_sides: frozenset[tuple[str, str]] = frozenset()
     # Its functions' and classes' methods' declared returns that are tuples with a vague part, which
     # Only an unpacking can use (see `known.Partial`): the methods as `methods` has them.
@@ -533,6 +535,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
         defined={} if installed else classvars.defined(tree),
         sides=own.sides,
         held_sides=own.held_sides,
+        held_methods=own.held_methods,
         partial=own.partial,
         partial_methods=own.order.flattened(own.partial_methods),
         tuples=own.tuples,
