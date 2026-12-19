@@ -46,6 +46,7 @@ _GET: Final = "__get__"  # a descriptor's: what an instance's attribute of it gi
 _DEFAULT: Final = "default"  # a type variable's default, as `TypeVar` takes it
 _ALIAS_TYPES: Final = frozenset({"TypeAliasType"})  # what makes an alias by a call
 _TYPE_PARAMS: Final = "type_params"  # its type parameters, as `TypeAliasType` takes them
+_STAR: Final = "*"  # `from m import *`'s name, which binds none of its own
 
 
 class GenericClass(NamedTuple):
@@ -733,24 +734,111 @@ def generic_members(tree: ast.Module, imported: frozenset[str] = NO_NAMES) -> di
         params: tuple[str, ...] = _params(node, type_vars) if _generic(node, tree) else ()
         if not params or counts[node.name] > 1:
             continue
-        others: frozenset[str] = (type_vars | imported) - frozenset(params)
-        reading: Reading = Reading(others, own_classes(tree))
-        methods: dict[str, str] = declared_returns(node.body, reading, vouched=vouched)
-        attributes: dict[str, str] = {
-            **declared_returns(node.body, reading, decorators=_PROPERTIES, vouched=vouched),
-            **_attributes(node),
-        }
-        found[node.name] = GenericClass(
+        found[node.name] = _generic_class(
+            node,
+            (tree, vouched),
             params,
-            {name: text for name, text in attributes.items() if _typed_by(text, others)},
-            {
-                name: _SELF if _is_self(text) else text
-                for name, text in methods.items()
-                if _is_self(text) or _typed_by(text, others)
-            },
-            tuple(ast.unparse(base) for base in node.bases if isinstance(base, ast.Subscript)),
-            _binds(node.body),
+            (type_vars | imported) - frozenset(params),
         )
+    return found
+
+
+def imported_generic_members(tree: ast.Module) -> dict[str, GenericClass]:
+    """Read each generic class whose type parameters are only names the module imports.
+
+    `class GroupBy(BaseGroupBy[NDFrameT])`, with `NDFrameT` imported: `generic_members` reads none,
+    since it can't tell an imported name is a type variable; the index can (`is_type_var`). Its
+    parameters are the imported names its subscripted bases name, in the order they first do; its
+    members are read as `generic_members` reads them, leaving out those naming the module's own type
+    variables. One naming another imported type variable is left for `spelled_in` to refuse.
+
+    Returns:
+      Each class's name, and what it declares.
+
+    """
+    type_vars: frozenset[str] = defined_type_vars(tree)
+    imported: frozenset[str] = _imported_names(tree)
+    counts: Counter[str] = Counter(node.name for node in _class_nodes(tree))
+    vouched: frozenset[str] = _passing(tree)
+    found: dict[str, GenericClass] = {}
+    node: ast.ClassDef
+    params: tuple[str, ...]
+    for node in _class_nodes(tree):
+        listed: bool = bool(cast("object", getattr(node, _TYPE_PARAMS, ())))  # Python 3.12+'s `class C[T]`
+        if counts[node.name] > 1 or listed or not _generic(node, tree) or _params(node, type_vars):
+            continue
+        if params := _params(node, imported):
+            found[node.name] = _generic_class(node, (tree, vouched), params, type_vars)
+    return found
+
+
+def _generic_class(
+    node: ast.ClassDef,
+    read: tuple[ast.Module, frozenset[str]],
+    params: tuple[str, ...],
+    others: frozenset[str],
+) -> GenericClass:
+    """Read a generic class's members (see `generic_members`).
+
+    `read`: its module, and the decorators the module vouches for.
+
+    Returns:
+      Its parameters and members, those naming one of `others` left out.
+
+    """
+    reading: Reading = Reading(others, own_classes(read[0]))
+    methods: dict[str, str] = declared_returns(node.body, reading, vouched=read[1])
+    attributes: dict[str, str] = {
+        **declared_returns(node.body, reading, decorators=_PROPERTIES, vouched=read[1]),
+        **_attributes(node),
+    }
+    return GenericClass(
+        params,
+        {name: text for name, text in attributes.items() if _typed_by(text, others)},
+        {
+            name: _SELF if _is_self(text) else text
+            for name, text in methods.items()
+            if _is_self(text) or _typed_by(text, others)
+        },
+        tuple(ast.unparse(base) for base in node.bases if isinstance(base, ast.Subscript)),
+        _binds(node.body),
+    )
+
+
+def _imported_names(tree: ast.Module) -> frozenset[str]:
+    """Name what the module's top-level `from` imports bind, under `if TYPE_CHECKING:` too.
+
+    Returns:
+      Each name as bound (its alias, where it has one).
+
+    """
+    return frozenset(
+        alias.asname or alias.name
+        for stmt in top_level(tree.body)
+        if isinstance(stmt, ast.ImportFrom)
+        for alias in stmt.names
+        if alias.name != _STAR
+    )
+
+
+def subscripted_bases(tree: ast.Module) -> dict[str, tuple[str, ...]]:
+    """Map each class the module defines once to its subscripted bases, as written (`GroupBy[DataFrame]`).
+
+    Its arguments bind the base's type parameters, for its members read through the class.
+
+    Returns:
+      Each such class's, for those with one.
+
+    """
+    counts: Counter[str] = Counter(node.name for node in _class_nodes(tree))
+    found: dict[str, tuple[str, ...]] = {}
+    node: ast.ClassDef
+    for node in _class_nodes(tree):
+        subscripted: tuple[str, ...] = tuple(
+            ast.unparse(base) for base in node.bases if isinstance(base, ast.Subscript)
+        )
+        if subscripted and counts[node.name] == 1:
+            found[node.name] = subscripted
     return found
 
 

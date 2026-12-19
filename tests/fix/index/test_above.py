@@ -137,6 +137,107 @@ def test_a_method_on_a_base_in_a_third_file_is_followed(
     }
 
 
+_TYPING: Final = """
+from typing import TypeVar
+
+FrameT = TypeVar("FrameT")
+OtherT = TypeVar("OtherT")
+"""
+_GROUPED: Final = """
+from typing import Generic, Self, TypeVar
+
+from pkg.typing import FrameT, OtherT
+
+T = TypeVar("T")
+
+class Base(Generic[T]):
+    obj: T
+
+    def first(self) -> T:
+        raise NotImplementedError
+
+    def maybe(self) -> "T | None":
+        return None
+
+    def count(self) -> int:
+        return 1
+
+    def copy(self) -> Self:
+        return self
+
+class GroupBy(Base[FrameT]):
+    def apply(self) -> FrameT:
+        raise NotImplementedError
+
+    def pair(self) -> "tuple[FrameT, int]":
+        raise NotImplementedError
+
+    def other(self) -> OtherT:
+        raise NotImplementedError
+"""
+_FRAMES: Final = """
+class Frame:
+    pass
+"""
+_GENERIC: Final = """
+from pkg.frames import Frame
+from pkg.grouped import GroupBy
+
+class FrameGroupBy(GroupBy[Frame]):
+    def own(self) -> int:
+        return 1
+
+class OpenGroupBy(GroupBy):
+    pass
+"""
+_GROUPS: Final = """
+from pkg.generic import FrameGroupBy, OpenGroupBy
+
+def f(grouped: FrameGroupBy, bare: OpenGroupBy) -> None:
+    applied = grouped.apply()
+    paired = grouped.pair()
+    firsts = grouped.first()
+    maybe = grouped.maybe()
+    held = grouped.obj
+    counted = grouped.count()
+    copied = grouped.copy()
+    other = grouped.other()
+    unbound = bare.apply()
+    sized = bare.count()
+    print(applied, paired, firsts, maybe, held, counted, copied, other, unbound, sized)
+"""
+
+
+def test_a_generic_base_in_another_file_is_bound_by_the_subclass(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`FrameGroupBy(GroupBy[Frame])`: `GroupBy`'s imported `FrameT`, and `Base`'s `T` by it, are `Frame`."""
+    name: str
+    source: str
+    for name, source in (
+        ("__init__", ""),
+        ("typing", _TYPING),
+        ("grouped", _GROUPED),
+        ("frames", _FRAMES),
+        ("generic", _GENERIC),
+        ("use", _GROUPS),
+    ):
+        _write(tmp_path / "pkg" / f"{name}.py", source)
+    assert _fixes(tmp_path, capsys) == {
+        "applied": "Frame",
+        "paired": "tuple[Frame, int]",
+        "firsts": "Frame",  # `Base[FrameT]`: `T` is `FrameT`, which is `Frame`
+        "maybe": "Frame | None",
+        "held": "Frame",
+        "counted": "int",
+        "copied": "FrameGroupBy",
+        "other": None,  # a type variable no class binds
+        "unbound": None,  # `GroupBy` bare: `FrameT` has no argument
+        "sized": "int",  # naming none of them
+    }
+
+
 _SHARED: Final = """
 from typing import Self
 

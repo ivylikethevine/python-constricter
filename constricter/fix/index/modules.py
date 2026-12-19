@@ -39,6 +39,8 @@ from constricter.source.declarations import (
     generic_classes,
     generic_members,
     generic_names,
+    imported_generic_members,
+    subscripted_bases,
 )
 from constricter.source.decorators import Held, Pass, passing
 from constricter.source.inert import inert
@@ -94,6 +96,10 @@ class Module:  # pylint: disable=too-many-instance-attributes
     descriptors: Mapping[str, str | None] = field(default_factory=dict[str, str | None])
     # Its generic classes' type parameters and members' types (see `declarations.generic_members`).
     generic_members: Mapping[str, GenericClass] = field(default_factory=dict[str, GenericClass])
+    # Those whose type parameters are names it imports, for the index to confirm (see
+    # `declarations.imported_generic_members`), and every class's subscripted bases as written.
+    imported_generics: Mapping[str, GenericClass] = field(default_factory=dict[str, GenericClass])
+    subscripts: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     installed: bool = False  # an installed package's, read for its types alone (see `installed`)
     # An installed package's that declares no types (no `py.typed`): what it declares is a guess
     # (`declared`), held as its `returned` (see `installed.as_untyped`).
@@ -506,6 +512,8 @@ def read(path: Path, name: str | None = None) -> Module | None:
         defaulted=defaulted,
         descriptors=descriptors(tree),
         generic_members={} if installed else generic_members(tree),
+        imported_generics={} if installed else imported_generic_members(tree),
+        subscripts={} if installed else subscripted_bases(tree),
         loose=frozenset[str]().union(*(bindings.loose(node.body) for node in walked_classes(tree))),
         selfish=dict(own.order.selfish),
         awaits=awaited_returns(tree),

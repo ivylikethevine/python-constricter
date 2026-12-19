@@ -6,6 +6,13 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` follows another checked file's class up past a generic base, its parameters bound by the
+  arguments a class below gives them: `grouped.count()`, `grouped` a
+  `DataFrameGroupBy(GroupBy[DataFrame])` and `count` declared `-> NDFrameT` on `GroupBy`, is a
+  `DataFrame`, and a base of that base takes them in turn (`GroupBy(BaseGroupBy[NDFrameT])`). A
+  generic base whose type variables are imported (`from pandas._typing import NDFrameT`) is read
+  too. A member naming a parameter no class binds (a bare `GroupBy` base) still has no type.
+
 - `--likely` applies 8 more sets of guesses, those that pass LIKELY.md's bars on the mega run of
   2026-12-19: `constructor+returned` and `copy+filled` again, since a name past branches is no
   longer typed by the last arm, and six with a method call (`fixture+method`, `loop+method`,

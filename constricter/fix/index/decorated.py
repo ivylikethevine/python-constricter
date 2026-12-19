@@ -150,9 +150,9 @@ def _definer(module: Module, owner: str, name: str, seen: set[str]) -> str | Non
     if name in module.bound.get(owner, ()):
         return owner
     base: str
+    found: str | None
     for base in module.bases[owner]:
-        found: str | None = _definer(module, base, name, seen)
-        if found is not None:
+        if (found := _definer(module, base, name, seen)) is not None:
             return found
     return None
 

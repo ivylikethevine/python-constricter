@@ -1243,6 +1243,21 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   function but which takes a second with a default, and `partial` (35); and, now typed, pandas's
   `DataFrameGroupBy` (241 calls) and xarray's `DataArrayGroupBy` and `DatasetGroupBy` (109), whose
   methods are on a generic base (`GroupBy[DataFrame]`), which ends item 32's walk.
+- **A method on a generic base in another file.** The walk goes on past a generic base whose
+  parameters it can bind: each class's subscripted bases as written (`Module.subscripts`) give the
+  first generic class in the order they subscript its arguments, written as the checking file can
+  from where they're written, and a generic class passes its own on to its bases
+  (`crossed._arguments`); a member naming a parameter none binds is left out. A generic class whose
+  type variables are imported (pandas's `GroupBy(BaseGroupBy[NDFrameT])`, `NDFrameT` from
+  `pandas._typing`) has a record of its own (`declarations.imported_generic_members`), followed
+  where the index finds each is a type variable (`is_type_var`). Taken again as above (one
+  process each on 16CPU/60GB): pandas's `DataFrameGroupBy` and `SeriesGroupBy` calls of `apply`,
+  `count` and `nth` with no fix 0, from 128 of the 241; xarray's `DataArrayGroupBy` and
+  `DatasetGroupBy` calls with no fix 19, from 109 (`quantile` 11 and `assign_coords` 3, which declare
+  no return, and `first` 2). Left on pandas: 468 groupby calls of other causes, `agg` 157 (an
+  alias, `agg = aggregate`, which the walk doesn't read) and `sum`, `transform` and `mean` 209
+  (declaring no return). The fixes' count wasn't taken again (`scripts/scratch/fix_diff.py`); a
+  mega run does.
 - **Other type checkers' servers**, driven through `constricter.cli.lsp.hints` on pydantic,
   sqlalchemy and django (26,716 bindings with no fix): the share of them each one's hints type, as
   `--fix` judges hints now, is 8.2% for ty, 10.7% for basedpyright and 13.7% for pyrefly. Plain

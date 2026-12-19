@@ -123,9 +123,13 @@ the value decides it, for a plain `name = value` in a function or module body:
   defines it, in Python's method resolution order, among the module's own classes (each defined
   once, not generic) and then a class another checked file defines (the CLI only), with what it
   takes from its own file's classes and then from the classes above it in other checked files, in
-  its order, up to a base out of sight (another package's, a builtin, a generic class, a computed
-  one), which ends the search; a method declared there to return a bare `Self` gives the receiver's
-  class (`df.copy()`, `DataFrame` in one file and `copy` on its base in another). Or a
+  its order, up to a base out of sight (another package's, a builtin, a computed one), which ends
+  the search; a method declared there to return a bare `Self` gives the receiver's class
+  (`df.copy()`, `DataFrame` in one file and `copy` on its base in another). A generic base there
+  takes the arguments a class below it gives its parameters (`DataFrameGroupBy(GroupBy[DataFrame])`:
+  `GroupBy`'s `count() -> NDFrameT` is a `DataFrame`), and passes them on to its own bases
+  (`GroupBy(BaseGroupBy[NDFrameT])`), its type variables its own or imported; a member naming a
+  parameter none binds is left out. Or a
   standard-library class the tables hold whole (past which the order goes on, for what it doesn't
   have, to a second one that shares no
   ancestor with it: `class Both(threading.Thread, unittest.TestCase)`), by its members there
@@ -153,7 +157,8 @@ the value decides it, for a plain `name = value` in a function or module body:
   that takes from its own file's classes and from those above it in other checked files, as for a
   method; a class's own attribute (`cls.limit`) the same way, among
   the module's classes. A property declared to return `Self` is the receiver's class. Nothing for a
-  name a class before it binds another way, past a generic base or one out of sight, or for another
+  name a class before it binds another way, past one out of sight or a generic base in the module's
+  own classes, or for one naming a generic base's parameter none binds, or for another
   file's attribute typed as its own class (a property's `Self`, perhaps);
 - a function or a bound method bound to a name in a function (`dump = json.dumps`,
   `grow = item.grow`): a `Callable[..., R]`, `R` what its call gives whatever it's passed (a

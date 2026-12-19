@@ -14,11 +14,11 @@ corpora or the 0.4.0-rc.3 mega run's on all 47; its finer counts are as first me
 item cites a sample, it's 41 directories of the standard library, pandas, django and sqlalchemy,
 each checked alone: 28,931 bindings with no fix. First what's built and waits on a run, last what to
 measure before building. What a run costs on 16CPU/60GB: the seven corpora's basic run 35 minutes
-([basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 74 to 102 minutes, the longest
+([basic-corpora.md](runs/basic-corpora.md)); a mega run of all 55 74 to 105 minutes, the longest
 with every suite's released tests run again; `mega-fixes` (`tests/corpus/runs/mega-fixes.toml`, the
 fix steps and type checks alone against the latest mega run's records,
 `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt-fresh` run of the
-8 alt corpora about 7. A new item takes 39.
+8 alt corpora about 7. A new item takes 40.
 
 ## Where it stands
 
@@ -28,28 +28,29 @@ fix steps and type checks alone against the latest mega run's records,
   fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
 - Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
   rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
-  hours), which the rerun of named mutants waits on (15, built); a corpus run over the runner's use counting since it moved to `tests/corpus/scopes.py` (its tests
-  patch the control groups; a real scope starts only outside the sandbox). Locally, the unit suite
-  on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and
-  the 3.14t and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and
-  `tests/scripts` don't import there; CI installs it.
-- Open questions, not looked into: the 41 a second pass still fixes after the hints on
-  `mega-11-27-2026-1715` (the standard library's 4, 6 and 9, celery's 6, dask's 5 after
-  basedpyright's where they were after pyrefly's), and twisted's 12 of `mega-11-16-2026-1443`;
-  that run's matplotlib hinted steps' 99, 98 and 33 fewer fixes; nibabel's union step failing 2
-  tests where it failed 1; whether a step whose hints were read from the store should count as
-  measured (pip's `infer-basedpyright` held 4.1 GB given 0.64 on `mega-11-11-2026-1113`, which
-  took 95 minutes for 80); item 6's wording survivors (and the guard's and the trace's 16 `--help`
-  texts), a snapshot test of `--help` and of the reasons, or left.
+  hours), which the rerun of named mutants waits on (15, built). Locally, the unit suite on Python
+  3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and the 3.14t
+  and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and `tests/scripts` don't
+  import there; CI installs it.
+- Open questions, not looked into: the 41 a second pass still fixes after the hints (the standard
+  library's 4, 6 and 9, celery's 6, dask's 5 after basedpyright's where they were after pyrefly's),
+  and twisted's 12; matplotlib's hinted steps' 99, 98 and 33 fewer fixes; nibabel's union step
+  failing 2 tests where it failed 1; whether a step whose hints were read from the store should
+  count as measured (pip's `infer-basedpyright` held 4.1 GB given 0.64, and took 95 minutes for
+  80); why the union step checked about 2,800 fewer hints on the latest mega run (item 10); item
+  6's wording survivors (and the guard's and the trace's 16 `--help` texts), a snapshot test of
+  `--help` and of the reasons, or left.
 
 ## Order of work
 
-- 35: the commonest declared cause left of a `member` call with no fix.
+- 39: its reach measured first, since pandas's aliased method declares no return.
+- 25, once it's decided whether a bare installed generic is refused or written with `Any`.
+- 30, then 28 and 29 after it: users' code, which the corpora don't stand for.
 - 16, before the next mutation run.
-- 10: agreement read again on each mega run (0.15 blamed for under 0.1 on `mega-12-19-2026-0325`,
-  0.105 on the four runs before); 2: confirmed by a mega run where sqlalchemy's four fail, which
-  turns on their order alone; they passed on the last eight runs (seven mega, one super). Both wait
-  on the next mega run, a quarter hour each to read.
+- 10: agreement read again on each mega run (0.15 blamed for under 0.1 on the latest, 0.105 on the
+  three before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
+  alone; they passed on the last eight runs (seven mega, one super). Both wait on the next mega run,
+  a quarter hour each to read.
 - 8, by 8a: speed, last by this file's rule; the order holds about 7s of the first round.
 
 ## Now
@@ -86,9 +87,26 @@ steps' (`suite_steps.told`), never the union's, which isn't among them, so four 
 union alone were still listed as new; the union's own failures are now named too (a test with a
 failure no other run has). Done when a mega run where they fail lists them apart, not as new (they
 passed on the eight runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` and
-`mega-12-19-2026-0325` among them, so it's still to see). A quarter hour to read the run that shows it; coverage unchanged.
+`mega-12-19-2026-0325` among them, so it's still to see). A quarter hour to read the run that shows
+it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
+
+#### 39. A method a class body binds to another method's name
+
+`agg = aggregate` in a class body makes `agg` the same function, but the tables read only a `def`,
+so a call of the alias finds no method (`member_causes.py`'s `not found`) and a name it binds has
+no fix: pandas's `DataFrameGroupBy.agg` and `SeriesGroupBy.agg`, 157 calls on its census
+([COMPLETED.md](COMPLETED.md#corpus)), and the other classes pandas and xarray alias that way, not
+counted. How: a class body's plain assignment of one of its own or its bases' methods to a name
+(`agg = aggregate`, `__radd__ = __add__`) gives the name that method's entry in each table
+(declared return, `Self`, held under a decorator), in the class's own file and through another
+checked file's (`crossed._inherited`), where nothing else in the body binds it. pandas's
+`aggregate` declares no return, so its 157 move to `no return declared` (item 27's) unless its
+`return`s give a guess; measure first how many aliased calls a declared or guessed return would
+type, on pandas and xarray (`scripts/scratch/member_causes.py`), and build or decline. Done when a
+test types a call of an alias in its own file and in another, and the count is taken again. About 4
+hours; coverage unknown until measured.
 
 #### 25. An installed generic class written bare, by a hint and by LVA005
 
@@ -127,19 +145,6 @@ library's, no runtime dependency. Done when a check of a file importing an untyp
 stub set names the package and its count, tested. About 4 hours; coverage unchanged by itself, up
 on users' code by what they install.
 
-#### 35. A method on a generic base in another file
-
-Item 32 follows another checked file's class up its bases, but a generic base ends the walk, its
-members' types naming its type parameters: pandas's `DataFrameGroupBy(GroupBy[DataFrame])` has
-241 `member` calls with no fix (`apply` 94, `count` 20, `nth` 14), xarray's `DataArrayGroupBy` and
-`DatasetGroupBy` 109 (`sum`, `mean`), once item 33 typed `df.groupby(...)`
-([COMPLETED.md](COMPLETED.md#corpus)). How: a subscripted base's arguments bind its class's
-parameters (`GenericClass`, as an installed generic base's are), its members' types written with
-them, and the walk goes on past it. Done when a test types a method of a generic base two files
-away through a subclass that gives its arguments, and pandas's and xarray's counts are taken again
-with `scripts/scratch/member_causes.py`. About 5 hours; coverage up to 0.1% of the mega run's
-bindings, a guess.
-
 #### 16. Mutation runs and kills held to the run's own processes
 
 A signal that reaches a process the run did not start can stop any process of the user's, and
@@ -161,7 +166,7 @@ user or the caller's group. Found by a search of every tracked file for `kill`, 
 `connection.py`'s `process.kill()` and `flat_mutants.py`'s `killpg` of its own new session reach
 only the run's own. Done when the three runs above start inside their namespace, `guard.kill`
 refuses a target of 1 or below with a test feeding it -1, 0 and 1, and the test checks the pid
-file's number is its fake server before the signal.
+file's number is its fake server before the signal. About 4 hours, a guess; coverage unchanged.
 
 #### 8. A parallel check, past its longest chain
 
@@ -204,9 +209,7 @@ process's, but it took 13.3s against 13.4s with every CPU (16 workers, forked in
 16CPU/60GB), and 13.0s with every file's check kept for a resume: the late rounds offered 1,255
 files and checked 345 again, 2.4s, the order's 2s back, where 11 files' findings differ without the
 edges. What's left of that path is a recheck only where a binding with no fix waited on the method
-now known, which a check's results don't name: their reasons are kinds (`member`, `receiver`), not
-the class and method.
-About 8 hours; coverage unchanged.
+now known, which a check's results now name (`waited`): item 8a. About 8 hours; coverage unchanged.
 
 #### 8a. The order without the edges by a method's name, checked again where they mattered
 
@@ -215,8 +218,8 @@ standard library's first round with every CPU, and dropped they change findings.
 results name, for each call left without a fix, the class and method it waited on (`waited`, built:
 `DataFrame.copy` for `member`, the method alone for `receiver`); the order drops those edges; once
 it's done, the files with such a binding whose method a later file's check typed are checked again,
-and those reading what that changed. Done when the standard library checks in under 9s with every CPU on 16CPU/60GB, its
-findings, pydantic's and pandas's the same (`scripts/scratch/equivalence.py`, every CPU). Without
+and those reading what that changed. Done when the standard library checks in under 9s with every
+CPU on 16CPU/60GB, its findings, pydantic's and pandas's the same (`scripts/scratch/equivalence.py`, every CPU). Without
 the edges the first round lays out at 2.9s on 16 workers, from 9.7s
 (`scripts/scratch/critical_path.py`); the rest of the run, about 6s, stays. About 6 hours;
 coverage unchanged.
@@ -246,11 +249,9 @@ with `scripts/guess_report.py --from FOLDER --step infer-union`:
 | `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
 | `mega-12-19-2026-0325` |   9,580 |             14 |           0.15 |  8,491 |     98.2 |
 
-On `mega-12-19-2026-0325` the step checked 9,580 where the runs before checked about 12,400 (why
-not read yet), and one more was blamed; 9 blamed would pass at that count.
-
-The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass.
-The 13 on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two tests,
+The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass at
+about 12,400 checked, 9 at the 9,580 of `mega-12-19-2026-0325`, whose step checked about 2,800
+fewer than the runs before (why not read yet). The 13 on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two tests,
 `year: int`), litestar 2, and one each on sqlalchemy, hypercorn, urllib3, strawberry-graphql,
 sphinx, altair, nibabel (`mode`) and narwhals (`_how`). The last two are a checker's `str` hint where
 the value is one of some string `Literal`s; refusing that kind was measured and not built
@@ -450,19 +451,6 @@ measure on item 28's applications: Django's managers, on a class whose bases rea
 [FIXES.md](FIXES.md)). Done when each is measured on those applications and built or declined.
 About 8 hours; coverage unknown until item 28's census.
 
-#### 11. Types from a model
-
-Type4Py, TypeWriter, DLTPy, Typilus, HiTyper, TypeT5 and TypeGen predict types (TypyBench and
-TypeEvalPy score them), but none is deterministic, and each needs a model or an API. Only as a file
-`--infer-from` reads, through the hint filter and the witness, as any guess is. Done when one is
-measured on pydantic against the checkers' hints: the fixes, the new errors. Not measured
-2026-11-11, for want of a model: `type4py` isn't on PyPI (its model is a container's, or its hosted
-API, which would be sent pydantic's source); HiTyper 1.0.3 installs, but its predictions are
-Type4Py's, passed in, and what's left without them is static; TypeT5 is a checkout with torch and a
-model to download, run on CPUs here. To decide first: which one, and whether a download of some
-gigabytes or a hosted API is wanted for it. About 6 hours once one runs; coverage unknown until
-measured.
-
 ### Ongoing
 
 #### 12. Revisit the disabled rules
@@ -490,9 +478,9 @@ pass.
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).
 - 2026-11-06: none of 9's four refusals built for now; the exhausted union first if any is (9).
   2026-11-17: kept so, the item moved to Later: 5 new errors in about 3,200 traced fixes.
-- 2026-11-17: no model's types tried for now, the item in Later: none is deterministic, each needs a
-  download of gigabytes or a hosted API sent the project's source, and the checkers' hints cover
-  the ground; to revisit if those plateau (11).
+- 2026-12-19: declined, types predicted by a model (Type4Py, TypeT5 and the like), the item
+  removed: the project's types are deterministic and need no resource from outside it, and none of
+  them is either (11).
 - 2026-11-17: `agreed+checker` leaves the likely fixes, failing the blamed bar, until a run passes
   all three; a hint of `NotImplementedType` is refused (10).
 - 2026-11-17: a first run's unmeasured hinted step isn't sized by its environment's packages:
@@ -523,7 +511,8 @@ pass.
 - 2026-12-02: the mutation run's triage deferred to a later date, not worth about 40 hours for its
   4,192 survivors now; its wording survivors' snapshot tests left undecided with it (6).
 - 2026-12-18: the four likely sets short of a bar on `mega-12-16-2026-2258` leave `LIKELY` at once,
-  not kept for a later run, two of them to come back once a run shows they pass (23, done; 34).
+  not kept for a later run, two of them to come back once a run shows they pass (23 and 34, done:
+  both came back on the next).
 - 2026-12-18: `--likely` reaches users who don't pass the flag by an opt-in config key and a second
   pre-commit hook, not by default: an existing setup writes what it did (31, done).
 - 2026-12-19: the witness's ordinary checks go to typeguard where its optional extra is installed,
