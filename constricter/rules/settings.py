@@ -148,6 +148,7 @@ def module_settings(
             vouched=passing(tree, defined_type_vars(tree)).union(seen.vouched),
             generic=generic,
             descriptors={**seen.descriptors, **descriptors(tree)},
+            frameworks=seen.frameworks,
         ),
         Hierarchy.for_module(
             tree,

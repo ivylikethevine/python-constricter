@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Final, NamedTuple, TypeAlias
 
 from constricter.fix.core.known import Classes, Guarded, Origin, Partial, Returns
-from constricter.fix.index import plain
+from constricter.fix.index import frameworks, plain
 from constricter.fix.index.modules import (
     Above,
     ClassKey,
@@ -140,7 +140,24 @@ def imported(
         taken.generic,
         taken.descriptors,
         frozenset(taken.defaulted_generics),
+        {**_own_frameworks(catalog, target), **taken.frameworks},
     )
+
+
+def _own_frameworks(catalog: Index, target: Module) -> dict[str, str]:
+    """Find the file's own classes that are a framework's models (see `index.frameworks`).
+
+    Returns:
+      Each one's name, and the framework.
+
+    """
+    found: dict[str, str] = {}
+    name: str
+    for name in target.bases:
+        made: str | None
+        if (made := frameworks.framework(catalog.modules, (target, name))) is not None:
+            found[name] = made
+    return found
 
 
 def member_names(catalog: Index, path: Path) -> dict[str, frozenset[str]]:
@@ -243,6 +260,7 @@ class _Taken(NamedTuple):
     generic: dict[str, GenericClass]
     descriptors: dict[str, str | None]
     defaulted_generics: set[str]
+    frameworks: dict[str, str]  # its classes that are a framework's models (see `index.frameworks`)
 
 
 def _taking(attributes: dict[str, dict[str, str]], methods: dict[str, dict[str, str]]) -> _Taken:
@@ -252,7 +270,7 @@ def _taking(attributes: dict[str, dict[str, str]], methods: dict[str, dict[str, 
       It, nothing else taken yet.
 
     """
-    return _Taken(attributes, methods, {}, {}, set(), {}, {}, set())
+    return _Taken(attributes, methods, {}, {}, set(), {}, {}, set(), {})
 
 
 def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded: dict[str, Guarded]) -> None:
@@ -269,6 +287,9 @@ def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded:
             taken.generic[key] = generic_portable(catalog.modules, (target, defined), key, klass, guarded)
         if defined[1] in defined[0].plain and defined[1] in defined[0].members:
             taken.members[key] = _variables(catalog.modules, (target, defined), key, guarded)
+        made: str | None
+        if (made := frameworks.framework(catalog.modules, defined)) is not None:
+            taken.frameworks[key] = made
         if defined[1] in defined[0].descriptors:
             gives: str | None = defined[0].descriptors[defined[1]]
             # What the file can't write is unread, as an overloaded `__get__` is.

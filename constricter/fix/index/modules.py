@@ -29,7 +29,7 @@ from constricter.fix.values.stored import untouched
 from constricter.fix.values.tables import Tables, module_tables
 from constricter.overrides import override
 from constricter.source import parsed
-from constricter.source.annotations import roots
+from constricter.source.annotations import dotted, roots
 from constricter.source.declarations import (
     GenericClass,
     awaited_returns,
@@ -48,6 +48,8 @@ from constricter.source.walked import classes as walked_classes
 
 PACKAGE: Final = "__init__"
 _DOT: Final = "."
+# Flask-SQLAlchemy's extension class, at the paths a module imports it from.
+_FLASK_SQLALCHEMY: Final = frozenset({"flask_sqlalchemy.SQLAlchemy", "flask_sqlalchemy.extension.SQLAlchemy"})
 _HOPS: Final = 5  # how many re-exports a type variable's default is followed through (`project.HOPS`)
 SUFFIX: Final = ".py"
 CONFTEST: Final = "conftest"  # the module pytest reads a directory's fixtures from
@@ -100,6 +102,9 @@ class Module:  # pylint: disable=too-many-instance-attributes
     # `declarations.imported_generic_members`), and every class's subscripted bases as written.
     imported_generics: Mapping[str, GenericClass] = field(default_factory=dict[str, GenericClass])
     subscripts: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
+    # The top-level names it binds to a Flask-SQLAlchemy instance (`db = SQLAlchemy()`): `db.Model`
+    # is the base of its models (see `index.frameworks`).
+    flask_handles: frozenset[str] = frozenset()
     installed: bool = False  # an installed package's, read for its types alone (see `installed`)
     # An installed package's that declares no types (no `py.typed`): what it declares is a guess
     # (`declared`), held as its `returned` (see `installed.as_untyped`).
@@ -462,6 +467,49 @@ def spliced(catalog: Index, found: Iterable[Module | None]) -> Index:
     return catalog._replace(modules=modules, conftests=conftests, memo=Memo())
 
 
+def _flask_handles(tree: ast.Module, names: Mapping[str, Origin]) -> frozenset[str]:
+    """Name the top-level names a module binds to a Flask-SQLAlchemy instance: `db = SQLAlchemy()`.
+
+    By the callee's import (`flask_sqlalchemy.SQLAlchemy`, or its `extension` module's), however
+    it's spelled.
+
+    Returns:
+      Them.
+
+    """
+    found: set[str] = set()
+    stmt: ast.stmt
+    name: str
+    func: ast.expr
+    for stmt in tree.body:
+        match stmt:
+            case ast.Assign(targets=[ast.Name(id=name)], value=ast.Call(func=func)) if (
+                _origin_path(dotted(func), names) in _FLASK_SQLALCHEMY
+            ):
+                found.add(name)
+            case _:
+                pass
+    return frozenset(found)
+
+
+def _origin_path(spelled: str | None, names: Mapping[str, Origin]) -> str:
+    """Spell what a dotted name refers to through the module's imports (`flask_sqlalchemy.SQLAlchemy`).
+
+    Returns:
+      Its dotted path; `""` for one whose first part isn't imported.
+
+    """
+    if spelled is None:
+        return ""
+    first: str
+    rest: str
+    first, _, rest = spelled.partition(".")
+    origin: Origin | None
+    if (origin := names.get(first)) is None:
+        return ""
+    return ".".join(part for part in (origin[0], origin[1], rest) if part)
+
+
 def read(path: Path, name: str | None = None) -> Module | None:
     """Read what one `.py` file offers and uses.
 
@@ -514,6 +562,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
         generic_members={} if installed else generic_members(tree),
         imported_generics={} if installed else imported_generic_members(tree),
         subscripts={} if installed else subscripted_bases(tree),
+        flask_handles=frozenset() if installed else _flask_handles(tree, names),
         loose=frozenset[str]().union(*(bindings.loose(node.body) for node in walked_classes(tree))),
         selfish=dict(own.order.selfish),
         awaits=awaited_returns(tree),

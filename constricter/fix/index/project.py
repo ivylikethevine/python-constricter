@@ -88,6 +88,8 @@ class Imported(NamedTuple):
     descriptors: Mapping[str, str | None] = Empty()
     # Its generic classes read bare with their defaults (see `Module.defaulted_generics`).
     defaulted_generics: frozenset[str] = frozenset()
+    # Its classes and those it names that are a framework's models, each with it (see `index.frameworks`).
+    frameworks: Mapping[str, str] = Empty()
 
 
 def definition(

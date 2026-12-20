@@ -82,3 +82,4 @@ checkout doesn't have).
 - [constricter 0.4.0](runs/0.4.0.md)
 - [constricter 0.4.3](runs/0.4.3.md)
 - [Alt corpora](runs/alt-corpora.md)
+- [Extended application corpora](runs/extended-application-corpora.md)

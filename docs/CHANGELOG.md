@@ -6,6 +6,12 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` types a Django model's manager queries and a Flask-SQLAlchemy model's `query`, by each
+  framework's convention, as guesses (fix kind `framework`): `Book.objects.get(...)` a `Book`,
+  `.filter(...).first()` a `Book | None`, `.count()` an `int`, a query set `QuerySet[Book]` where
+  the module imports it; `Book.query.filter_by(...).first()` a `Book | None`, `.all()` a
+  `list[Book]`. A model is found by its bases, through the checked files.
+
 - `--infer-with`'s guard kills a language server's process group only while the server is still
   its own running child, and only a group the server leads: never a target of 1 or below, its own
   process or its own group.

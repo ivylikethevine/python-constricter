@@ -35,9 +35,12 @@
 [sets]
 # Each corpus by its size and its time: files over 124, and over 315s of steps in a super or mega
 # run on 16CPU/60GB, the medians of the 2026-10-14 runs (`scripts/corpus_quadrants.py` reprints them).
-# requests, rich, trio, urllib3, langchain-core, sqlmodel, marshmallow and matplotlib: by their files
-# alone, until a run times them.
+# requests, rich, trio, urllib3, langchain-core, sqlmodel, marshmallow, matplotlib, healthchecks,
+# mealie, llms-from-scratch, readthedocs, polar, handson-ml3 and the `alt-apps-extended` set's: by
+# their files alone, until a run times them.
 fast-small = [
+  "handson-ml3",
+  "machine-learning-book",
   "structlog",
   "attrs",
   "click",
@@ -72,6 +75,16 @@ fast-large = [
   "trio",
   "langchain-core",
   "matplotlib",
+  "healthchecks",
+  "mealie",
+  "llms-from-scratch",
+  "readthedocs",
+  "polar",
+  "beets",
+  "ctfd",
+  "babybuddy",
+  "inventree",
+  "yt-dlp",
 ]
 slow-small = ["pydantic", "pint", "altair", "seaborn", "aiohttp", "websockets", "anyio", "zarr", "joblib"]
 slow-large = [
@@ -95,8 +108,12 @@ slow-large = [
 original = ["standard library", "django", "sqlalchemy", "pydantic", "pandas", "twisted", "pip"]
 super = ["original", "fast-small", "fast-large"]
 mega = ["super", "slow-small", "slow-large"]
-# The corpora added last, to run apart (`runs/alt.toml`) before a mega run meets them.
-alt = ["requests", "rich", "trio", "urllib3", "langchain-core", "sqlmodel", "marshmallow", "matplotlib"]
+# The corpora added last, to run apart (`runs/alt.toml`) before a mega run meets them: applications,
+# where the others are libraries and frameworks.
+alt = ["healthchecks", "mealie", "llms-from-scratch", "readthedocs", "polar", "handson-ml3"]
+# More applications, run apart again (`runs/alt-apps-extended.toml`): two command-line ones, three
+# Django or Flask sites with offline suites, and a notebook book.
+alt-apps-extended = ["beets", "ctfd", "babybuddy", "inventree", "yt-dlp", "machine-learning-book"]
 
 # CPython's own source release (PSF-2.0), whose `Lib` has the `test` package a prebuilt Python
 # leaves out: the same 1,867 files on any interpreter, so long as it parses 3.14's syntax.
@@ -1092,7 +1109,7 @@ repository = "https://github.com/fastapi/sqlmodel"
 tag = "0.0.48"
 source = "sqlmodel"
 install = ["sync --frozen --no-dev --group tests"]
-tests = "-c /dev/null --rootdir . tests"
+tests = "tests"
 checks = []
 
 [corpus.sqlmodel.suite.differs]
@@ -1130,3 +1147,185 @@ archive = "matplotlib-3.11.2.tar.gz"
 sha256 = "cec596316640f2b394b8f0daa0ea61a8eae82d017b620b9f202befb972a59ea4"
 package = "matplotlib-3.11.2/lib/matplotlib"
 requires = ["matplotlib==3.11.2"]
+
+# An application (BSD-3-Clause) on Django 6.1, its own code annotated for its CI's `mypy --strict`.
+# Its CI's tests on SQLite, its default database: `manage.py test`, one process (Django's own
+# runner, whose SQLite clones under Python 3.14's `forkserver` the django corpus's note has). Its CI
+# writes an empty `hc/local_settings.py` before mypy, which reports the import of the missing file
+# here: one error, the same after every fix. `pycurl` builds from source, on libcurl's headers.
+[corpus.healthchecks]
+why = "an application: Django models, views and forms of its own"
+version = "5.1"
+environment = { SECRET_KEY = "dummy-key" }  # its CI's
+
+[corpus.healthchecks.suite]
+repository = "https://github.com/healthchecks/healthchecks"
+tag = "v5.1"
+source = "hc"
+install = ["pip -r requirements.txt -r requirements-dev.txt"]
+tests = "!python manage.py test"
+checks = ["mypy --strict --show-traceback hc"]
+
+# An application (AGPL-3.0, measured here, not shipped): FastAPI on SQLAlchemy 2's `Mapped` columns
+# and Pydantic schemas, Python 3.14 alone. Its CI's `pytest -n auto --dist loadfile` on SQLite, its
+# default (its LDAP tests skip off GitHub Actions), and `mypy mealie`. `python-ldap` builds from
+# source, on OpenLDAP's and Cyrus SASL's headers. Its `addopts` adds a `-q` to the run's: `-v` takes
+# one back, as at `-qq` pytest prints no counts to read.
+[corpus.mealie]
+why = "an application: FastAPI on SQLAlchemy 2.0's `Mapped` and Pydantic"
+version = "3.33.0"
+
+[corpus.mealie.suite]
+repository = "https://github.com/mealie-recipes/mealie"
+tag = "v3.33.0"
+source = "mealie"
+install = ["sync --frozen --group dev"]
+tests = "-v -n {workers} --dist loadfile"
+checks = ["mypy mealie"]
+
+# Mostly notebooks (Apache-2.0): 69 `.ipynb` and 157 modules, a book's chapters. No release: GitHub's
+# archive of a commit (2026-12-17), hash-checked twice. No environment: its modules import torch,
+# which a user without it installed meets the same way, untyped.
+[corpus.llms-from-scratch]
+why = "notebooks: code cells, module-level names"
+version = "5c086406c49b"
+alone = "its tests need torch (gigabytes) and download models' weights"
+
+[corpus.llms-from-scratch.sdist]
+url = "https://github.com/rasbt/LLMs-from-scratch/archive/5c086406c49b09a1186f2a68c6db92d343b038ef.tar.gz"
+sha256 = "b1f8b98c9d4994978f1cb872e13b88b70a53cecad07a3ad243af6cd8db2bfe0e"
+package = "LLMs-from-scratch-5c086406c49b09a1186f2a68c6db92d343b038ef"
+
+# An application (MIT): Read the Docs' own Django site (985 modules), from GitHub's archive of its
+# tag, hash-checked twice. Its suite ran on `alt-12-19-2026-0944`, over 2 workers on SQLite: 86% in
+# the run's 900 seconds, on 96 CPU seconds, its tests mostly waiting; so it's checked alone.
+[corpus.readthedocs]
+why = "an application: Read the Docs' own Django site"
+version = "2026.12.15"
+alone = "its tests mostly wait: past a run's 900 seconds on 2 workers"
+
+[corpus.readthedocs.sdist]
+url = "https://github.com/readthedocs/readthedocs.org/archive/refs/tags/2026.12.15.tar.gz"
+sha256 = "30c2d7aceef05f9d8288e5e39fc49b8c91d085da7662497d2fdb093cf34ad583"
+package = "readthedocs.org-2026.12.15/readthedocs"
+
+# An application (Apache-2.0): Polar's server, FastAPI on SQLAlchemy 2.0's `Mapped` throughout (1,231
+# modules). No server release: GitHub's archive of a commit (2026-12-18), hash-checked twice.
+[corpus.polar]
+why = "an application: FastAPI on SQLAlchemy 2.0's `Mapped` throughout"
+version = "ed009e8e55a9"
+alone = "its tests need PostgreSQL 18 and a Tinybird container"
+
+[corpus.polar.sdist]
+url = "https://github.com/polarsource/polar/archive/ed009e8e55a9773e278a2a80f506f8c39dbdc8b3.tar.gz"
+sha256 = "cb393bbeb6da5f1d6159cb68d018233f49572268d5e766ba2344cdff38f67871"
+package = "polar-ed009e8e55a9773e278a2a80f506f8c39dbdc8b3/server/polar"
+
+# Notebooks (Apache-2.0): a book's 28 chapters as notebooks, next to no module. No release: GitHub's
+# archive of a commit (2026-10-06), hash-checked twice.
+[corpus.handson-ml3]
+why = "notebooks: a book's chapters, nearly all code cells"
+version = "ef1c9f5ab110"
+alone = "it has no tests, and its notebooks download their datasets"
+
+[corpus.handson-ml3.sdist]
+url = "https://github.com/ageron/handson-ml3/archive/ef1c9f5ab11083584635b9b3a7846f49c58a6084.tar.gz"
+sha256 = "20f4d47345b1a5e56aa8eaf1f56441a46271115b89b5a6fff567ba189977f3f0"
+package = "handson-ml3-ef1c9f5ab11083584635b9b3a7846f49c58a6084"
+
+# A command-line application (MIT): beets, a music library manager, with its plugins. Its CI's tests
+# (`poe test`, pytest, offline) with the plugins' extras its CI installs but autobpm's (librosa, on
+# numba), and its CI's mypy over the checkout, from its `typing` group. Its `addopts` is replaced
+# (`-o addopts=`): its `--strict-config` refuses the `cache_dir` the run's pytest has no cache
+# plugin for; its `--dist=loadscope` is kept, its unittest classes' tests on one worker each.
+[corpus.beets]
+why = "a command-line application: a music library and its plugins"
+version = "2.15.0"
+
+[corpus.beets.suite]
+repository = "https://github.com/beetbox/beets"
+tag = "v2.15.0"
+source = "beets"
+install = ["sync --frozen --group test --group typing --extra discogs --extra lyrics --extra replaygain --extra reflink --extra fetchart --extra chroma --extra sonosupdate"]
+tests = "-o addopts= -ra -p no:cov -n {workers} --dist=loadscope -k 'not test_convert_rst_to_md'"
+checks = ["mypy --show-column-numbers --no-error-summary ."]
+
+# An application (Apache-2.0): CTFd, Flask on SQLAlchemy. Its CI's SQLite job (`make test`'s pytest,
+# less its coverage): AWS's documented example keys, which its S3 tests' mock reads. Its CI runs
+# Python 3.11, and its pinned psycopg2-binary 2.9.6 doesn't build on 3.14: left out, its SQLite
+# tests needing no PostgreSQL driver. No type checker in its CI.
+[corpus.ctfd]
+why = "an application: Flask on SQLAlchemy"
+version = "3.8.9"
+environment = { TESTING_DATABASE_URL = "sqlite://", AWS_ACCESS_KEY_ID = "AKIAIOSFODNN7EXAMPLE", AWS_SECRET_ACCESS_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" }
+
+[corpus.ctfd.suite]
+repository = "https://github.com/CTFd/CTFd"
+tag = "3.8.9"
+source = "CTFd"
+install = ["pip -r development.txt --excludes -"]
+tests = "-rf --ignore-glob=**/node_modules/ --ignore=node_modules/ -W ignore::sqlalchemy.exc.SADeprecationWarning -W ignore::sqlalchemy.exc.SAWarning -n {workers}"
+checks = []
+left-out = "psycopg2-binary"
+
+# An application (BSD-2-Clause): Baby Buddy, a small Django site of several apps, checked whole. Its
+# gulp `test` task's command, in one process (Django's runner, as for healthchecks), less its tests
+# tagged `isolate`, which it runs apart; `tblib` from its Pipfile's dev packages, which its runner
+# reads. No type checker in its CI.
+[corpus.babybuddy]
+why = "an application: a small Django site of several apps"
+version = "2.11.0"
+
+[corpus.babybuddy.suite]
+repository = "https://github.com/babybuddy/babybuddy"
+tag = "v2.11.0"
+source = "."
+install = ["pip -r requirements.txt tblib"]
+tests = "!python -Wa manage.py test --settings=babybuddy.settings.test --exclude-tag isolate"
+checks = []
+
+# An application (MIT): InvenTree, a Django inventory site (482 modules). Its CI's SQLite job, as its
+# `invoke dev.test` runs it: `manage.py test` of its built-in apps (named, as discovery from the
+# checkout's root finds none; `machine`, which it names twice, once) in one process, less its
+# migration and performance tests, with its Python 3.14 requirements, and its CI's static, media and
+# backup folders (here in the checkout), without which its settings don't load. No type checker in
+# its CI's test jobs.
+[corpus.inventree]
+why = "an application: a Django inventory site"
+version = "1.7.7"
+environment = { INVENTREE_DB_ENGINE = "sqlite3", INVENTREE_DB_NAME = "inventree_unit_test_db.sqlite", INVENTREE_PLUGINS_ENABLED = "true", INVENTREE_CONSOLE_LOG = "false", INVENTREE_AUTO_UPDATE = "true", INVENTREE_STATIC_ROOT = "inventree-static", INVENTREE_MEDIA_ROOT = "inventree-media", INVENTREE_BACKUP_DIR = "inventree-backup", INVENTREE_SITE_URL = "http://localhost:8000", INVENTREE_DEBUG = "true" }
+
+[corpus.inventree.suite]
+repository = "https://github.com/inventree/InvenTree"
+tag = "1.7.7"
+source = "src/backend/InvenTree"
+install = ["pip -r src/backend/requirements-3.14.txt -r src/backend/requirements-dev-3.14.txt"]
+tests = "!python src/backend/InvenTree/manage.py test build common company importer machine order part pricing report stock users plugin InvenTree generic web scim --exclude-tag migration_test --exclude-tag performance_test"
+checks = []
+
+# A command-line application (Unlicense): yt-dlp (1,044 modules, most of them a site's extractor).
+# Its CI's core tests (`devscripts/run_tests.py core`: pytest, less those that download), from its
+# `test` group. No type checker in its CI.
+[corpus.yt-dlp]
+why = "a command-line application: a thousand extractors of one shape"
+version = "2026.12.12"
+
+[corpus.yt-dlp.suite]
+repository = "https://github.com/yt-dlp/yt-dlp"
+tag = "2026.12.12"
+source = "yt_dlp"
+install = ["sync --frozen --group test"]
+tests = "-Werror --tb=short -m 'not download'"
+checks = []
+
+# Notebooks (MIT): a book's 34 chapter notebooks and 36 modules. No release: GitHub's archive of a
+# commit (2026-06-15), hash-checked twice.
+[corpus.machine-learning-book]
+why = "notebooks: a book's chapters with scikit-learn and PyTorch"
+version = "63bee951ca45"
+alone = "it has no tests: its notebooks are its examples"
+
+[corpus.machine-learning-book.sdist]
+url = "https://github.com/rasbt/machine-learning-book/archive/63bee951ca45420ac33ccf803ceb337afc3c0a91.tar.gz"
+sha256 = "68566a2566166cd9cf6b9fb960b4a35528c89f737851dbd0914ebbdb78000c7e"
+package = "machine-learning-book-63bee951ca45420ac33ccf803ceb337afc3c0a91"

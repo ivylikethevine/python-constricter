@@ -513,6 +513,9 @@ class Known:  # pylint: disable=too-many-instance-attributes
     # Its descriptors and other checked files' it names, as it spells them: what each one's `__get__`
     # gives an instance's attribute of it, `None` where that can't be read (see `Module.descriptors`).
     descriptors: Mapping[str, str | None] = field(default_factory=dict[str, str | None])
+    # Its classes and other checked files' it names that are a framework's models, as it spells them,
+    # each with the framework (see `index.frameworks`, `values.queries`).
+    frameworks: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def is_builtin(self, name: str) -> bool:
         """Check that `name` still means the builtin: nothing in the module binds it (a parameter, say).
@@ -662,6 +665,8 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     generic: Mapping[str, GenericClass] = field(default_factory=dict[str, GenericClass])
     # Their descriptors, as it spells them, each with what an instance's attribute of it gives.
     descriptors: Mapping[str, str | None] = field(default_factory=dict[str, str | None])
+    # Its classes and theirs that are a framework's models, as it spells them (see `Known.frameworks`).
+    frameworks: Mapping[str, str] = field(default_factory=dict[str, str])
     callees: Mapping[str, Callee] = field(default_factory=dict[str, Callee])
     # Whether a checked file calls one of its open functions: its check kept for a resume knowing
     # their parameters (see `callers.resumable`); a tree checked alone keeps it.

@@ -1,7 +1,9 @@
-"""The settings the checkers `--infer-with` starts read for a corpus: its own, never this project's.
+"""The settings the checkers `--infer-with` starts, and a suite's pytest, read: the corpus's own.
 
-A checker with no settings in its workspace reads the nearest above it, and a suite's checkout and a
-fix's copy lie under this project, whose settings name its own source, environment and Python.
+A checker or pytest with no settings in its workspace reads the nearest above it, and a suite's
+checkout and a fix's copy lie under this project, whose settings name its own source, environment
+and Python, and hold pytest to this project's tests (`testpaths`, `--strict-config`, warnings as
+errors).
 """
 
 import tomllib
@@ -22,6 +24,18 @@ _CHECKERS: Final = (
 _PROJECT: Final = "pyproject.toml"
 _Table: TypeAlias = dict[str, object]  # a table of a `pyproject.toml`, as `tomllib` reads it
 _Value: TypeAlias = object  # any of a table's values: a table, an array, a string, a number, a date
+_PYTEST_TOOL: Final = "pytest"  # its `pyproject.toml` tables: `[tool.pytest]`, `[tool.pytest.ini_options]`
+_PYTEST_INI: Final = "pytest.ini"
+# The other files pytest reads its settings from in a folder, and the section that makes one its
+# (none: the file is, even empty).
+_PYTEST_FILES: Final = (
+    (_PYTEST_INI, ""),
+    (".pytest.ini", ""),
+    ("pytest.toml", ""),
+    (".pytest.toml", ""),
+    ("tox.ini", "[pytest]"),
+    ("setup.cfg", "[tool:pytest]"),
+)
 # The settings a copy of a checkout takes with its files (`launch.copied`).
 FILES: Final = (_PROJECT, *(name for name, _, _ in _CHECKERS))
 
@@ -49,12 +63,48 @@ def own(root: Path) -> list[str]:
 
 
 def settled(root: Path) -> None:
-    """Keep each checker to checkout `root`'s settings (see `own`); git is told to pass over each file."""
+    """Keep each checker and pytest to checkout `root`'s settings; git is told to pass over each file.
+
+    The checkers as `own` does; pytest by an empty `pytest.ini` where the checkout has no settings of
+    pytest's, whose tests then run as with no settings at all, not under this project's.
+    """
     name: str
-    for name in own(root):
+    for name in [*own(root), *_pytest_own(root)]:
         stream: IO[str]
         with (root / ".git" / "info" / "exclude").open("a", encoding=UTF8) as stream:
             _ = stream.write(f"/{name}\n")
+
+
+def _pytest_own(root: Path) -> list[str]:
+    """Give `root` an empty `pytest.ini`, where none of the files pytest reads in it is pytest's.
+
+    Returns:
+      The name of the file written, or none.
+
+    """
+    if _PYTEST_TOOL in _tools(root / _PROJECT):
+        return []
+    name: str
+    section: str
+    for name, section in _PYTEST_FILES:
+        if (root / name).is_file() and (not section or _has_section(root / name, section)):
+            return []
+    _ = (root / _PYTEST_INI).write_text("[pytest]\n", encoding=UTF8)
+    return [_PYTEST_INI]
+
+
+def _has_section(path: Path, section: str) -> bool:
+    """Check whether an ini file has `section`'s header (`[pytest]`).
+
+    Returns:
+      Whether it does; not for a file that can't be read.
+
+    """
+    try:
+        text: str = path.read_text(encoding=UTF8)
+    except (OSError, ValueError):  # a `UnicodeDecodeError` is a `ValueError`
+        return False
+    return any(line.strip() == section for line in text.splitlines())
 
 
 def _tools(project: Path) -> frozenset[str]:

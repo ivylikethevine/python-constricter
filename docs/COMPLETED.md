@@ -989,7 +989,9 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   traced tests bind, then a fix by the trace). Each checker reads the checkout's own settings:
   basedpyright's server and pyrefly read pandas's, pydantic's and sqlalchemy's, but this project's,
   above it, for a checkout with none (django's), which is given empty ones (`pyrightconfig.json`,
-  `pyrefly.toml`); ty reads nothing above its workspace.
+  `pyrefly.toml`); ty reads nothing above its workspace. pytest reads them too: a checkout with no
+  pytest settings of its own (CTFd's, nibabel's, pygments') is given an empty `pytest.ini`, where
+  its tests ran under this project's `testpaths`, `--strict-config` and warnings as errors.
 - **Sized by the machine** (`tests/corpus/sizing.py`): each step is a process of its own, started
   once the CPUs it's expected to keep busy and the memory it's expected to hold are free: what its
   process tree took in the last run under the same output, which its record keeps (`used`: its

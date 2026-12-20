@@ -67,6 +67,7 @@ FIX_KINDS: dict[str, str] = {
     "fixture": "a test's parameter, by its pytest fixture's value or its `parametrize` literals (a guess)",
     "named": "a bare parameter, by the one type the checked files annotate its name with (a guess)",
     "default": "a bare parameter no guess types, by its literal default (`x=0`: `int`)",
+    "framework": "a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)",
     "declared": "an installed package's own annotation, with no `py.typed` to vouch for it (a guess)",
     "alias": "a module's type alias, a subscript or a union of types: `TypeAlias`",
     "callable": "a function or a bound method bound to a name, by what its call gives",

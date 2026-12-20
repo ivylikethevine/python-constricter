@@ -111,16 +111,28 @@ signatures are annotated more often, it calls an ORM or a framework where a libr
 and its notebooks and scripts bind most of their names at module level. How: two or three
 applications in `tests/corpus/corpora.toml`, open-source and licence-checked, run with the alt set
 first (`runs/alt.toml`): a Django one, a FastAPI one on SQLAlchemy 2.0, and one mostly notebooks;
-their census then sizes item 29, and the stub packages `--statistics` names there. Candidates,
-read from their repositories (licence files, CI, settings), none yet run: Django, healthchecks
-(BSD-3-Clause, `manage.py test` on SQLite by default, `pycurl` built from source); FastAPI on
-SQLAlchemy 2.0's `Mapped`, mealie (AGPL-3.0, pytest on SQLite by default, Python 3.14 alone; its
-LDAP tests' need of a server not checked); notebooks, rasbt/LLMs-from-scratch (Apache-2.0, 69
-notebooks and 157 modules, per-chapter tests and `--nbval` on three, torch to install, some tests
-likely downloading weights or data). Behind each: paperless-ngx (GPL-3.0, OCR packages to
-install), prefect (Apache-2.0, a framework more than an application), handson-ml3 (no suite).
-Done when an alt run reports them and their census is recorded in [RUNS.md](RUNS.md). About 6
-hours, their suites apart; coverage unchanged, its measure of users' code new.
+their census then sizes item 29, and the stub packages `--statistics` names there. Built: three
+entries in `tests/corpus/corpora.toml`, now the `alt` set (the eight before them stay in the mega
+sets), each read from its repository at its pin (licence file, CI, settings): healthchecks v5.1
+(BSD-3-Clause, Django 6.1, `manage.py test` on SQLite in one process, `mypy --strict hc`); mealie
+v3.33.0 (AGPL-3.0, FastAPI on SQLAlchemy 2.0's `Mapped`, pytest over workers on SQLite, its LDAP
+tests skipping off GitHub Actions, `mypy mealie`); and LLMs-from-scratch (Apache-2.0, 69 notebooks
+and 157 modules) from GitHub's archive of a commit, hash-checked twice, with no suite: its tests
+need torch and download models' weights. On `alt-12-19-2026-0937` (6 minutes, 16CPU/60GB,
+[alt-corpora.md](runs/alt-corpora.md)): annotated before any fix 3.7%, 36.9% and 0.1%; after
+`--fix` 29.8%, 63.9% and 20.2%; after `--likely` 38.6%, 72.2% and 27.5%; the suites unchanged by
+every fix (healthchecks' 1,796 tests, mealie's 3,974), and their type checkers' errors after the
+union's hints 10 and 17, from 1 and 0. Left without a fix 57.6%, 39.7% and 71.5%; in functions
+that declare something, 45.2% a chained method call (`Check.objects.filter(...).order_by(...)`:
+item 29's). mealie's `addopts` made pytest `-qq`, which prints no counts: `-v` takes it back. Then
+added beside them, read the same way: readthedocs.org 2026.12.15 (MIT, Django, pytest over
+workers on SQLite, its theme pinned to the commit `main` was at that day), polar (Apache-2.0,
+FastAPI on `Mapped` throughout, from an archive: its tests need PostgreSQL 18) and handson-ml3
+(Apache-2.0, 28 notebooks, from an archive). Not added: paperless-ngx (OCR packages to install),
+prefect (a framework more than an application), PythonDataScienceHandbook (its notebooks'
+licence CC-BY-NC-ND). Left: an alt run of the six (`runs/alt.toml`), and their census recorded in
+[RUNS.md](RUNS.md). The run apart, about 10 minutes; coverage unchanged, its measure of users' code
+new.
 
 #### 8. A parallel check, past its longest chain
 
@@ -413,7 +425,29 @@ measure on item 28's applications: Django's managers, on a class whose bases rea
 `filter()` a `QuerySet[Book]`), and SQLAlchemy 2.0's `Mapped[T]` attributes read on an instance as
 `T` (an installed descriptor's `__get__`; a checked file's alone is read now,
 [FIXES.md](FIXES.md)). Done when each is measured on those applications and built or declined.
-About 8 hours; coverage unknown until item 28's census.
+Measured on item 28's applications, each checked alone without its environment
+(`scripts/scratch/framework_chains.py`, the bindings with no fix by their value's root): a chain
+from a Django manager (`X.objects`, `X._default_manager`) is 400 of healthchecks' 2,793 (14.3%), 437
+of readthedocs' 7,706 (5.7%), 266 of Baby Buddy's 1,420 (18.7%) and 1,921 of InvenTree's 9,496
+(20.2%), ending in `get`, `create`, `first` and `filter` most; one from Flask-SQLAlchemy's
+`Model.query`, 241 of CTFd's 1,680 (14.3%); an instance's `Mapped` attribute or a 2.0 query
+(`.scalars()`, `session.get`), 59 of mealie's 1,483 and 3 of CTFd's. So the managers are worth
+building, Flask-SQLAlchemy's `query` perhaps, and the `Mapped` reads not. Built for both, as the
+`framework` kind, a guess ([FIXES.md](FIXES.md)); the `Mapped` reads declined. On the same clones,
+2,164 framework fixes: healthchecks 335, readthedocs 118, Baby Buddy 132, InvenTree 1,377, CTFd 202;
+left 1,102 Django chains (most a `filter` in a module that doesn't import `QuerySet`, or a custom
+manager's method) and 44 Flask-SQLAlchemy ones. On `alt-12-19-2026-1414` (16CPU/60GB), 443
+framework fixes, 4 of them certain where django-stubs types the call itself (`qs.get()` on a
+parameter `QuerySet[Profile]`); healthchecks' 1,796 tests and mealie's 3,974 unchanged by every
+fix, and no type checker's new error traced to one. On `alt-apps-extended-12-19-2026-1420`, 1,509
+fixes resting on one (Baby Buddy 132, InvenTree 1,377), Baby Buddy's 450 tests unchanged and no
+new error traced to one. On `alt-apps-extended-12-19-2026-1436`, CTFd's 202 besides, and
+InvenTree's 2,094 tests unchanged by every fix (its 10 failures as released: translations not
+compiled, static files not collected, no commit to read in a shallow clone). On
+`alt-apps-extended-12-19-2026-1618` (CTFd alone, given no pytest settings), its 642 failures and 37
+passes unchanged by every fix: its pinned Werkzeug 2.2.3 builds routes with `ast.Str`, which Python
+3.14 removed. Left: whether CTFd is checked alone, as readthedocs is. About 8 hours; coverage up to 3,024 bindings on the four Django
+applications.
 
 ### Ongoing
 

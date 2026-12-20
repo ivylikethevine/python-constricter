@@ -119,6 +119,16 @@ the value decides it, for a plain `name = value` in a function or module body:
   union of more types. A class-body attribute declared as a descriptor (a checked file's class whose
   body defines `__get__`) is, through an instance, what its `__get__` declares it returns; none
   where `__get__` is overloaded, declares no return or names a type variable;
+- a framework's query, by its convention, as a guess (kind `framework`; the CLI only, where the
+  index sees the model's bases): on a Django model (a class whose bases reach one under
+  `django.db.models` or `django.contrib`), a call on its manager (`Book.objects`,
+  `Book._default_manager`), through any of the query set's own methods (`filter`, `order_by`,
+  `all`, ...): `get`, `create`, `latest`, `earliest` a `Book`, `first` and `last` a `Book | None`,
+  `count` and `update` an `int`, `exists` a `bool`, and a query set itself `QuerySet[Book]` where
+  the module imports Django's `QuerySet`; on a Flask-SQLAlchemy model (under a `db.Model` whose `db`
+  is a `flask_sqlalchemy.SQLAlchemy()`), `Book.query`'s the same way: `one`, `first_or_404`,
+  `get_or_404` a `Book`, `first`, `one_or_none`, `get` a `Book | None`, `all` a `list[Book]`,
+  `count` an `int`. A custom manager's or query's own methods aren't typed;
 - a method a class doesn't define, called on `self` or any value typed as the class: the base's that
   defines it, in Python's method resolution order, among the module's own classes (each defined
   once, not generic) and then a class another checked file defines (the CLI only), with what it
@@ -1248,6 +1258,7 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `fixture`       | a test's parameter, by its pytest fixture's value or its `parametrize` literals (a guess)     |
 | `named`         | a bare parameter, by the one type the checked files annotate its name with (a guess)          |
 | `default`       | a bare parameter no guess types, by its literal default (`x=0`: `int`)                        |
+| `framework`     | a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)            |
 | `declared`      | an installed package's own annotation, or typeshed's stub for another version of it (a guess) |
 
 The wider types `fix-widen` adds are kinds too: see [below](#wider-types-fix-widen).

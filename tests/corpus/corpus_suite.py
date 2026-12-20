@@ -19,7 +19,9 @@ fix (`--format=json`'s `kinds`), a guess's marked `(likely)` or `(guess)`. A tra
 by cause: a certain fix can be blamed for what a guess beside it brought.
 
 A checkout with no settings for Pyright, pyrefly or ty is given empty ones (`checker_settings.own`), as a
-fix's copy of it is, or the checkers `--infer-with` starts read this project's, above it.
+fix's copy of it is, or the checkers `--infer-with` starts read this project's, above it; and one
+with none for pytest an empty `pytest.ini` (`checker_settings.settled`), or its tests run under this
+project's.
 
 The tests are traced under `python -m constricter.trace` (this checkout's, which the package's
 environment is given the path of), where pytest runs them, `python -c` does (Django's `runtests.py`,

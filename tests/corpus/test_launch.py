@@ -88,6 +88,56 @@ def test_a_checker_with_no_settings_of_its_own_is_given_empty_ones(
     assert not checker_settings.own(tmp_path)
 
 
+@pytest.mark.parametrize(
+    ("name", "text", "given"),
+    [
+        (None, "", True),
+        (_PROJECT, "[tool.mypy]\nstrict = true\n", True),
+        (_PROJECT, '[tool.pytest.ini_options]\naddopts = "-ra"\n', False),
+        (_PROJECT, '[tool.pytest]\naddopts = ["-ra"]\n', False),
+        ("tox.ini", "[tox]\nenvlist = py3\n", True),
+        ("tox.ini", "[tox]\n\n[pytest]\naddopts = -ra\n", False),
+        ("setup.cfg", "[metadata]\nname = pkg\n", True),
+        ("setup.cfg", "[tool:pytest]\naddopts = -ra\n", False),
+        ("pytest.ini", "", False),
+        (".pytest.ini", "", False),
+        ("pytest.toml", "", False),
+        (".pytest.toml", "", False),
+    ],
+    ids=[
+        "none",
+        "another tool's pyproject",
+        "pyproject's ini options",
+        "pyproject's own table",
+        "tox's alone",
+        "tox's with pytest's",
+        "setup.cfg's alone",
+        "setup.cfg's with pytest's",
+        "an empty pytest.ini",
+        "an empty .pytest.ini",
+        "an empty pytest.toml",
+        "an empty .pytest.toml",
+    ],
+)
+def test_a_checkout_with_no_pytest_settings_is_given_empty_ones(
+    tmp_path: Path,
+    name: str | None,
+    text: str,
+    given: bool,  # ruff: ignore[boolean-type-hint-positional-argument]  # a parameter pytest fills in
+) -> None:
+    """Where none of the files pytest reads in its folder is pytest's, not this project's above it."""
+    (tmp_path / ".git" / "info").mkdir(parents=True)
+    if name is not None:
+        _ = (tmp_path / name).write_text(text, encoding=UTF8)
+    checker_settings.settled(tmp_path)
+    excluded: list[str] = (tmp_path / ".git" / "info" / "exclude").read_text(encoding=UTF8).splitlines()
+    assert ("/pytest.ini" in excluded) is given
+    if given:
+        assert (tmp_path / "pytest.ini").read_text(encoding=UTF8) == "[pytest]\n"
+    checker_settings.settled(tmp_path)  # once: the file it wrote is pytest's
+    assert (tmp_path / ".git" / "info" / "exclude").read_text(encoding=UTF8).splitlines() == excluded
+
+
 def test_a_copy_keeps_its_checkouts_settings_and_is_given_the_rest(tmp_path: Path) -> None:
     """A checkout's files are copied as they are; an sdist's copy, which has none, is given every one."""
     checkout: Path = tmp_path / "checkout"
