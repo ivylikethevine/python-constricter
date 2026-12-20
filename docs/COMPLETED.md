@@ -923,6 +923,22 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   new type error; twisted's `from distutils.core import Distribution` written
   `distutils.dist.Distribution`) and `1805` beside a class it defines (`_collections_abc`'s
   `Iterator`) or a function's import, each refused since.
+- **Framework conventions in application code.** A call on a Django model's manager
+  (`Book.objects.get()` a `Book`, `first()` a `Book | None`, `filter()` a `QuerySet[Book]` where the
+  module imports Django's `QuerySet`), on a class whose bases reach `django.db.models.Model` or
+  `django.contrib`, and on a Flask-SQLAlchemy model's `query` (`User.query.filter_by(...).first()` a
+  `User | None`, under a `db.Model` whose `db` is a `SQLAlchemy()`), across files
+  (`index.frameworks`, `values.queries`): the `framework` kind, a guess, as a custom manager or query
+  may give something else, unless what's installed types the call itself (django-stubs, on a
+  parameter `QuerySet[Profile]`). Measured first on the application corpora, each checked alone
+  without its environment (`scripts/scratch/framework_chains.py`): 3,024 Django chains with no fix
+  on four applications (5.7% to 20.2% of their bindings with none), 241 Flask-SQLAlchemy ones on
+  CTFd, 62 reads of SQLAlchemy 2.0's `Mapped` (declined: too few). Built, 2,164 framework fixes on
+  the same clones (healthchecks 335, readthedocs 118, Baby Buddy 132, InvenTree 1,377, CTFd 202);
+  left 1,102 Django chains (most a `filter` in a module that doesn't import `QuerySet`, or a custom
+  manager's method) and 44 Flask-SQLAlchemy ones. On `alt-12-19-2026-1414` and
+  `alt-apps-extended-12-19-2026-1420` and `-1436` (16CPU/60GB), no suite changed by a fix and no
+  type checker's new error traced to one.
 
 ## Command and output
 
@@ -990,8 +1006,8 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   basedpyright's server and pyrefly read pandas's, pydantic's and sqlalchemy's, but this project's,
   above it, for a checkout with none (django's), which is given empty ones (`pyrightconfig.json`,
   `pyrefly.toml`); ty reads nothing above its workspace. pytest reads them too: a checkout with no
-  pytest settings of its own (CTFd's, nibabel's, pygments') is given an empty `pytest.ini`, where
-  its tests ran under this project's `testpaths`, `--strict-config` and warnings as errors.
+  pytest settings of its own is given an empty `pytest.ini`: nibabel's and pygments' tests ran under
+  this project's `testpaths`, `--strict-config` and warnings as errors, and CTFd's failed on them.
 - **Sized by the machine** (`tests/corpus/sizing.py`): each step is a process of its own, started
   once the CPUs it's expected to keep busy and the memory it's expected to hold are free: what its
   process tree took in the last run under the same output, which its record keeps (`used`: its
@@ -2117,6 +2133,32 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   `super-11-28-2026-1231`, whose settings changed between its stages. On `botocore-11-29-2026-1704`
   (`01fbccc` with this change uncommitted, 16CPU/60GB) the whole suite passes as released and after
   `fix-unsafe`, 4,600 passed and 96 skipped each, which stands for `fix-certain` and `fix-likely`.
+- **Corpora of application code.** The libraries and frameworks don't stand for users' code, which
+  calls an ORM or a framework where a library defines one, and binds most of a notebook's names at
+  module level. Twelve applications, open-source and licence-checked, each read from its repository
+  at its pin (licence file, CI, settings), in two sets of their own, both in the mega sets:
+  - `alt` (`runs/alt.toml`, [alt-corpora.md](runs/alt-corpora.md)): healthchecks (Django, its
+    `manage.py test` and `mypy --strict`), mealie (FastAPI on SQLAlchemy 2.0's `Mapped`, pytest and
+    mypy), readthedocs.org (Django; checked alone, its tests mostly waiting past 900 seconds), polar
+    (FastAPI on `Mapped`; checked alone, its tests needing PostgreSQL), LLMs-from-scratch and
+    handson-ml3 (notebooks; checked alone).
+  - `alt-apps-extended` (`runs/alt-apps-extended.toml`,
+    [extended-application-corpora.md](runs/extended-application-corpora.md)): beets (its pytest and
+    mypy), Baby Buddy and InvenTree (Django, `manage.py test`), yt-dlp (its core tests), CTFd (Flask
+    on SQLAlchemy; checked alone, its pinned Werkzeug 2.2.3 not running on Python 3.14) and
+    machine-learning-book (notebooks; checked alone).
+
+  On `alt-12-19-2026-1414` and `alt-apps-extended-12-19-2026-1436` (`9e8cf79` with the framework
+  conventions uncommitted, 16CPU/60GB, 6 and 22 minutes), every suite unchanged by every fix:
+  healthchecks' 1,796 tests, mealie's 3,974, beets' 3,006, Baby Buddy's 450, InvenTree's 2,094 (its
+  10 failures as released), yt-dlp's 913; the type checkers' errors after the union's hints
+  healthchecks' 10 from 1, mealie's 17 from 0, beets' 8 from 0. Typed as released and after `--fix`:
+  1.6% and 13.4% on the extended set, from 0.0% (the notebooks) to 36.9% (mealie) as released; after
+  `--fix --likely` 17.2%. In functions that declare something, 45.2% of what had no fix on the first
+  three was a chained method call (`Check.objects.filter(...).order_by(...)`), which the framework
+  conventions (under `--fix`, above) now guess. Not added: paperless-ngx (OCR packages to install), prefect (a
+  framework more than an application), PythonDataScienceHandbook (its notebooks' licence
+  CC-BY-NC-ND). Each checkout with no pytest settings of its own is given empty ones (above).
 
 ## CI, security and releases
 

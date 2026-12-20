@@ -1250,23 +1250,19 @@ install = ["sync --frozen --group test --group typing --extra discogs --extra ly
 tests = "-o addopts= -ra -p no:cov -n {workers} --dist=loadscope -k 'not test_convert_rst_to_md'"
 checks = ["mypy --show-column-numbers --no-error-summary ."]
 
-# An application (Apache-2.0): CTFd, Flask on SQLAlchemy. Its CI's SQLite job (`make test`'s pytest,
-# less its coverage): AWS's documented example keys, which its S3 tests' mock reads. Its CI runs
-# Python 3.11, and its pinned psycopg2-binary 2.9.6 doesn't build on 3.14: left out, its SQLite
-# tests needing no PostgreSQL driver. No type checker in its CI.
+# An application (Apache-2.0): CTFd, Flask on SQLAlchemy, from GitHub's archive of its tag,
+# hash-checked twice. Its suite ran on `alt-apps-extended-12-19-2026-1618`: 642 of 679 tests failed
+# as released, its pinned Werkzeug 2.2.3 building routes with `ast.Str`, which Python 3.14 removed
+# (its CI runs 3.11, and its pinned Flask 2.1.3 runs on no later Werkzeug); so it's checked alone.
 [corpus.ctfd]
 why = "an application: Flask on SQLAlchemy"
 version = "3.8.9"
-environment = { TESTING_DATABASE_URL = "sqlite://", AWS_ACCESS_KEY_ID = "AKIAIOSFODNN7EXAMPLE", AWS_SECRET_ACCESS_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" }
+alone = "its pinned Werkzeug 2.2.3 doesn't run on Python 3.14"
 
-[corpus.ctfd.suite]
-repository = "https://github.com/CTFd/CTFd"
-tag = "3.8.9"
-source = "CTFd"
-install = ["pip -r development.txt --excludes -"]
-tests = "-rf --ignore-glob=**/node_modules/ --ignore=node_modules/ -W ignore::sqlalchemy.exc.SADeprecationWarning -W ignore::sqlalchemy.exc.SAWarning -n {workers}"
-checks = []
-left-out = "psycopg2-binary"
+[corpus.ctfd.sdist]
+url = "https://github.com/CTFd/CTFd/archive/refs/tags/3.8.9.tar.gz"
+sha256 = "239fd7ccc433eac9787208225b449983aee2fd90922d7a8baa26579b739f72ba"
+package = "CTFd-3.8.9/CTFd"
 
 # An application (BSD-2-Clause): Baby Buddy, a small Django site of several apps, checked whole. Its
 # gulp `test` task's command, in one process (Django's runner, as for healthchecks), less its tests
