@@ -5,7 +5,8 @@ import textwrap
 
 from constricter import Checks, check_source
 from constricter.fix.core.known import Known
-from constricter.fix.values.refused import REASONS, waited
+from constricter.fix.values import refused
+from constricter.fix.values.refused import REASONS
 from constricter.source.words import EVAL
 
 _SOURCE: str = """
@@ -99,7 +100,7 @@ def test_an_imported_call_names_nothing_where_its_imports_werent_read() -> None:
     nothing: Known = Known({}, frozenset(), {}, {})
     call: ast.expr
     for call in (ast.parse("y.safe_load('')", mode=EVAL).body, ast.parse("make()()", mode=EVAL).body):
-        assert not waited(call, nothing, {}, "imported")
+        assert not refused.waited(call, nothing, {}, "imported")
 
 
 def test_an_awaited_method_call_names_what_it_waited_on() -> None:
