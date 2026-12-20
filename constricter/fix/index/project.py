@@ -90,6 +90,8 @@ class Imported(NamedTuple):
     defaulted_generics: frozenset[str] = frozenset()
     # Its classes and those it names that are a framework's models, each with it (see `index.frameworks`).
     frameworks: Mapping[str, str] = Empty()
+    # Those of `generics` an installed package defines, a parameter of theirs with no default.
+    installed_generics: frozenset[str] = frozenset()
 
 
 def definition(

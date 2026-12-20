@@ -708,7 +708,10 @@ A fix is never vaguer than `vague` (`--vague LEVEL`) lets an annotation be, whic
 past: by default (-1) it has no `Any`, `object` or generic without its parameters in it (a name the
 module binds itself, or imports from outside `typing` and `collections`, is no generic: numpy's
 `default_rng() -> Generator` is its own `Generator`, mypy's `Type` its own class, and so is
-`np.random.Generator`, through a module it imports). At 0 it may
+`np.random.Generator`, through a module it imports). An installed package's generic class counts
+where a type parameter has no default (`npt.NDArray`): LVA005 reports it bare in an annotation,
+though a fix or a hint isn't held to it yet; one whose every parameter has a default (`np.ndarray`)
+a type checker reads bare with them, so it doesn't. At 0 it may
 have one, inside a type that says the rest (`dict[str, Any]`, `tuple[Row, Any]`); at a level N from
 1, N + 1 of them (`tuple[Any, Any]` at 1), or one alone (`Any`, `Any | None`). Every source answers
 to it: a declared return (a function's, a method's, another checked file's), a copy, a loop's

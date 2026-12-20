@@ -159,12 +159,18 @@ def _owned(node: ast.AST, own: frozenset[str]) -> bool:
     return root is not None and root.split(".", 1)[0] in own
 
 
-def vague_parts(annotation: ast.expr, own: frozenset[str] = _NO_NAMES) -> tuple[int, bool]:
+def vague_parts(
+    annotation: ast.expr,
+    own: frozenset[str] = _NO_NAMES,
+    bare: frozenset[str] = _NO_NAMES,
+) -> tuple[int, bool]:
     """Count an annotation's vague parts (see `is_vague`, and its `own`), and say whether one stands alone.
 
     Alone: the annotation itself or a member of its union (`Any`, `Any | None`, `Optional[object]`),
     where it says nothing at all. Anywhere else it's inside a type that says the rest
-    (`tuple[str, Any]`), as a generic without its parameters is (`list`).
+    (`tuple[str, Any]`), as a generic without its parameters is (`list`). `bare`: other generic
+    classes, as the module spells them (`npt.NDArray`), each a vague part written without its
+    parameters too.
 
     Returns:
       How many there are, and whether one does.
@@ -175,6 +181,12 @@ def vague_parts(annotation: ast.expr, own: frozenset[str] = _NO_NAMES) -> tuple[
     count: int = sum(
         node_name(node) in _VAGUE
         or (node_name(node) in GENERICS and id(node) not in subscripted and not _owned(node, own))
+        or (
+            bool(bare)
+            and isinstance(node, ast.Name | ast.Attribute)
+            and id(node) not in subscripted
+            and dotted(node) in bare
+        )
         for node in ast.walk(root)
     )
     return count, any(node_name(member) in _VAGUE for member in _union_members(root))
@@ -201,12 +213,17 @@ def _union_members(node: ast.expr) -> list[ast.expr]:
             return [node]
 
 
-def vague_fits(annotation: ast.expr, level: int, own: frozenset[str] = _NO_NAMES) -> bool:
+def vague_fits(
+    annotation: ast.expr,
+    level: int,
+    own: frozenset[str] = _NO_NAMES,
+    bare: frozenset[str] = _NO_NAMES,
+) -> bool:
     """Check whether an annotation is no vaguer than `level` allows (`vague`, LVA005's).
 
     Below 0, no vague part at all. At 0, one, inside a type that says the rest (`tuple[str, Any]`).
     From 1, `level + 1` of them (`tuple[Any, Any]` at 1), and one alone (`Any`). `own`: as `is_vague`
-    takes it.
+    takes it; `bare`: as `vague_parts` does.
 
     Returns:
       Whether it is.
@@ -214,7 +231,7 @@ def vague_fits(annotation: ast.expr, level: int, own: frozenset[str] = _NO_NAMES
     """
     count: int
     alone: bool
-    count, alone = vague_parts(annotation, own)
+    count, alone = vague_parts(annotation, own, bare)
     return not count or (count <= level + 1 and (level > 0 or not alone))
 
 

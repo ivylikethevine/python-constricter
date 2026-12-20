@@ -1,10 +1,11 @@
 """`--fix` for calls into installed packages that declare their types: stubs, `py.typed`, a lone stub."""
 
+import json
 import os
 import sys
 import textwrap
 from pathlib import Path
-from typing import Final
+from typing import Final, TypeAlias, cast
 
 import pytest
 
@@ -18,6 +19,7 @@ _CAP: Final = "_CAP"
 _LIMIT: Final = "LIMIT"
 _LOCALAPPDATA: Final = "LOCALAPPDATA"
 _PATH: Final = "path"
+_Json: TypeAlias = dict[str, object]  # one `--format=json` result
 _VIRTUAL_ENV: Final = "VIRTUAL_ENV"
 
 _XDG_CACHE_HOME: Final = "XDG_CACHE_HOME"
@@ -837,3 +839,48 @@ def test_a_return_naming_the_modules_own_class_isnt_typings_generic(
     assert cli.main(["--fix", "-q", str(main)]) == cli.EXIT_CLEAN  # both fixed
     fixed: str = main.read_text(encoding=UTF8)
     assert all(line in fixed for line in RANDOMED_FIXED), fixed
+
+
+ARRAYS: Final = {
+    "arrays/__init__.pyi": """\
+        from typing import Generic, TypeVar
+
+        T = TypeVar("T")
+        D = TypeVar("D", default=int)
+
+        class Array(Generic[T]): ...
+        class Defaulted(Generic[D]): ...
+        class Plain: ...
+    """,
+}
+ANNOTATED: Final = """
+import arrays
+from arrays import Array, Defaulted, Plain
+
+
+def run(made: Array[int], defaulted: Defaulted, plain: Plain) -> None:
+    a: Array = made
+    b: arrays.Array = made
+    c: Array[int] = made
+    d: Defaulted = defaulted
+    e: Plain = plain
+    f: "list[Array] | None" = None
+    print(a, b, c, d, e, f)
+"""
+
+
+def test_an_installed_generic_written_bare_is_vague(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """LVA005, however it's named, where a parameter has no default; not given its arguments, or defaulted."""
+    site: Path = _site(tmp_path, ARRAYS)
+    monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
+    main: Path = tmp_path / "project" / "main.py"
+    main.parent.mkdir()
+    _ = main.write_text(textwrap.dedent(ANNOTATED), encoding=UTF8, newline="\n")
+    _ = cli.main(["--select=LVA005", "--format=json", "--jobs=1", str(main)])
+    found: list[_Json] = cast("list[_Json]", json.loads(capsys.readouterr().out))
+    assert sorted(str(each["message"]).split("'")[1] for each in found) == ["a", "b", "f"]

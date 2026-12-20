@@ -104,6 +104,8 @@ class Facts(NamedTuple):
     lazy: Sequence[Start] | None = None
     # The other checked files' functions it calls that declare no return (see `Outside.untyped`).
     untyped: frozenset[str] = frozenset()
+    # Installed generic classes it names, a parameter of theirs with no default (`Outside`'s).
+    installed_generics: frozenset[str] = frozenset()
     # The names it reads an attribute of (`run`, in `run.cache_clear()`), anywhere in it.
     attributed: frozenset[str] = frozenset()
     # Its functions' parameters' types, where a `Callable` can list them (see `callables.signatures`).

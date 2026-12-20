@@ -43,7 +43,6 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 25, once it's decided whether a bare installed generic is refused or written with `Any`.
 - 10: agreement read again on each mega run (0.15 blamed for under 0.1 on the latest, 0.105 on the
   three before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last eight runs (seven mega, one super). Both wait on the next mega run,
@@ -88,20 +87,6 @@ passed on the eight runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` an
 it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
-
-#### 25. An installed generic class written bare, by a hint and by LVA005
-
-`--fix`'s own inference never writes an installed generic class without its arguments (`np.ndarray`,
-[FIXES.md](FIXES.md)), but `hinted._way` offers any class outside the standard library written bare,
-and LVA005's `vague_parts` counts a bare generic only among `GENERICS`, so neither sees the `Any`
-it holds. On `mega-12-16-2026-2258`'s union step the checkers' hints write `np.ndarray` 2,206 times
-(and `DataFrame`, `Series`, which pandas-stubs makes generic, more). How: read whether an installed
-class is generic from its stub (`stubs/signatures.py` reads the type parameters already), and hold
-hints and LVA005 to it; then either refuse a bare one in a hint, or let `--fix` write the class with
-`Any` arguments where `vague` allows one (`npt.NDArray[Any]` at 0). To decide first: which. Done
-when a hint and an own fix write an installed generic class the same way, and LVA005 reports a bare
-one in a user's annotation. About 6 hours; coverage down by up to 2,206 hinted fixes if refused, up
-by what item 24 gives if written with `Any`.
 
 #### 8. A parallel check, past its longest chain
 
@@ -370,8 +355,17 @@ calls in the suites, and `pd.concat`, `pd.read_excel` and `xr.concat`'s, by pick
 How: the overloads the known arguments leave, where an unknown one could match several; where they
 agree on the returned class, that class, with `Any` for the arguments they differ in, written as
 item 25 decides. Measure first, the fixes and the new errors on pandas, xarray and dask, a guess's
-tier. Done when measured and built or declined. About 10 hours; coverage up to 0.3% of the mega
-run's bindings, a guess.
+tier. Done when measured and built or declined. Measured on `mega-12-19-2026-0325`
+(`scripts/scratch/overload_agreement.py`: each unfixed call's callee followed to its stub in the
+suite's own environment, its overloads' declared returns resolved through aliases, type variables'
+bounds and a function's own type parameters, regardless of the arguments): of numpy's 4,031 unfixed
+calls, 2,986 go to a function whose every overload returns an `ndarray` (`np.array` 1,642,
+`np.asarray` 179, `np.zeros` 176, `np.arange` 150, `np.empty` 115), 353 to one whose overloads
+differ (`np.unique`, `np.where`: an array or a tuple). A checker's hint types 1,854 of the 2,986,
+an `ndarray` in 1,814 (97.8%). An `ndarray` bare is a defaulted generic, allowed at every `vague`.
+Not read: pandas's, xarray's and dask's callees (9,584 calls; their re-exports not followed), nor
+matplotlib's (no checkout). Left: build it for numpy as `np.ndarray`, a guess, and measure its new
+errors on a mega run. About 8 hours; coverage up to 2,986 bindings, a guess.
 
 #### 27. A callee's return by each call's arguments
 
@@ -383,7 +377,14 @@ parameter as given) is the only such case it takes (71 bindings on the mega corp
 and `untyped` on `mega-12-16-2026-2258`'s union step are about 8,700. How: a call whose callee's
 `return`s rest on its parameters reads them again with the arguments' types bound, one level deep,
 as a guess. Measure first on pydantic and pandas against the checkers' hints: the fixes, the new
-errors. Done when measured and built or declined. About 12 hours; coverage unknown until measured.
+errors. Done when measured and built or declined. Measured on `mega-12-19-2026-0325`
+(`scripts/scratch/returns_by_arguments.py`: each unfixed call of reason `member`, `receiver`,
+`untyped` or `local`, its callee found by name among the checkout's own functions where one name
+is one function): pydantic's callees return a parameter or an expression of one for 5 bindings (a
+checker's hint types 3), pandas's for 770 (param 104, an expression of one 666; a hint types 50,
+6.5%); 8,204 of pandas's 9,847 and 176 of pydantic's 212 such calls aren't resolved by name (one
+defined more than once, or not in the checkout). Few of what it could reach does a checker type either. Left: decide whether to
+build it, or decline it for so little. About 12 hours; coverage up to 775 bindings on the two.
 
 ### Ongoing
 

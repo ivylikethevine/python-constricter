@@ -76,13 +76,39 @@ def classify(modules: dict[str, Module], target: Module, head: str) -> tuple[str
     found: Origin = canonical_origin(modules, origin)
     module: Module | None = modules.get(found[0])
     name: str | None = found[1]
-    if module is None or name is None or not module.installed or name not in module.generics:
+    # `generics` and `defaulted_generics` don't overlap: a class whose every parameter has a default
+    # is in the second alone.
+    if module is None or name is None or not module.installed:
+        return None
+    if name not in module.generics and name not in module.defaulted_generics:
         return None
     category: str = DEFAULTED if name in module.defaulted_generics else UNDEFAULTED
     return category, f"{found[0]}.{name}"
 
 
-def measure(corpus: str, rows: list[dict[str, object]], root: Path) -> list[tuple[str, str, str]]:
+def explain(modules: dict[str, Module], target: Module, head: str) -> str:
+    """Say each step `classify` takes for `head` in `target`, for `--why`."""
+    origin: Origin | None = written_origin(target, head)
+    if origin is None:
+        return f"{target.name}: {head}: no origin (names: {target.names.get(head.partition('.')[0])})"
+    found: Origin = canonical_origin(modules, origin)
+    module: Module | None = modules.get(found[0])
+    if module is None:
+        return f"{target.name}: {head}: {origin} -> {found}: module not indexed"
+    name: str = found[1] or ""
+    return (
+        f"{target.name}: {head}: {origin} -> {found}: installed {module.installed}, "
+        f"generic {name in module.generics}, defaulted {name in module.defaulted_generics}, "
+        f"class {name in module.classes}, imported as {module.names.get(name)}"
+    )
+
+
+def measure(
+    corpus: str,
+    rows: list[dict[str, object]],
+    root: Path,
+    why: str | None = None,
+) -> list[tuple[str, str, str]]:
     """Classify each row's bare heads in one corpus.
 
     Returns:
@@ -101,9 +127,19 @@ def measure(corpus: str, rows: list[dict[str, object]], root: Path) -> list[tupl
         if read is not None and read.name in index.modules:
             by_path[str(path.relative_to(root))] = index.modules[read.name]
     found: list[tuple[str, str, str]] = []
+    explained: int = 0
+    if why is not None:
+        print(f"{corpus}: {len(paths)} files, {len(by_path)} indexed, sites {sites}", file=sys.stderr)
     row: dict[str, object]
     for row in rows:
         target: Module | None = by_path.get(str(row["path"]))
+        if why is not None and why in heads(str(row["annotation"])) and explained < 3:
+            explained += 1
+            print(
+                f"  {row['path']}: "
+                + ("not indexed" if target is None else explain(index.modules, target, why)),
+                file=sys.stderr,
+            )
         if target is None:
             continue
         source: str = "hint" if any(kind in str(row["kinds"]) for kind in HINTS) else "own"
@@ -118,6 +154,8 @@ def measure(corpus: str, rows: list[dict[str, object]], root: Path) -> list[tupl
 def main(argv: list[str]) -> int:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
     _ = parser.add_argument("run", type=Path)
+    _ = parser.add_argument("--only", help="one corpus")
+    _ = parser.add_argument("--why", help="say how this head is classified, in up to 3 fixes a corpus")
     said: argparse.Namespace = parser.parse_args(argv)
     by_corpus: dict[str, list[dict[str, object]]] = {}
     line: str
@@ -131,6 +169,8 @@ def main(argv: list[str]) -> int:
     corpus: str
     rows: list[dict[str, object]]
     for corpus, rows in sorted(by_corpus.items()):
+        if said.only is not None and corpus != said.only:
+            continue
         root: Path | None = checkout(corpus)
         if root is None:
             skipped.append(corpus)
@@ -138,7 +178,7 @@ def main(argv: list[str]) -> int:
         category: str
         source: str
         klass: str
-        for category, source, klass in measure(corpus, rows, root):
+        for category, source, klass in measure(corpus, rows, root, said.why):
             counted[category, source, corpus] += 1
             if category == UNDEFAULTED:
                 classes[klass, source] += 1

@@ -6,6 +6,11 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- LVA005 reports an installed package's generic class written without its arguments in an
+  annotation (`x: npt.NDArray`, `x: arrays.Array`), where one of its type parameters has no
+  default; one whose every parameter has a default (`np.ndarray`) is read by a type checker with
+  them, and stays allowed.
+
 - `--fix` types a Django model's manager queries and a Flask-SQLAlchemy model's `query`, by each
   framework's convention, as guesses (fix kind `framework`): `Book.objects.get(...)` a `Book`,
   `.filter(...).first()` a `Book | None`, `.count()` an `int`, a query set `QuerySet[Book]` where

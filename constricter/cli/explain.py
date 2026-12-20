@@ -48,8 +48,9 @@ _WHY: Final = {
         "members are exempt."
     ),
     VAGUE_TYPE: (
-        "`Any`, `object` and generics without their parameters (`list`, `dict`) say almost nothing\n"
-        "about the value. Name the real type: `list[str]`, a `TypedDict`, a union. `vague` lets some\n"
+        "`Any`, `object` and generics without their parameters (`list`, `dict`, an installed package's\n"
+        "with one of no default, `npt.NDArray`) say almost nothing about the value. Name the real type:\n"
+        "`list[str]`, a `TypedDict`, a union. `vague` lets some\n"
         "through: at 0 one inside a type that says the rest (`tuple[str, Any]`), at N N+1 or one alone."
     ),
     NESTED_TYPE: (

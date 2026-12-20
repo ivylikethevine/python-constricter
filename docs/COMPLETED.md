@@ -16,6 +16,16 @@ What constricter does today and what was measured on the way, by scope. What's n
   (`T = TypeVar("T")`, a `NewType`, a functional `NamedTuple`) exempt from LVA001 and LVA004,
   **LVA007** (annotated again the same way, per straight-line block), **LVA011** (a tuple longer
   than `max-length`, 4: measured, annotations list 5 or more types only 3 times on the corpus).
+- **LVA005 on an installed generic class written bare**, where a type parameter of its has no
+  default (`x: npt.NDArray`, however the file names it; `Outside.installed_generics`). One whose
+  every parameter has a default (numpy 2.5's `ndarray`) a type checker reads bare with them, and the
+  index writes it bare on purpose (`defaulted_generics`), so it stays allowed, in a hint and in an
+  own fix alike. Measured on `mega-12-19-2026-0325` (`scripts/scratch/bare_generics.py`, each bare
+  name in a `fix-unsafe` or union fix followed to its class in the suite's own environment,
+  sqlalchemy not read): a defaulted generic bare 2,495 times by a hint and 2,698 by an own fix
+  (pandas 3,216, xarray 706, nibabel 606, optuna 341, dask 143); an undefaulted one by no hint, and
+  6 times by an own fix copying a parameter xarray's tests annotate `npt.NDArray`. So no hint or fix
+  is held to it: LVA005 reports it in the user's own annotation, past `vague`.
 - **Value flow**: **LVA009** (a value that doesn't fit the annotation; 10 findings on the corpus,
   each real), **LVA008** and **LVA010** (an annotation that could narrow, a union member no value
   uses), claimed only for a function's own names with every value known, and a user-defined type
