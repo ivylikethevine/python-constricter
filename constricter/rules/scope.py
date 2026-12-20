@@ -658,9 +658,15 @@ class Scope:
         """Report a vague annotation (LVA005), too deep a one (LVA006), or too long a tuple (LVA011).
 
         Vague as far as `vague` allows (see `vague_fits`) isn't LVA005, nor is a widening's own
-        (`marked`: see `widened`).
+        (`marked`: see `widened`). An installed generic class with a parameter of no default, written
+        bare (`npt.NDArray`), is a vague part (see `Facts.installed_generics`).
         """
-        if not marked and not vague_fits(annotation, self.settings.checks.vague, _own(self.settings)):
+        if not marked and not vague_fits(
+            annotation,
+            self.settings.checks.vague,
+            _own(self.settings),
+            self.settings.facts.installed_generics,
+        ):
             self.offences.append(Offence(*at(annotation), name, VAGUE_TYPE))
         if depth(annotation) >= self.settings.checks.nesting:
             self.offences.append(Offence(*at(annotation), name, NESTED_TYPE))

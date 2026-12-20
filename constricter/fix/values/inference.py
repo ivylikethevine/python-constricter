@@ -802,6 +802,21 @@ def joined(value: ast.AST, known: Known, declared: Mapping[str, str]) -> bool:
     return found is not None and displays.JOINED in found.kinds
 
 
+def classed(value: ast.AST, known: Known, declared: Mapping[str, str]) -> bool:
+    """Check whether `value` is an installed function's call typed by its signatures' class: a guess.
+
+    See `overloads.CLASSED`.
+
+    Returns:
+      Whether it is.
+
+    """
+    if not isinstance(value, ast.Call) or dotted(value.func) not in known.names.installed:
+        return False
+    found: Inference | None = inference(value, known, declared)
+    return found is not None and overloads.CLASSED in found.kinds
+
+
 def texted(value: ast.AST, known: Known, declared: Mapping[str, str]) -> bool:
     """Check whether `value` is a standard-library call typed as its text overload's `str` one: a guess.
 

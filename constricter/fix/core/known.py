@@ -667,6 +667,9 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     descriptors: Mapping[str, str | None] = field(default_factory=dict[str, str | None])
     # Its classes and theirs that are a framework's models, as it spells them (see `Known.frameworks`).
     frameworks: Mapping[str, str] = field(default_factory=dict[str, str])
+    # The generic classes of installed packages it names, as it spells them, a parameter of theirs
+    # with no default: bare, a vague part (LVA005).
+    installed_generics: frozenset[str] = frozenset()
     callees: Mapping[str, Callee] = field(default_factory=dict[str, Callee])
     # Whether a checked file calls one of its open functions: its check kept for a resume knowing
     # their parameters (see `callers.resumable`); a tree checked alone keeps it.

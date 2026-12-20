@@ -43,16 +43,37 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 25, once it's decided whether a bare installed generic is refused or written with `Any`.
-- 10: agreement read again on each mega run (0.15 blamed for under 0.1 on the latest, 0.105 on the
-  three before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
-  alone; they passed on the last eight runs (seven mega, one super). Both wait on the next mega run,
+- 24: a type variable's bound kept from `classed` where an argument binds it, then its bars again.
+- 10: agreement read again on each mega run (0.23 blamed for under 0.1 on the latest, 0.15 and
+  0.105 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
+  alone; they passed on the last nine runs (eight mega, one super). Both wait on the next mega run,
   a quarter hour each to read.
 - 8, by 8a: speed, last by this file's rule; the order holds about 7s of the first round.
 
 ## Now
 
 ### Built, waiting on a run
+
+#### 24. An overloaded library call with an argument of no known type
+
+An installed function's call its signatures don't agree on, the arguments of no known type, is
+typed by the class every signature they may match returns, where a type checker reads that class
+bare (every parameter of it defaulted, or none), as a guess (fix kind `classed`): `np.array(rows)`
+an `np.ndarray`. Measured first on `mega-12-19-2026-0325` (`scripts/scratch/overload_agreement.py`):
+of numpy's 4,031 unfixed calls, 2,986 go to a function whose every overload returns an `ndarray`
+(`np.array` 1,642, `np.asarray` 179, `np.zeros` 176, `np.arange` 150, `np.empty` 115); a checker's
+hint types 1,854 of them, an `ndarray` in 1,814 (97.8%). pandas's, xarray's and dask's callees
+weren't read (their re-exports not followed by the script). Done when a mega run reads the fixes'
+new type errors and the tests after them, and `classed`'s held and blamed against the likely bars.
+On `mega-12-19-2026-1958` (104 minutes, 16CPU/60GB): 4,345 `classed` guesses on `fix-unsafe`,
+3,502 on the union step (`np.ndarray` 2,640, `ndarray` 337, `DataFrame` 101, `Series` 33,
+`DataArray` 26), no test changed by one; on the union step 2,579 checked, 3 blamed (0.12 per 100,
+the bar under 0.1), 2,075 of 2,082 told held (99.7%). The 3: healthchecks' 2, Django's
+`get_object_or_404(Check, ...)` typed `Model`, its type variable's bound, where the class passed
+binds it to `Check` (6 errors each step); pandas's 1, a `np.vstack` overload refusing the bare
+`np.ndarray` (1). Left: a signature's class taken from a type variable's bound only where another
+signature open to the call names that class itself (`np.array`'s `NDArray[ScalarT]` beside its
+`ArrayT: ndarray`), not where every one goes through the bound; then the bars again. About 2 hours.
 
 #### 2. sqlalchemy's four `test_compare` failures after `infer-union`
 
@@ -83,25 +104,11 @@ half that was missing: the catalog's tests were named from the released runs and
 steps' (`suite_steps.told`), never the union's, which isn't among them, so four failing after the
 union alone were still listed as new; the union's own failures are now named too (a test with a
 failure no other run has). Done when a mega run where they fail lists them apart, not as new (they
-passed on the eight runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` and
-`mega-12-19-2026-0325` among them, so it's still to see). A quarter hour to read the run that shows
+passed on the nine runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` and
+`mega-12-19-2026-1958` among them, so it's still to see). A quarter hour to read the run that shows
 it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
-
-#### 25. An installed generic class written bare, by a hint and by LVA005
-
-`--fix`'s own inference never writes an installed generic class without its arguments (`np.ndarray`,
-[FIXES.md](FIXES.md)), but `hinted._way` offers any class outside the standard library written bare,
-and LVA005's `vague_parts` counts a bare generic only among `GENERICS`, so neither sees the `Any`
-it holds. On `mega-12-16-2026-2258`'s union step the checkers' hints write `np.ndarray` 2,206 times
-(and `DataFrame`, `Series`, which pandas-stubs makes generic, more). How: read whether an installed
-class is generic from its stub (`stubs/signatures.py` reads the type parameters already), and hold
-hints and LVA005 to it; then either refuse a bare one in a hint, or let `--fix` write the class with
-`Any` arguments where `vague` allows one (`npt.NDArray[Any]` at 0). To decide first: which. Done
-when a hint and an own fix write an installed generic class the same way, and LVA005 reports a bare
-one in a user's annotation. About 6 hours; coverage down by up to 2,206 hinted fixes if refused, up
-by what item 24 gives if written with `Any`.
 
 #### 8. A parallel check, past its longest chain
 
@@ -193,6 +200,7 @@ with `scripts/guess_report.py --from FOLDER --step infer-union`:
 | `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
 | `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
 | `mega-12-19-2026-0325` |   9,580 |             14 |           0.15 |  8,491 |     98.2 |
+| `mega-12-19-2026-1958` |  10,307 |             24 |           0.23 |  8,853 |     98.1 |
 
 The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass at
 about 12,400 checked, 9 at the 9,580 of `mega-12-19-2026-0325`, whose step checked about 2,800
@@ -358,33 +366,6 @@ built for now, the first the one worth building:
   by, which no rule here avoids, as for a written return (the signature codes,
   [COMPLETED.md](COMPLETED.md#corpus)).
 
-### To measure, some time
-
-#### 24. An overloaded library call with an argument of no known type
-
-On `mega-12-16-2026-2258`'s census, 14,773 calls into numpy, pandas, xarray, dask and scipy have no
-fix (9,268 of them `imported`): `np.array` 1,909, `np.arange` 248, `np.asarray` 224, `np.zeros` 218,
-and `np.array([4, 6, 5])` among them, since a `list[int]` is no `_ArrayLike` of a numpy scalar and
-the overload it falls to returns `NDArray[Any]`. The checkers' hints type about 1,600 of the numpy
-calls in the suites, and `pd.concat`, `pd.read_excel` and `xr.concat`'s, by picking an overload.
-How: the overloads the known arguments leave, where an unknown one could match several; where they
-agree on the returned class, that class, with `Any` for the arguments they differ in, written as
-item 25 decides. Measure first, the fixes and the new errors on pandas, xarray and dask, a guess's
-tier. Done when measured and built or declined. About 10 hours; coverage up to 0.3% of the mega
-run's bindings, a guess.
-
-#### 27. A callee's return by each call's arguments
-
-pyright types a call of a function with unannotated parameters by its `return`s read again with the
-call's arguments' types; `--fix` reads them once, unbound, and `echoed` (a method returning a
-parameter as given) is the only such case it takes (71 bindings on the mega corpora). Of the
-`self.method()` bindings with no fix, 1,779 return a parameter or a local with no fix
-([COMPLETED.md](COMPLETED.md#corpus)), and the checker-only hints of reason `member`, `receiver`
-and `untyped` on `mega-12-16-2026-2258`'s union step are about 8,700. How: a call whose callee's
-`return`s rest on its parameters reads them again with the arguments' types bound, one level deep,
-as a guess. Measure first on pydantic and pandas against the checkers' hints: the fixes, the new
-errors. Done when measured and built or declined. About 12 hours; coverage unknown until measured.
-
 ### Ongoing
 
 #### 12. Revisit the disabled rules
@@ -415,6 +396,10 @@ pass.
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).
 - 2026-11-06: none of 9's four refusals built for now; the exhausted union first if any is (9).
   2026-11-17: kept so, the item moved to Later: 5 new errors in about 3,200 traced fixes.
+- 2026-12-19: declined for now, a callee's return read again with each call's arguments (27,
+  removed): on `mega-12-19-2026-0325`, of the unfixed calls to a checked function, those whose
+  `return`s rest on its parameters are 5 on pydantic and 770 on pandas, a checker's hint typing 3
+  and 50 of them (`scripts/scratch/returns_by_arguments.py`).
 - 2026-12-19: declined, types predicted by a model (Type4Py, TypeT5 and the like), the item
   removed: the project's types are deterministic and need no resource from outside it, and none of
   them is either (11).

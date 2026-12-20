@@ -141,6 +141,7 @@ def imported(
         taken.descriptors,
         frozenset(taken.defaulted_generics),
         {**_own_frameworks(catalog, target), **taken.frameworks},
+        frozenset(taken.installed_generics),
     )
 
 
@@ -261,6 +262,7 @@ class _Taken(NamedTuple):
     descriptors: dict[str, str | None]
     defaulted_generics: set[str]
     frameworks: dict[str, str]  # its classes that are a framework's models (see `index.frameworks`)
+    installed_generics: set[str]  # those of `generics` an installed package defines
 
 
 def _taking(attributes: dict[str, dict[str, str]], methods: dict[str, dict[str, str]]) -> _Taken:
@@ -270,7 +272,17 @@ def _taking(attributes: dict[str, dict[str, str]], methods: dict[str, dict[str, 
       It, nothing else taken yet.
 
     """
-    return _Taken(attributes, methods, {}, {}, set(), {}, {}, set(), {})
+    return _Taken(attributes, methods, {}, {}, set(), {}, {}, set(), {}, set())
+
+
+def _take_generic(key: str, defined: tuple[Module, str], taken: _Taken) -> None:
+    """Add a class to `taken`'s generics as the file spells it (`key`): defaulted or not, installed."""
+    if defined[1] in defined[0].generics:
+        taken.generics.add(key)
+        if defined[0].installed:
+            taken.installed_generics.add(key)
+    if defined[1] in defined[0].defaulted_generics:
+        taken.defaulted_generics.add(key)
 
 
 def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded: dict[str, Guarded]) -> None:
@@ -278,10 +290,7 @@ def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded:
     key: str
     defined: tuple[Module, str]
     for key, defined in spelled_classes(catalog, target, named, taken.generics):
-        if defined[1] in defined[0].generics:
-            taken.generics.add(key)
-        if defined[1] in defined[0].defaulted_generics:
-            taken.defaulted_generics.add(key)
+        _take_generic(key, defined, taken)
         if defined[1] in defined[0].generic_members:
             klass: GenericClass = defined[0].generic_members[defined[1]]
             taken.generic[key] = generic_portable(catalog.modules, (target, defined), key, klass, guarded)

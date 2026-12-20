@@ -620,8 +620,13 @@ A type it names is written through a public module re-exporting it that the file
 (`typed.Thing`, after `import typed`), else imported from one (`from typed import Thing`, not
 `typed._types`; a module exports what `__all__` lists, or else what it defines and imports as
 itself, `from m import x as x`), or not written; and one of its generic classes is never written
-bare (`np.ndarray`). A class a module the file imports re-exports has its members there
-(`pytest.LogCaptureFixture`'s `text`, `pkg.Row`'s).
+bare where a type parameter of it has no default (`np.ndarray`'s all have one). A class a module
+the file imports re-exports has its members there (`pytest.LogCaptureFixture`'s `text`,
+`pkg.Row`'s). Where a call's arguments leave several of a function's overloads that return different
+types (`np.array(rows)`, `rows` of no known type: an `NDArray[ScalarT]` of no bound scalar, the
+argument's own array class, an `NDArray[Any]`), but each is one class a type checker reads bare,
+through aliases and type variables' bounds, the call is that class, as a guess (`classed`):
+`np.ndarray`.
 
 An installed package that declares no types (no `py.typed`, no stubs) is typed by typeshed's
 third-party stubs where basedpyright, installed on the same path, bundles a set for it
@@ -708,7 +713,10 @@ A fix is never vaguer than `vague` (`--vague LEVEL`) lets an annotation be, whic
 past: by default (-1) it has no `Any`, `object` or generic without its parameters in it (a name the
 module binds itself, or imports from outside `typing` and `collections`, is no generic: numpy's
 `default_rng() -> Generator` is its own `Generator`, mypy's `Type` its own class, and so is
-`np.random.Generator`, through a module it imports). At 0 it may
+`np.random.Generator`, through a module it imports). An installed package's generic class counts
+where a type parameter has no default (`npt.NDArray`): LVA005 reports it bare in an annotation,
+though a fix or a hint isn't held to it yet; one whose every parameter has a default (`np.ndarray`)
+a type checker reads bare with them, so it doesn't. At 0 it may
 have one, inside a type that says the rest (`dict[str, Any]`, `tuple[Row, Any]`); at a level N from
 1, N + 1 of them (`tuple[Any, Any]` at 1), or one alone (`Any`, `Any | None`). Every source answers
 to it: a declared return (a function's, a method's, another checked file's), a copy, a loop's
@@ -1259,6 +1267,7 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `named`         | a bare parameter, by the one type the checked files annotate its name with (a guess)          |
 | `default`       | a bare parameter no guess types, by its literal default (`x=0`: `int`)                        |
 | `framework`     | a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)            |
+| `classed`       | an installed function's call, by the class each signature it may match returns (a guess)      |
 | `declared`      | an installed package's own annotation, or typeshed's stub for another version of it (a guess) |
 
 The wider types `fix-widen` adds are kinds too: see [below](#wider-types-fix-widen).

@@ -68,6 +68,7 @@ FIX_KINDS: dict[str, str] = {
     "named": "a bare parameter, by the one type the checked files annotate its name with (a guess)",
     "default": "a bare parameter no guess types, by its literal default (`x=0`: `int`)",
     "framework": "a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)",
+    "classed": "an installed function's call, by the class each signature it may match returns (a guess)",
     "declared": "an installed package's own annotation, with no `py.typed` to vouch for it (a guess)",
     "alias": "a module's type alias, a subscript or a union of types: `TypeAlias`",
     "callable": "a function or a bound method bound to a name, by what its call gives",

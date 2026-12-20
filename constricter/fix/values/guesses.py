@@ -10,12 +10,13 @@ from constricter.fix.core.known import PARAM, Inference, Known, stood
 from constricter.fix.libraries import stdlib, walks
 from constricter.fix.libraries.library import library_class
 from constricter.fix.libraries.opened import opened, opened_path
-from constricter.fix.libraries.overloads import TEXT
+from constricter.fix.libraries.overloads import CLASSED, TEXT
 from constricter.fix.values import called, decided, displays, echoed, shapes
 from constricter.fix.values.inference import (
     CONTAINER_BUILDERS,
     OPERAND,
     RETURNED,
+    classed,
     inference,
     inferred,
     inferring,
@@ -47,7 +48,7 @@ _PARAM: Final = "param"
 # a node's field, but a constant's value; a list holds `None` for a `**` key or a required keyword's default
 _Field: TypeAlias = ast.AST | list[ast.AST | str | None] | str | int | None
 # What types a value without its guessed names only as a guess of its own.
-_GUESSED_ALONE: Final = frozenset({TEXT, OPERAND})
+_GUESSED_ALONE: Final = frozenset({TEXT, OPERAND, CLASSED})
 _UNKNOWN: Final = "_constricter_unknown"  # a name no scope binds: a value of no known type
 _CERTAIN_BUILTINS: Final = frozenset(
     BUILTIN_RETURNS.keys() | CONTAINER_BUILDERS.keys() | ITERATORS | {"type", "getattr"},
@@ -170,9 +171,10 @@ def guessing(
         if joined(node, known, declared):
             unsafe, named = True, False
             found.add(displays.JOINED)
-        if texted(node, known, inside):  # with the comprehensions' targets typed
+        alone: str | None
+        if (alone := _guessed_call(node, known, inside)) is not None:  # the comprehensions' targets typed
             unsafe, named = True, False
-            found.add(TEXT)
+            found.add(alone)
         if operand_typed(node, known, inside):
             operands.append(node)
         if _is_guess(node, known, guesses, inside):
@@ -189,6 +191,18 @@ def guessing(
     if not unsafe or (named and not _rests(value, known, guesses, declared)):
         return False, frozenset()
     return True, frozenset(found)
+
+
+def _guessed_call(node: ast.AST, known: Known, declared: Mapping[str, str]) -> str | None:
+    """Name the guess a call's own type is, whatever its arguments: a text overload's, an installed class's.
+
+    Returns:
+      `TEXT` (see `texted`), `CLASSED` (see `classed`), or `None`.
+
+    """
+    if texted(node, known, declared):
+        return TEXT
+    return CLASSED if classed(node, known, declared) else None
 
 
 def _rests_on_operands(

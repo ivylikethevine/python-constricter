@@ -124,6 +124,9 @@ class ReadSignature(NamedTuple):
     # variables' bounds, likewise (see `constricter.fix.index.stubs.signatures`).
     receiver: str | None = None
     bounds: tuple[tuple[str, str], ...] = ()
+    # The class its return is, whatever its arguments, where a type checker reads it bare
+    # (`numpy.ndarray`, of `NDArray[ScalarT]` or `ArrayT: ndarray`; see `overloads.CLASSED`).
+    klass: str | None = None
 
 
 class Expansion(NamedTuple):
