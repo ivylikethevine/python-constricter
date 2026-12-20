@@ -71,6 +71,8 @@ _TYPES_FIX_UNSAFE: Final = "types-fix-unsafe"
 _V0_3_6: Final = "0.3.6"
 _VARIES: Final = "varies"
 _VERDICTS_JSONL_SUFFIX: Final = ".verdicts.jsonl"
+_WORK: Final = "WORK"
+_GIT_FAILED: Final = "fatal: unable to access 'https://example.invalid/a/'\n"  # git's error, a failed fetch
 
 _SUITE: Final = Suite("https://example.invalid/a", "1", "src/a", (), PYTEST, (("mypy",),), at_once=2)
 _PASSED: Final[Record] = {"counts": {"passed": 2}, "failed": []}
@@ -713,6 +715,30 @@ def test_pytests_tests_are_read_from_their_junit_reports(
     raw: Suite = Suite("", "", "", (), ("python", "-m", "unittest"))
     assert corpus_suite.tested(tmp_path, raw, None, None).failed == {"tests/test_a.py::test_y"}
     assert not any(word.startswith(_JUNITXML_OPTION) for word in ran[-1])
+
+
+def test_a_failed_clone_or_submodule_fetch_says_gits_error_and_goes_no_further(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The corpus, the git command and git's output; not a settings file missing from no checkout."""
+    ran: list[list[str]] = []
+
+    def completed(args: list[str], *_args: object, **_options: object) -> SimpleNamespace:
+        ran.append(list(args))
+        return SimpleNamespace(returncode=128, stdout="", stderr=_GIT_FAILED)
+
+    monkeypatch.setattr(corpus_suite, _WORK, tmp_path)
+    monkeypatch.setattr(corpus_suite, _COMPLETED, completed)
+    with pytest.raises(RuntimeError, match=f"^a: git clone failed:\n{_GIT_FAILED}$"):
+        _ = corpus_suite.checkout("a", _SUITE)
+    assert [args[:2] for args in ran] == [["git", "clone"]]
+    assert not (tmp_path / "a-1").exists()
+    (tmp_path / "a-1" / ".git" / "info").mkdir(parents=True)  # cloned, its submodules not yet fetched
+    ran.clear()
+    with pytest.raises(RuntimeError, match=f"^a: git submodule failed:\n{_GIT_FAILED}$"):
+        _ = corpus_suite.checkout("a", _SUITE._replace(submodules=True, install=(("pip", "install", "."),)))
+    assert [args[:2] for args in ran] == [["git", "submodule"]]  # nothing installed after it
 
 
 def test_tests_python_c_runs_are_traced_on_their_workers(

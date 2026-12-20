@@ -258,6 +258,21 @@ def command_output(args: Sequence[str], cwd: Path) -> str:
     return _run(args, cwd)[1]
 
 
+def _checked(name: str, args: Sequence[str], cwd: Path) -> None:
+    """Run a command in `cwd` that has to succeed, for corpus `name`.
+
+    Raises:
+      RuntimeError: it failed; the message ends with its output.
+
+    """
+    status: int
+    output: str
+    status, output = _run(args, cwd)
+    if status:
+        message: str = f"{name}: {' '.join(args[:2])} failed:\n{output}"
+        raise RuntimeError(message)
+
+
 def in_venv(root: Path, command: Sequence[str]) -> list[str]:
     """Take `command`'s first word from the checkout's `.venv/bin`.
 
@@ -300,14 +315,15 @@ def checkout(
       The checkout.
 
     Raises:
-      RuntimeError: an install command failed.
+      RuntimeError: the clone, its submodules' fetch or an install command failed.
 
     """
     root: Path = WORK / (f"{name}-{suite.tag}-{apart}" if apart else f"{name}-{suite.tag}")
     uv: str = os.environ.get(_UV_2) or shutil.which(_UV) or "uv"
     if not root.is_dir():
         WORK.mkdir(parents=True, exist_ok=True)
-        _ = command_output(
+        _checked(
+            name,
             ["git", "clone", "-q", "--depth", "1", "--branch", suite.tag, suite.repository, str(root)],
             WORK,
         )
@@ -319,7 +335,7 @@ def checkout(
     done: str | None = marker.read_text(encoding=UTF8) if marker.exists() else None
     if done is None or (done and done != wanted):  # an empty one is from before it held the hash
         if suite.submodules:
-            _ = command_output(["git", "submodule", "update", "-q", "--init", "--depth", "1"], root)
+            _checked(name, ["git", "submodule", "update", "-q", "--init", "--depth", "1"], root)
         command: tuple[str, ...]
         for command in suite.install:
             status: int
