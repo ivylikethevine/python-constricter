@@ -34,6 +34,8 @@ _PYRIGHT: Final = "pyrightconfig.json"
 _TY: Final = "ty.toml"
 _EVERY: Final = [_PYRIGHT, _PYREFLY, _TY]
 _PROJECT: Final = "pyproject.toml"
+_PYTEST_INI: Final = "pytest.ini"
+_EMPTY_PYTEST: Final = "[pytest]\n"  # the `pytest.ini` a checkout with no pytest settings is given
 _WINDOWS: Final = "nt"  # `os.name`'s
 _OWN: Final = "[rules]\n"  # a checkout's own settings for ty
 _EMPTY: Final = "{}\n"  # an empty `pyrightconfig.json`
@@ -99,7 +101,7 @@ def test_a_checker_with_no_settings_of_its_own_is_given_empty_ones(
         ("tox.ini", "[tox]\n\n[pytest]\naddopts = -ra\n", False),
         ("setup.cfg", "[metadata]\nname = pkg\n", True),
         ("setup.cfg", "[tool:pytest]\naddopts = -ra\n", False),
-        ("pytest.ini", "", False),
+        (_PYTEST_INI, "", False),
         (".pytest.ini", "", False),
         ("pytest.toml", "", False),
         (".pytest.toml", "", False),
@@ -131,9 +133,9 @@ def test_a_checkout_with_no_pytest_settings_is_given_empty_ones(
         _ = (tmp_path / name).write_text(text, encoding=UTF8)
     checker_settings.settled(tmp_path)
     excluded: list[str] = (tmp_path / ".git" / "info" / "exclude").read_text(encoding=UTF8).splitlines()
-    assert ("/pytest.ini" in excluded) is given
+    assert (f"/{_PYTEST_INI}" in excluded) is given
     if given:
-        assert (tmp_path / "pytest.ini").read_text(encoding=UTF8) == "[pytest]\n"
+        assert (tmp_path / _PYTEST_INI).read_text(encoding=UTF8) == _EMPTY_PYTEST
     checker_settings.settled(tmp_path)  # once: the file it wrote is pytest's
     assert (tmp_path / ".git" / "info" / "exclude").read_text(encoding=UTF8).splitlines() == excluded
 

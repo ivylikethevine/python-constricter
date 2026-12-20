@@ -1,9 +1,12 @@
 """Why a call has no fix: the reason `--format=json` gives (`unfixed`), for the corpus census."""
 
+import ast
 import textwrap
 
 from constricter import Checks, check_source
-from constricter.fix.values.refused import REASONS
+from constricter.fix.core.known import Known
+from constricter.fix.values.refused import REASONS, waited
+from constricter.source.words import EVAL
 
 _SOURCE: str = """
 import json
@@ -89,6 +92,14 @@ def test_an_imported_call_with_no_fix_names_its_module() -> None:
         "parsed": "xmltodict.parse",
         "message": "google.protobuf.json_format.loads",
     }
+
+
+def test_an_imported_call_names_nothing_where_its_imports_werent_read() -> None:
+    """A module not read for its imports, or a callee that isn't a name: nothing to name it by."""
+    nothing: Known = Known({}, frozenset(), {}, {})
+    call: ast.expr
+    for call in (ast.parse("y.safe_load('')", mode=EVAL).body, ast.parse("make()()", mode=EVAL).body):
+        assert not waited(call, nothing, {}, "imported")
 
 
 def test_an_awaited_method_call_names_what_it_waited_on() -> None:

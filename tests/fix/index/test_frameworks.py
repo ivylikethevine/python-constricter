@@ -50,10 +50,12 @@ def view(code: str) -> None:
     print(got, made, first, counted, there, narrowed, later, custom, listed, other, kept_count, kept_first)
 
 
-def action(rows: QuerySet[Check]) -> None:
+def action(rows: QuerySet[Check], code: str) -> None:
     picked = rows.get()
     changed = rows.update(code="")
-    print(picked, changed)
+    upper = code.upper()
+    initial = code[0].upper()
+    print(picked, changed, upper, initial)
 """
 _UNNAMED: Final = """
 from pkg.models import Check
@@ -67,6 +69,8 @@ _DB: Final = """
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
+picked = [SQLAlchemy][0]()  # a callee that isn't a name: not read as one
+other = Elsewhere()  # one the module doesn't import
 """
 _TABLES: Final = """
 from pkg.db import db
@@ -138,6 +142,8 @@ def test_a_django_managers_queries_are_typed_by_the_model(
         "kept_first": ("Check | None", True),
         "picked": ("Check", True),  # and on a parameter
         "changed": ("int", True),
+        "upper": ("str", False),  # a local of no query set's: the method's own type
+        "initial": ("str", False),  # nor a subscript's
     }
     assert _fixes(tmp_path, capsys, "unnamed.py") == {"narrowed": (None, False)}
 

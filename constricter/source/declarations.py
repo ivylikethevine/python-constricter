@@ -11,7 +11,7 @@ from functools import lru_cache
 from typing import Final, NamedTuple, TypeAlias, cast
 from weakref import WeakKeyDictionary
 
-from constricter.source.annotations import node_name, words
+from constricter.source.annotations import dotted, node_name, words
 from constricter.source.concrete import binds_all, unbound_names
 from constricter.source.decorators import Held, passing, spelled
 from constricter.source.keys import key, keys
@@ -838,7 +838,8 @@ def _imported_names(tree: ast.Module) -> frozenset[str]:
 def subscripted_bases(tree: ast.Module) -> dict[str, tuple[str, ...]]:
     """Map each class the module defines once to its subscripted bases, as written (`GroupBy[DataFrame]`).
 
-    Its arguments bind the base's type parameters, for its members read through the class.
+    Its arguments bind the base's type parameters, for its members read through the class. A
+    (dotted) name subscripted alone: a computed base's (`make()[Frame]`) bind nothing the index reads.
 
     Returns:
       Each such class's, for those with one.
@@ -849,7 +850,9 @@ def subscripted_bases(tree: ast.Module) -> dict[str, tuple[str, ...]]:
     node: ast.ClassDef
     for node in _class_nodes(tree):
         subscripted: tuple[str, ...] = tuple(
-            ast.unparse(base) for base in node.bases if isinstance(base, ast.Subscript)
+            ast.unparse(base)
+            for base in node.bases
+            if isinstance(base, ast.Subscript) and dotted(base.value) is not None
         )
         if subscripted and counts[node.name] == 1:
             found[node.name] = subscripted

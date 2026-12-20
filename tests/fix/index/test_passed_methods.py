@@ -1,16 +1,11 @@
 """A method under another module's decorator typed to give the function back: its return types its calls."""
 
-import json
-import textwrap
 from pathlib import Path
-from typing import Final, TypeAlias, cast
+from typing import Final
 
 import pytest
 
-from constricter.cli import command as cli
-from constricter.source.words import UTF8
-
-_Json: TypeAlias = dict[str, object]
+from tests.fix.index import written
 
 _DECORATORS: Final = """
 from collections.abc import Callable
@@ -92,30 +87,13 @@ def f(frame: Frame, sub: Sub, override: Override) -> None:
 """
 
 
-def _write(path: Path, source: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_text(textwrap.dedent(source), encoding=UTF8, newline="\n")
-
-
 def test_a_method_under_a_decorator_giving_it_back_is_typed_by_its_return(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Bare, a factory's, a class's instance's; a subclass in its file too; not one that wraps it."""
-    name: str
-    source: str
-    for name, source in (("__init__", ""), ("deco", _DECORATORS), ("frame", _FRAME), ("use", _USE)):
-        _write(tmp_path / "pkg" / f"{name}.py", source)
-    _ = cli.main(["--format=json", "--jobs=1", str(tmp_path / "pkg")])
-    results: list[_Json] = cast("list[_Json]", json.loads(capsys.readouterr().out))
-    found: dict[str, str | None] = {
-        str(result["message"]).split("'")[1]: None
-        if result["fix"] is None
-        else cast("str", cast("_Json", result["fix"])["annotation"])
-        for result in results
-        if str(result["path"]).endswith("use.py")
-    }
-    assert found == {
+    written.package(tmp_path, (("__init__", ""), ("deco", _DECORATORS), ("frame", _FRAME), ("use", _USE)))
+    assert written.fixes(tmp_path / "pkg", capsys) == {
         "kept": "int",
         "deprecated": "str",
         "appended": "bytes",

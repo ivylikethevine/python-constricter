@@ -69,7 +69,7 @@ def settled(root: Path) -> None:
     pytest's, whose tests then run as with no settings at all, not under this project's.
     """
     name: str
-    for name in [*own(root), *_pytest_own(root)]:
+    for name in (*own(root), *_pytest_own(root)):
         stream: IO[str]
         with (root / ".git" / "info" / "exclude").open("a", encoding=UTF8) as stream:
             _ = stream.write(f"/{name}\n")

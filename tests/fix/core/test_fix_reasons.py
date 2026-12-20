@@ -16,6 +16,9 @@ from constricter.offences import Level, Offence
 from constricter.source.words import UTF8
 
 _LITERAL: Final = {"kinds": ["literal"], "imports": list[str]()}  # a literal's fix: no import
+# The `constricter-fix-likely` hook's command, and its serial run.
+_LIKELY_ENTRY: Final = "entry: constricter --fix --likely --quiet\n"
+_SERIAL: Final = "require_serial: true"
 # One JSON result, and its `fix` object.
 _Fix: TypeAlias = dict[str, str | bool | list[str]]
 _Entry: TypeAlias = dict[str, str | int | _Fix | None]
@@ -283,5 +286,5 @@ def test_the_likely_hook_runs_fix_with_likely_in_one_process() -> None:
         (Path(__file__).parents[3] / ".pre-commit-hooks.yaml").read_text(encoding=UTF8).split("- id: ")
     )
     likely: str = next(hook for hook in hooks if hook.startswith("constricter-fix-likely\n"))
-    assert "entry: constricter --fix --likely --quiet\n" in likely
-    assert "require_serial: true" in likely
+    assert _LIKELY_ENTRY in likely
+    assert _SERIAL in likely

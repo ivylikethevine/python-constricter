@@ -28,6 +28,14 @@ _STDIN: Final = "stdin"
 _ARGV: Final = "argv"
 
 _KILLPG: Final = "killpg"
+_KILLABLE: Final = "killable"
+_GETPGID: Final = "getpgid"
+_GETPGRP: Final = "getpgrp"
+# Made-up process ids: a group's leader, a process in the caller's group, that group, one gone.
+_LEADER: Final = 4_000_001
+_MEMBER: Final = 4_000_002
+_OWN_GROUP: Final = 4_000_003
+_GONE: Final = 4_000_004
 _RUN: Final = "run"
 _TASKKILL: Final = "taskkill.exe"
 
@@ -256,17 +264,23 @@ def test_a_server_already_gone_is_not_an_error() -> None:
         guard.kill(server)
 
 
-@pytest.mark.skipif(sys.platform == _WINDOWS, reason=_POSIX_GROUP)
 def test_a_process_group_is_killed_where_there_are_groups(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Where there are process groups (POSIX), a running server's own is killed; one already gone is fine."""
+    """Where there are process groups (POSIX), a running server's own is killed; one already gone is fine.
+
+    Its group taken for one of its own (`killable`'s to judge), so it runs where there are none too.
+    """
     killed: list[tuple[int, int]] = []
 
     def killpg(group: int, number: int) -> None:
         killed.append((group, number))
         raise ProcessLookupError
 
+    def killable(_group: int) -> bool:
+        return True
+
     monkeypatch.setattr(os, _KILLPG, killpg, raising=False)
     monkeypatch.setattr(signal, _SIGKILL, 9, raising=False)
+    monkeypatch.setattr(guard, _KILLABLE, killable)
     server: subprocess.Popen[bytes]
     with subprocess.Popen(_SLEEPS, start_new_session=True) as server:
         guard.kill(server)
@@ -304,3 +318,24 @@ def test_only_a_group_of_its_own_is_killable() -> None:
         assert not guard.killable(shared.pid)  # in this process's group
         alone.kill()
         shared.kill()
+
+
+def test_a_group_is_judged_by_its_leader_where_groups_are_stood_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same checks with the groups made up, so they run where there are none (Windows) too."""
+    groups: dict[int, int] = {_LEADER: _LEADER, _MEMBER: _OWN_GROUP}
+
+    def getpgid(pid: int) -> int:
+        if pid not in groups:
+            raise ProcessLookupError
+        return groups[pid]
+
+    def getpgrp() -> int:
+        return _OWN_GROUP
+
+    monkeypatch.setattr(os, _GETPGID, getpgid, raising=False)
+    monkeypatch.setattr(os, _GETPGRP, getpgrp, raising=False)
+    assert guard.killable(_LEADER)
+    assert not guard.killable(_MEMBER)  # in this process's group
+    assert not guard.killable(_GONE)
+    assert not any(guard.killable(group) for group in (-1, 0, 1))
+    assert not guard.killable(os.getpid())

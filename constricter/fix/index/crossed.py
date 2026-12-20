@@ -10,7 +10,7 @@ only where every name in a type means the same in the file as where it was writt
 import ast
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
-from typing import Final, NamedTuple, TypeAlias
+from typing import Final, NamedTuple, TypeAlias, cast
 
 from constricter.fix.core.known import Classes, Guarded, Origin, Partial, Returns
 from constricter.fix.index import frameworks, plain
@@ -468,36 +468,29 @@ def _arguments(
         )
         text: str
         for text in writer[0].subscripts.get(writer[1], ()):
-            subscript: tuple[ClassKey, list[str]] | None = _subscript(modules, writer[0], text)
-            line: _Line | None = None if subscript is None else lines.get(subscript[0])
+            subscript: tuple[ClassKey, list[str]] = _subscript(modules, writer[0], text)
+            line: _Line | None = lines.get(subscript[0])
             generic: GenericClass | None = None if line is None else _generic_line(modules, line)
-            if (
-                subscript is None
-                or generic is None
-                or subscript[0] in found
-                or len(subscript[1]) != len(generic.params)
-            ):
+            if generic is None or subscript[0] in found or len(subscript[1]) != len(generic.params):
                 continue
             given: dict[str, str] = dict(zip(generic.params, subscript[1], strict=True))
             found[subscript[0]] = _bound(modules, (target, writer[0]), binding, given, guarded)
     return found
 
 
-def _subscript(modules: Mapping[str, Module], module: Module, text: str) -> tuple[ClassKey, list[str]] | None:
+def _subscript(modules: Mapping[str, Module], module: Module, text: str) -> tuple[ClassKey, list[str]]:
     """Read a subscripted base as `module` writes it (`GroupBy[DataFrame]`): the class, and its arguments.
 
+    `text`: one of `Module.subscripts`', always a (dotted) name subscripted.
+
     Returns:
-      The class's module and name, through imports; each argument as written. `None` for a base
-      that isn't a name subscripted.
+      The class's module and name, through imports; each argument as written.
 
     """
-    node: ast.expr = ast.parse(text, mode=EVAL).body
-    base: str | None = dotted(node.value) if isinstance(node, ast.Subscript) else None
-    if base is None or not isinstance(node, ast.Subscript):
-        return None
+    node: ast.Subscript = cast("ast.Subscript", ast.parse(text, mode=EVAL).body)
     where: str
     called: str
-    where, _, called = plain.resolved(modules, module, base).rpartition(".")
+    where, _, called = plain.resolved(modules, module, cast("str", dotted(node.value))).rpartition(".")
     given: list[ast.expr] = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
     return (where, called), [ast.unparse(arg) for arg in given]
 
