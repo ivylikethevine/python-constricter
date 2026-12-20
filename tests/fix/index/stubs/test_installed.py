@@ -884,3 +884,77 @@ def test_an_installed_generic_written_bare_is_vague(
     _ = cli.main(["--select=LVA005", "--format=json", "--jobs=1", str(main)])
     found: list[_Json] = cast("list[_Json]", json.loads(capsys.readouterr().out))
     assert sorted(str(each["message"]).split("'")[1] for each in found) == ["a", "b", "f"]
+
+
+OVERLOADED: Final = {
+    "made/py.typed": "",
+    "made/__init__.pyi": """\
+        from typing import Any, Generic, TypeVar, overload
+
+        D = TypeVar("D", default=int)
+        T = TypeVar("T")
+
+        class Array(Generic[D]): ...
+        class Box(Generic[T]): ...
+
+        type Vector[X] = Array[X]
+
+        @overload
+        def make[A: Array](obj: A) -> A: ...
+        @overload
+        def make(obj: bytes) -> Vector[int]: ...
+        @overload
+        def make(obj: object) -> Array[Any]: ...
+
+        @overload
+        def boxed(obj: bytes) -> Box[int]: ...
+        @overload
+        def boxed(obj: object) -> Box[Any]: ...
+
+        @overload
+        def mixed(obj: bytes) -> Array[int]: ...
+        @overload
+        def mixed(obj: object) -> str: ...
+
+        type Loop = Around
+        type Around = Loop
+
+        @overload
+        def looped(obj: bytes) -> Loop: ...
+        @overload
+        def looped(obj: object) -> Around: ...
+    """,
+}
+MAKING: Final = """
+import made
+
+
+def run(rows):
+    a = made.make(rows)
+    b = made.boxed(rows)
+    c = made.mixed(rows)
+    d = made.looped(rows)
+    return a, b, c, d
+"""
+
+
+def test_overloads_returning_one_class_type_a_call_by_it_as_a_guess(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Through an alias, a type variable's bound; not a class whose parameter has no default, two, or none."""
+    site: Path = _site(tmp_path, OVERLOADED)
+    monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
+    main: Path = tmp_path / "project" / "main.py"
+    main.parent.mkdir()
+    _ = main.write_text(textwrap.dedent(MAKING), encoding=UTF8, newline="\n")
+    _ = cli.main(["--format=json", "--jobs=1", "--unsafe-fixes", str(main)])
+    fixes: dict[str, _Json | None] = {
+        str(each["message"]).split("'")[1]: cast("_Json | None", each["fix"])
+        for each in cast("list[_Json]", json.loads(capsys.readouterr().out))
+    }
+    assert [fixes[name] for name in ("b", "c", "d")] == [None, None, None]
+    made: _Json = cast("_Json", fixes["a"])
+    assert (made["annotation"], made["unsafe"], made["kinds"]) == ("made.Array", True, ["call", "classed"])

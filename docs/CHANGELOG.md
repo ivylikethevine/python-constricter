@@ -6,6 +6,10 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` guesses an installed function's call whose overloads, its arguments of no known type,
+  return different types of one class a type checker reads bare (fix kind `classed`):
+  `np.array(rows)`, `np.zeros(n)`, `np.asarray(x)` an `np.ndarray`.
+
 - LVA005 reports an installed package's generic class written without its arguments in an
   annotation (`x: npt.NDArray`, `x: arrays.Array`), where one of its type parameters has no
   default; one whose every parameter has a default (`np.ndarray`) is read by a type checker with

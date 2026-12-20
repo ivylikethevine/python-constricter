@@ -231,13 +231,11 @@ class Reader(Resolver):
             )
             for param in signature.params
         )
-        returns: str | None = (
-            None
-            if signature.returns is None
-            else self._template(ast.parse(signature.returns, mode=EVAL).body, scope, 0)
-        )
+        returns: str | None
+        klass: str | None
+        returns, klass = self._returns(signature.returns, scope)
         if signature.self_type is None:
-            return ReadSignature(params, returns, None)
+            return ReadSignature(params, returns, None, klass=klass)
         # A method declaring its `self` (`self: NDArray[ScalarT]`) is for such instances alone.
         receiver: str | None = self.pattern(parse_text(signature.self_type), scope)
         # Each type variable `self`'s pattern names, bounded (its constraints, for a constrained one).
@@ -265,7 +263,63 @@ class Reader(Resolver):
             None if receiver is not None else [MAYBE],
             receiver,
             tuple(bounds),
+            klass,
         )
+
+    def _returns(self, declared: str | None, scope: Scope) -> tuple[str | None, str | None]:
+        """Read a signature's declared return: as a template, and as the class it is (see `_head_class`).
+
+        Returns:
+          Both; `None` for either where it can't be read so.
+
+        """
+        if declared is None:
+            return None, None
+        expr: ast.expr = ast.parse(declared, mode=EVAL).body
+        return self._template(expr, scope, 0), self._head_class(expr, scope, 0)
+
+    def _head_class(self, expr: ast.expr, scope: Scope, hops: int) -> str | None:
+        """Find the class a return is, whatever binds its type variables (see `ReadSignature.klass`).
+
+        A subscript's class; an alias's value's; a type variable's bound's (not a constrained one's).
+
+        Returns:
+          Its public dotted path, where an installed package defines it and every type parameter of
+          it has a default, or it has none (a type checker reads it bare); else `None`.
+
+        """
+        if hops > ALIAS_DEPTH:
+            return None
+        found: str | tuple[ast.expr, Scope] | None = self._head_step(expr, scope)
+        return self._head_class(found[0], found[1], hops + 1) if isinstance(found, tuple) else found
+
+    def _head_step(self, expr: ast.expr, scope: Scope) -> str | tuple[ast.expr, Scope] | None:
+        """Take one step of `_head_class`.
+
+        Returns:
+          The class's path; what to read next, and where (a quoted annotation, an alias's value, a
+          type variable's bound); or `None`.
+
+        """
+        if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+            return parse_text(expr.value), scope
+        head: ast.expr = expr.value if isinstance(expr, ast.Subscript) else expr
+        resolved: Resolved | None = (
+            self.resolve(head, scope) if isinstance(head, ast.Name | ast.Attribute) else None
+        )
+        if resolved is None:
+            return None
+        if not isinstance(resolved, Atom):
+            return parse_text(resolved[0].value), resolved[1]
+        if resolved.kind == VAR:
+            bound: str | None = None if resolved.constrained or resolved.scope is None else resolved.bound
+            return None if bound is None or resolved.scope is None else (parse_text(bound), resolved.scope)
+        generic: bool = (
+            resolved.kind != CLASS
+            or resolved.module is None
+            or (resolved.origin[1] or "") in resolved.module.generics
+        )
+        return None if generic else self._class_path(resolved)
 
     def pattern(self, expr: ast.expr, scope: Scope) -> str | None:
         """Write an annotation as a pattern for a receiver's type to match (see `ReadSignature.receiver`).

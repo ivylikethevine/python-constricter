@@ -92,6 +92,9 @@ _Infer: TypeAlias = Callable[[ast.expr], Inference | None]
 # a return `--fix` can't write).
 _Picked: TypeAlias = tuple[str, dict[str, str]] | None
 TEXT: Final = "text"  # the fix kind (and guessing mechanism) of a text overload's `str` signature
+# The fix kind (and guessing mechanism) of an installed function's call typed by the class every
+# signature it may match returns (see `_classed`).
+CLASSED: Final = "classed"
 _TAKEN_FOR: Final = ("str", "bytes", "int")  # what an untyped argument is taken for, in turn
 
 
@@ -170,6 +173,12 @@ def chosen(
     if annotation is None and method is None and name in stdlib.OVERLOADS:
         annotation = _text(variants, read, known)
         kinds, reason = kinds | {TEXT}, f"`{name}`'s return type, its untyped arguments taken for `str`"
+    elif annotation is None and method is None and installed is not None:
+        annotation = _classed(installed, read, known)
+        kinds, reason = (
+            kinds | {CLASSED},
+            f"the class every `{name}` signature its arguments may match returns",
+        )
     if annotation is None:  # none, or several that disagree
         return None
     parts: list[Argument] = [*read.args, *read.keywords.values()]
@@ -212,6 +221,23 @@ def _agreed(
         # Where Python versions differ only in which iterator they declare: the one all of them are.
         found = {None if picked is None else write(_iterator(picked), known) for picked in picks}
     return found.pop() if len(found) == 1 else None
+
+
+def _classed(signatures: Sequence[ReadSignature], read: Arguments, known: Known) -> str | None:
+    """Guess an installed function's call its signatures don't agree on by the class they all return.
+
+    `np.array(rows)`, `rows` of no known type: one signature returns its argument's class, one an
+    `NDArray[ScalarT]` of a scalar no argument binds, another `NDArray[Any]`; each an `ndarray`,
+    which a type checker reads bare with its parameters' defaults (see `ReadSignature.klass`).
+
+    Returns:
+      The class, written as the module can; `None` where one returns another, or none, or isn't
+      such a class.
+
+    """
+    found: set[str | None] = {signature.klass for signature, _ in _open(signatures, read, None, None)}
+    klass: str | None = found.pop() if len(found) == 1 else None
+    return None if klass is None else write((klass, {}), known)
 
 
 def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: Known) -> str | None:
@@ -537,6 +563,24 @@ def _picked(
 
     """
     signature: ReadSignature
+    bound: dict[str, str]
+    for signature, bound in _open(variant, read, instance, receiver):
+        yield None if signature.returns is None else (signature.returns, bound)
+
+
+def _open(
+    variant: Sequence[ReadSignature],
+    read: Arguments,
+    instance: Sequence[str] | None,
+    receiver: Receiver | None,
+) -> Iterator[tuple[ReadSignature, dict[str, str]]]:
+    """Find the signatures a call may match, as `_picked` does.
+
+    Yields:
+      Each one, with its type variables' types.
+
+    """
+    signature: ReadSignature
     for signature in variant:
         verdict: str
         bound: dict[str, str]
@@ -546,7 +590,7 @@ def _picked(
         if signature.receiver is not None and verdict != NO:
             verdict = both(verdict, MAYBE if receiver is None else matches(receiver, signature, bound))
         if verdict != NO:
-            yield None if signature.returns is None else (signature.returns, bound)
+            yield signature, bound
         if verdict == YES:
             return
 
