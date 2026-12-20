@@ -1018,6 +1018,8 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   `pyrefly.toml`); ty reads nothing above its workspace. pytest reads them too: a checkout with no
   pytest settings of its own is given an empty `pytest.ini`: nibabel's and pygments' tests ran under
   this project's `testpaths`, `--strict-config` and warnings as errors, and CTFd's failed on them.
+  On `mega-12-19-2026-1958`, nibabel's as released are 5,279 passed and 6 xpassed, where under
+  this project's they were 110 failed and 19 errors besides; pygments' 5,330 the same.
 - **Sized by the machine** (`tests/corpus/sizing.py`): each step is a process of its own, started
   once the CPUs it's expected to keep busy and the memory it's expected to hold are free: what its
   process tree took in the last run under the same output, which its record keeps (`used`: its

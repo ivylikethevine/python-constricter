@@ -43,10 +43,11 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 10: agreement read again on each mega run (0.15 blamed for under 0.1 on the latest, 0.105 on the
-  three before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
-  alone; they passed on the last eight runs (seven mega, one super); 24: its guesses' new errors
-  and bars. All three wait on the next mega run, a quarter hour each to read.
+- 24: a type variable's bound kept from `classed` where an argument binds it, then its bars again.
+- 10: agreement read again on each mega run (0.23 blamed for under 0.1 on the latest, 0.15 and
+  0.105 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
+  alone; they passed on the last nine runs (eight mega, one super). Both wait on the next mega run,
+  a quarter hour each to read.
 - 8, by 8a: speed, last by this file's rule; the order holds about 7s of the first round.
 
 ## Now
@@ -64,7 +65,15 @@ of numpy's 4,031 unfixed calls, 2,986 go to a function whose every overload retu
 hint types 1,854 of them, an `ndarray` in 1,814 (97.8%). pandas's, xarray's and dask's callees
 weren't read (their re-exports not followed by the script). Done when a mega run reads the fixes'
 new type errors and the tests after them, and `classed`'s held and blamed against the likely bars.
-A quarter hour to read; coverage up to 2,986 bindings, a guess.
+On `mega-12-19-2026-1958` (104 minutes, 16CPU/60GB): 4,345 `classed` guesses on `fix-unsafe`,
+3,502 on the union step (`np.ndarray` 2,640, `ndarray` 337, `DataFrame` 101, `Series` 33,
+`DataArray` 26), no test changed by one; on the union step 2,579 checked, 3 blamed (0.12 per 100,
+the bar under 0.1), 2,075 of 2,082 told held (99.7%). The 3: healthchecks' 2, Django's
+`get_object_or_404(Check, ...)` typed `Model`, its type variable's bound, where the class passed
+binds it to `Check` (6 errors each step); pandas's 1, a `np.vstack` overload refusing the bare
+`np.ndarray` (1). Left: a signature's class taken from a type variable's bound only where another
+signature open to the call names that class itself (`np.array`'s `NDArray[ScalarT]` beside its
+`ArrayT: ndarray`), not where every one goes through the bound; then the bars again. About 2 hours.
 
 #### 2. sqlalchemy's four `test_compare` failures after `infer-union`
 
@@ -95,8 +104,8 @@ half that was missing: the catalog's tests were named from the released runs and
 steps' (`suite_steps.told`), never the union's, which isn't among them, so four failing after the
 union alone were still listed as new; the union's own failures are now named too (a test with a
 failure no other run has). Done when a mega run where they fail lists them apart, not as new (they
-passed on the eight runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` and
-`mega-12-19-2026-0325` among them, so it's still to see). A quarter hour to read the run that shows
+passed on the nine runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` and
+`mega-12-19-2026-1958` among them, so it's still to see). A quarter hour to read the run that shows
 it; coverage unchanged.
 
 ### Medium: 4 to 8 hours
@@ -191,6 +200,7 @@ with `scripts/guess_report.py --from FOLDER --step infer-union`:
 | `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
 | `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
 | `mega-12-19-2026-0325` |   9,580 |             14 |           0.15 |  8,491 |     98.2 |
+| `mega-12-19-2026-1958` |  10,307 |             24 |           0.23 |  8,853 |     98.1 |
 
 The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass at
 about 12,400 checked, 9 at the 9,580 of `mega-12-19-2026-0325`, whose step checked about 2,800
