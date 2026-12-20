@@ -938,6 +938,7 @@ def run(rows):
 """
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 syntax")
 def test_overloads_returning_one_class_type_a_call_by_it_as_a_guess(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
