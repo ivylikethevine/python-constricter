@@ -6,6 +6,81 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` types a Django model's manager queries and a Flask-SQLAlchemy model's `query`, by each
+  framework's convention, as guesses (fix kind `framework`): `Book.objects.get(...)` a `Book`,
+  `.filter(...).first()` a `Book | None`, `.count()` an `int`, a query set `QuerySet[Book]` where
+  the module imports it; `Book.query.filter_by(...).first()` a `Book | None`, `.all()` a
+  `list[Book]`. A model is found by its bases, through the checked files.
+
+- `--infer-with`'s guard kills a language server's process group only while the server is still
+  its own running child, and only a group the server leads: never a target of 1 or below, its own
+  process or its own group.
+
+- `--statistics` and `--show-fixes` name the stub packages that would type the calls into untyped
+  imports left without a fix, with each one's count (`3  types-xmltodict`): typeshed's stub sets
+  and a few known `-stubs` packages (`pandas-stubs`), by the module the callee is imported from.
+  `--format=json`'s `waited` names an `imported` call's callee that way (`yaml.safe_load`).
+
+- A method a class body binds to another of its methods' names (`agg = aggregate`,
+  `__radd__ = __add__`) has that method's declared return, `Self` and property type, where the
+  body binds the name once, after the `def`.
+
+- `--fix` follows another checked file's class up past a generic base, its parameters bound by the
+  arguments a class below gives them: `grouped.count()`, `grouped` a
+  `DataFrameGroupBy(GroupBy[DataFrame])` and `count` declared `-> NDFrameT` on `GroupBy`, is a
+  `DataFrame`, and a base of that base takes them in turn (`GroupBy(BaseGroupBy[NDFrameT])`). A
+  generic base whose type variables are imported (`from pandas._typing import NDFrameT`) is read
+  too. A member naming a parameter no class binds (a bare `GroupBy` base) still has no type.
+
+- `--likely` applies 8 more sets of guesses, those that pass LIKELY.md's bars on the mega run of
+  2026-12-19: `constructor+returned` and `copy+filled` again, since a name past branches is no
+  longer typed by the last arm, and six with a method call (`fixture+method`, `loop+method`,
+  `call+method` and three more). `assigned+attribute` falls short of the share there and leaves it.
+
+- LVA015's fix types a bare parameter no guess types by its literal default, certain: `x=0` an
+  `int`, `flag=False` a `bool`, `-1.5` a `float`, `"a"` a `str`, `b""` a `bytes` (fix kind
+  `default`); not a `None` default, nor a parameter its function binds again. Its function's own
+  check takes the type too, so its return and what it computes of it are typed, where LVA015 is
+  selected. A signature is still written whole.
+
+- A `check` extra (`pip install python-constricter[check]`): with it, `trace --check` holds a
+  value's class to its annotation by typeguard's `check_type`, a protocol by its members'
+  signatures rather than their names alone. Unions, containers, literals and the values it can't
+  tell of (a test's mock or stand-in, an in-memory file, a class made again) are read as before,
+  with or without it.
+
+- `fix-guesses` in `[tool.constricter]` (`"none"`, `"likely"` or `"all"`) sets the guesses `--fix`
+  and `--diff` apply without the flags, which only widen it: `fix-guesses = "likely"` is `--likely`
+  for every run. And a `constricter-fix-likely` pre-commit hook runs `--fix --likely`, in one
+  process as `constricter-fix` does. Nothing changes for a project that sets neither.
+
+- A method under a decorator another checked file or installed package declares to give the
+  function back now types its calls, as a function and a classmethod under one did: pandas's
+  `@deprecate_nonkeyword_arguments(...)` `DataFrame.groupby`. A class whose `__call__` takes `F`
+  and returns `F` is such a decorator, called to decorate (`@Appender(doc)`, `@Substitution(...)`).
+
+- `--fix` follows another checked file's class up its bases through every checked file, in Python's
+  method resolution order, where it stopped at the bases its own file defines: `df.copy()` in a
+  test, `DataFrame` defined in one file and `copy` (`-> Self`) on its base in another, is a
+  `DataFrame`, and a base's attributes and declared returns type the same way. A base out of sight
+  (another package's, a builtin, a generic class, a computed one) still ends the search.
+
+- `--fix` no longer types a name past an `if`, a `try` or a `match` whose arms bind it anew to
+  different types by the last arm's type: `other = value`, after `value = "a"` and `else: value = 1`,
+  was a likely `int`, and a function returning such a name was typed the same way (pandas's
+  `gen_obj`, a `Series` or a `DataFrame` by its argument). Arms that agree still type it.
+
+- `--format=json` names the method a call with no fix waited on, as `waited`, where its `unfixed`
+  is `member` (`DataFrame.copy`: the receiver's type and the method) or `receiver` (the method
+  alone); the corpus census keeps it on each row and counts those reasons' commonest calls by it.
+
+- `--likely` applies 16 more sets of guesses, those that pass LIKELY.md's bars on the mega run of
+  2026-12-16 (1,170 of its 57,192 guesses): among them a literal's name later bound to a wider type
+  (`literal+rebound`), a method call's the same (`method+rebound`), a plain class's variable by its
+  value in the class's body (`member`) and a string's `+` or `*` with a value of no known type
+  (`literal+operand`). Four that fall short of a bar there leave it (1,049 guesses):
+  `constructor+returned`, `comprehension+constructor`, `copy+loop` and `copy+filled`.
+
 - `uv.lock` moves filelock to 4.3.2, past the 30 advisories against 4.2.1 (29 fixed in 4.3.0, one in
   4.2.12), and the exceptions that held filelock and setuptools to their October releases
   (`[tool.uv] exclude-newer-package`) are gone.

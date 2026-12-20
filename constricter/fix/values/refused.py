@@ -64,6 +64,46 @@ def refused(value: ast.expr, known: Known, types: Mapping[str, str], untyped: fr
     return _OTHER if callee is None else _callee(callee, known, (types, untyped))
 
 
+def waited(value: ast.expr, known: Known, types: Mapping[str, str], reason: str) -> str:
+    """Name what a call with no fix waited on, for a `member`, `receiver` or `imported` reason.
+
+    `types`: what the scope's names are typed as.
+
+    Returns:
+      `Class.method` for `member`, by the receiver's type as `--fix` writes it (`DataFrame.copy`);
+      the method alone for `receiver`; the callee by what its module's import binds (`yaml.safe_load`,
+      however it's imported) for `imported`; `""` for any other reason.
+
+    """
+    call: ast.expr = value.value if isinstance(value, ast.Await) else value
+    if reason == _IMPORTED and isinstance(call, ast.Call):
+        return _imported(call.func, known)
+    if reason not in {_MEMBER, _RECEIVER} or not (
+        isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+    ):
+        return ""
+    found: Inference | None = inference(call.func.value, known, types) if reason == _MEMBER else None
+    return call.func.attr if found is None else f"{found.annotation}.{call.func.attr}"
+
+
+def _imported(func: ast.expr, known: Known) -> str:
+    """Name an imported callee by what its first name's import binds: `yaml.safe_load`, `yaml.load`'s `load`.
+
+    Returns:
+      Its dotted name, from its module; `""` where its first name isn't imported.
+
+    """
+    callee: str | None = dotted(func)
+    plan: ImportPlan | None = known.names.plan
+    if callee is None or plan is None:
+        return ""
+    root: str
+    rest: str
+    root, _, rest = callee.partition(".")
+    origin: str | None = plan.bound.get(root)
+    return "" if origin is None else f"{origin}.{rest}" if rest else origin
+
+
 def _callee(callee: str, known: Known, scope: tuple[Mapping[str, str], frozenset[str]]) -> str:
     """Say why a call of a name, or of a module's function (`os.path.join`), has no fix.
 

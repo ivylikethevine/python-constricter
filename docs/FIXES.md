@@ -41,9 +41,11 @@ the value decides it, for a plain `name = value` in a function or module body:
   (`functools.cache`, `lru_cache`, `wraps(...)`, `abc.abstractmethod`, `typing.final`, `override`,
   `deprecated(...)`), and a function whose own signature says so, taking `F` and returning `F`, or
   (called to decorate, as `@set_module("pandas")`) returning a `Callable[[F], F]`, where `F` is a
-  type variable or a `Callable[P, T]` returning one. The module's own such decorators count
+  type variable or a `Callable[P, T]` returning one, or a class whose `__call__` takes `F` and
+  returns `F`, called to decorate (`@Appender(doc)`). The module's own such decorators count
   anywhere; one it imports from a checked file or an installed package, with the CLI, which finds
-  its type variables;
+  its type variables, on a function, a method (and the module's classes under its class that don't
+  bind the name), a classmethod or a staticmethod;
 - a classmethod or staticmethod called on its class, by its declared return: `Box.make()` is a `Box`
   (`Self` is the class), for a top-level class defined once whose name the module binds no other
   way, and a class that takes the method from a base in the module (`Sub.make()` is a `Sub` where
@@ -117,11 +119,29 @@ the value decides it, for a plain `name = value` in a function or module body:
   union of more types. A class-body attribute declared as a descriptor (a checked file's class whose
   body defines `__get__`) is, through an instance, what its `__get__` declares it returns; none
   where `__get__` is overloaded, declares no return or names a type variable;
+- a framework's query, by its convention, as a guess (kind `framework`; the CLI only, where the
+  index sees the model's bases): on a Django model (a class whose bases reach one under
+  `django.db.models` or `django.contrib`), a call on its manager (`Book.objects`,
+  `Book._default_manager`), through any of the query set's own methods (`filter`, `order_by`,
+  `all`, ...): `get`, `create`, `latest`, `earliest` a `Book`, `first` and `last` a `Book | None`,
+  `count` and `update` an `int`, `exists` a `bool`, and a query set itself `QuerySet[Book]` where
+  the module imports Django's `QuerySet`; on a Flask-SQLAlchemy model (under a `db.Model` whose `db`
+  is a `flask_sqlalchemy.SQLAlchemy()`), `Book.query`'s the same way: `one`, `first_or_404`,
+  `get_or_404` a `Book`, `first`, `one_or_none`, `get` a `Book | None`, `all` a `list[Book]`,
+  `count` an `int`. A custom manager's or query's own methods aren't typed;
 - a method a class doesn't define, called on `self` or any value typed as the class: the base's that
   defines it, in Python's method resolution order, among the module's own classes (each defined
-  once, not generic) and then a class another checked file defines (the CLI only), which ends the
-  search with what it takes from its own file's classes, or a standard-library class the tables hold
-  whole (past which the order goes on, for what it doesn't have, to a second one that shares no
+  once, not generic) and then a class another checked file defines (the CLI only), with what it
+  takes from its own file's classes and then from the classes above it in other checked files, in
+  its order, up to a base out of sight (another package's, a builtin, a computed one), which ends
+  the search; a method declared there to return a bare `Self` gives the receiver's class
+  (`df.copy()`, `DataFrame` in one file and `copy` on its base in another). A generic base there
+  takes the arguments a class below it gives its parameters (`DataFrameGroupBy(GroupBy[DataFrame])`:
+  `GroupBy`'s `count() -> NDFrameT` is a `DataFrame`), and passes them on to its own bases
+  (`GroupBy(BaseGroupBy[NDFrameT])`), its type variables its own or imported; a member naming a
+  parameter none binds is left out. Or a
+  standard-library class the tables hold whole (past which the order goes on, for what it doesn't
+  have, to a second one that shares no
   ancestor with it: `class Both(threading.Thread, unittest.TestCase)`), by its members there
   (`self.id()` in a `unittest.TestCase` is a `str`, `self.name` in a `threading.Thread` a `str`),
   which another checked file's class is followed to as well, through its own bases in any checked
@@ -144,9 +164,11 @@ the value decides it, for a plain `name = value` in a function or module body:
 - an attribute a class doesn't declare, read of `self` or any value typed as the class: the base's
   that does (an annotation, a `self.x: T`, a `@property`), found as an inherited method is, among
   the module's own classes and then a class another checked file defines (the CLI only), with what
-  that takes from its own file's classes; a class's own attribute (`cls.limit`) the same way, among
+  that takes from its own file's classes and from those above it in other checked files, as for a
+  method; a class's own attribute (`cls.limit`) the same way, among
   the module's classes. A property declared to return `Self` is the receiver's class. Nothing for a
-  name a class before it binds another way, past a generic base or one out of sight, or for another
+  name a class before it binds another way, past one out of sight or a generic base in the module's
+  own classes, or for one naming a generic base's parameter none binds, or for another
   file's attribute typed as its own class (a property's `Self`, perhaps);
 - a function or a bound method bound to a name in a function (`dump = json.dumps`,
   `grow = item.grow`): a `Callable[..., R]`, `R` what its call gives whatever it's passed (a
@@ -784,8 +806,11 @@ than the fix says, the fix is changed, made a guess, or not offered:
   parameter, in `if flag: x = float(x)`) has none past the branch, where it may hold either; nor has
   one an arm of an `if`, a `try` or a `match` leaves with no known type, whatever another arm binds
   it to (`levels = index.multi()` under an `if`, `levels = ["a"]` under its `else`), unless that arm
-  leaves (`return`, `raise`, ...). A union bound to a value of no known type is narrowed to it: the
-  name has no type until its branch ends, and is the union again past it, as a guess;
+  leaves (`return`, `raise`, ...); nor has one the arms bind anew to different types
+  (`value = "a"` under an `if`, `value = 1` under its `else`: `other = value` past it, or a
+  function's `return value`), which agreeing arms type. A union bound to a value of no known type is
+  narrowed to it: the name has no type until its branch ends, and is the union again past it, as a
+  guess;
 - a guess isn't offered where, once declared, it makes an error of what the function goes on to do
   with the name, by an unannotated function's `return`s, which a checker took for anything: a union
   of which an attribute or an item is taken where no test narrows it (`opt = registered(key)`, then
@@ -1049,6 +1074,14 @@ too) on each result. With `--fix`, `--show-fixes` lists the fixes made too, afte
 `fixed 'b'` as text, and in `--format=json` an entry whose `fixed` is true. Each is on the line it
 had before any fix, whichever round of `--fix` made it.
 
+`--show-fixes` and `--statistics` then name the stub packages that would type the calls into
+imported packages left without a fix, each with its count (`3  types-xmltodict`): a typeshed stub
+set (`types-PyYAML` for `yaml`) or a known `-stubs` package (`pandas-stubs`, `scipy-stubs`,
+`django-stubs`, `djangorestframework-stubs`, `lxml-stubs`), by the module the callee is imported
+from, as a table generated with the standard library's (`stub_sets`). Installed beside the code,
+the stubs type those calls. A set its package has replaced with its own types (`obsolete-since`)
+isn't named.
+
 A result whose value is a call with no fix carries why in `--format=json`, as `unfixed` (`null`
 otherwise), for the corpus census to count the calls `--fix` can't type by their reason:
 
@@ -1063,6 +1096,12 @@ otherwise), for the corpus census to count the calls `--fix` can't type by their
 | `imported` | is of a function or class imported from outside the checked files and the standard library |
 | `local`    | is of a local name or parameter of no known type                                           |
 | `other`    | is anything else: a call of a call, of a subscript, of a lambda                            |
+
+A `member`, `receiver` or `imported` call also names what it waited on, as `waited` (`null`
+otherwise): `Class.method` for `member`, the receiver's type as `--fix` writes it (`DataFrame.copy`),
+the method alone for `receiver` (`load`), and the callee by the module it's imported from for
+`imported` (`yaml.safe_load`, after `import yaml as y`, `y.safe_load()`). The census counts a
+reason's commonest calls by it.
 
 The type hierarchy LVA008–LVA010 compare through is the numeric tower (`bool` < `int` < `float` <
 `complex`) plus the classes a module defines, under the bases they name.
@@ -1218,6 +1257,8 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `reads`         | an unannotated parameter, by the one class with every member read of it (a guess)             |
 | `fixture`       | a test's parameter, by its pytest fixture's value or its `parametrize` literals (a guess)     |
 | `named`         | a bare parameter, by the one type the checked files annotate its name with (a guess)          |
+| `default`       | a bare parameter no guess types, by its literal default (`x=0`: `int`)                        |
+| `framework`     | a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)            |
 | `declared`      | an installed package's own annotation, or typeshed's stub for another version of it (a guess) |
 
 The wider types `fix-widen` adds are kinds too: see [below](#wider-types-fix-widen).

@@ -18,7 +18,7 @@ from constricter.fix.libraries.library import (
     library_variable,
 )
 from constricter.fix.libraries.opened import opened, opened_path
-from constricter.fix.values import called, decided, displays, echoed, operated, shapes
+from constricter.fix.values import called, decided, displays, echoed, operated, queries, shapes
 from constricter.fix.values.documented import KIND as DOCUMENTED
 from constricter.fix.values.loops import comprehended, dict_view, looped, rebased
 from constricter.fix.values.members import (
@@ -143,7 +143,12 @@ def inference(value: ast.expr, known: Known, declared: Mapping[str, str]) -> Inf
     held: tuple[Inference | None] | None
     if (held := asked.asked(value, known, declared)) is not None:
         return held[0]
-    found: Inference | None = _from_local(value, known, declared) or _from_value(value, known, declared)
+    # A framework's query (`Book.objects.get(...)`) before its receiver, which nothing else types.
+    found: Inference | None = (
+        queries.chained(value, known, declared)
+        or _from_local(value, known, declared)
+        or _from_value(value, known, declared)
+    )
     asked.keep(value, known, declared, found)
     return found
 

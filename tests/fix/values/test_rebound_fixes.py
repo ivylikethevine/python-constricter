@@ -316,6 +316,65 @@ def test_a_name_one_arm_binds_to_no_known_type_has_none_past_the_statement() -> 
     }
 
 
+def test_a_name_arms_bind_to_different_types_has_none_past_the_statement() -> None:
+    """Typed anew in the arms, one type where they agree; none where they don't, nor where one leaves."""
+    source: str = textwrap.dedent(
+        """\
+        class A:
+            pass
+
+        class B:
+            pass
+
+        def gen(klass):
+            if klass is A:
+                obj = A()
+            else:
+                obj = B()
+            return obj
+
+        def f(flag: bool) -> None:
+            if flag:
+                value = "a"
+            else:
+                value = 1
+            other = value
+            try:
+                parsed = int("1")
+            except ValueError:
+                parsed = "x"
+            caught = parsed
+            match flag:
+                case True:
+                    picked = 1.0
+                case _:
+                    picked = "y"
+            chosen = picked
+            if flag:
+                same = 1
+            else:
+                same = 2
+            kept = same
+            if flag:
+                early = "z"
+                return
+            else:
+                early = 3
+            late = early
+            built = gen(A)
+        """,
+    )
+    found: dict[str, tuple[str | None, bool]] = {o.name: (o.fix, o.unsafe) for o in check_source(source)}
+    assert {name: found[name] for name in ("other", "caught", "chosen", "kept", "late", "built")} == {
+        "other": (None, False),
+        "caught": (None, False),
+        "chosen": (None, False),
+        "kept": ("int", False),
+        "late": ("int", True),
+        "built": (None, False),
+    }
+
+
 def test_a_union_bound_to_no_known_type_has_none_until_its_branch_ends() -> None:
     """A checker narrows it to the value; past the branch it's the union again, as a guess."""
     source: str = textwrap.dedent(

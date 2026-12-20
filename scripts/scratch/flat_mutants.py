@@ -12,7 +12,9 @@ into a copy of the package and its tests under `local/mutation/flat.XXXXXXXX/`: 
 the module runs as it does unmutated. The tests in `TESTS` run there on `local/.venv`'s Python, the
 copy first on `PYTHONPATH`, so what they start (pytest-xdist's workers, a forked child, the guard
 by its path) runs the mutant too: `test_trace.py`'s two tests `scripts/mutation.py` deselects
-included. Each module's tests run once unmutated first, and must pass.
+included. Each run is in a sandbox of its own (`scripts/contained.py`: a PID and network namespace,
+the copy the one writable folder, capped): the guard's mutants turn its kill's target into -1 or 0,
+which reaches only the run there. Each module's tests run once unmutated first, and must pass.
 
 Each mutant's outcome (`killed`, with pytest's exit where it isn't 1, `survived`, `timeout`,
 `invalid` where it doesn't compile) goes to `local/mutation/flat-<date>.txt` as it ends, and each
@@ -24,15 +26,12 @@ one mutant (default 2). The copies are removed after unless `--keep`.
 
 import argparse
 import concurrent.futures
-import contextlib
 import dataclasses
 import difflib
 import fnmatch
-import os
 import queue
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -45,6 +44,7 @@ from mutmut import configuration
 from mutmut.mutation.file_mutation import create_mutations, deep_replace
 from mutmut.mutation.trampoline_templates import mangle_function_name
 
+from scripts import contained
 from scripts.mutation import UNMUTATED, named
 
 ROOT: Path = Path(__file__).resolve().parents[2]
@@ -76,6 +76,8 @@ PYTEST: tuple[str, ...] = (
     "--tb=line",
 )
 SLACK: float = 3.0  # a mutant's tests may take this many times the unmutated run's, and a minute more
+MEMORY_GIB: float = 2.0  # the most a mutant's tests and what they start may hold
+TASKS: int = 512  # the most processes and threads they may hold
 KILLED: str = "killed"
 SURVIVED: str = "survived"
 TIMEOUT: str = "timeout"
@@ -172,26 +174,25 @@ def tested(copy: Path, path: str, limit: float | None) -> tuple[str, float, str]
       How they ended, their seconds, and the tail of their output.
 
     """
-    environment: dict[str, str] = {
-        key: value for key, value in os.environ.items() if key not in {"VIRTUAL_ENV", "PYTHONHOME"}
-    }
-    environment["PYTHONPATH"] = str(copy)
     started: float = time.monotonic()
-    # Its own process group, so a timeout kills what its tests started too (xdist's workers, servers).
+    # In a sandbox of its own (`scripts.contained`): a mutant killing by reach reaches only the run,
+    # and a timeout kills the sandbox, its PID namespace and every process in it with it.
     with subprocess.Popen(
-        [str(PYTHON), "-m", "pytest", *PYTEST, *TESTS[path]],
-        cwd=copy,
-        env=environment,
+        contained.wrapped(
+            [str(PYTHON), "-m", "pytest", *PYTEST, *TESTS[path]],
+            cwd=copy,
+            places=([PYTHON.parents[1], contained.base(PYTHON.parents[1]), ROOT / ".git"], [copy]),
+            environment={"PYTHONPATH": str(copy)},
+            caps=(MEMORY_GIB, TASKS),
+        ),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        start_new_session=True,
     ) as process:
         try:
             output: str = process.communicate(timeout=limit)[0]
         except subprocess.TimeoutExpired:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
+            process.kill()  # the sandbox, this process's own child
             process.communicate()
             return TIMEOUT, time.monotonic() - started, ""
     status: int = process.returncode

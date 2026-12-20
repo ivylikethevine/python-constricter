@@ -5,7 +5,9 @@ options and `[tool.constricter]`; editors are in [editors/](editors/README.md).
 
 ## pre-commit
 
-pre-commit, after ruff's hooks (or `constricter-fix`, which runs `--fix` first):
+pre-commit, after ruff's hooks (or `constricter-fix`, which runs `--fix` first, or
+`constricter-fix-likely`, which runs `--fix --likely`, the guesses measured to hold too; a
+`fix-guesses` key in `[tool.constricter]` does the same for `constricter-fix`):
 
 ```yaml
 - repo: https://github.com/ivylikethevine/python-constricter
@@ -14,8 +16,8 @@ pre-commit, after ruff's hooks (or `constricter-fix`, which runs `--fix` first):
     - id: constricter
 ```
 
-`constricter-fix` runs as one process (`require_serial`), so its cross-module `--fix` sees every
-file pre-commit passes it. Both hooks are pure Python, so [pre-commit.ci](https://pre-commit.ci)
+`constricter-fix` and `constricter-fix-likely` run as one process (`require_serial`), so their
+cross-module `--fix` sees every file pre-commit passes. The hooks are pure Python, so [pre-commit.ci](https://pre-commit.ci)
 runs them as they are; it commits `constricter-fix`'s annotations back to the pull request:
 
 ```yaml

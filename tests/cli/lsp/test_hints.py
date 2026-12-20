@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess  # `ps`, to tell the fake server's pid is still its own
 import sys
 import textwrap
 from collections.abc import Callable, Mapping
@@ -719,8 +720,31 @@ def test_a_guard_that_wont_exit_is_killed(monkeypatch: pytest.MonkeyPatch, tmp_p
         monkeypatch.setattr(guard, _GRACE_ATTRIBUTE, 0.1)  # constricter's wait for it, as it's shut down
         monkeypatch.setattr(connection, _TIMEOUT_ATTRIBUTE, 0.2)
     assert running.process.returncode != 0
-    with contextlib.suppress(ProcessLookupError):  # it may have gone already, its output broken
-        os.kill(int(pid_file.read_text(encoding=UTF8)), signal.SIGTERM)
+    pid: int = int(pid_file.read_text(encoding=UTF8))
+    if _fake_server(pid):  # else it has gone, or ends its linger by itself where `ps` can't tell
+        with contextlib.suppress(ProcessLookupError):  # it may have gone already, its output broken
+            os.kill(pid, signal.SIGTERM)
+
+
+def _fake_server(pid: int) -> bool:
+    """Check that `pid` is still the fake server's: above 1, not this process, running `fake_server`.
+
+    Its pid file's number is signalled only then: the server may have gone, and its id be another's.
+
+    Returns:
+      Whether it is, as `ps` says (POSIX); not where `ps` can't tell.
+
+    """
+    ps: str | None = shutil.which("ps")
+    if pid <= 1 or pid == os.getpid() or ps is None:  # no `ps`: Windows
+        return False
+    found: subprocess.CompletedProcess[str] = subprocess.run(
+        [ps, "-p", str(pid), "-o", "command="],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return FAKE_SERVER.name in found.stdout
 
 
 def test_answers_that_come_out_of_order_are_kept(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

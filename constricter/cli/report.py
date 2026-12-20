@@ -12,6 +12,7 @@ from typing import Final, NamedTuple, TypeAlias
 from constricter import __version__
 from constricter.cli.explain import explain
 from constricter.fix.core.fixes import Replacement
+from constricter.fix.libraries.stdlib import stub_set
 from constricter.offences import MESSAGES, Level, Offence
 
 _LINE_FEED: Final = "%0A"
@@ -24,6 +25,7 @@ _SUGGESTIONS: Final = "suggestions"
 _COLON: Final = "%3A"
 _PERCENT: Final = "%25"
 _NAMED: Final = "`name`"
+_IMPORTED: Final = "imported"  # a call into a package from outside the checked files (`refused.REASONS`)
 _URL: Final = "https://github.com/ivylikethevine/python-constricter"
 _Json: TypeAlias = "str | int | bool | list[_Json] | dict[str, _Json]"
 
@@ -238,6 +240,7 @@ def _json(results: Sequence[Result]) -> Iterator[str]:
                     "imports": [*r.offence.edit.imports, *r.offence.edit.guarded] if r.offence.edit else [],
                 },
                 "unfixed": r.offence.unfixed if r.offence.fix is None and r.offence.unfixed else None,
+                "waited": r.offence.waited if r.offence.fix is None and r.offence.waited else None,
             }
             for r in results
         ],
@@ -399,6 +402,35 @@ def fix_reasons(results: Sequence[Result]) -> Iterator[str]:
             written: str = f"`{r.offence.fix}`" if r.offence.fix else "drop its annotation"
             decided: str = f"{written}, from {r.offence.reason} [{kinds}]"
             yield f"{where}: {'fixed' if r.fixed else 'fix'} {r.offence.name!r}: {decided}{guess}"
+
+
+def stub_sets(results: Sequence[Result]) -> Iterator[str]:
+    """Name the stub packages that would type the calls into imported packages left without a fix.
+
+    A call whose callee's module (`yaml.safe_load`, `waited`) a typeshed stub set or a known
+    `-stubs` package covers (see `stdlib.stub_set`), counted by that package's distribution.
+
+    Yields:
+      A heading, then a line each, commonest first: how many such calls, and the distribution; nothing
+      where there are none.
+
+    """
+    counts: Counter[str] = Counter()
+    r: Result
+    found: str | None
+    for r in results:
+        if (
+            r.offence.edit is None
+            and r.offence.unfixed == _IMPORTED
+            and (found := stub_set(r.offence.waited))
+        ):
+            counts[found] += 1
+    if counts:
+        yield "Stub packages that would type calls left without a fix:"
+    name: str
+    count: int
+    for name, count in sorted(counts.items(), key=lambda each: (-each[1], each[0])):
+        yield f"{count:>5}  {name}"
 
 
 def statistics(results: Sequence[Result]) -> Iterator[str]:

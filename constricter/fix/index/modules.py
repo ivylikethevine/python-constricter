@@ -29,7 +29,7 @@ from constricter.fix.values.stored import untouched
 from constricter.fix.values.tables import Tables, module_tables
 from constricter.overrides import override
 from constricter.source import parsed
-from constricter.source.annotations import roots
+from constricter.source.annotations import dotted, roots
 from constricter.source.declarations import (
     GenericClass,
     awaited_returns,
@@ -39,6 +39,8 @@ from constricter.source.declarations import (
     generic_classes,
     generic_members,
     generic_names,
+    imported_generic_members,
+    subscripted_bases,
 )
 from constricter.source.decorators import Held, Pass, passing
 from constricter.source.inert import inert
@@ -46,6 +48,8 @@ from constricter.source.walked import classes as walked_classes
 
 PACKAGE: Final = "__init__"
 _DOT: Final = "."
+# Flask-SQLAlchemy's extension class, at the paths a module imports it from.
+_FLASK_SQLALCHEMY: Final = frozenset({"flask_sqlalchemy.SQLAlchemy", "flask_sqlalchemy.extension.SQLAlchemy"})
 _HOPS: Final = 5  # how many re-exports a type variable's default is followed through (`project.HOPS`)
 SUFFIX: Final = ".py"
 CONFTEST: Final = "conftest"  # the module pytest reads a directory's fixtures from
@@ -94,6 +98,13 @@ class Module:  # pylint: disable=too-many-instance-attributes
     descriptors: Mapping[str, str | None] = field(default_factory=dict[str, str | None])
     # Its generic classes' type parameters and members' types (see `declarations.generic_members`).
     generic_members: Mapping[str, GenericClass] = field(default_factory=dict[str, GenericClass])
+    # Those whose type parameters are names it imports, for the index to confirm (see
+    # `declarations.imported_generic_members`), and every class's subscripted bases as written.
+    imported_generics: Mapping[str, GenericClass] = field(default_factory=dict[str, GenericClass])
+    subscripts: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
+    # The top-level names it binds to a Flask-SQLAlchemy instance (`db = SQLAlchemy()`): `db.Model`
+    # is the base of its models (see `index.frameworks`).
+    flask_handles: frozenset[str] = frozenset()
     installed: bool = False  # an installed package's, read for its types alone (see `installed`)
     # An installed package's that declares no types (no `py.typed`): what it declares is a guess
     # (`declared`), held as its `returned` (see `installed.as_untyped`).
@@ -147,6 +158,8 @@ class Module:  # pylint: disable=too-many-instance-attributes
     # Those held back as `held` are, and those of them the index vouched for, now among `sides`.
     sides: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     held_sides: Mapping[str, Mapping[str, Held]] = field(default_factory=dict[str, Mapping[str, Held]])
+    # Its classes' plain methods declaring a return under decorators other modules may vouch for.
+    held_methods: Mapping[str, Mapping[str, Held]] = field(default_factory=dict[str, Mapping[str, Held]])
     vouched_sides: frozenset[tuple[str, str]] = frozenset()
     # Its functions' and classes' methods' declared returns that are tuples with a vague part, which
     # Only an unpacking can use (see `known.Partial`): the methods as `methods` has them.
@@ -235,6 +248,8 @@ class Module:  # pylint: disable=too-many-instance-attributes
 _Spelled: TypeAlias = tuple[list[tuple[str, str, str]], list[str]]
 _ByClass: TypeAlias = dict[str, frozenset[str]]  # each class's methods of a kind, by its name
 _Under: TypeAlias = list[tuple[str, Origin]]  # classes' spellings after a package's name, and what each is
+ClassKey: TypeAlias = tuple[str, str]  # a checked file's class: its module's name, and its own
+Above: TypeAlias = tuple[ClassKey, ...]  # the classes above one, in its order (see `crossed.above`)
 
 
 @dataclass
@@ -255,6 +270,9 @@ class Memo:
     lines: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # The members a class declares a type for (attributes, methods' returns), by its module and name.
     members: dict[tuple[str, str], frozenset[str]] = field(default_factory=dict)
+    # The classes other checked files define above a class, in its method resolution order (see
+    # `crossed.above`), each by its module and name, by the class's module and name.
+    above: dict[ClassKey, Above] = field(default_factory=dict)
     # The methods a module's classes overload, by class (see `own_methods`), by its name and folder.
     overloaded: dict[tuple[str, str], _ByClass] = field(default_factory=dict)
     # Each name the checked files annotate alike, with a module's annotation of it (see `consistent`).
@@ -449,6 +467,49 @@ def spliced(catalog: Index, found: Iterable[Module | None]) -> Index:
     return catalog._replace(modules=modules, conftests=conftests, memo=Memo())
 
 
+def _flask_handles(tree: ast.Module, names: Mapping[str, Origin]) -> frozenset[str]:
+    """Name the top-level names a module binds to a Flask-SQLAlchemy instance: `db = SQLAlchemy()`.
+
+    By the callee's import (`flask_sqlalchemy.SQLAlchemy`, or its `extension` module's), however
+    it's spelled.
+
+    Returns:
+      Them.
+
+    """
+    found: set[str] = set()
+    stmt: ast.stmt
+    name: str
+    func: ast.expr
+    for stmt in tree.body:
+        match stmt:
+            case ast.Assign(targets=[ast.Name(id=name)], value=ast.Call(func=func)) if (
+                _origin_path(dotted(func), names) in _FLASK_SQLALCHEMY
+            ):
+                found.add(name)
+            case _:
+                pass
+    return frozenset(found)
+
+
+def _origin_path(spelled: str | None, names: Mapping[str, Origin]) -> str:
+    """Spell what a dotted name refers to through the module's imports (`flask_sqlalchemy.SQLAlchemy`).
+
+    Returns:
+      Its dotted path; `""` for one whose first part isn't imported.
+
+    """
+    if spelled is None:
+        return ""
+    first: str
+    rest: str
+    first, _, rest = spelled.partition(".")
+    origin: Origin | None
+    if (origin := names.get(first)) is None:
+        return ""
+    return ".".join(part for part in (origin[0], origin[1], rest) if part)
+
+
 def read(path: Path, name: str | None = None) -> Module | None:
     """Read what one `.py` file offers and uses.
 
@@ -499,6 +560,9 @@ def read(path: Path, name: str | None = None) -> Module | None:
         defaulted=defaulted,
         descriptors=descriptors(tree),
         generic_members={} if installed else generic_members(tree),
+        imported_generics={} if installed else imported_generic_members(tree),
+        subscripts={} if installed else subscripted_bases(tree),
+        flask_handles=frozenset() if installed else _flask_handles(tree, names),
         loose=frozenset[str]().union(*(bindings.loose(node.body) for node in walked_classes(tree))),
         selfish=dict(own.order.selfish),
         awaits=awaited_returns(tree),
@@ -528,6 +592,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
         defined={} if installed else classvars.defined(tree),
         sides=own.sides,
         held_sides=own.held_sides,
+        held_methods=own.held_methods,
         partial=own.partial,
         partial_methods=own.order.flattened(own.partial_methods),
         tuples=own.tuples,

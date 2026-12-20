@@ -53,6 +53,28 @@ OVERLOADS: Final = cast("dict[str, list[Variant]]", _table("overloads"))
 # Classes, and functions (constructors, classmethods) returning one: typed by that class's dotted
 # path, spelled (and imported, if it must be) the way the module can.
 CLASSES: Final = cast("dict[str, str]", _table("classes"))
+# The stub distribution that types each third-party module typeshed or a known `-stubs` package
+# covers (`yaml`: `types-PyYAML`; `google.protobuf`: `types-protobuf`).
+_STUB_SETS: Final = cast("Mapping[str, str]", _table("stub_sets"))
+
+
+def stub_set(dotted: str) -> str | None:
+    """Name the stub distribution that would type a call of `dotted` (`yaml.safe_load`), by its module.
+
+    Returns:
+      It (`types-PyYAML`), by the longest of the name's leading parts a stub set covers; `None`
+      where none does.
+
+    """
+    parts: list[str] = dotted.split(".")
+    size: int
+    for size in range(len(parts), 0, -1):
+        found: str | None
+        if (found := _STUB_SETS.get(".".join(parts[:size]))) is not None:
+            return found
+    return None
+
+
 # The builtin iterators no Python can subscript at run time.
 _UNSUBSCRIPTABLE: Final = frozenset({"zip", "map", "filter", "reversed"})
 # The `pathlib` classes: each one's `/` joins another part onto it.

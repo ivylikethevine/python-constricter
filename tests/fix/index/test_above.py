@@ -1,0 +1,334 @@
+"""A checked file's class's members declared on a base in a third file, in its method resolution order."""
+
+from pathlib import Path
+from typing import Final
+
+import pytest
+
+from tests.fix.index import written
+
+_ROOT: Final = """
+from typing import Self
+
+class Root:
+    label: str = "root"
+
+    def copy(self) -> Self:
+        return self
+
+    def size(self) -> int:
+        return 1
+
+    def again(self) -> "Root":
+        return Root()
+
+    def hidden(self) -> int:
+        return 1
+
+    def which(self) -> int:
+        return 1
+"""
+_MID: Final = """
+from pkg.base import Root
+
+class Mid(Root):
+    hidden = None
+"""
+_SIDE: Final = """
+from pkg.base import Root
+
+class Side(Root):
+    def which(self) -> str:
+        return "side"
+"""
+_FRAME: Final = """
+from json import JSONDecoder
+
+from pkg.base import Root
+from pkg.mid import Mid
+from pkg.side import Side
+
+def mark(cls):
+    return cls
+
+@mark
+class Frame(Mid, Side):
+    def own(self) -> int:
+        return 2
+
+class Mixed(JSONDecoder, Root):
+    pass
+"""
+_USE: Final = """
+from pkg.frame import Frame, Mixed
+
+def f(frame: Frame, mixed: Mixed) -> None:
+    own = frame.own()
+    copied = frame.copy()
+    sized = frame.size()
+    labelled = frame.label
+    hid = frame.hidden()
+    which = frame.which()
+    unseen = mixed.size()
+    named = frame.again()
+    print(own, copied, sized, labelled, hid, which, unseen, named)
+
+class Sub(Frame):
+    def go(self) -> None:
+        mine = self.size()
+        print(mine)
+"""
+
+
+def test_a_method_on_a_base_in_a_third_file_is_followed(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """In Python's order, `Self` the receiver's class; not past a name bound before or a base out of sight."""
+    written.package(
+        tmp_path,
+        (("__init__", ""), ("base", _ROOT), ("mid", _MID), ("side", _SIDE), ("frame", _FRAME), ("use", _USE)),
+    )
+    assert written.fixes(tmp_path, capsys) == {
+        "own": "int",
+        "copied": "Frame",
+        "sized": "int",
+        "labelled": "str",
+        "hid": None,  # `Mid` binds it first, untyped
+        "which": "str",  # `Frame`, `Mid`, `Side`, `Root`: `Side`'s, as Python's order has it
+        "unseen": None,  # `JSONDecoder` comes first, and may have one
+        "named": "Root",  # the class it names, not the receiver's
+        "mine": "int",
+    }
+
+
+_TYPING: Final = """
+from typing import TypeVar
+
+FrameT = TypeVar("FrameT")
+OtherT = TypeVar("OtherT")
+"""
+_GROUPED: Final = """
+from typing import Generic, Self, TypeVar
+
+from pkg.typing import FrameT, OtherT
+
+T = TypeVar("T")
+
+class Base(Generic[T]):
+    obj: T
+
+    def first(self) -> T:
+        raise NotImplementedError
+
+    def maybe(self) -> "T | None":
+        return None
+
+    def count(self) -> int:
+        return 1
+
+    def copy(self) -> Self:
+        return self
+
+class GroupBy(Base[FrameT]):
+    def apply(self) -> FrameT:
+        raise NotImplementedError
+
+    def pair(self) -> "tuple[FrameT, int]":
+        raise NotImplementedError
+
+    def other(self) -> OtherT:
+        raise NotImplementedError
+"""
+_FRAMES: Final = """
+class Frame:
+    pass
+"""
+_GENERIC: Final = """
+from pkg.frames import Frame
+from pkg.grouped import GroupBy
+
+class FrameGroupBy(GroupBy[Frame]):
+    def own(self) -> int:
+        return 1
+
+class OpenGroupBy(GroupBy):
+    pass
+"""
+_GROUPS: Final = """
+from pkg.generic import FrameGroupBy, OpenGroupBy
+
+def f(grouped: FrameGroupBy, bare: OpenGroupBy) -> None:
+    applied = grouped.apply()
+    paired = grouped.pair()
+    firsts = grouped.first()
+    maybe = grouped.maybe()
+    held = grouped.obj
+    counted = grouped.count()
+    copied = grouped.copy()
+    other = grouped.other()
+    unbound = bare.apply()
+    sized = bare.count()
+    print(applied, paired, firsts, maybe, held, counted, copied, other, unbound, sized)
+"""
+
+
+def test_a_generic_base_in_another_file_is_bound_by_the_subclass(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`FrameGroupBy(GroupBy[Frame])`: `GroupBy`'s imported `FrameT`, and `Base`'s `T` by it, are `Frame`."""
+    written.package(
+        tmp_path,
+        (
+            ("__init__", ""),
+            ("typing", _TYPING),
+            ("grouped", _GROUPED),
+            ("frames", _FRAMES),
+            ("generic", _GENERIC),
+            ("use", _GROUPS),
+        ),
+    )
+    assert written.fixes(tmp_path, capsys) == {
+        "applied": "Frame",
+        "paired": "tuple[Frame, int]",
+        "firsts": "Frame",  # `Base[FrameT]`: `T` is `FrameT`, which is `Frame`
+        "maybe": "Frame | None",
+        "held": "Frame",
+        "counted": "int",
+        "copied": "FrameGroupBy",
+        "other": None,  # a type variable no class binds
+        "unbound": None,  # `GroupBy` bare: `FrameT` has no argument
+        "sized": "int",  # naming none of them
+    }
+
+
+_ODD_BASES: Final = """
+from typing import Generic, Self, TypeVar
+
+from elsewhere import Thing as NotVar
+from pkg.typing import FrameT
+
+T = TypeVar("T")
+U = TypeVar("U")
+
+class Pair(Generic[T, U]):
+    pass
+
+class Odd(Pair[FrameT, NotVar]):
+    def get(self) -> FrameT:
+        raise NotImplementedError
+
+class Again(Generic[FrameT]):
+    def again(self) -> Self:
+        return self
+
+def make() -> type[Again]:
+    return Again
+"""
+_ODD_CLASSES: Final = """
+from pkg.frames import Frame
+from pkg.odd import Again, Odd, make
+
+class OddFrames(Odd[Frame, Frame]):
+    pass
+
+class AgainFrames(Again[Frame]):
+    pass
+
+class Made(Again[Frame], make()[Frame]):
+    pass
+"""
+_ODD_USE: Final = """
+from pkg.classes import AgainFrames, Made, OddFrames
+
+def f(odd: OddFrames, again: AgainFrames, made: Made) -> None:
+    got = odd.get()
+    repeated = again.again()
+    remade = made.again()
+    print(got, repeated, remade)
+"""
+
+
+def test_a_generic_base_the_index_cant_bind_types_only_what_names_no_parameter(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A parameter imported that isn't a type variable, or a base that isn't a class subscripted: unbound."""
+    written.package(
+        tmp_path,
+        (
+            ("__init__", ""),
+            ("typing", _TYPING),
+            ("frames", _FRAMES),
+            ("odd", _ODD_BASES),
+            ("classes", _ODD_CLASSES),
+            ("use", _ODD_USE),
+        ),
+    )
+    assert written.fixes(tmp_path, capsys) == {
+        "got": None,  # `NotVar` is a class: `Odd`'s parameters aren't read
+        "repeated": "AgainFrames",  # `Self` alone: nothing to bind
+        "remade": None,  # a computed base is out of sight
+    }
+
+
+_SHARED: Final = """
+from typing import Self
+
+class Top:
+    def copy(self) -> Self:
+        return self
+
+    def size(self) -> int:
+        return 1
+
+class Left(Top):
+    pass
+
+class Right(Top):
+    pass
+
+class Both(Left, Right):
+    pass
+
+class Side(Top):
+    pass
+
+def make():
+    return object
+"""
+_UNDER: Final = """
+from pkg.shared import Both, Side, Top, make
+
+class Under(Both):
+    pass
+
+class Made(make(), Top):
+    pass
+
+class Crossed(Top, Side):
+    pass
+"""
+_USING: Final = """
+from pkg.under import Crossed, Made, Under
+
+def f(under: Under, made: Made, crossed: Crossed) -> None:
+    copied = under.copy()
+    computed = made.size()
+    inconsistent = crossed.size()
+    print(copied, computed, inconsistent)
+"""
+
+
+def test_a_line_python_cant_order_or_see_past_types_nothing(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A computed base ends the line, a base order Python refuses has none; bases sharing one are followed."""
+    written.package(tmp_path, (("__init__", ""), ("shared", _SHARED), ("under", _UNDER), ("use", _USING)))
+    assert written.fixes(tmp_path, capsys) == {
+        "copied": "Under",  # `Top`'s `Self`, through `Both`'s two lines to it
+        "computed": None,
+        "inconsistent": None,  # `Top` before `Side`, which is under it: a `TypeError` to Python
+    }

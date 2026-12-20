@@ -5,9 +5,11 @@ for (`--extend-select LVA015`: ruff's ANN001 reports the same, this is for its f
 `: T` after its name, as `--fix` writes a local's, where a guessing mechanism typed the parameter for
 the function's own check: what every call passes it (`callers`), the one class with every member
 the function reads of it (`reads`), its pytest fixture's value (`fixture`), or the one type the
-checked files annotate its name with (`named`; see `rules.calls.seed_parameters`). Always a guess,
-resting on the mechanism; none for a parameter the function binds again, or whose type the module
-can't write (`Scope.offer`).
+checked files annotate its name with (`named`; see `rules.calls.seed_parameters`), a guess resting
+on the mechanism; or, where none did, its literal default's type (`default`: `x=0` an `int`,
+`flag=False` a `bool`, `-1.5` a `float`; see `rules.calls.seed_defaults`), certain, as a checker
+types it, where the function's check still has it so at the end. None for a parameter the function
+binds again, or whose type the module can't write (`Scope.offer`), nor by a `None` default.
 """
 
 import ast
@@ -15,11 +17,13 @@ from collections.abc import Iterable
 from typing import Final
 
 from constricter.fix.core.known import Inference
-from constricter.offences import PARAMETER_KINDS, UNANNOTATED_PARAMETER, Fix, Offence
+from constricter.offences import DEFAULT, PARAMETER_KINDS, UNANNOTATED_PARAMETER, Fix, Offence
+from constricter.rules.calls import default_type, defaults
 from constricter.rules.scope import Scope
 from constricter.source.syntax import FUNCTION_DEFS, FunctionDef
 
 _STATIC: Final = "staticmethod"
+_BY_DEFAULT: Final = "its literal default"
 _REASONS: Final = {
     "callers": "what every call passes it",
     "reads": "what the function reads of it",
@@ -42,14 +46,29 @@ def unannotated(tree: ast.Module, functions: Iterable[tuple[Scope, FunctionDef]]
     scope: Scope
     func: FunctionDef
     for scope, func in functions:
+        given: dict[int, ast.expr] = defaults(func.args)
         arg: ast.arg
         for arg in (*func.args.posonlyargs, *func.args.args, *func.args.kwonlyargs):
             if arg.annotation is not None or arg.type_comment is not None or id(arg) in receivers:
                 continue
-            offences.append(
-                Offence(arg.lineno, arg.col_offset, arg.arg, UNANNOTATED_PARAMETER, _fix(scope, arg.arg)),
-            )
+            fix: Fix | None = _fix(scope, arg.arg) or _by_default(scope, arg.arg, given.get(id(arg)))
+            offences.append(Offence(arg.lineno, arg.col_offset, arg.arg, UNANNOTATED_PARAMETER, fix))
     return offences
+
+
+def _by_default(scope: Scope, name: str, default: ast.expr | None) -> Fix | None:
+    """Offer a literal default's type, where the function's check typed the parameter so (`seed_defaults`).
+
+    Returns:
+      The fix, certain; `None` for no such default, a parameter the function binds again, or a type
+      the fix policy leaves out.
+
+    """
+    annotation: str | None = default_type(default)
+    if annotation is None or scope.inferred.types.get(name) != annotation:
+        return None
+    kinds: frozenset[str] = frozenset({DEFAULT})
+    return scope.offer(Inference(annotation, _BY_DEFAULT, kinds), kinds, unsafe=False)
 
 
 def receivers_of(tree: ast.Module) -> frozenset[int]:

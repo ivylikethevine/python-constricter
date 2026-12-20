@@ -88,6 +88,7 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         defaulted_generics=imported.defaulted_generics,
         generic=dict(imported.generic),
         descriptors=dict(imported.descriptors),
+        frameworks=dict(imported.frameworks),
         callees=callers.callees(modules, path),
         resumable=_resumable(modules, path),
         parameters=callers.own_parameters(modules, path),

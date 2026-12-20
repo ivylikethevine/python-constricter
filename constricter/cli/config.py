@@ -45,6 +45,8 @@ def unknown_codes(codes: Sequence[str]) -> list[str]:
 DEFAULT_BASELINE: Final = "constricter-baseline.json"
 _MIN_PYTHON: Final = "min_python"
 _ALL_KINDS: Final = "all"  # `fix-widen`'s: every wider type
+# `fix-guesses`' values: the certain fixes alone, the likely guesses too, or every guess (`Guesses`).
+FIX_GUESSES: Final = frozenset({"none", "likely", "all"})
 _VERSION: Final = re.compile(r"\d+\.\d+")  # `min-python`'s: `3.11`
 # A lower bound among `requires-python`'s specifiers: `>=3.11`, `~=3.11`, `==3.11.*`, `>3.10`.
 _LOWER_BOUND: Final = re.compile(r"(?:>=|~=|==|>)\s*(\d+)(?:\.(\d+))?")
@@ -207,6 +209,16 @@ def _flag(value: _Toml) -> bool | None:
     return value if isinstance(value, bool) else None
 
 
+def _guesses(value: _Toml) -> str | None:
+    """Read `fix-guesses`: which guesses `--fix` applies, `none`, `likely` or `all`.
+
+    Returns:
+      It, or `None` for anything else.
+
+    """
+    return value if isinstance(value, str) and value in FIX_GUESSES else None
+
+
 def _version(value: _Toml) -> str | None:
     """Read `min-python`: a Python version, as text (`"3.11"`).
 
@@ -287,6 +299,7 @@ _READERS: dict[str, Callable[[_Toml], Default | None]] = {
     "fix-ignore": _fix_kinds,
     "unsafe-fix-select": _fix_kinds,
     "fix-widen": _widen_kinds,
+    "fix-guesses": _guesses,
     "fix-plain-bases": _strings,
     "type-comments": _flag,
     "all-scopes": _flag,

@@ -441,6 +441,39 @@ def test_statistics_counts_each_code(tmp_path: Path, capsys: pytest.CaptureFixtu
     ]
 
 
+_STUBBED: str = """
+import xmltodict
+from xmltodict import unparse
+import zz_no_stubs_anywhere
+
+def f() -> None:
+    parsed = xmltodict.parse("")
+    again = xmltodict.parse("")
+    written = unparse({})
+    other = zz_no_stubs_anywhere.load()
+    print(parsed, again, written, other)
+"""
+
+
+def test_statistics_names_the_stub_packages_that_would_type_calls(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`--statistics` and `--show-fixes` count the calls left without a fix by the stub set covering them."""
+    path: Path = written(tmp_path / "stubbed.py", _STUBBED)
+    named: list[str] = [
+        "Stub packages that would type calls left without a fix:",
+        "    3  types-xmltodict",
+    ]
+    assert cli.main(["--statistics", str(path)]) == cli.EXIT_FOUND
+    out: list[str] = capsys.readouterr().out.splitlines()
+    assert out[1:3] == named
+    assert cli.main(["--show-fixes", "-q", str(path)]) == cli.EXIT_FOUND
+    assert capsys.readouterr().out.splitlines()[-2:] == named
+    assert cli.main(["-q", str(path)]) == cli.EXIT_FOUND
+    assert named[0] not in capsys.readouterr().out
+
+
 def test_select_and_ignore(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """`--select` keeps only matching codes or prefixes; `--ignore` drops them."""
     path: Path = written(tmp_path / "demo.py", DEMO)

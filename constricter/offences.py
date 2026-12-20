@@ -27,6 +27,7 @@ TRACED: Final = "LVA016"
 UNNAMED_LITERAL: Final = "LVA017"
 # The guessing mechanisms that type a parameter (LVA015 writes what they give on it).
 PARAMETER_KINDS: Final = frozenset({"callers", "reads", "fixture", "named"})
+DEFAULT: Final = "default"  # LVA015's certain fix: a parameter by its literal default
 # Codes reported only when selected by their full code (`--select LVA012`), never by a prefix.
 OPT_IN: Final = frozenset(
     {CAN_BE_FINAL, UNANNOTATED_ATTRIBUTE, UNANNOTATED_RETURN, UNANNOTATED_PARAMETER, UNNAMED_LITERAL},
@@ -65,6 +66,8 @@ FIX_KINDS: dict[str, str] = {
     "member": "a plain class's variable, by its value in the class's body (a guess)",
     "fixture": "a test's parameter, by its pytest fixture's value or its `parametrize` literals (a guess)",
     "named": "a bare parameter, by the one type the checked files annotate its name with (a guess)",
+    "default": "a bare parameter no guess types, by its literal default (`x=0`: `int`)",
+    "framework": "a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)",
     "declared": "an installed package's own annotation, with no `py.typed` to vouch for it (a guess)",
     "alias": "a module's type alias, a subscript or a union of types: `TypeAlias`",
     "callable": "a function or a bound method bound to a name, by what its call gives",
@@ -124,7 +127,9 @@ LIKELY: Final = frozenset(
         frozenset({"arithmetic", "literal"}),
         frozenset({"arithmetic", "literal", "stdlib"}),
         frozenset({"assigned"}),
+        frozenset({"assigned", "attribute", "method"}),
         frozenset({"assigned", "loop"}),
+        frozenset({"assigned", "loop", "method"}),
         frozenset({"assigned", "method"}),
         frozenset({"assigned", "method", "unpack"}),
         frozenset({"assigned", "stdlib"}),
@@ -132,18 +137,23 @@ LIKELY: Final = frozenset(
         frozenset({"attribute"}),
         frozenset({"attribute", "constructor"}),
         frozenset({"attribute", "loop"}),
+        frozenset({"attribute", "method"}),
         frozenset({"attribute", "rebound"}),
         frozenset({"attribute", "subscript"}),
+        frozenset({"attribute", "unpack"}),
         frozenset({"builtin", "copy"}),
+        frozenset({"builtin", "rebound"}),
         frozenset({"call"}),
         frozenset({"call", "constructor"}),
         frozenset({"call", "constructor", "container", "copy"}),
         frozenset({"call", "constructor", "container", "literal"}),
+        frozenset({"call", "constructor", "copy", "unpack"}),
         frozenset({"call", "container", "copy"}),
         frozenset({"call", "container", "literal"}),
         frozenset({"call", "copy"}),
+        frozenset({"call", "method"}),
         frozenset({"call", "rebound"}),
-        frozenset({"comprehension", "constructor"}),
+        frozenset({"call", "rebound", "unpack"}),
         frozenset({"comprehension", "constructor", "copy", "loop"}),
         frozenset({"conditional", "literal"}),
         frozenset({"constructor"}),
@@ -153,9 +163,12 @@ LIKELY: Final = frozenset(
         frozenset({"constructor", "declared", "returned"}),
         frozenset({"constructor", "filled"}),
         frozenset({"constructor", "fixture"}),
+        frozenset({"constructor", "fixture", "method"}),
         frozenset({"constructor", "joined"}),
+        frozenset({"constructor", "joined", "method"}),
         frozenset({"constructor", "method"}),
         frozenset({"constructor", "method", "rebound"}),
+        frozenset({"constructor", "method", "unpack"}),
         frozenset({"constructor", "optional"}),
         frozenset({"constructor", "rebound"}),
         frozenset({"constructor", "returned"}),
@@ -167,23 +180,32 @@ LIKELY: Final = frozenset(
         frozenset({"container", "literal", "rebound"}),
         frozenset({"copy"}),
         frozenset({"copy", "filled"}),
+        frozenset({"copy", "filled", "loop"}),
         frozenset({"copy", "literal"}),
-        frozenset({"copy", "loop"}),
         frozenset({"copy", "stdlib"}),
         frozenset({"copy", "unpack"}),
         frozenset({"declared", "returned"}),
         frozenset({"declared", "returned", "unpack"}),
         frozenset({"documented", "returned"}),
         frozenset({"filled", "literal"}),
+        frozenset({"filled", "method"}),
+        frozenset({"fixture", "method"}),
+        frozenset({"literal", "operand"}),
+        frozenset({"literal", "rebound"}),
         frozenset({"literal", "rebound", "unpack"}),
         frozenset({"loop", "member"}),
+        frozenset({"loop", "method"}),
         frozenset({"loop", "rebound"}),
+        frozenset({"member"}),
         frozenset({"method"}),
+        frozenset({"method", "rebound"}),
         frozenset({"method", "rebound", "unpack"}),
         frozenset({"method", "unpack"}),
         frozenset({"rebound", "returned"}),
         frozenset({"rebound", "stdlib"}),
         frozenset({"returned", "unpack"}),
+        frozenset({"stdlib", "text"}),
+        frozenset({"stdlib", "text", "unpack"}),
     },
 )
 UNION_SYNTAX: Final = (3, 10)  # the first Python where `int | None` is a type
@@ -386,6 +408,8 @@ class Offence:
     detail: str = field(default="", compare=False)
     # Why a binding of a call has no fix, where it hasn't one (see `fix.values.refused.REASONS`).
     unfixed: str = field(default="", compare=False)
+    # For a `member` or `receiver` reason, the method the call waited on: `Class.method`, or `method`.
+    waited: str = field(default="", compare=False)
 
     @property
     def fix(self) -> str | None:

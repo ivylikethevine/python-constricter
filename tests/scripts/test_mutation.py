@@ -19,6 +19,7 @@ _AVAILABLE: Final = "MemAvailable"
 _MISSING: Final = "Missing"
 _MODULE: Final = "pkg.mod"
 _TESTED: Final = "tested"
+_MUTMUT_ENV: Final = Path("mutmut-env")  # mutmut's environment, as `mutation.mutmut_prefix` finds one
 _TOTAL: Final = "MemTotal"
 
 _GIB: Final = mutation.GIB // mutation.KIB  # a gibibyte, in `/proc/meminfo`'s kilobytes
@@ -261,15 +262,16 @@ def test_a_kill_by_tests_that_fail_unmutated_is_unsound(monkeypatch: pytest.Monk
     """Each set of tests runs unmutated once, however many mutants it kills."""
     ran: list[str] = []
 
-    def tested(name: str, tests: list[str], label: str) -> str:
+    def tested(name: str, tests: list[str], label: str, prefix: Path) -> str:
         assert label
+        assert prefix == _MUTMUT_ENV
         ran.append(name)
         if not name:
             return mutant_tests.KILLED if tests == ["broken"] else mutant_tests.SURVIVED
         return mutant_tests.KILLED
 
     monkeypatch.setattr(mutant_tests, _TESTED, tested)
-    unmutated: mutant_tests.Unmutated = mutant_tests.Unmutated()
+    unmutated: mutant_tests.Unmutated = mutant_tests.Unmutated(_MUTMUT_ENV)
     ends: list[str] = [
         mutant_tests.judged(name, tests, unmutated)
         for name, tests in (("m1", ["good"]), ("m2", ["good"]), ("m3", ["broken"]))

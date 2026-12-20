@@ -157,6 +157,53 @@ def test_a_signature_is_written_whole_or_not_at_all(tmp_path: Path) -> None:
     assert _SPREAD in fixed  # `*rest` has no fix: nothing written
 
 
+_DEFAULTED: Final = """\
+def scaled(n=2, offset=-1.5, *, label="x", raw=b"", strict=False):
+    m = n * 2
+    return m
+
+
+def bare(other=None, ratio=1j, many=..., odd=-True):
+    return 1
+
+
+def rebound(n=0):
+    n = str(n)
+    return n
+"""
+_SCALED: Final = (
+    "def scaled(n: int = 2, offset: float = -1.5, *, "
+    'label: str = "x", raw: bytes = b"", strict: bool = False) -> int:\n'
+    "    m: int = n * 2\n"
+)
+_UNTOUCHED: Final = ("def bare(other=None, ratio=1j, many=..., odd=-True):\n", "def rebound(n=0):\n")
+_LOCAL: Final = "    m = n * 2\n"  # its local, unfixed
+_SIGNATURE: Final = "def scaled(n=2,"  # its signature, unfixed
+
+
+def test_a_literal_default_types_its_parameter_certain(tmp_path: Path) -> None:
+    """With no `--unsafe-fixes`, and what its function computes of it; not `None`, `1j`, `...`, `-True`."""
+    path: Path = tmp_path / "lib.py"
+    _ = path.write_text(_DEFAULTED, encoding=UTF8)
+    assert cli.main(["--fix", "-q", "--extend-select=LVA014,LVA015", str(path)]) == cli.EXIT_FOUND
+    fixed: str = path.read_text(encoding=UTF8)
+    assert _SCALED in fixed
+    assert all(line in fixed for line in _UNTOUCHED), fixed  # a parameter bound again: its body decides
+
+
+def test_a_default_types_nothing_unless_lva015_is_asked_for(tmp_path: Path) -> None:
+    """Its local is no fix without LVA015, which writes the parameter's type; nor with `default` ignored."""
+    path: Path = tmp_path / "lib.py"
+    _ = path.write_text(_DEFAULTED, encoding=UTF8)
+    assert cli.main(["--fix", "-q", str(path)]) == cli.EXIT_FOUND
+    assert _LOCAL in path.read_text(encoding=UTF8)
+    args: list[str] = ["--fix", "-q", "--extend-select=LVA014,LVA015", "--fix-ignore=default", str(path)]
+    _ = path.write_text(_DEFAULTED, encoding=UTF8)
+    assert cli.main(args) == cli.EXIT_FOUND
+    assert _SIGNATURE in path.read_text(encoding=UTF8)
+    assert _LOCAL in path.read_text(encoding=UTF8)
+
+
 def test_explain_says_it_is_opt_in(capsys: pytest.CaptureFixture[str]) -> None:
     """`--explain LVA015` says it's only reported when selected."""
     with pytest.raises(SystemExit):

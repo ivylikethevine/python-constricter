@@ -11,13 +11,21 @@ from functools import lru_cache
 from typing import Final, NamedTuple, TypeAlias, cast
 from weakref import WeakKeyDictionary
 
-from constricter.source.annotations import node_name, words
+from constricter.source.annotations import dotted, node_name, words
 from constricter.source.concrete import binds_all, unbound_names
 from constricter.source.decorators import Held, passing, spelled
 from constricter.source.keys import key, keys
 from constricter.source.memos import per_file
 from constricter.source.quoted import written
-from constricter.source.returned import NO_NAMES, UNDECORATED, Reading, declared_returns, vague_returns
+from constricter.source.returned import (
+    NO_NAMES,
+    UNDECORATED,
+    Reading,
+    aliased,
+    aliases,
+    declared_returns,
+    vague_returns,
+)
 from constricter.source.syntax import child_statements, made, own_classes, top_level
 from constricter.source.words import DEFAULT_VALUE, EVAL, Word
 
@@ -46,6 +54,7 @@ _GET: Final = "__get__"  # a descriptor's: what an instance's attribute of it gi
 _DEFAULT: Final = "default"  # a type variable's default, as `TypeVar` takes it
 _ALIAS_TYPES: Final = frozenset({"TypeAliasType"})  # what makes an alias by a call
 _TYPE_PARAMS: Final = "type_params"  # its type parameters, as `TypeAliasType` takes them
+_STAR: Final = "*"  # `from m import *`'s name, which binds none of its own
 
 
 class GenericClass(NamedTuple):
@@ -338,6 +347,40 @@ def held_class_methods(tree: ast.Module) -> dict[str, dict[str, Held]]:
     return found
 
 
+def held_methods(tree: ast.Module) -> dict[str, dict[str, Held]]:
+    """Find the plain methods declaring a return under decorators the module can't vouch for.
+
+    As `method_returns` reads them, but for those decorators: another module's may give the method
+    back (see `held`). Not a property's, a classmethod's or a staticmethod's (see
+    `held_class_methods`).
+
+    Returns:
+      Each class's name, mapped to those methods' names, return annotations and decorators.
+
+    """
+    known: frozenset[str] = _passing(tree)
+    declared: dict[str, dict[str, str]] = _class_returns(tree, UNDECORATED, anything=True)
+    own: dict[str, dict[str, str]] = method_returns(tree)
+    sided: frozenset[str] = _PROPERTIES | _CLASS_SIDE
+    found: dict[str, dict[str, Held]] = {}
+    node: ast.ClassDef
+    for node in _class_nodes(tree):
+        methods: dict[str, Held] = {
+            stmt.name: Held(
+                declared[node.name][stmt.name],
+                tuple(sorted({spelled(d) or "" for d in stmt.decorator_list} - known)),
+            )
+            for stmt in node.body
+            if isinstance(stmt, ast.FunctionDef)
+            and stmt.name in declared.get(node.name, {})
+            and stmt.name not in own.get(node.name, {})
+            and not any(node_name(d) in sided for d in stmt.decorator_list)
+        }
+        if methods:
+            found[node.name] = methods
+    return found
+
+
 def _attributes(node: ast.ClassDef) -> dict[str, str]:
     attrs: dict[str, str] = {}
     stmt: ast.stmt
@@ -504,12 +547,15 @@ def _class_returns(
         if not _generic(node, tree):
             found[node.name] = {
                 name: node.name if _is_self(annotation) else annotation
-                for name, annotation in (vague_returns if partly else declared_returns)(
+                for name, annotation in aliased(
+                    (vague_returns if partly else declared_returns)(
+                        node.body,
+                        reading,
+                        awaited=awaited,
+                        decorators=decorators,
+                        vouched=None if anything else _passing(tree),
+                    ),
                     node.body,
-                    reading,
-                    awaited=awaited,
-                    decorators=decorators,
-                    vouched=None if anything else _passing(tree),
                 ).items()
                 if _is_self(annotation) or _SELF not in words(annotation)
             }
@@ -523,19 +569,22 @@ def self_returns(tree: ast.Module) -> dict[str, frozenset[str]]:
     a subclass's is too, so `--fix` writes that instead (see `constricter.fix.values.doubts`).
 
     Returns:
-      Each class's name, and those methods' names.
+      Each class's name, and those methods' names, and what its body binds to one of them (see
+      `returned.aliases`).
 
     """
-    return {
-        node.name: frozenset(
+    found: dict[str, frozenset[str]] = {}
+    node: ast.ClassDef
+    for node in _class_nodes(tree):
+        own: frozenset[str] = frozenset(
             stmt.name
             for stmt in node.body
             if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef)
             and stmt.returns is not None
             and _is_self(written(stmt.returns))
         )
-        for node in _class_nodes(tree)
-    }
+        found[node.name] = own | {alias for alias, other in aliases(node.body).items() if other in own}
+    return found
 
 
 def generic_classes(tree: ast.Module, defaulted: frozenset[str] | None = None) -> frozenset[str]:
@@ -699,24 +748,114 @@ def generic_members(tree: ast.Module, imported: frozenset[str] = NO_NAMES) -> di
         params: tuple[str, ...] = _params(node, type_vars) if _generic(node, tree) else ()
         if not params or counts[node.name] > 1:
             continue
-        others: frozenset[str] = (type_vars | imported) - frozenset(params)
-        reading: Reading = Reading(others, own_classes(tree))
-        methods: dict[str, str] = declared_returns(node.body, reading, vouched=vouched)
-        attributes: dict[str, str] = {
-            **declared_returns(node.body, reading, decorators=_PROPERTIES, vouched=vouched),
-            **_attributes(node),
-        }
-        found[node.name] = GenericClass(
+        found[node.name] = _generic_class(
+            node,
+            (tree, vouched),
             params,
-            {name: text for name, text in attributes.items() if _typed_by(text, others)},
-            {
-                name: _SELF if _is_self(text) else text
-                for name, text in methods.items()
-                if _is_self(text) or _typed_by(text, others)
-            },
-            tuple(ast.unparse(base) for base in node.bases if isinstance(base, ast.Subscript)),
-            _binds(node.body),
+            (type_vars | imported) - frozenset(params),
         )
+    return found
+
+
+def imported_generic_members(tree: ast.Module) -> dict[str, GenericClass]:
+    """Read each generic class whose type parameters are only names the module imports.
+
+    `class GroupBy(BaseGroupBy[NDFrameT])`, with `NDFrameT` imported: `generic_members` reads none,
+    since it can't tell an imported name is a type variable; the index can (`is_type_var`). Its
+    parameters are the imported names its subscripted bases name, in the order they first do; its
+    members are read as `generic_members` reads them, leaving out those naming the module's own type
+    variables. One naming another imported type variable is left for `spelled_in` to refuse.
+
+    Returns:
+      Each class's name, and what it declares.
+
+    """
+    type_vars: frozenset[str] = defined_type_vars(tree)
+    imported: frozenset[str] = _imported_names(tree)
+    counts: Counter[str] = Counter(node.name for node in _class_nodes(tree))
+    vouched: frozenset[str] = _passing(tree)
+    found: dict[str, GenericClass] = {}
+    node: ast.ClassDef
+    params: tuple[str, ...]
+    for node in _class_nodes(tree):
+        listed: bool = bool(cast("object", getattr(node, _TYPE_PARAMS, ())))  # Python 3.12+'s `class C[T]`
+        if counts[node.name] > 1 or listed or not _generic(node, tree) or _params(node, type_vars):
+            continue
+        if params := _params(node, imported):
+            found[node.name] = _generic_class(node, (tree, vouched), params, type_vars)
+    return found
+
+
+def _generic_class(
+    node: ast.ClassDef,
+    read: tuple[ast.Module, frozenset[str]],
+    params: tuple[str, ...],
+    others: frozenset[str],
+) -> GenericClass:
+    """Read a generic class's members (see `generic_members`).
+
+    `read`: its module, and the decorators the module vouches for.
+
+    Returns:
+      Its parameters and members, those naming one of `others` left out.
+
+    """
+    reading: Reading = Reading(others, own_classes(read[0]))
+    methods: dict[str, str] = aliased(declared_returns(node.body, reading, vouched=read[1]), node.body)
+    attributes: dict[str, str] = {
+        **aliased(declared_returns(node.body, reading, decorators=_PROPERTIES, vouched=read[1]), node.body),
+        **_attributes(node),
+    }
+    return GenericClass(
+        params,
+        {name: text for name, text in attributes.items() if _typed_by(text, others)},
+        {
+            name: _SELF if _is_self(text) else text
+            for name, text in methods.items()
+            if _is_self(text) or _typed_by(text, others)
+        },
+        tuple(ast.unparse(base) for base in node.bases if isinstance(base, ast.Subscript)),
+        _binds(node.body),
+    )
+
+
+def _imported_names(tree: ast.Module) -> frozenset[str]:
+    """Name what the module's top-level `from` imports bind, under `if TYPE_CHECKING:` too.
+
+    Returns:
+      Each name as bound (its alias, where it has one).
+
+    """
+    return frozenset(
+        alias.asname or alias.name
+        for stmt in top_level(tree.body)
+        if isinstance(stmt, ast.ImportFrom)
+        for alias in stmt.names
+        if alias.name != _STAR
+    )
+
+
+def subscripted_bases(tree: ast.Module) -> dict[str, tuple[str, ...]]:
+    """Map each class the module defines once to its subscripted bases, as written (`GroupBy[DataFrame]`).
+
+    Its arguments bind the base's type parameters, for its members read through the class. A
+    (dotted) name subscripted alone: a computed base's (`make()[Frame]`) bind nothing the index reads.
+
+    Returns:
+      Each such class's, for those with one.
+
+    """
+    counts: Counter[str] = Counter(node.name for node in _class_nodes(tree))
+    found: dict[str, tuple[str, ...]] = {}
+    node: ast.ClassDef
+    for node in _class_nodes(tree):
+        subscripted: tuple[str, ...] = tuple(
+            ast.unparse(base)
+            for base in node.bases
+            if isinstance(base, ast.Subscript) and dotted(base.value) is not None
+        )
+        if subscripted and counts[node.name] == 1:
+            found[node.name] = subscripted
     return found
 
 

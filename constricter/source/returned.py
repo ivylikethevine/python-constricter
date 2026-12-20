@@ -1,7 +1,8 @@
 """The declared returns of the plain functions directly in a body, for `--fix` to type their calls."""
 
 import ast
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Final, NamedTuple
 
 from constricter.source.annotations import is_vague, node_name, words
@@ -78,6 +79,70 @@ def vague_returns(
         vouched=vouched,
     )
     return {name: annotation for name, (annotation, partial) in found.items() if partial}
+
+
+def aliased(found: Mapping[str, str], body: Sequence[ast.stmt]) -> dict[str, str]:
+    """Add to a class's functions' returns `found` in its `body` the names it binds to them (see `aliases`).
+
+    Returns:
+      Them, with each alias's taken from its function's.
+
+    """
+    return {**found, **{alias: found[other] for alias, other in aliases(body).items() if other in found}}
+
+
+def aliases(body: Sequence[ast.stmt]) -> dict[str, str]:
+    """Find the names a class body binds to one of its functions (`agg = aggregate`, `__radd__ = __add__`).
+
+    A plain assignment of one name to another, after every `def` of that other, where nothing else
+    in the body binds the name: the same function, under a second name.
+
+    Returns:
+      Each such name, and the function's.
+
+    """
+    bound: Counter[str] = Counter(_bindings(body))
+    lines: dict[str, int] = {}
+    stmt: ast.stmt
+    for stmt in body:
+        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
+            lines[stmt.name] = stmt.lineno
+    found: dict[str, str] = {}
+    name: str
+    other: str
+    for stmt in body:
+        match stmt:
+            case ast.Assign(targets=[ast.Name(id=name)], value=ast.Name(id=other)) if (
+                bound[name] == 1 and lines.get(other, stmt.lineno) < stmt.lineno
+            ):
+                found[name] = other
+            case _:
+                pass
+    return found
+
+
+def _bindings(body: Sequence[ast.stmt]) -> Iterator[str]:
+    """Name what each statement directly in a body binds, once a binding.
+
+    Yields:
+      Each name.
+
+    """
+    stmt: ast.stmt
+    targets: list[ast.expr]
+    name: str
+    for stmt in body:
+        match stmt:
+            case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+                yield stmt.name
+            case ast.Assign(targets=targets):
+                yield from (
+                    node.id for target in targets for node in ast.walk(target) if isinstance(node, ast.Name)
+                )
+            case ast.AnnAssign(target=ast.Name(id=name)) | ast.AugAssign(target=ast.Name(id=name)):
+                yield name
+            case _:
+                pass
 
 
 def _every_return(

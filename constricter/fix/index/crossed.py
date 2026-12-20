@@ -8,12 +8,22 @@ only where every name in a type means the same in the file as where it was writt
 """
 
 import ast
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
-from typing import Final, NamedTuple, TypeAlias
+from typing import Final, NamedTuple, TypeAlias, cast
 
 from constricter.fix.core.known import Classes, Guarded, Origin, Partial, Returns
-from constricter.fix.index.modules import Index, Memo, Module, classes_under, exported, module_at
+from constricter.fix.index import frameworks, plain
+from constricter.fix.index.modules import (
+    Above,
+    ClassKey,
+    Index,
+    Memo,
+    Module,
+    classes_under,
+    exported,
+    module_at,
+)
 from constricter.fix.index.project import (
     BUILTINS,
     CLASS,
@@ -22,6 +32,7 @@ from constricter.fix.index.project import (
     PARTIAL,
     Imported,
     definition,
+    is_type_var,
     starred_names,
 )
 from constricter.fix.index.spelling import (
@@ -29,15 +40,40 @@ from constricter.fix.index.spelling import (
     generic_portable,
     is_generic,
     portable,
+    renamed,
     resolved,
     returned,
+    spelled_in,
     typed_calls,
 )
-from constricter.source.annotations import roots
+from constricter.fix.values import classvars
+from constricter.source.annotations import dotted, roots
 from constricter.source.declarations import GenericClass
+from constricter.source.words import EVAL
 
 _Named: TypeAlias = tuple[Mapping[str, Origin], frozenset[str] | None]  # see `spelled_classes`
+_Line: TypeAlias = tuple[Module, str]  # a class in a method resolution order: its module and name
 _GET: Final = "__get__"
+_SELF: Final = "Self"  # a generic class's method returning its receiver (see `GenericClass`)
+_OUT: Final = "?"  # before a base out of sight, which ends a class's order (see `above`)
+_PASSED: Final = frozenset({classvars.OBJECT, *classvars.PASSED_OVER})  # bases that bind nothing
+_Table: TypeAlias = Callable[[Module], Mapping[str, Mapping[str, str]]]  # a kind of member, by class
+
+
+def _attributes_of(module: Module) -> Mapping[str, Mapping[str, str]]:
+    return module.classes
+
+
+def _methods_of(module: Module) -> Mapping[str, Mapping[str, str]]:
+    return module.methods
+
+
+def _partial_of(module: Module) -> Mapping[str, Mapping[str, str]]:
+    return module.partial_methods
+
+
+# What `_take` takes of a class: its attributes, its methods' returns, and its partial methods'.
+_TABLES: Final[tuple[_Table, ...]] = (_attributes_of, _methods_of, _partial_of)
 
 
 def imported(
@@ -104,7 +140,24 @@ def imported(
         taken.generic,
         taken.descriptors,
         frozenset(taken.defaulted_generics),
+        {**_own_frameworks(catalog, target), **taken.frameworks},
     )
+
+
+def _own_frameworks(catalog: Index, target: Module) -> dict[str, str]:
+    """Find the file's own classes that are a framework's models (see `index.frameworks`).
+
+    Returns:
+      Each one's name, and the framework.
+
+    """
+    found: dict[str, str] = {}
+    name: str
+    for name in target.bases:
+        made: str | None
+        if (made := frameworks.framework(catalog.modules, (target, name))) is not None:
+            found[name] = made
+    return found
 
 
 def member_names(catalog: Index, path: Path) -> dict[str, frozenset[str]]:
@@ -207,6 +260,7 @@ class _Taken(NamedTuple):
     generic: dict[str, GenericClass]
     descriptors: dict[str, str | None]
     defaulted_generics: set[str]
+    frameworks: dict[str, str]  # its classes that are a framework's models (see `index.frameworks`)
 
 
 def _taking(attributes: dict[str, dict[str, str]], methods: dict[str, dict[str, str]]) -> _Taken:
@@ -216,7 +270,7 @@ def _taking(attributes: dict[str, dict[str, str]], methods: dict[str, dict[str, 
       It, nothing else taken yet.
 
     """
-    return _Taken(attributes, methods, {}, {}, set(), {}, {}, set())
+    return _Taken(attributes, methods, {}, {}, set(), {}, {}, set(), {})
 
 
 def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded: dict[str, Guarded]) -> None:
@@ -233,6 +287,9 @@ def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded:
             taken.generic[key] = generic_portable(catalog.modules, (target, defined), key, klass, guarded)
         if defined[1] in defined[0].plain and defined[1] in defined[0].members:
             taken.members[key] = _variables(catalog.modules, (target, defined), key, guarded)
+        made: str | None
+        if (made := frameworks.framework(catalog.modules, defined)) is not None:
+            taken.frameworks[key] = made
         if defined[1] in defined[0].descriptors:
             gives: str | None = defined[0].descriptors[defined[1]]
             # What the file can't write is unread, as an overloaded `__get__` is.
@@ -248,9 +305,364 @@ def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded:
                 taken.attributes[key], taken.methods[key], taken.partial[key] = {}, {}, {}
             continue
         taken.attributes[key], taken.methods[key], taken.partial[key] = (
-            _used(catalog.modules, (target, defined), key, table.get(defined[1]), guarded)
-            for table in (defined[0].classes, defined[0].methods, defined[0].partial_methods)
+            _inherited(catalog, (target, defined), key, table, guarded) for table in _TABLES
         )
+
+
+def _inherited(
+    catalog: Index,
+    where: tuple[Module, tuple[Module, str]],
+    key: str,
+    table: "_Table",
+    guarded: dict[str, Guarded],
+) -> dict[str, str]:
+    """Keep what the file (`where[0]`) takes of a class's members of a kind (`table`, one of `_TABLES`).
+
+    The class's own, with those it takes from its own file's classes (see `_used`), then each
+    class above it in another checked file (see `above`), in its order: a member no class before
+    binds, its type written as the file can from where it's declared. A method declared to return a
+    bare `Self` there gives the receiver's class (`key`). A generic class's member naming its type
+    parameters is written with the arguments a class below it gives them (see `_arguments`), and
+    left out where one has none.
+
+    Returns:
+      Each kept member's type.
+
+    """
+    defined: _Line = where[1]
+    kept: dict[str, str] = _used(catalog.modules, where, key, table(defined[0]).get(defined[1]), guarded)
+    lines: tuple[_Line, ...]
+    if not (lines := above(catalog, defined)):
+        return kept
+    hidden: set[str] = {*_bound_members(defined[0], defined[1], set()), *kept}
+    arguments: dict[ClassKey, dict[str, str]] = (
+        _arguments(catalog.modules, where[0], (defined, *lines), guarded)
+        if any(each[1] in each[0].generics for each in lines)
+        else {}
+    )
+    each: _Line
+    for each in lines:
+        generic: GenericClass | None = _generic_line(catalog.modules, each)
+        members: Mapping[str, str] = _line_table(each, generic, table)
+        fresh: dict[str, str] = {
+            name: typed
+            for name, typed in members.items()
+            if name not in hidden and name in where[0].attributes
+        }
+        if fresh:
+            bound: Mapping[str, str] = arguments.get((each[0].name, each[1]), {})
+            kept.update(
+                _line_written(
+                    catalog.modules,
+                    (where[0], each),
+                    key,
+                    (table, generic, bound, fresh),
+                    guarded,
+                ),
+            )
+        # A generic class's record is its own body's alone: its own file's bases come as lines of their own.
+        hidden.update(_bound_members(each[0], each[1], set()) if generic is None else generic.bound, members)
+    return kept
+
+
+def _line_written(
+    modules: Mapping[str, Module],
+    where: tuple[Module, _Line],
+    key: str,
+    read: tuple["_Table", GenericClass | None, Mapping[str, str], Mapping[str, str]],
+    guarded: dict[str, Guarded],
+) -> dict[str, str]:
+    """Write the members the file (`where[0]`) takes of one class above another (see `_inherited`).
+
+    `read`: the kind of member, the class's generic record if it has one, its parameters' bound
+    arguments, and the members no class before binds, with their types as declared.
+
+    Returns:
+      Each one's type the file can write: a method returning a bare `Self` the receiver's class (`key`).
+
+    """
+    table: _Table
+    generic: GenericClass | None
+    bound: Mapping[str, str]
+    fresh: Mapping[str, str]
+    table, generic, bound, fresh = read
+    line: _Line = where[1]
+    selfish: frozenset[str] = (
+        frozenset()
+        if table is not _methods_of
+        else _selfish(line)
+        if generic is None
+        else frozenset(name for name, typed in fresh.items() if typed == _SELF)
+    )
+    kept: dict[str, str] = {name: key for name in fresh if name in selfish}
+    others: dict[str, str] = {name: typed for name, typed in fresh.items() if name not in selfish}
+    if (
+        others and generic is None
+    ):  # `""`: no member is the class itself, which `portable` would write as `key`
+        kept.update(portable(modules, (where[0], (line[0], "")), key, others, guarded))
+    elif others and generic is not None:
+        kept.update(_bound(modules, (where[0], line[0]), (generic.params, bound), others, guarded))
+    return kept
+
+
+def _generic_line(modules: Mapping[str, Module], line: _Line) -> GenericClass | None:
+    """Find a generic class's parameters and members, where the index can bind them (see `above`).
+
+    Its module's record (`generic_members`), or one whose parameters are imported names, where each
+    is a type variable (`imported_generics`, `is_type_var`).
+
+    Returns:
+      Them; `None` for a class that isn't generic, or isn't read.
+
+    """
+    module: Module
+    name: str
+    module, name = line
+    if name not in module.generics:
+        return None
+    if name in module.generic_members:
+        return module.generic_members[name]
+    klass: GenericClass | None = module.imported_generics.get(name)
+    if klass is None or not all(is_type_var(modules, module, param) for param in klass.params):
+        return None
+    return klass
+
+
+def _line_table(line: _Line, generic: GenericClass | None, table: "_Table") -> Mapping[str, str]:
+    """Read a class's members of a kind (`table`): a generic one's from its record, which has no partial ones.
+
+    Returns:
+      Each member's type, as declared.
+
+    """
+    if generic is None:
+        return table(line[0]).get(line[1], {})
+    return generic.attributes if table is _attributes_of else generic.methods if table is _methods_of else {}
+
+
+def _arguments(
+    modules: Mapping[str, Module],
+    target: Module,
+    chain: tuple[_Line, ...],
+    guarded: dict[str, Guarded],
+) -> dict[ClassKey, dict[str, str]]:
+    """Bind each generic class in a method resolution order (`chain`) to the arguments a class below it gives.
+
+    The first class in the order to subscript it (`class FrameGroup(GroupBy[Frame])`) gives them,
+    each written as `target` can from where it's written, and a generic class's own parameters there
+    by what it's bound to in turn (`class GroupBy(Base[T])`). A parameter with no such argument, or
+    one `target` can't write, is left out.
+
+    Returns:
+      Each generic class's parameters bound, by its module and name.
+
+    """
+    lines: dict[ClassKey, _Line] = {(module.name, name): (module, name) for module, name in chain}
+    found: dict[ClassKey, dict[str, str]] = {}
+    writer: _Line
+    for writer in chain:
+        mine: GenericClass | None = _generic_line(modules, writer)
+        binding: tuple[tuple[str, ...], Mapping[str, str]] = (
+            () if mine is None else mine.params,
+            found.get((writer[0].name, writer[1]), {}),
+        )
+        text: str
+        for text in writer[0].subscripts.get(writer[1], ()):
+            subscript: tuple[ClassKey, list[str]] = _subscript(modules, writer[0], text)
+            line: _Line | None = lines.get(subscript[0])
+            generic: GenericClass | None = None if line is None else _generic_line(modules, line)
+            if generic is None or subscript[0] in found or len(subscript[1]) != len(generic.params):
+                continue
+            given: dict[str, str] = dict(zip(generic.params, subscript[1], strict=True))
+            found[subscript[0]] = _bound(modules, (target, writer[0]), binding, given, guarded)
+    return found
+
+
+def _subscript(modules: Mapping[str, Module], module: Module, text: str) -> tuple[ClassKey, list[str]]:
+    """Read a subscripted base as `module` writes it (`GroupBy[DataFrame]`): the class, and its arguments.
+
+    `text`: one of `Module.subscripts`', always a (dotted) name subscripted.
+
+    Returns:
+      The class's module and name, through imports; each argument as written.
+
+    """
+    node: ast.Subscript = cast("ast.Subscript", ast.parse(text, mode=EVAL).body)
+    where: str
+    called: str
+    where, _, called = plain.resolved(modules, module, cast("str", dotted(node.value))).rpartition(".")
+    given: list[ast.expr] = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+    return (where, called), [ast.unparse(arg) for arg in given]
+
+
+def _argument(
+    modules: Mapping[str, Module],
+    where: tuple[Module, Module],
+    text: str,
+    binding: tuple[frozenset[str], Mapping[str, str]],
+    guarded: dict[str, Guarded],
+) -> str | None:
+    """Write a type argument as the file (`where[0]`) can, from the module it's written in (`where[1]`).
+
+    `binding`: the writing class's own type parameters, and what each of them is bound to.
+
+    Returns:
+      It, its writer's parameters replaced by their arguments; `None` where one has none.
+
+    """
+    named: frozenset[str] = roots(text) & binding[0]
+    if not named <= binding[1].keys():
+        return None
+    written: str | None = spelled_in(modules, where, text, guarded, binding[0])
+    if written is None or not named:
+        return written
+    return renamed(written, {param: binding[1][param] for param in named})
+
+
+def _bound(
+    modules: Mapping[str, Module],
+    where: tuple[Module, Module],
+    binding: tuple[tuple[str, ...], Mapping[str, str]],
+    types: Mapping[str, str],
+    guarded: dict[str, Guarded],
+) -> dict[str, str]:
+    """Write a generic class's members' types as the file (`where[0]`) can, its parameters bound.
+
+    `binding`: the class's parameters, and the arguments those bound have (see `_arguments`).
+
+    Returns:
+      Each kept member's type: none naming a parameter with no argument.
+
+    """
+    kept: dict[str, str] = {}
+    member: str
+    text: str
+    for member, text in types.items():
+        written: str | None = _argument(modules, where, text, (frozenset(binding[0]), binding[1]), guarded)
+        if written is not None:
+            kept[member] = written
+    return kept
+
+
+def _selfish(defined: tuple[Module, str]) -> frozenset[str]:
+    """Name a class's methods declared to return a bare `Self`, its own file's classes above it's too.
+
+    Returns:
+      Them.
+
+    """
+    return _own_selfish(defined[0], defined[1], set())
+
+
+def _own_selfish(module: Module, name: str, seen: set[str]) -> frozenset[str]:
+    """Name what `_selfish` names for the class `name` of `module`, its bases there first walked.
+
+    Returns:
+      Them; nothing for a class `seen` already (a cycle of bases).
+
+    """
+    if name in seen:
+        return frozenset()
+    seen.add(name)
+    return frozenset(module.selfish.get(name, ())).union(
+        *(_own_selfish(module, base, seen) for base in module.bases.get(name, ()) if base in module.bases),
+    )
+
+
+def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, str], ...]:
+    """Name the classes other checked files define above a class, in its method resolution order.
+
+    Python's linearisation, over the checked files' classes, passing over `object`, `abc.ABC` and
+    `typing.Generic`, up to the first base out of sight: another package's, a builtin, a generic
+    class whose parameters aren't read (see `_generic_line`), a computed one, or one given a
+    keyword, which may bind any name, and so ends it. A decorated class, or one given a metaclass, is
+    followed: neither unbinds what its body binds. The class's own file's classes are left out: its
+    module's tables hold their members already. None for a generic class, whose receiver binds it.
+
+    Returns:
+      Each one's module and name; none where the order can't be made.
+
+    """
+    if defined[1] in defined[0].generics:
+        return ()
+    memo: Memo | None = catalog.memo
+    kept: ClassKey = (defined[0].name, defined[1])
+    found: Above | None
+    if (found := None if memo is None else memo.above.get(kept)) is None:
+        order: list[str] = _order(catalog.modules, f"{defined[0].name}.{defined[1]}", frozenset())
+        lines: list[ClassKey] = []
+        each: str
+        for each in order[1:]:
+            if each.startswith(_OUT):
+                break
+            module: str
+            name: str
+            module, _, name = each.rpartition(".")
+            if module != defined[0].name:
+                lines.append((module, name))
+        found = tuple(lines)
+        if memo is not None:
+            memo.above[kept] = found
+    return tuple((catalog.modules[module], name) for module, name in found)
+
+
+def _order(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) -> list[str]:
+    """Make a class's method resolution order (`defined`: its dotted path), as Python does.
+
+    Returns:
+      Its path, then its bases' in order; one out of sight as `_OUT` and its path, as is a class whose
+      order can't be made (inconsistent, or a cycle).
+
+    """
+    where: str
+    name: str
+    where, _, name = defined.rpartition(".")
+    module: Module | None = modules.get(where)
+    if module is None or module.installed:
+        return [f"{_OUT}{defined}"]
+    if (
+        name not in module.bases
+        or (name in module.generics and _generic_line(modules, (module, name)) is None)
+        or defined in seen
+    ):
+        return [f"{_OUT}{defined}"]
+    written: tuple[str, ...] = module.bases[name]
+    if classvars.SPECIAL in written and not module.marks.get(name):
+        return [defined, f"{_OUT}{defined}"]  # a computed base, or a keyword: out of sight
+    orders: list[list[str]] = [
+        _order(modules, base, seen | {defined})
+        for base in (plain.resolved(modules, module, each) for each in written if each != classvars.SPECIAL)
+        if base not in _PASSED
+    ]
+    # Each base as its own order begins: one out of sight is `_OUT` and its path in both.
+    merged: list[str] | None = _merged([*orders, [order[0] for order in orders]])
+    return [defined, *(merged if merged is not None else [f"{_OUT}{defined}"])]
+
+
+def _merged(orders: list[list[str]]) -> list[str] | None:
+    """Merge bases' orders and the bases themselves, as Python's linearisation does.
+
+    Returns:
+      The merged order; `None` where there's none (Python raises `TypeError`). A base out of sight
+      ends it, and what can't follow it is left out.
+
+    """
+    pending: list[list[str]] = [list(order) for order in orders if order]
+    found: list[str] = []
+    # Each round takes one class out of every order: at most as many rounds as there are classes.
+    for _ in range(len({each for order in pending for each in order})):
+        head: str | None = next(
+            (order[0] for order in pending if not any(order[0] in other[1:] for other in pending)),
+            None,
+        )
+        if head is None:
+            return None
+        found.append(head)
+        if head.startswith(_OUT):
+            return found
+        pending = [[each for each in order if each != head] for order in pending]
+        pending = [order for order in pending if order]
+    return found
 
 
 def reads_imported(catalog: Index, path: Path, statements: Iterable[str]) -> bool:
@@ -334,10 +746,10 @@ def _variables(
 
 
 def _declared_members(catalog: Index, defined: tuple[Module, str]) -> frozenset[str]:
-    """Name the members a class declares a type for, once for the index.
+    """Name the members a class declares a type for, those above it in other files too, once for the index.
 
     Returns:
-      Its attributes' and methods' names.
+      Their attributes' and methods' names.
 
     """
     module: Module
@@ -347,7 +759,12 @@ def _declared_members(catalog: Index, defined: tuple[Module, str]) -> frozenset[
     found: frozenset[str] | None
     if (found := None if memo is None else memo.members.get((module.name, name))) is None:
         found = frozenset[str]().union(
-            *(table.get(name, ()) for table in (module.classes, module.methods, module.partial_methods)),
+            *(table(module).get(name, ()) for table in _TABLES),
+            *(
+                _line_table(each, _generic_line(catalog.modules, each), table)
+                for each in above(catalog, defined)
+                for table in _TABLES
+            ),
         )
         if memo is not None:
             memo.members[module.name, name] = found

@@ -44,7 +44,10 @@ comes out the same for all twelve:
   each class or alias takes, by every path an installed package's stub may import it from
   (`typing.SupportsIndex`, `_typeshed.StrPath`), and `scalar_members`: each of those types'
   members, for its protocols; installed packages' overloads are matched with them
-  (`constricter.fix.index.stubs.stubbed`).
+  (`constricter.fix.index.stubs.stubbed`);
+- `stub_sets`: the stub distribution that types each third-party module typeshed or a known
+  `-stubs` package covers (`yaml`: `types-PyYAML`), for `--statistics` to name (see
+  `stdlib_tables.distributions`).
 
 A return that names a `TypeVar` (but `AnyStr`), or anything vague but `Any` alone (`json.loads`'s,
 under `returns`, for `vague` to judge), differs between overloads, or is spelled with a class inside
@@ -67,6 +70,7 @@ from pathlib import Path
 from typing import Final, TypeAlias, TypeVar, cast
 
 from stdlib_tables.configured import YES, Signatures, Tables, tables_for
+from stdlib_tables.distributions import stub_sets
 from stdlib_tables.reading import (
     Table,
 )
@@ -479,6 +483,7 @@ def generate(stubs_root: Path | None = None) -> dict[Path, str]:
         "awaited_overloads": tables.awaited_overloads,
         "elements": tables.elements,
         "platform": platform_only(_parsed(root)),
+        "stub_sets": stub_sets(root),
     }
     source: dict[str, str | list[str]] = {
         **stamp(),

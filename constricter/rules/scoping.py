@@ -14,11 +14,12 @@ from constricter.fix.core.known import (
 )
 from constricter.fix.values import ordered, returned
 from constricter.offences import (
+    DEFAULT,
     UNANNOTATED,
     UNANNOTATED_MEMBER,
 )
 from constricter.rules import binding, late, recorded
-from constricter.rules.calls import seed_parameters, unshadowed
+from constricter.rules.calls import seed_defaults, seed_parameters, unshadowed
 from constricter.rules.narrowing import module_names
 from constricter.rules.scope import Scope
 from constricter.rules.scoped import Kind, Late, Seeded, Settings
@@ -212,6 +213,9 @@ def function_scope(
     if owner is not None and named and class_side(func):
         _ = scope.inferred.types.setdefault(named[0].arg, f"type[{owner}]")
     seed_parameters(scope, func, named)
+    # LVA015's fix by a literal default, and what the function computes of it, where its fix is allowed.
+    if settings.checks.parameters and settings.checks.fixes.allows(frozenset({DEFAULT})):
+        seed_defaults(scope, func, named)
     # What the module's top level binds once, the function reads as it's typed there.
     name: str
     passed: Passed
@@ -266,14 +270,20 @@ def _visit(scope: Scope, stmt: ast.stmt, head: ast.stmt | None = None) -> None:
     # What has no known type before it, or where one of its arms ends: it may still, past it.
     untyped: set[str] = set() if before is None else scope.declared - scope.inferred.types.keys()
     ends: frozenset[int] = frozenset() if before is None else arm_ends(stmt)
+    # What each arm leaves the names it types anew: one typed otherwise by two arms is neither past it.
+    left: dict[str, set[str]] = {}
     child: ast.stmt
+    name: str
     for child in child_statements(stmt):
         scope.assignments.looping += id(child) in body
         _visit(scope, child, (head or stmt) if _is_elif(stmt, child) else None)
         scope.assignments.looping -= id(child) in body
         if before is not None and id(child) in ends:
             untyped |= scope.declared - scope.inferred.types.keys() - before.keys()
+            for name in scope.inferred.types.keys() - before.keys():
+                left.setdefault(name, set()).add(scope.inferred.types[name])
     if before is not None:
+        untyped.update(name for name, types in left.items() if len(types) > 1)
         scope.inferred.rejoined(before, frozenset(untyped))
 
 

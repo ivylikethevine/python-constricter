@@ -149,7 +149,9 @@ already binds. `LVA015` is opt-in the same way (pylint's
 `enable = missing-parameter-type`): a parameter with no annotation, as ruff's `ANN001` reports it,
 but a method's receiver; its fix, a guess, is what typed the parameter for the function's own
 check: what every call passes it, the one class with every member the function reads of it, its
-pytest fixture's value, or the one type the checked files annotate its name with. A signature is
+pytest fixture's value, or the one type the checked files annotate its name with; failing those,
+certain, its literal default's (`x=0` an `int`, `flag=False` a `bool`), which then types what the
+function computes of it too. A signature is
 written whole or not at all: a return on bare parameters, or one parameter's type among bare ones,
 is an error to a checker held to complete signatures where none was. A signature `--fix` writes
 reaches the other files in the same run.
@@ -199,7 +201,7 @@ Options:
 | vague            | `--vague LEVEL` (LVA005, and the fixes offered): -1 none (the default), 0 one `Any` inside a type that says the rest (`tuple[str, Any]`), N from 1 N + 1, or one alone                                                                                                                                                     | `vague`                                         | `--constricter-vague`           | `constricter-vague`               |
 | min python       | `--min-python VERSION` (the oldest Python the code runs on, whose syntax `--fix` writes; default: `requires-python`'s)                                                                                                                                                                                                     | `min-python`                                    | -                               | -                                 |
 | type hierarchy   | -                                                                                                                                                                                                                                                                                                                          | `narrower` (a table)                            | `--constricter-narrower`        | `constricter-narrower`            |
-| fix              | `--fix` (`--unsafe-fixes` for guesses, `--likely` for those measured to hold), `--diff` to preview                                                                                                                                                                                                                         | -                                               | -                               | -                                 |
+| fix              | `--fix` (`--unsafe-fixes` for guesses, `--likely` for those measured to hold), `--diff` to preview                                                                                                                                                                                                                         | `fix-guesses` (`"none"`, `"likely"`, `"all"`)   | -                               | -                                 |
 | infer with       | `--infer-with CHECKERS` (`basedpyright`, `ty`, `pyrefly`, several: inferred types, as guesses)                                                                                                                                                                                                                             | `infer-with`                                    | -                               | -                                 |
 | infer from       | `--infer-from FILE` (the types `python -m constricter.trace -m pytest` recorded from a run, as guesses)                                                                                                                                                                                                                    | `infer-from`                                    | -                               | -                                 |
 | show fixes       | `--show-fixes` (each fix and how it was decided; with `--fix`, those made too)                                                                                                                                                                                                                                             | -                                               | -                               | -                                 |
@@ -236,6 +238,7 @@ nesting = 3
 max-length = 4
 vague = -1 # the default: no `Any`; 0 lets `dict[str, Any]` through, 1 `Any` itself
 min-python = "3.11" # the default: your `requires-python`'s lower bound
+fix-guesses = "likely" # --fix applies the likely guesses too; --likely and --unsafe-fixes only widen it
 jobs = 0
 baseline = "constricter-baseline.json" # the default; relative to this pyproject.toml
 
@@ -262,13 +265,16 @@ method call of a local whose type is known, and values computed from those; a lo
 unpacking's names get a declaration on the line before. `--unsafe-fixes` adds guesses, `--likely`
 only those measured to hold as often as a certain fix
 ([docs/LIKELY.md](https://github.com/ivylikethevine/python-constricter/blob/main/docs/LIKELY.md)),
-and `--show-fixes` lists each fix and how its value decided it, and after `--fix` each one made.
+and `--show-fixes` lists each fix and how its value decided it, and after `--fix` each one made;
+it and `--statistics` name the stub packages (`types-PyYAML`) that would type the calls into
+untyped imports left without a fix.
 `--infer-with basedpyright` (or `ty`, or `pyrefly`, or several: `basedpyright,ty`; each installed
 alongside) asks those type checkers for what `--fix` can't type itself, as guesses;
 `--infer-from FILE` takes the types a run bound each name to, recorded by
 `python -m constricter.trace -m pytest`, the same way; `python -m constricter.trace --check -m pytest`
-holds the run's values to the annotations already written, and lists those that differ. The full
-list is in
+holds the run's values to the annotations already written, and lists those that differ (with the
+`check` extra, `pip install python-constricter[check]`, typeguard checks each value's class: a
+protocol by its members' signatures, not their names alone). The full list is in
 [docs/FIXES.md](https://github.com/ivylikethevine/python-constricter/blob/main/docs/FIXES.md).
 
 ### Installing and running
@@ -296,7 +302,8 @@ Under a directory in a git checkout it checks only what git tracks or would, so 
 unreadable or unparsable file, a `--fix` its encoding can't hold, or a bad `pyproject.toml`. A
 module is read in its PEP 263 declaration's encoding.
 
-pre-commit, after ruff's hooks (or `constricter-fix`, which runs `--fix` first):
+pre-commit, after ruff's hooks (or `constricter-fix`, which runs `--fix` first, or
+`constricter-fix-likely`, `--fix --likely`):
 
 ```yaml
 - repo: https://github.com/ivylikethevine/python-constricter

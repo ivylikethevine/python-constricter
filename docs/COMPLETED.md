@@ -226,7 +226,18 @@ What constricter does today and what was measured on the way, by scope. What's n
   1.84 times `fix-certain`'s seconds there, from 1.05 and 1.13. A fix's tier is decided in one place
   (`Offence.tier`). A checker's hint another checker gives alike (`agreed+checker`, `--infer-with`)
   joined on 2026-11-06, read on `mega-11-06-2026-0441`'s union step (14,445 guesses, 97.9% of 9,149
-  told held, 0.08 in each 100 read blamed); one checker's alone stays out (88.4%, 0.91).
+  told held, 0.08 in each 100 read blamed); one checker's alone stays out (88.4%, 0.91). Read again
+  on `mega-12-16-2026-2258` (`scripts/guess_report.py --likely`): 16 more sets pass, 1,170 guesses,
+  `literal+rebound` (311), `member` (147), `literal+operand` (129) and `method+rebound` (102) the
+  largest; and four sets short of a bar there left it, 1,049 guesses (`constructor+returned`,
+  `comprehension+constructor`, `copy+loop`, `copy+filled`), two of them by a name read past
+  branches typed by the last, since fixed. So `--likely` applies 41,830 of the run's 57,192
+  guesses where it applied 41,709. Read again on `mega-12-19-2026-0325`: those two pass once the
+  fix holds them (`constructor+returned` 99.0% of 104 told, `copy+filled` 100% of 216, none
+  blamed), six sets with a method call pass too, and `assigned+attribute` left (94.3% of 53);
+  70 sets pass there, 45,848 of 61,180 guesses. Without the flag: `fix-guesses` in `[tool.constricter]`
+  (`"likely"`, `"all"`), which the flags only widen, and a `constricter-fix-likely` hook running
+  `--fix --likely` in one process; an existing setup writes what it did.
 - **Type-checker-backed inference** (`--infer-with basedpyright,ty,pyrefly`): the checkers' inlay
   hints type what `--fix` can't, as guesses, widened, checked and imported; with basedpyright it
   about doubles what `--fix --unsafe-fixes` types on the annotated corpora. A hint naming a class
@@ -779,6 +790,16 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   `rebound` too); 7 a test told of, 6 held, 1 differed once in 191 observations (zarr's
   `shard_dict: ShardMapping`), none blamed for an error. The optuna fix is a `dict` filled in
   branches, not a copy. Too few to build a join for; left as it is unless a run shows more.
+- **A name read after branches that bind it to different types** (built 2026-12-18, replacing the
+  decision above once two likely sets fell short by it on `mega-12-16-2026-2258`: pandas's
+  `gen_obj`, a `constructor+returned` guess, and optuna's `params`, `copy+filled`). Past an `if`, a
+  `try` or a `match`, a name the arms type anew is untyped where two arms that reach past it leave
+  it different types (`scoping._visit`); arms that agree still type it. No join: the name has no
+  fix, nor what copies or returns it. pydantic's 1,616 fixes unchanged. On `mega-12-19-2026-0325`
+  both sets pass again (`constructor+returned` 99.0% of 104 told held, `copy+filled` 100% of 216,
+  none blamed) and rejoined `LIKELY`; coverage across the mega corpora is level or up at every tier
+  (certain 35.3% from 35.2, likely 47.2% from 46.2, unsafe 52.1% from 51.2), with the base and
+  decorator items of the same run.
 - **A `str` literal's `split()`.** `macros = """a b""".split()` was fixed `list[str]` (certain,
   `literal+method`), but typeshed's `LiteralString` overload gives a literal's `split()`
   `list[LiteralString]`, which basedpyright holds invariant against `list[str]` (5 of pygments'
@@ -902,6 +923,22 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   new type error; twisted's `from distutils.core import Distribution` written
   `distutils.dist.Distribution`) and `1805` beside a class it defines (`_collections_abc`'s
   `Iterator`) or a function's import, each refused since.
+- **Framework conventions in application code.** A call on a Django model's manager
+  (`Book.objects.get()` a `Book`, `first()` a `Book | None`, `filter()` a `QuerySet[Book]` where the
+  module imports Django's `QuerySet`), on a class whose bases reach `django.db.models.Model` or
+  `django.contrib`, and on a Flask-SQLAlchemy model's `query` (`User.query.filter_by(...).first()` a
+  `User | None`, under a `db.Model` whose `db` is a `SQLAlchemy()`), across files
+  (`index.frameworks`, `values.queries`): the `framework` kind, a guess, as a custom manager or query
+  may give something else, unless what's installed types the call itself (django-stubs, on a
+  parameter `QuerySet[Profile]`). Measured first on the application corpora, each checked alone
+  without its environment (`scripts/scratch/framework_chains.py`): 3,024 Django chains with no fix
+  on four applications (5.7% to 20.2% of their bindings with none), 241 Flask-SQLAlchemy ones on
+  CTFd, 62 reads of SQLAlchemy 2.0's `Mapped` (declined: too few). Built, 2,164 framework fixes on
+  the same clones (healthchecks 335, readthedocs 118, Baby Buddy 132, InvenTree 1,377, CTFd 202);
+  left 1,102 Django chains (most a `filter` in a module that doesn't import `QuerySet`, or a custom
+  manager's method) and 44 Flask-SQLAlchemy ones. On `alt-12-19-2026-1414` and
+  `alt-apps-extended-12-19-2026-1420` and `-1436` (16CPU/60GB), no suite changed by a fix and no
+  type checker's new error traced to one.
 
 ## Command and output
 
@@ -968,7 +1005,9 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   traced tests bind, then a fix by the trace). Each checker reads the checkout's own settings:
   basedpyright's server and pyrefly read pandas's, pydantic's and sqlalchemy's, but this project's,
   above it, for a checkout with none (django's), which is given empty ones (`pyrightconfig.json`,
-  `pyrefly.toml`); ty reads nothing above its workspace.
+  `pyrefly.toml`); ty reads nothing above its workspace. pytest reads them too: a checkout with no
+  pytest settings of its own is given an empty `pytest.ini`: nibabel's and pygments' tests ran under
+  this project's `testpaths`, `--strict-config` and warnings as errors, and CTFd's failed on them.
 - **Sized by the machine** (`tests/corpus/sizing.py`): each step is a process of its own, started
   once the CPUs it's expected to keep busy and the memory it's expected to hold are free: what its
   process tree took in the last run under the same output, which its record keeps (`used`: its
@@ -1145,6 +1184,114 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   a subclass sets (`self.type2test()`, `self.dumps()`: 28%, left alone), or a library base's (5%).
   Of the 5,479 found, 4,078 have a `return` whose value has no type: a name (1,779: an unannotated
   parameter, or a local with no fix), a call on another value (823), another `self.method()` (408).
+- **Why a known class's method gives no fix, counted.** A `member` or `receiver` call with no fix
+  names the method it waited on (`--format=json`'s `waited`: `DataFrame.copy`, or `load`), which
+  the census's rows keep and its reasons table counts by. On pandas 3.0.6 and xarray 2026.09.0, each
+  checked alone in one process (`scripts/scratch/member_causes.py`, a minute or two each on
+  16CPU/60GB), every `member` call with no fix by the first cause that holds, pandas's 4,898 and
+  xarray's 976: a return declared on a base in a third file, the receiver's class in a second
+  (`df.copy()` in a test, `DataFrame` in `frame.py`, `copy` in `generic.py`, `-> Self`), 2,376 and
+  414, of which `Self` 2,019 and 408; a typed decorator passing the function through, 761 and 120
+  (`deprecate_nonkeyword_arguments` 531, `Appender` 270, `Substitution` 120, `doc` 47; xarray's
+  `deprecate_dims` 44, `_deprecate_positional_args` 41, `partial` 35); no return declared, 818 and
+  41; no `def` found in the class or its bases in the tree, 747 and 199 (an accessor, `df.plot` 102;
+  a numpy class's method, `Generator.integers`, `ndarray.astype`; a class-body alias,
+  `agg = aggregate`); an overload, 135 and 95; a return declared in the class's own file, 61 and 107.
+  The first two are items 32 and 33 of the roadmap; no return declared is item 27's, the numpy
+  methods and the overloads item 24's; the rest are left. On `mega-12-16-2026-2258`'s union step
+  the checkers' hints type 5,207 `member` calls, over 3,000 of them pandas's.
+- **The witness's check beside typeguard's and beartype's, and typeguard behind the `check`
+  extra.** On 36 cases the witness's docstring and tests name (`scripts/scratch/holds_compare.py`,
+  run by `compare_tools.sh` with both installed for the one run), typeguard 4.7.0's `check_type`
+  (every element) agrees with `witness.holds` on 30, each of its 6 differences one the witness
+  can't tell of by design (a mock, which typeguard takes for any type; a `SimpleNamespace`, an
+  in-memory file as a real one's class, a class made again; a type variable with no bound); and
+  beartype's `is_bearable` on 22, reading one element of a container, refusing `1` as a `float`
+  and raising on a protocol `isinstance` can't check. Built: a `check` extra (`typeguard>=4`, in
+  the `test` group too, locked with `uv lock --no-config`, the global `exclude-newer` left out of
+  `uv.lock`), with which `_checked` hands a value's class to `check_type`, a protocol checked by
+  its members' signatures (a `str` isn't a protocol's whose `join` takes nothing), anything it
+  can't read and every install without it held as before; unions, containers, literals and what
+  can't be told stay the witness's, so a mock in a `list[Path]` says nothing either way. Removes
+  no code: the built-in path stays for installs without the extra.
+- **LVA015's fix by a parameter's literal default.** Where no guess types a bare parameter, a
+  `bool`, `int`, `float`, `str` or `bytes` literal default does, signed or not, certain (fix kind
+  `default`, `rules.calls.seed_defaults`): seeded into its function's check where LVA015 is
+  selected and the kind allowed, so its return and its locals follow, and written where the check
+  ends with it so (not a parameter bound again). On networkx 3.7's package, with
+  `--extend-select LVA014,LVA015 --unsafe-fixes` (one process on 16CPU/60GB) beside
+  `--fix-ignore=default`: 66 more fixes, 21 parameters, 12 returns, 32 locals and a loop target,
+  a signature being written whole (autotyping's 1,425 parameters by a default are partial
+  signatures); networkx's own `mypy` reports 1,608 errors after the fixes against 1,594, the 14
+  each in a function whose signature is now written, so checked: `to_undirected`'s
+  `reciprocal: bool` and `as_view: bool` exposing its body's use of the cached-property
+  resetters (10) and an override already incompatible (3), and `configs.py`'s class-side
+  `_strict` (1); none a default's type wrong for its callers. The 1,594 are the existing
+  signature fixes' alike. pydantic 2.14.0: no change, its signatures declared.
+- **The signature fixes beside autotyping's and infer-types'.** Each run on its own copy of
+  networkx 3.7's package (`scripts/scratch/compare_tools.sh`, which installs both for the one run,
+  autotyping `--aggressive`; then `signature_compare.py`), beside `--fix --unsafe-fixes` of LVA014
+  and LVA015 alone, of its 7,505 functions: returns added 4,307 (`None` 4,151), 5,320 (5,100) and
+  6,189 (5,092), parameters 163, 1,425 and none. Where two add a return, they agree but for 2 or 3
+  (`__iter__` as its class or `Iterator`, infer-types' bare `list` and `dict`). Of the returns only
+  autotyping adds, 1,089 of 1,113 are on a function with a parameter left bare, as are 1,932 of
+  infer-types' 1,961: a signature written whole leaves those. autotyping's parameters are by a
+  literal default, mostly (`str` 460, `bool` 342, `int` 251, `float` 134, `Optional[int]` 130),
+  the fixes' by callers and classes (`nx.Graph` 81, `Path` 49): item 38. Not pydantic, which
+  declares nearly every signature (29 returns of its 1,891 functions left for the fixes).
+- **A method on a base in a third file.** Another checked file's class is followed up its bases
+  through every checked file, in Python's method resolution order (`crossed.above`, kept once
+  for the index), up to a base out of sight, where its own file's bases ended it: a member no class
+  before binds, its type written from where it's declared, a bare `Self` the receiver's class
+  (`df.copy()` a `DataFrame`). Taken again as above, the `member` calls with no fix are pandas's
+  2,954 and xarray's 592, from 4,898 and 976; those declared on a base in a third file 58 and 24,
+  from 2,376 and 414. By `scripts/scratch/fix_diff.py` (one worker on 16CPU/60GB, against the
+  commit before this and the `--likely` and branch changes of the same pass): pandas 45,795 fixes
+  from 43,089 (296 more certain, 2,239 more likely), xarray 10,932 from 10,178 (158 and 418);
+  pydantic's 1,616 the same. Not yet held to the suites' type checkers: a mega run does.
+- **A typed decorator that passes the function through, on a method.** A plain method's declared
+  return under decorators its own module can't vouch for is held (`declarations.held_methods`), as
+  a function's and a classmethod's were, and the index vouches for it where each decorator gives
+  the function back (`decorated.passed`), the module's classes under its class taking it where they
+  don't bind the name; and a class whose `__call__` takes `F` and returns `F` is such a decorator,
+  called (`decorators._called`: `Appender`, `Substitution`). Taken again as above: the decorated
+  `member` calls with no fix are pandas's 58 and xarray's 82, from 779 and 121; fixes pandas 46,596
+  and xarray 10,990, from 45,795 and 10,932 (certain 18,212 and 4,815, from 18,163 and 4,809), and
+  pydantic's 1,616 the same. Left: xarray's `deprecate_dims` (45), whose first parameter is the
+  function but which takes a second with a default, and `partial` (35); and, now typed, pandas's
+  `DataFrameGroupBy` (241 calls) and xarray's `DataArrayGroupBy` and `DatasetGroupBy` (109), whose
+  methods are on a generic base (`GroupBy[DataFrame]`), which ends item 32's walk.
+- **A method on a generic base in another file.** The walk goes on past a generic base whose
+  parameters it can bind: each class's subscripted bases as written (`Module.subscripts`) give the
+  first generic class in the order they subscript its arguments, written as the checking file can
+  from where they're written, and a generic class passes its own on to its bases
+  (`crossed._arguments`); a member naming a parameter none binds is left out. A generic class whose
+  type variables are imported (pandas's `GroupBy(BaseGroupBy[NDFrameT])`, `NDFrameT` from
+  `pandas._typing`) has a record of its own (`declarations.imported_generic_members`), followed
+  where the index finds each is a type variable (`is_type_var`). Taken again as above (one
+  process each on 16CPU/60GB): pandas's `DataFrameGroupBy` and `SeriesGroupBy` calls of `apply`,
+  `count` and `nth` with no fix 0, from 128 of the 241; xarray's `DataArrayGroupBy` and
+  `DatasetGroupBy` calls with no fix 19, from 109 (`quantile` 11 and `assign_coords` 3, which declare
+  no return, and `first` 2). Left on pandas: 468 groupby calls of other causes, `agg` 157 (an
+  alias, `agg = aggregate`, which the walk doesn't read) and `sum`, `transform` and `mean` 209
+  (declaring no return). The fixes' count wasn't taken again (`scripts/scratch/fix_diff.py`); a
+  mega run does.
+- **A method a class body binds to another method's name.** `agg = aggregate`, bound once in the
+  body after the `def`, takes the method's entry in each table (`returned.aliases`, through
+  `declarations._class_returns`, the generic records and `self_returns`), in its own file and
+  through another checked file's class. Measured first (`member_causes.py` now counts an alias apart,
+  by its method's cause): pandas's 237 `member` calls of an alias with no fix are 212 of a method
+  declaring no return (`DataFrameGroupBy.agg` 128, `SeriesGroupBy.agg` 29), 20 of one not found, 3
+  of one declaring its return and 2 of a decorated one; xarray has none. Built at the ask anyway:
+  the 3 have a fix now (pandas's `member` calls with no fix 2,764, from 2,767). The 212 are item
+  27's, the same method's own calls having none either (`DataFrameGroupBy.aggregate` 10).
+- **The stub packages that would type a user's calls, named.** `--statistics` and `--show-fixes`
+  count the calls left without a fix whose reason is `imported`, by the stub distribution covering
+  the callee's module (`stdlib.stub_set`, the longest covered prefix): typeshed's third-party stub
+  sets as basedpyright bundles them, one obsolete since its package typed itself left out
+  (`requests`), each namespace package's packages keyed apart (`google.protobuf`), and five known
+  `-stubs` packages, generated with the standard library's tables (`stub_sets`, 281 modules). The
+  callee's module is `waited`'s for `imported` now (`yaml.safe_load`, by what the import binds).
 - **Other type checkers' servers**, driven through `constricter.cli.lsp.hints` on pydantic,
   sqlalchemy and django (26,716 bindings with no fix): the share of them each one's hints type, as
   `--fix` judges hints now, is 8.2% for ty, 10.7% for basedpyright and 13.7% for pyrefly. Plain
@@ -1986,6 +2133,32 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   `super-11-28-2026-1231`, whose settings changed between its stages. On `botocore-11-29-2026-1704`
   (`01fbccc` with this change uncommitted, 16CPU/60GB) the whole suite passes as released and after
   `fix-unsafe`, 4,600 passed and 96 skipped each, which stands for `fix-certain` and `fix-likely`.
+- **Corpora of application code.** The libraries and frameworks don't stand for users' code, which
+  calls an ORM or a framework where a library defines one, and binds most of a notebook's names at
+  module level. Twelve applications, open-source and licence-checked, each read from its repository
+  at its pin (licence file, CI, settings), in two sets of their own, both in the mega sets:
+  - `alt` (`runs/alt.toml`, [alt-corpora.md](runs/alt-corpora.md)): healthchecks (Django, its
+    `manage.py test` and `mypy --strict`), mealie (FastAPI on SQLAlchemy 2.0's `Mapped`, pytest and
+    mypy), readthedocs.org (Django; checked alone, its tests mostly waiting past 900 seconds), polar
+    (FastAPI on `Mapped`; checked alone, its tests needing PostgreSQL), LLMs-from-scratch and
+    handson-ml3 (notebooks; checked alone).
+  - `alt-apps-extended` (`runs/alt-apps-extended.toml`,
+    [extended-application-corpora.md](runs/extended-application-corpora.md)): beets (its pytest and
+    mypy), Baby Buddy and InvenTree (Django, `manage.py test`), yt-dlp (its core tests), CTFd (Flask
+    on SQLAlchemy; checked alone, its pinned Werkzeug 2.2.3 not running on Python 3.14) and
+    machine-learning-book (notebooks; checked alone).
+
+  On `alt-12-19-2026-1414` and `alt-apps-extended-12-19-2026-1436` (`9e8cf79` with the framework
+  conventions uncommitted, 16CPU/60GB, 6 and 22 minutes), every suite unchanged by every fix:
+  healthchecks' 1,796 tests, mealie's 3,974, beets' 3,006, Baby Buddy's 450, InvenTree's 2,094 (its
+  10 failures as released), yt-dlp's 913; the type checkers' errors after the union's hints
+  healthchecks' 10 from 1, mealie's 17 from 0, beets' 8 from 0. Typed as released and after `--fix`:
+  1.6% and 13.4% on the extended set, from 0.0% (the notebooks) to 36.9% (mealie) as released; after
+  `--fix --likely` 17.2%. In functions that declare something, 45.2% of what had no fix on the first
+  three was a chained method call (`Check.objects.filter(...).order_by(...)`), which the framework
+  conventions (under `--fix`, above) now guess. Not added: paperless-ngx (OCR packages to install), prefect (a
+  framework more than an application), PythonDataScienceHandbook (its notebooks' licence
+  CC-BY-NC-ND). Each checkout with no pytest settings of its own is given empty ones (above).
 
 ## CI, security and releases
 
@@ -2104,6 +2277,22 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   workers, the default, on 16CPU/60GB); 4 workers on an 8 GiB machine with 5 free. Its log leaves
   out mutmut's progress redraws but one a minute, and shows a traceback once, counted after: the
   whole run's 5.6 MB is 4 KB, its 9,397 `TypeError`s from `trace.py`'s callback one entry.
+- **Mutation runs and kills held to the run's own processes.** A mutant may turn a kill's target
+  into -1 or 0, every process of the user's or the caller's group, and the three runners ran each
+  on the machine itself. `scripts/contained.py` wraps a command in `bwrap` (its own PID, network
+  and IPC namespace, dying with its parent, a root built up from `/usr`, `/etc` and the system's
+  links, what it reads read-only, its copy and a fresh `/tmp` the only writable folders, the
+  environment cleared) inside a `systemd-run --user --scope` capping its memory with no swap, its
+  tasks and its CPU share; `python -m scripts.contained` checks it from inside on the machine
+  (process id 2, no network, a read-only folder not written: passed 2026-12-19 on 16CPU/60GB).
+  mutmut's whole run (`scripts/mutation.py`), each of `scripts/mutant_tests.py`'s mutants and
+  each of `scripts/scratch/flat_mutants.py`'s run in it, on mutmut's `uv run --with` environment
+  made first, outside: the mutants of process, deletion and network code (`guard.kill`,
+  `connection`'s kill, the installed packages' cache sweep, the language servers' sockets) are
+  contained, not excluded, and a timeout kills the sandbox's own process, not a group.
+  `guard.kill` signals a group only through `guard.killable` (none of 1 or below, its own process,
+  or a group its leader doesn't lead) and only while the server is its unreaped child, tested with
+  -1, 0 and 1; `test_hints.py` signals its fake server's pid only where `ps` says it still is one.
 - **Mutation testing where mutmut can't reach** (16): the language servers' guard and `trace.py`,
   which `scripts/mutation.py` leaves unmutated, by `scripts/scratch/flat_mutants.py`: mutmut 3.8's
   own mutations, named as mutmut names them, each written whole into a copy of the package and its
