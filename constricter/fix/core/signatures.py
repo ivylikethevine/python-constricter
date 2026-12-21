@@ -130,6 +130,9 @@ class ReadSignature(NamedTuple):
     # Whether `klass` is only a type variable's bound (`ArrayT: ndarray`), which an argument may bind
     # to a class below it, not a class the return names itself (`NDArray[ScalarT]`).
     bounded: bool = False
+    # Whether it's read from a package that declares no types (no `py.typed`): what it gives a call
+    # is a guess, `declared` (see `installed.as_untyped`).
+    guessed: bool = False
 
 
 class Expansion(NamedTuple):

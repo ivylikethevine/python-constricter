@@ -43,10 +43,9 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 24, 40 and 41: read on the next mega run with 10 and 2: `classed`'s bars, and the `self.client`
-  bindings 40 and 41 reach on healthchecks and inventree.
-- 42: the stub packages a project lacks, named; small, nothing blocks it.
-- 43 and 44: measure, then build or drop.
+- 24, 40, 41 and 44: read on the next mega run with 10 and 2: `classed`'s bars, the `self.client`
+  bindings 40 and 41 reach on healthchecks and inventree, and 44's `declared` guesses on
+  readthedocs.
 - 10: agreement read again on each mega run (0.23 blamed for under 0.1 on the latest, 0.15 and
   0.105 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last nine runs (eight mega, one super). Both wait on the next mega run,
@@ -127,19 +126,18 @@ one process with `--unsafe-fixes`: 900 `public` fixes (`HttpResponseBase`), 51 `
 likely bars with item 40's bindings. A quarter hour to read; coverage up by most of item 40's
 `get`s and `post`s.
 
-### Small: under 4 hours
+#### 44. An untyped package's function returning the class it's passed
 
-#### 42. The stub packages a project lacks, named
-
-readthedocs and babybuddy install Django without django-stubs, dask and xarray pandas without
-pandas-stubs: their `self.client` calls (799 and 113), 2,116 calls into `django` and 784 into
-`rest_framework` across the corpora, and pandas's 497 direct calls in dask and xarray, have no type
-a stub package would give. How: a table of stub distributions by the package they type
-(django-stubs, djangorestframework-stubs, pandas-stubs, scipy-stubs, pyarrow-stubs, celery-types),
-and a line in the summary naming each
-one an installed untyped package has, with the calls it would reach. No type written; nothing from
-outside the machine. Done when a check of readthedocs names django-stubs with its count. About 3
-hours; coverage unchanged, each project's up by what it installs.
+`django_dynamic_fixture.get(Model, ...)` was the top unfixed imported call on
+`mega-12-19-2026-1958` (readthedocs' 973, and `new` 9). The package has no `py.typed`, and declares
+`get(model: Type[INSTANCE_TYPE], ...) -> INSTANCE_TYPE`, which a typed package's call binds
+(`get(Project)` a `Project`); an untyped package's signatures weren't read. Built
+(`installed.as_untyped`, `ReadSignature.guessed`): a function of one signature returning the class
+a `type[T]` parameter takes keeps its signature and its module's type variables, and a call
+matched by it is a guess (`declared`, as its other annotations are). readthedocs checked alone in
+one process with `--unsafe-fixes`: 980 such fixes (`get` 758, `fixture.get` 214, `new` 8), none
+calling for several instances (`n=`, where the package returns a list). Done when a mega run holds
+`declared` to the likely bars with them. A quarter hour to read; coverage up by about 980 bindings.
 
 ### Medium: 4 to 8 hours
 
@@ -202,26 +200,6 @@ new, its outputs the same as starting over, byte for byte, on the standard libra
 bar. About 8 hours; coverage unchanged.
 
 ### Measurement
-
-#### 43. A constructor's calls typing its `__init__`'s parameters
-
-`callers` types a plain top-level function's parameters by what every call passes; a class's
-`__init__` isn't one, so `Foo(1, "a")` everywhere types nothing, and `self.x = x` in `__init__`
-leaves `self.x` to `assigned` alone. On `mega-12-19-2026-1958` 6,407 `self.x` reads have no fix,
-and `self.method()` returns resting on them more. The earlier measure of a method's parameters by
-its callers (`COMPLETED.md`, `echoed`) took `self.method(...)` calls, not constructors. How: count
-the unfixed `self.x` whose every assignment is an `__init__` parameter, and of those, the classes
-every constructor call in the checked files passes one type. Done when measured, then built or
-dropped. About 2 hours to measure; coverage unknown until then.
-
-#### 44. An untyped library function returning the class it's passed
-
-`django_dynamic_fixture.get(Model, ...)` is the top unfixed imported call (973 bindings), `G` and
-`N` beside it: the package declares no types, and each returns an instance of the model class
-passed. How: read whether such a function's `return`s construct or return its first parameter's
-class (`type[T] -> T` by its source), as `echoed` reads a method's; check first that
-django-dynamic-fixture's internals can be followed. Done when measured, then built or dropped.
-About 2 hours to measure; coverage up by at most about 1,000 bindings on the Django corpora.
 
 #### 10. Two checkers' agreement, read again
 
@@ -443,6 +421,13 @@ three records and the typos exclusions hold by their nature). About an hour a pa
 - 2026-12-21: an installed private class is written as its nearest public base where the function
   reads nothing the base lacks, not as the private class imported for type checking, which strict
   pyright reports (41).
+- 2026-12-21: naming the stub packages a project lacks (42) was built already: `--statistics` and
+  `--show-fixes` list them (`report.stub_sets`; readthedocs: django-stubs for 326 calls). The item
+  removed.
+- 2026-12-21, measured and dropped: typing `__init__`'s parameters by the constructor calls (43). Of
+  the 2,645 unfixed `self.x` reads on the 55 corpora with a checkout here, 160 are set by an
+  `__init__` parameter alone, and none has every call passing it a literal of one type
+  (`scripts/scratch/init_callers.py`). The item removed.
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).
 - 2026-11-06: none of 9's four refusals built for now; the exhausted union first if any is (9).
   2026-11-17: kept so, the item moved to Later: 5 new errors in about 3,200 traced fixes.

@@ -95,6 +95,9 @@ TEXT: Final = "text"  # the fix kind (and guessing mechanism) of a text overload
 # The fix kind (and guessing mechanism) of an installed function's call typed by the class every
 # signature it may match returns (see `_classed`).
 CLASSED: Final = "classed"
+# The fix kind (and guessing mechanism) of a call typed by the signature of a package that declares
+# no types (see `ReadSignature.guessed`).
+DECLARED: Final = "declared"
 _TAKEN_FOR: Final = ("str", "bytes", "int")  # what an untyped argument is taken for, in turn
 
 
@@ -167,7 +170,13 @@ def chosen(
     installed: tuple[ReadSignature, ...] | None = known.names.installed.get(name)
     variants: tuple[tuple[ReadSignature, ...], ...] = _signatures(name) if installed is None else (installed,)
     receiver: Receiver | None = None if method is None else receiver_of(method, known)
-    kinds: frozenset[str] = frozenset({KIND if installed is None else _CALL})
+    kinds: frozenset[str] = frozenset(
+        {KIND}
+        if installed is None
+        else {_CALL, DECLARED}
+        if all(each.guessed for each in installed)
+        else {_CALL},
+    )
     reason: str = f"`{name}`'s return type, for its arguments"
     annotation: str | None = _agreed(variants, read, method, receiver, known)
     if annotation is None and method is None and name in stdlib.OVERLOADS:

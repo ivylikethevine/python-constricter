@@ -22,6 +22,7 @@ import hashlib
 import importlib.metadata
 import os
 import pickle  # the cache: written and read by constricter alone, in the user's own directory
+import re
 import sys
 import sysconfig
 import tempfile
@@ -39,7 +40,7 @@ from constricter.fix.core.known import Returns
 from constricter.fix.index.modules import DECLARED, PACKAGE, STUB, SUFFIX, Index, Memo, Module, read, settled
 from constricter.fix.index.project import HOPS, STDLIB
 from constricter.fix.index.stubs import lone
-from constricter.fix.index.stubs.declared import Class, Declarations
+from constricter.fix.index.stubs.declared import Class, Declarations, Signature
 from constricter.source.words import UTF8
 
 _TEMPORARY: Final = ".tmp"
@@ -577,8 +578,9 @@ def as_untyped(module: Module) -> Module:
     functions' declared returns become its `returned.calls`, and its classes' methods' its
     `returned.methods`, each resting on `declared`, so a call to one is a guess (`--unsafe-fixes`,
     or `--likely` where the set passes the bars) as an unannotated function's `return`s are; its
-    classes' attributes, its classmethods' returns and its overloads aren't offered, having no way
-    to be a guess.
+    classes' attributes, its classmethods' returns and its overloads aren't offered. A function
+    returning the class a `type[T]` parameter takes keeps its signature, which a call binds
+    (`get(Project)` a `Project`), as a guess too.
 
     Returns:
       The module, so taken.
@@ -595,14 +597,15 @@ def as_untyped(module: Module) -> Module:
         classes=dict.fromkeys(module.classes, _UNREAD),  # its classes by name, their attributes unread
         sides={},
         held_sides={},
-        # Its signatures would type a call as certain: not offered. Its classes' bases stay, for
-        # the library class a line of bases ends at (see `constricter.fix.index.beyond`).
+        # Its signatures but a class's a `type[T]` parameter takes, marked guesses where they're read
+        # (see `stubbed.overloaded`). Its classes' bases stay, for the library class a line of bases
+        # ends at (see `constricter.fix.index.beyond`).
         declared=None
         if module.declared is None
         else Declarations(
+            {name: each for name, each in module.declared.signatures.items() if _class_typed(each)},
             {},
-            {},
-            {},
+            module.declared.variables,  # its type variables, which those signatures name
             {},
             module.declared.exports,
             module.declared.bases,
@@ -616,6 +619,22 @@ def as_untyped(module: Module) -> Module:
         ),
         loose=module.loose | frozenset(name for each in methods.values() for name in each),
     )
+
+
+def _class_typed(signatures: tuple[Signature, ...]) -> bool:
+    """Check whether a function's one signature returns the class a `type[T]` parameter takes.
+
+    `def get(model: Type[T], n=1) -> T`: a call binds `T` to the class it passes.
+
+    Returns:
+      Whether it does.
+
+    """
+    returns: str
+    if len(signatures) != 1 or not (returns := signatures[0].returns or "").isidentifier():
+        return False
+    taken: re.Pattern[str] = re.compile(rf"\b(?:type|Type)\[{re.escape(returns)}\]")
+    return any(param[3] is not None and taken.search(param[3]) for param in signatures[0].params)
 
 
 def unseen(name: str) -> Module | None:

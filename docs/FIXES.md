@@ -648,7 +648,9 @@ partial set's) is left to the package's own source. Otherwise it is read for its
 annotations, as pyright reads one: its functions' and methods' declared returns type the calls
 into it as guesses (`declared`, with `returned`), through its re-exports (`pd.date_range(...)` is a
 `DatetimeIndex` under `--unsafe-fixes`); its classes' attributes, its classmethods and its
-overloads aren't offered. Not `typing_extensions`, whose classes are typing forms typed by
+overloads aren't offered. A function of one signature returning the class a `type[T]` parameter
+takes is matched as a typed package's is, as a guess too: django-dynamic-fixture's
+`get(Project, ...)`, declared `-> INSTANCE_TYPE` for a `Type[INSTANCE_TYPE]`, is a `Project`. Not `typing_extensions`, whose classes are typing forms typed by
 typeshed: `TypeVar("T")` is never a `TypeVar`. `mypy_extensions` is read for its classes alone
 (`tag: u8 = read_tag(data)`), its typing forms (`TypedDict`, `Arg`) being none.
 

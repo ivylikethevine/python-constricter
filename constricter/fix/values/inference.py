@@ -44,6 +44,8 @@ from constricter.source.flow import members
 if TYPE_CHECKING:
     from types import EllipsisType
 
+    from constricter.fix.core.signatures import ReadSignature
+
 _F_STRING_REASON: Final = "an f-string"
 _NOT_REASON: Final = "`not`, always a `bool`"
 _IN_REASON: Final = "`in` or `is`, always a `bool`"
@@ -815,6 +817,21 @@ def classed(value: ast.AST, known: Known, declared: Mapping[str, str]) -> bool:
         return False
     found: Inference | None = inference(value, known, declared)
     return found is not None and overloads.CLASSED in found.kinds
+
+
+def undeclared(value: ast.AST, known: Known) -> bool:
+    """Check whether `value` is a call of a package's that declares no types, by its signature: a guess.
+
+    See `ReadSignature.guessed`.
+
+    Returns:
+      Whether it is.
+
+    """
+    found: tuple[ReadSignature, ...] = (
+        known.names.installed.get(dotted(value.func) or "", ()) if isinstance(value, ast.Call) else ()
+    )
+    return bool(found) and all(each.guessed for each in found)
 
 
 def texted(value: ast.AST, known: Known, declared: Mapping[str, str]) -> bool:

@@ -16,6 +16,10 @@ Notable changes, newest first. Each release's full notes are generated from its 
   kind `public`): `r = self.client.get(url)` is an `HttpResponseBase` with django-stubs, where
   `Client.get` returns `_MonkeyPatchedWSGIResponse`.
 
+- `--fix --unsafe-fixes` types a call into an installed package that declares no types by its
+  signature where that returns the class a `type[T]` parameter takes (fix kind `declared`):
+  django-dynamic-fixture's `get(Project, ...)` is a `Project`.
+
 - `--fix` guesses an installed function's call whose overloads, its arguments of no known type,
   return different types of one class a type checker reads bare (fix kind `classed`):
   `np.array(rows)`, `np.zeros(n)`, `np.asarray(x)` an `np.ndarray`. A type variable's bound counts
