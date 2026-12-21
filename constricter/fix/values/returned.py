@@ -215,6 +215,61 @@ def _called(key: str) -> str:  # a table's entry's function's name (see `_key`)
     return key.removeprefix(entered.ENTERED).removeprefix(AWAIT)
 
 
+def changed(before: Returns, after: Returns) -> frozenset[str]:
+    """Name the functions and methods other files define whose returns differ between two readings.
+
+    By the name a call ends in: `f` of `u.f`, `m` of a method; a guess's origins counted too.
+
+    Returns:
+      Their names, none where the two are the same.
+
+    """
+    keys: set[str] = {
+        key
+        for key in before.calls.keys() | after.calls.keys()
+        if before.calls.get(key) != after.calls.get(key)
+    }
+    keys.update(
+        key
+        for key in before.guesses.keys() | after.guesses.keys()
+        if before.guesses.get(key) != after.guesses.get(key)
+    )
+    owner: str
+    for owner in before.methods.keys() | after.methods.keys():
+        old: Mapping[str, str] = before.methods.get(owner, {})
+        new: Mapping[str, str] = after.methods.get(owner, {})
+        named: set[str] = {name for name in old.keys() | new.keys() if old.get(name) != new.get(name)}
+        # Its class too, whose call reads it as a checked file's once it has methods typed.
+        keys.update(named | ({owner} if named else set()))
+    return frozenset(_called(key.rpartition(".")[2]) for key in keys)
+
+
+def implicit(names: frozenset[str]) -> bool:
+    """Check whether `changed` names a method Python calls without a call written (`__enter__`).
+
+    Returns:
+      Whether it does: what reads one can't be told by its names (`reads_any`).
+
+    """
+    return any(name.startswith("__") and name.endswith("__") for name in names)
+
+
+def reads_any(node: ast.AST, names: frozenset[str]) -> bool:
+    """Check whether `node` (a function, or a statement) names one of `names`, as `changed` names them.
+
+    As a name, or an attribute (`x.m`, called or not, a property's read too).
+
+    Returns:
+      Whether it does.
+
+    """
+    return bool(names) and any(
+        (isinstance(each, ast.Name) and each.id in names)
+        or (isinstance(each, ast.Attribute) and each.attr in names)
+        for each in ast.walk(node)
+    )
+
+
 def retyped(before: Returned, after: Returned) -> set[str]:
     """Name the attributes, of any class, that `after` types and `before` didn't, or typed otherwise.
 

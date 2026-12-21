@@ -8,7 +8,16 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 - `--fix` guesses an installed function's call whose overloads, its arguments of no known type,
   return different types of one class a type checker reads bare (fix kind `classed`):
-  `np.array(rows)`, `np.zeros(n)`, `np.asarray(x)` an `np.ndarray`.
+  `np.array(rows)`, `np.zeros(n)`, `np.asarray(x)` an `np.ndarray`. A type variable's bound counts
+  only beside a signature returning the class itself: `get_object_or_404(Check, ...)`, every
+  signature of which returns a variable bound to `Model`, isn't guessed a `Model`.
+
+- A file of a cycle (files calling each other's unannotated functions), checked again once the
+  others return more, resumes its last check: only its functions naming what returns anew are
+  checked again, where it was checked whole. It starts over where a method Python calls unwritten
+  (`__enter__`) or what a module's or class's body names returns anew. Its tree and check are kept
+  till the cycle settles. The findings are the same: on the standard library and pandas, each in
+  one process, byte for byte.
 
 - LVA005 reports an installed package's generic class written without its arguments in an
   annotation (`x: npt.NDArray`, `x: arrays.Array`), where one of its type parameters has no

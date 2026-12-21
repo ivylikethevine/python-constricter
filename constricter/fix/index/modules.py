@@ -293,6 +293,9 @@ class Index(NamedTuple):
     # Each checked `conftest.py` outside any package, by its directory: several share the one name.
     conftests: Mapping[str, Module] = Empty()
     memo: Memo | None = None  # `None`: nothing is kept (an index made by hand)
+    # The modules a check may check again knowing what others' functions return anew, set as the
+    # check's order is planned (see `cli.schedule`): their checks are kept to resume from.
+    rechecked: frozenset[str] = frozenset()
 
 
 @lru_cache(maxsize=65536)  # asked of each checked file a dozen times: its folders are looked at once

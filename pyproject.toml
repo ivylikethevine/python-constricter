@@ -412,6 +412,5 @@ error-on-warning = true
 
 [tool.basedpyright]
 typeCheckingMode = "all"
-# astroid (pylint's AST) ships no annotations; fastjsonschema (the SARIF test's validator) ships
-# `py.typed` with `validate`'s parameters unannotated.
-allowedUntypedLibraries = ["astroid", "fastjsonschema"]
+# astroid (pylint's AST) ships no annotations.
+allowedUntypedLibraries = ["astroid"]

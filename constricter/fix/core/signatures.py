@@ -127,6 +127,9 @@ class ReadSignature(NamedTuple):
     # The class its return is, whatever its arguments, where a type checker reads it bare
     # (`numpy.ndarray`, of `NDArray[ScalarT]` or `ArrayT: ndarray`; see `overloads.CLASSED`).
     klass: str | None = None
+    # Whether `klass` is only a type variable's bound (`ArrayT: ndarray`), which an argument may bind
+    # to a class below it, not a class the return names itself (`NDArray[ScalarT]`).
+    bounded: bool = False
 
 
 class Expansion(NamedTuple):

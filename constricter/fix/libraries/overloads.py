@@ -228,16 +228,22 @@ def _classed(signatures: Sequence[ReadSignature], read: Arguments, known: Known)
 
     `np.array(rows)`, `rows` of no known type: one signature returns its argument's class, one an
     `NDArray[ScalarT]` of a scalar no argument binds, another `NDArray[Any]`; each an `ndarray`,
-    which a type checker reads bare with its parameters' defaults (see `ReadSignature.klass`).
+    which a type checker reads bare with its parameters' defaults (see `ReadSignature.klass`). A
+    class that's a type variable's bound counts only beside a signature naming it itself: where
+    every one returns the variable (Django's `get_object_or_404(Check, ...)`, `_T: Model`), an
+    argument binds it to a class below the bound.
 
     Returns:
       The class, written as the module can; `None` where one returns another, or none, or isn't
-      such a class.
+      such a class, or each is a bound.
 
     """
-    found: set[str | None] = {signature.klass for signature, _ in _open(signatures, read, None, None)}
+    opened: list[ReadSignature] = [signature for signature, _ in _open(signatures, read, None, None)]
+    found: set[str | None] = {signature.klass for signature in opened}
     klass: str | None = found.pop() if len(found) == 1 else None
-    return None if klass is None else write((klass, {}), known)
+    if klass is None or all(signature.bounded for signature in opened):
+        return None
+    return write((klass, {}), known)
 
 
 def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: Known) -> str | None:

@@ -92,6 +92,7 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         installed_generics=imported.installed_generics,
         callees=callers.callees(modules, path),
         resumable=_resumable(modules, path),
+        rechecked=_rechecked(modules, path),
         parameters=callers.own_parameters(modules, path),
         overloaded=overloaded,
         installed_classes=stubbed.classes(modules, path),
@@ -173,3 +174,16 @@ def _resumable(modules: project.Index, path: Path) -> bool:
     """
     target: project.Module | None = module_at(modules, path)
     return target is None or target.name in callers.calling(modules)
+
+
+def _rechecked(modules: project.Index, path: Path) -> bool:
+    """Check whether the file at `path` may be checked again knowing others' returns anew (`Index.rechecked`).
+
+    Returns:
+      Whether it may.
+
+    """
+    if not modules.rechecked:
+        return False
+    target: project.Module | None = module_at(modules, path)
+    return target is not None and target.name in modules.rechecked

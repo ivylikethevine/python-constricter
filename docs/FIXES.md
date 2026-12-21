@@ -626,7 +626,9 @@ the file imports re-exports has its members there (`pytest.LogCaptureFixture`'s 
 types (`np.array(rows)`, `rows` of no known type: an `NDArray[ScalarT]` of no bound scalar, the
 argument's own array class, an `NDArray[Any]`), but each is one class a type checker reads bare,
 through aliases and type variables' bounds, the call is that class, as a guess (`classed`):
-`np.ndarray`.
+`np.ndarray`. A bound counts only beside a signature returning the class itself, since an argument
+may bind the variable to a class below it: Django's `get_object_or_404(Check, ...)`, whose every
+signature returns a variable bound to `Model`, has no guess.
 
 An installed package that declares no types (no `py.typed`, no stubs) is typed by typeshed's
 third-party stubs where basedpyright, installed on the same path, bundles a set for it

@@ -232,10 +232,10 @@ class Reader(Resolver):
             for param in signature.params
         )
         returns: str | None
-        klass: str | None
+        klass: tuple[str | None, bool]  # the class it returns, and whether it's a bound (see `_head_class`)
         returns, klass = self._returns(signature.returns, scope)
         if signature.self_type is None:
-            return ReadSignature(params, returns, None, klass=klass)
+            return ReadSignature(params, returns, None, klass=klass[0], bounded=klass[1])
         # A method declaring its `self` (`self: NDArray[ScalarT]`) is for such instances alone.
         receiver: str | None = self.pattern(parse_text(signature.self_type), scope)
         # Each type variable `self`'s pattern names, bounded (its constraints, for a constrained one).
@@ -263,10 +263,10 @@ class Reader(Resolver):
             None if receiver is not None else [MAYBE],
             receiver,
             tuple(bounds),
-            klass,
+            *klass,
         )
 
-    def _returns(self, declared: str | None, scope: Scope) -> tuple[str | None, str | None]:
+    def _returns(self, declared: str | None, scope: Scope) -> tuple[str | None, tuple[str | None, bool]]:
         """Read a signature's declared return: as a template, and as the class it is (see `_head_class`).
 
         Returns:
@@ -274,35 +274,46 @@ class Reader(Resolver):
 
         """
         if declared is None:
-            return None, None
+            return None, (None, False)
         expr: ast.expr = ast.parse(declared, mode=EVAL).body
-        return self._template(expr, scope, 0), self._head_class(expr, scope, 0)
+        return self._template(expr, scope, 0), self._head_class(expr, scope, 0, bounded=False)
 
-    def _head_class(self, expr: ast.expr, scope: Scope, hops: int) -> str | None:
+    def _head_class(
+        self,
+        expr: ast.expr,
+        scope: Scope,
+        hops: int,
+        *,
+        bounded: bool,
+    ) -> tuple[str | None, bool]:
         """Find the class a return is, whatever binds its type variables (see `ReadSignature.klass`).
 
         A subscript's class; an alias's value's; a type variable's bound's (not a constrained one's).
+        `bounded`: whether a type variable's bound was read on the way.
 
         Returns:
           Its public dotted path, where an installed package defines it and every type parameter of
-          it has a default, or it has none (a type checker reads it bare); else `None`.
+          it has a default, or it has none (a type checker reads it bare), else `None`; and whether
+          it's a type variable's bound (see `ReadSignature.bounded`).
 
         """
         if hops > ALIAS_DEPTH:
-            return None
-        found: str | tuple[ast.expr, Scope] | None = self._head_step(expr, scope)
-        return self._head_class(found[0], found[1], hops + 1) if isinstance(found, tuple) else found
+            return None, False
+        found: str | tuple[ast.expr, Scope, bool] | None = self._head_step(expr, scope)
+        if not isinstance(found, tuple):
+            return found, bounded and found is not None
+        return self._head_class(found[0], found[1], hops + 1, bounded=bounded or found[2])
 
-    def _head_step(self, expr: ast.expr, scope: Scope) -> str | tuple[ast.expr, Scope] | None:
+    def _head_step(self, expr: ast.expr, scope: Scope) -> str | tuple[ast.expr, Scope, bool] | None:
         """Take one step of `_head_class`.
 
         Returns:
           The class's path; what to read next, and where (a quoted annotation, an alias's value, a
-          type variable's bound); or `None`.
+          type variable's bound), with whether it's a bound; or `None`.
 
         """
         if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
-            return parse_text(expr.value), scope
+            return parse_text(expr.value), scope, False
         head: ast.expr = expr.value if isinstance(expr, ast.Subscript) else expr
         resolved: Resolved | None = (
             self.resolve(head, scope) if isinstance(head, ast.Name | ast.Attribute) else None
@@ -310,10 +321,12 @@ class Reader(Resolver):
         if resolved is None:
             return None
         if not isinstance(resolved, Atom):
-            return parse_text(resolved[0].value), resolved[1]
+            return parse_text(resolved[0].value), resolved[1], False
         if resolved.kind == VAR:
             bound: str | None = None if resolved.constrained or resolved.scope is None else resolved.bound
-            return None if bound is None or resolved.scope is None else (parse_text(bound), resolved.scope)
+            return (
+                None if bound is None or resolved.scope is None else (parse_text(bound), resolved.scope, True)
+            )
         generic: bool = (
             resolved.kind != CLASS
             or resolved.module is None

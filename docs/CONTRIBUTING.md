@@ -243,7 +243,6 @@ Everything else is on. Some of these may be revisited.
 | ruff               | `incorrect-blank-line-before-class`, `multi-line-summary-second-line` (D203/D213) | Each contradicts a rule that stays on (D211/D212); one of each pair has to go.                        |
 | ruff (`tests/`)    | `assert` (S101)                                                                   | pytest works through `assert`.                                                                        |
 | mypy, basedpyright | astroid's untyped calls and missing stubs                                         | astroid (pylint's parser) ships no type information.                                                  |
-| basedpyright       | fastjsonschema's untyped calls and missing stubs                                  | It ships `py.typed`, but `validate`'s parameters are unannotated.                                     |
 | pylint             | `too-many-instance-attributes` on `Module`, `Outside` and `ImportPlan`            | Each is a record of one file's tables, a field a table, built by keyword.                             |
 | typos              | the word `astroid`                                                                | A real package name.                                                                                  |
 | typos              | `constricter/fix/tables/*.json`, `stdlib_tables/partial.json`                     | Generated from typeshed: the standard library's own names, which typos takes for misspellings.        |

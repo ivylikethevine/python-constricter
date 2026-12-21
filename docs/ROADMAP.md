@@ -28,7 +28,8 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
 - Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
   rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
-  hours), which the rerun of named mutants waits on (15, built). Locally, the unit suite on Python
+  hours), which the rerun of named mutants waits on (15, built); the late order's timing with
+  every CPU (8a). Locally, the unit suite on Python
   3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and the 3.14t
   and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and `tests/scripts` don't
   import there; CI installs it.
@@ -37,76 +38,64 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   and twisted's 12; matplotlib's hinted steps' 99, 98 and 33 fewer fixes; nibabel's union step
   failing 2 tests where it failed 1; whether a step whose hints were read from the store should
   count as measured (pip's `infer-basedpyright` held 4.1 GB given 0.64, and took 95 minutes for
-  80); why the union step checked about 2,800 fewer hints on the latest mega run (item 10); item
+  80); why the union step now checks about 2,100 to 2,800 fewer hints than before (item 10); item
   6's wording survivors (and the guard's and the trace's 16 `--help` texts), a snapshot test of
   `--help` and of the reasons, or left.
 
 ## Order of work
 
-- 24: a type variable's bound kept from `classed` where an argument binds it, then its bars again.
+- 24: `classed`'s bars, read again on the next mega run with 10 and 2.
 - 10: agreement read again on each mega run (0.23 blamed for under 0.1 on the latest, 0.15 and
   0.105 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last nine runs (eight mega, one super). Both wait on the next mega run,
   a quarter hour each to read.
-- 8, by 8a: speed, last by this file's rule; the order holds about 7s of the first round.
+- 8, by 8a: speed, last by this file's rule; 8a's late order is built, off, and waits on its timing
+  with every CPU.
 
 ## Now
 
 ### Built, waiting on a run
 
-#### 24. An overloaded library call with an argument of no known type
-
-An installed function's call its signatures don't agree on, the arguments of no known type, is
-typed by the class every signature they may match returns, where a type checker reads that class
-bare (every parameter of it defaulted, or none), as a guess (fix kind `classed`): `np.array(rows)`
-an `np.ndarray`. Measured first on `mega-12-19-2026-0325` (`scripts/scratch/overload_agreement.py`):
-of numpy's 4,031 unfixed calls, 2,986 go to a function whose every overload returns an `ndarray`
-(`np.array` 1,642, `np.asarray` 179, `np.zeros` 176, `np.arange` 150, `np.empty` 115); a checker's
-hint types 1,854 of them, an `ndarray` in 1,814 (97.8%). pandas's, xarray's and dask's callees
-weren't read (their re-exports not followed by the script). Done when a mega run reads the fixes'
-new type errors and the tests after them, and `classed`'s held and blamed against the likely bars.
-On `mega-12-19-2026-1958` (104 minutes, 16CPU/60GB): 4,345 `classed` guesses on `fix-unsafe`,
-3,502 on the union step (`np.ndarray` 2,640, `ndarray` 337, `DataFrame` 101, `Series` 33,
-`DataArray` 26), no test changed by one; on the union step 2,579 checked, 3 blamed (0.12 per 100,
-the bar under 0.1), 2,075 of 2,082 told held (99.7%). The 3: healthchecks' 2, Django's
-`get_object_or_404(Check, ...)` typed `Model`, its type variable's bound, where the class passed
-binds it to `Check` (6 errors each step); pandas's 1, a `np.vstack` overload refusing the bare
-`np.ndarray` (1). Left: a signature's class taken from a type variable's bound only where another
-signature open to the call names that class itself (`np.array`'s `NDArray[ScalarT]` beside its
-`ArrayT: ndarray`), not where every one goes through the bound; then the bars again. About 2 hours.
-
 #### 2. sqlalchemy's four `test_compare` failures after `infer-union`
 
-On `mega-11-10-2026-2235` sqlalchemy's suite fails four tests after `infer-union` and after no other
-step: `test/sql/test_compare.py`'s `CacheKeyTest::test_cache_key`, and `CompareAndCopyTest`'s
-`test_all_present`, `test_compare_labels` and `test_copy_internals`. They failed in that step on
-`mega-10-29-2026-2241` and `mega-11-05-2026-0219` too, and passed in it on the seven mega runs since
-2026-10-30 that aren't these, `mega-11-11-2026-1113` the latest, with 9, 13, 14 and 16 workers where
-it failed with 10 and 11; they fail in it again on `mega-11-16-2026-1443`. Found 2026-11-11, and no
-fix's: the suite's own order.
-`test/sql/test_compare.py` registers `sqlite_foo` for `Insert` as it's imported
-(`dml.Insert.argument_for("sqlite", "foo", None)`), in a registry the process shares, and
-`test/sql/test_metadata.py`'s `DialectKWArgTest` clears that registry after each of its tests
-(`Index._kw_registry.clear()`). Every worker imports both files to collect them, so a worker
-pytest-xdist gives `test_metadata.py` before `test_compare.py` (`--dist loadfile`: by which is free)
-refuses the argument in all four, as this run's one worker did: "Argument 'sqlite_foo' is not
-accepted by dialect 'sqlite' on behalf of `Insert`", the message of 2026-11-05. On the checkout at
-its tag, no fix applied, registering the argument, clearing the registry and building the statement
-raises the same. In one process the suite's plugin sorts the tests, so `test_compare.py` always runs
-first. It's the union's step each time because that one always runs: its tests stand for each fix's
-where they're the released tests' (`suite_steps.union`), so the others ran only on the two of the
-eight kept runs where its four failed. A fixed step's failures run again before they're called new
-(`suite_steps.weighed`); the union's tests run once, so its report lists the four as new. Decided
-2026-11-17: the four named in the catalog (`[corpus.sqlalchemy.suite.differs]`), with the
-registry their order clears; the union's tests not run again. Built that day, by the names the runs
-record them under, which a test holds to `mega-11-16-2026-1443`'s record. Built 2026-12-17, the
-half that was missing: the catalog's tests were named from the released runs and the other fixed
-steps' (`suite_steps.told`), never the union's, which isn't among them, so four failing after the
-union alone were still listed as new; the union's own failures are now named too (a test with a
-failure no other run has). Done when a mega run where they fail lists them apart, not as new (they
-passed on the nine runs from `mega-11-17-2026-1924`, `super-11-28-2026-1231` and
-`mega-12-19-2026-1958` among them, so it's still to see). A quarter hour to read the run that shows
-it; coverage unchanged.
+Four tests of `test/sql/test_compare.py` (`CacheKeyTest::test_cache_key`, and
+`CompareAndCopyTest`'s `test_all_present`, `test_compare_labels` and `test_copy_internals`) fail
+after `infer-union` alone on some mega runs (`mega-10-29-2026-2241`, `mega-11-05-2026-0219`,
+`mega-11-10-2026-2235`, `mega-11-16-2026-1443`), by the suite's order, not a fix. The file registers
+`sqlite_foo` for `Insert` as it's imported (`dml.Insert.argument_for("sqlite", "foo", None)`), in a
+registry the process shares, and `test/sql/test_metadata.py`'s `DialectKWArgTest` clears it after
+each of its tests (`Index._kw_registry.clear()`); a pytest-xdist worker (`--dist loadfile`) given
+`test_metadata.py` first refuses the argument in all four ("Argument 'sqlite_foo' is not accepted
+by dialect 'sqlite' on behalf of `Insert`"), where in one process the suite's plugin runs
+`test_compare.py` first. It's the union's step because its tests always run
+(`suite_steps.union`), and once, where a fixed step's failures run again before they're called new
+(`suite_steps.weighed`). Built: the four named in the catalog (`[corpus.sqlalchemy.suite.differs]`)
+with the registry their order clears, by the names the runs record them under (a test holds to
+`mega-11-16-2026-1443`'s record), the union's own failures named as the other steps' are (a test
+with a failure no other run has). Done when a mega run where they fail lists them apart, not as
+new; they passed on the nine mega and super runs since the catalog entry. A quarter hour to read
+the run that shows it; coverage unchanged.
+
+#### 24. A `classed` guess through a type variable's bound
+
+`--fix` guesses an installed function's call its signatures don't agree on, the arguments of no
+known type, by the class every signature they may match returns, where a type checker reads that
+class bare (fix kind `classed`, built): `np.array(rows)` an `np.ndarray`. Measured first on
+`mega-12-19-2026-0325` (`scripts/scratch/overload_agreement.py`): of numpy's 4,031 unfixed calls,
+2,986 go to a function whose every overload returns an `ndarray` (`np.array` 1,642, `np.asarray`
+179, `np.zeros` 176, `np.arange` 150, `np.empty` 115); a checker's hint types 1,854 of them, an
+`ndarray` in 1,814 (97.8%). On `mega-12-19-2026-1958` (104 minutes, 16CPU/60GB): 4,345 `classed`
+guesses on `fix-unsafe`, 3,502 on the union step (`np.ndarray` 2,640, `ndarray` 337, `DataFrame`
+101, `Series` 33, `DataArray` 26), no test changed by one; on the union step 2,579 checked, 3 blamed
+(0.12 per 100, the bar under 0.1), 2,075 of 2,082 told held (99.7%). The 3: healthchecks' 2,
+Django's `get_object_or_404(Check, ...)` typed `Model`, its type variable's bound, where the class
+passed binds it to `Check` (6 errors each step); pandas's 1, a `np.vstack` overload refusing the
+bare `np.ndarray` (1). Built since: a signature's class taken from a type variable's bound counts
+only where another signature open to the call names that class itself (`np.array`'s
+`NDArray[ScalarT]` beside its `ArrayT: ndarray`; `ReadSignature.bounded`), so healthchecks' 2 have
+no guess; pandas's `np.vstack` 1 is left. Not measured on a corpus. Done when a mega run holds
+`classed` to the likely bars. A quarter hour to read the run; coverage down by the calls typed by a
+bound alone.
 
 ### Medium: 4 to 8 hours
 
@@ -171,10 +160,24 @@ before their checks settle. The first round laid out at 2.9s on 16 workers, from
 rounds not in it (`critical_path.py`). With every CPU, best of two on the same tree
 (`scripts/scratch/parallel_timings.py`): the standard library 21.4s against the old order's 18.7s,
 pandas 38.1s against 19.8s, its peak 9.79 GiB against 6.68; the outputs the same at every CPU as in
-one process (`late_order.sh`, since deleted). The late rounds cost more than the order held. Left:
-a recheck cheaper than a whole file's check, or the edges kept and item 8 met another way. Done
-when the standard library checks in under 9s with every CPU on 16CPU/60GB, its findings the same.
-About 6 hours; coverage unchanged.
+one process (`late_order.sh`, since deleted). The late rounds cost more than the order held.
+
+Built since, the recheck cheaper than a whole file's check: a file checked again where only what
+other files' functions return is new resumes its last check (`checker._resumed`), only the
+functions naming what returns anew (or its class) checked again; it starts over where a method
+Python calls unwritten (`__enter__`) or what a module's or class's body names returns anew. A
+cycle's file resumes so in the order as it is. And the late order behind `schedule.BY_NAME`, off by
+default: no edge by a method's name (`order.plan(by_name=False)`), then late rounds over
+`Plan.late` and each changed module's `Plan.readers`, up to three, in workers and in one process.
+Measured for the same findings alone, in one process each (`scripts/scratch/late_order.py`): with
+resumes, the standard library's and pandas's outputs the same as starting over, byte for byte, in
+the order as it is and in the late order; the late order the standard library's the same as the
+order as it is, pandas's 144 more fixes (48,653 against 48,509), the same with whole rechecks.
+With every CPU, the order as it is (`equivalence.py`) finds and fixes what it did before the resumes on the
+standard library, pydantic (with `--unsafe-fixes` too) and pandas. Not timed: whether the late rounds now cost less than the order held, with every CPU. Left: time
+it (`late_order.py --late` and without, `--jobs=0`, outside a sandbox), then turn it on, or drop it
+and meet item 8 another way. Done when the standard library checks in under 9s with every CPU on 16CPU/60GB, its findings
+the same. An hour to time and read; coverage unchanged.
 
 ### Measurement
 
@@ -370,16 +373,15 @@ built for now, the first the one worth building:
 
 #### 12. Revisit the disabled rules
 
-The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-12-16,
-none to turn on: zizmor's `self-repository` still waits on actionlint, whose newest is still
+The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-12-21,
+when basedpyright's allowance of fastjsonschema as untyped was turned off, 2.22.3's `validate`
+annotated; none else to turn on: zizmor's `self-repository` still waits on actionlint, whose newest is still
 1.7.12, rejecting `$/`, and on Scorecard reading `$/` as a third-party action; scorecard-action
-v2.6.0 and zizmor 1.33.1, the repo's, are still the newest; harden-runner's block policy is proven
-in `build.yml`'s wheels, and the weekly link check stays on `audit`, its links going anywhere;
-astroid 4.4.1, the newest, ships no `py.typed` (its wheel's file list), the repo locked to 4.3.4;
-fastjsonschema 2.22.3, still the newest, ships one, locked, so mypy reads it, while basedpyright
-still allows it as untyped, `validate`'s parameters being unannotated; the ruff pairs, `S101` in
-the tests, pylint's three records and the typos exclusions hold by their nature). About an hour a
-pass.
+v2.6.0 and zizmor 1.33.1, the repo's, are still the newest (`gh release list`); harden-runner's
+block policy is proven in `build.yml`'s wheels, and the weekly link check stays on `audit`, its
+links going anywhere; astroid 4.4.2, the newest, ships no `py.typed` (none at its tag's
+`astroid/`, its notes naming no typing change), the repo locked to 4.3.4; the ruff pairs, `S101` in the tests, pylint's
+three records and the typos exclusions hold by their nature). About an hour a pass.
 
 ## Decisions
 
