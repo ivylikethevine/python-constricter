@@ -1,4 +1,4 @@
-"""A check resumed where only what other files' functions return is new, and the late rounds' order."""
+"""A check resumed where only what other files' functions return is new."""
 
 import ast
 from collections.abc import Callable, Sequence
@@ -8,45 +8,21 @@ from typing import Final, TypeAlias, cast
 import pytest
 
 from constricter.cli import command as cli
-from constricter.cli import schedule
 from constricter.fix.core.known import Outside, Returns
-from constricter.fix.index import order, project
 from constricter.fix.values.tables import Tables
 from constricter.offences import Checks, Fix, Offence
 from constricter.rules import checker
 from constricter.source import parsed
-from constricter.source.words import UTF8
 from tests.cli.sources import written
 
-JOBS: pytest.MarkDecorator = pytest.mark.xdist_group("jobs")
 # A module's check from the start (`checker._started`): its tree, checks, lines, tables and outside.
 _Start: TypeAlias = Callable[[ast.Module, Checks, Sequence[str], Tables, Outside | None], object]
-_BY_NAME: Final = "BY_NAME"
 _STARTED: Final = "_started"
 _INT: Final = "int"
 # Two files calling each other's functions: `b` knows `a.g` once `a` is checked, then `a` knows `f`.
 CYCLE_A: Final = "from b import f\n\ndef g():\n    return 1\n\ndef run():\n    x = f()\n    return x\n"
 CYCLE_B: Final = "import a\n\ndef f():\n    return a.g()\n"
 CYCLE_FIXED: Final = "+    x: int = f()\n"
-# `zshapes` sorts last: without the edges by a method's name, `use` and `other` are checked first.
-SHAPES: Final = """
-class Box:
-    def size(self):
-        return 1
-
-    def area(self):
-        return self.unknown()
-"""
-USE: Final = "from zshapes import Box\n\ndef run(b: Box):\n    n = b.size()\n    return n\n"
-TOP: Final = "from use import run\n\ndef main(b):\n    x = run(b)\n    return x\n"
-OTHER: Final = "from zshapes import Box\n\ndef other(b: Box):\n    return b.area()\n"
-USE_FIXED: Final = "    n: int = b.size()\n"
-TOP_FIXED: Final = "    x: int = run(b)\n"
-# What calls `top`, and what calls that: a chain the late rounds' last ends in.
-CHAIN: Final = (
-    ("upper", "from top import main\n\ndef up(b):\n    y = main(b)\n    return y\n"),
-    ("uppest", "from upper import up\n\ndef most(b):\n    z = up(b)\n    return z\n"),
-)
 IMPORTING: Final = """
 from m import f, g
 
@@ -153,61 +129,3 @@ def test_a_check_kept_for_no_resume_drops_the_last_ones() -> None:
     _ = checker.checked_source(IMPORTING, outside=Outside(rechecked=True))
     _ = checker.checked_source(IMPORTING, outside=Outside())
     assert parsed.take(IMPORTING) is None
-
-
-def _files(root: Path) -> list[Path]:
-    """Write the shapes, the files using them, and `top`, under `root`.
-
-    Returns:
-      Their paths, sorted.
-
-    """
-    _ = written(root / "zshapes.py", SHAPES)
-    _ = written(root / "use.py", USE)
-    _ = written(root / "top.py", TOP)
-    _ = written(root / "other.py", OTHER)
-    return sorted(root.glob("*.py"))
-
-
-def test_without_the_edges_by_a_methods_name_its_callers_are_late(tmp_path: Path) -> None:
-    """They're checked before the method's module, and again after; their readers after them."""
-    paths: list[Path] = _files(tmp_path)
-    index: project.Index = project.index(paths)
-    names: list[str] = [path.stem for path in paths]
-    kept: order.Plan = order.plan(index, paths)
-    late: order.Plan = order.plan(index, paths, by_name=False)
-    first: list[str] = [names[files[0]] for files in kept.components]
-    assert first.index("zshapes") < first.index("use")
-    assert not kept.late
-    assert not kept.readers
-    assert not kept.rechecked()
-    first = [names[files[0]] for files in late.components]
-    assert first.index("use") < first.index("zshapes")
-    assert {names[at] for at in late.late} == {"use", "other"}
-    assert {names[at] for at in late.readers["zshapes"]} == {"use", "other"}
-    assert {names[at] for at in late.readers["use"]} == {"top"}
-    assert late.rechecked() == {"use", "other"}
-
-
-@JOBS
-@pytest.mark.parametrize(("jobs", "chained"), [("1", False), ("2", False), ("1", True), ("2", True)])
-def test_the_late_rounds_type_what_the_order_no_longer_waits_for(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    jobs: str,
-    *,
-    chained: bool,
-) -> None:
-    """A method's caller checked before it is checked again, then what calls that caller.
-
-    Chained past the late rounds' last, the rest waits for `--fix`'s next round.
-    """
-    _ = _files(tmp_path)
-    name: str
-    source: str
-    for name, source in CHAIN if chained else ():
-        _ = written(tmp_path / f"{name}.py", source)
-    monkeypatch.setattr(schedule, _BY_NAME, False)
-    _ = cli.main(["--fix", "--unsafe-fixes", "-q", "--exit-zero", f"--jobs={jobs}", str(tmp_path)])
-    assert USE_FIXED in (tmp_path / "use.py").read_text(encoding=UTF8)
-    assert TOP_FIXED in (tmp_path / "top.py").read_text(encoding=UTF8)

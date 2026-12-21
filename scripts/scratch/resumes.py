@@ -1,16 +1,16 @@
-"""Check a corpus with the late order or a cycle's resumes turned off, to compare their findings.
+"""Check a corpus with a cycle's resumes turned off, or traced, to compare their findings.
 
-  local/.venv/bin/python -u scripts/scratch/late_order.py [--late] [--no-resume] [--venv DIR] -- CONSTRICTER-ARGS...
+  local/.venv/bin/python -u scripts/scratch/resumes.py [--no-resume] [--venv DIR] [--why NAME] \
+      -- CONSTRICTER-ARGS...
 
-`--late`: the order without the edges by a method's name, then the late rounds
-(`schedule.BY_NAME` off, which the command leaves on). `--no-resume`: a check knowing other files'
-functions return anew starts over, as it did before such a check resumed (`checker._resumed`).
-`--venv`: the corpus's environment (`local/corpus-suites/pandas-v3.0.6/.venv`), as `VIRTUAL_ENV`.
-`--why NAME`: for the module defining a function `NAME`, print to standard error whether each
-check resumed, which of what it knows from outside changed, and the callees returning anew.
-Neither: the command as it is. Run the same corpus each way with `--jobs=1 --format=json
---output-file local/NAME.json`, then compare the files (`cmp`): the same findings give the same
-bytes. Prints the check's seconds to standard error. Time it with workers only outside a sandbox.
+`--no-resume`: a check knowing other files' functions return anew starts over, as it did before
+such a check resumed (`checker._resumed`). `--venv`: the corpus's environment
+(`local/corpus-suites/pandas-v3.0.6/.venv`), as `VIRTUAL_ENV`. `--why NAME`: for the module
+defining a function `NAME`, print to standard error whether each check resumed, which of what it
+knows from outside changed, and the callees returning anew. Neither: the command as it is. Run
+the same corpus each way with `--jobs=1 --format=json --output-file local/NAME.json`, then compare
+the files (`cmp`): the same findings give the same bytes. Prints the check's seconds to standard
+error. Time it with workers only outside a sandbox.
 """
 
 import ast
@@ -20,12 +20,11 @@ import time
 from collections.abc import Callable
 from dataclasses import fields, replace
 
-from constricter.cli import command, schedule
+from constricter.cli import command
 from constricter.fix.core.known import Outside, Returns
 from constricter.fix.values import returned
 from constricter.rules import checker
 
-_LATE = "--late"
 _WHY = "--why"
 _VENV = "--venv"
 _NO_RESUME = "--no-resume"
@@ -94,8 +93,6 @@ def main(argv: list[str]) -> int:
     args: list[str] = argv[len(switches) + 1 :] if _SEPARATOR in argv else argv
     if _VENV in switches:  # the corpus's environment, whose packages its calls are typed by
         os.environ["VIRTUAL_ENV"] = switches[switches.index(_VENV) + 1]
-    if _LATE in switches:
-        schedule.BY_NAME = False  # type: ignore[misc]
     if _NO_RESUME in switches:
         checker._resumed = _starting_over(checker._resumed)  # type: ignore[assignment] # noqa: SLF001
     if _WHY in switches:  # what each resume of the module defining this function knew

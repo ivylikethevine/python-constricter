@@ -28,8 +28,7 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
 - Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
   rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
-  hours), which the rerun of named mutants waits on (15, built); the late order's timing with
-  every CPU (8a). Locally, the unit suite on Python
+  hours), which the rerun of named mutants waits on (15, built). Locally, the unit suite on Python
   3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and the 3.14t
   and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and `tests/scripts` don't
   import there; CI installs it.
@@ -49,8 +48,7 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   0.105 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last nine runs (eight mega, one super). Both wait on the next mega run,
   a quarter hour each to read.
-- 8, by 8a: speed, last by this file's rule; 8a's late order is built, off, and waits on its timing
-  with every CPU.
+- 8: speed, last by this file's rule; the late order dropped (8a), another way under the bar left.
 
 ## Now
 
@@ -139,45 +137,23 @@ what changed. The standard library's findings were the same as the ordered check
 process's, but it took 13.3s against 13.4s with every CPU (16 workers, forked inside the sandbox, on
 16CPU/60GB), and 13.0s with every file's check kept for a resume: the late rounds offered 1,255
 files and checked 345 again, 2.4s, the order's 2s back, where 11 files' findings differ without the
-edges. What's left of that path is a recheck only where a binding with no fix waited on the method
-now known, which a check's results now name (`waited`): item 8a. About 8 hours; coverage unchanged.
+edges.
 
-#### 8a. The order without the edges by a method's name, checked again where they mattered
-
-Item 8's way to the 9s bar: the edges by a method's name alone (`loose.needs`) hold about 7s of the
-standard library's first round with every CPU, and dropped they change findings. Built and
-measured 2026-12-19, then reverted as slower: the order dropped those edges, and once the first
-pass was done each file calling such a method was offered again, checked only where what it knew
-from outside differed from what it was checked knowing, then each file needing one, up to three
-rounds, before `_called_again`. Rechecking only the files whose `member` call left without a fix
-waited on a method now typed (`waited`) was tried first, and missed what such a method types
-without a call of its own: a return chain (asyncio's `polling`), an attribute's assignments
-(idlelib's `bracketing`). One process each on 16CPU/60GB, against the old order: the standard
-library's and pydantic's outputs the same, byte for byte; pandas's 376 more fixes, all guesses
-(certain the same, 18,214), 377 typed only in the new order and 1 only in the old (`_mixins.py`'s
-`flat`): the old order's cycles of pandas's files, joined by those edges, stop after three rounds
-before their checks settle. The first round laid out at 2.9s on 16 workers, from 9.7s, the late
-rounds not in it (`critical_path.py`). With every CPU, best of two on the same tree
-(`scripts/scratch/parallel_timings.py`): the standard library 21.4s against the old order's 18.7s,
-pandas 38.1s against 19.8s, its peak 9.79 GiB against 6.68; the outputs the same at every CPU as in
-one process (`late_order.sh`, since deleted). The late rounds cost more than the order held.
-
-Built since, the recheck cheaper than a whole file's check: a file checked again where only what
-other files' functions return is new resumes its last check (`checker._resumed`), only the
-functions naming what returns anew (or its class) checked again; it starts over where a method
-Python calls unwritten (`__enter__`) or what a module's or class's body names returns anew. A
-cycle's file resumes so in the order as it is. And the late order behind `schedule.BY_NAME`, off by
-default: no edge by a method's name (`order.plan(by_name=False)`), then late rounds over
-`Plan.late` and each changed module's `Plan.readers`, up to three, in workers and in one process.
-Measured for the same findings alone, in one process each (`scripts/scratch/late_order.py`): with
-resumes, the standard library's and pandas's outputs the same as starting over, byte for byte, in
-the order as it is and in the late order; the late order the standard library's the same as the
-order as it is, pandas's 144 more fixes (48,653 against 48,509), the same with whole rechecks.
-With every CPU, the order as it is (`equivalence.py`) finds and fixes what it did before the resumes on the
-standard library, pydantic (with `--unsafe-fixes` too) and pandas. Not timed: whether the late rounds now cost less than the order held, with every CPU. Left: time
-it (`late_order.py --late` and without, `--jobs=0`, outside a sandbox), then turn it on, or drop it
-and meet item 8 another way. Done when the standard library checks in under 9s with every CPU on 16CPU/60GB, its findings
-the same. An hour to time and read; coverage unchanged.
+The late order, tried twice more and dropped (8a): those edges dropped, each file calling a method
+by its name alone checked again once the order was done, where what it imports returns anew, then
+the files reading what that changed, up to three rounds. Rechecking only the files whose `member`
+call waited on a method now typed (`waited`) missed what such a method types without a call of its
+own (asyncio's `polling`, idlelib's `bracketing`). The first round laid out at 2.9s on 16 workers,
+from 9.7s, the late rounds not in it (`critical_path.py`); the outputs the standard library's and
+pydantic's the same, pandas's more fixes (376 at first, 144 with resumes), all guesses, where the
+order's cycles of its files stop after three rounds before they settle. With every CPU, best of two
+on 16CPU/60GB (`parallel_timings.py`): rechecking whole files, the standard library 21.4s against
+18.7s and pandas 38.1s against 19.8s (2026-12-19); resuming the rechecks, 18.5s against 19.0s and
+30.2s against 19.9s, peaks 0.8 to 1 GiB higher (2026-12-21). Kept from it: a cycle's file checked
+again resumes its last check (`checker._resumed`) where only what other files' functions return is
+new, its outputs the same as starting over, byte for byte, on the standard library and pandas
+(`scripts/scratch/resumes.py`), and with every CPU (`equivalence.py`). Left: another way under the
+bar. About 8 hours; coverage unchanged.
 
 ### Measurement
 
@@ -394,7 +370,10 @@ three records and the typos exclusions hold by their nature). About an hour a pa
   the method-name edges dropped with late rechecks (no faster), both 2026-10-27 (8).
 - 2026-12-19: the method-name edges dropped with rechecks where what a file knows changed, reverted:
   slower with every CPU (the standard library 21.4s against 18.7s, pandas 38.1s against 19.8s),
-  the measures kept in item 8a (8a).
+  the measures kept in item 8 (8a).
+- 2026-12-21: the late order dropped again, with resumed rechecks: the standard library 18.5s
+  against 19.0s, pandas 30.2s against 19.9s with every CPU; the resumes kept for a cycle's rounds
+  (8a, done).
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).
 - 2026-11-06: none of 9's four refusals built for now; the exhausted union first if any is (9).
   2026-11-17: kept so, the item moved to Later: 5 new errors in about 3,200 traced fixes.
