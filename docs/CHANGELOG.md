@@ -6,6 +6,16 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` follows a class up its bases in other checked files to an installed package's class that
+  declares its types, where it stopped before: `self.client` under a project's
+  `BaseTestCase(django.test.TestCase)`, with django-stubs installed, is a `Client`, as it was
+  under `TestCase` itself.
+
+- `--fix --unsafe-fixes` writes an installed package's private class, which no file can import, as
+  its nearest public base, where the function reads nothing of the name that the base lacks (fix
+  kind `public`): `r = self.client.get(url)` is an `HttpResponseBase` with django-stubs, where
+  `Client.get` returns `_MonkeyPatchedWSGIResponse`.
+
 - `--fix` guesses an installed function's call whose overloads, its arguments of no known type,
   return different types of one class a type checker reads bare (fix kind `classed`):
   `np.array(rows)`, `np.zeros(n)`, `np.asarray(x)` an `np.ndarray`. A type variable's bound counts

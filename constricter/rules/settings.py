@@ -175,6 +175,7 @@ def module_settings(
         )._replace(
             untyped=seen.untyped,
             installed_generics=seen.installed_generics,
+            publics=seen.publics,
             attributed=frozenset(
                 node.value.id
                 for node in cast("list[ast.Attribute]", of_type(tree, ast.Attribute))

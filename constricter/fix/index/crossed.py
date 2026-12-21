@@ -582,7 +582,10 @@ def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, st
     """Name the classes other checked files define above a class, in its method resolution order.
 
     Python's linearisation, over the checked files' classes, passing over `object`, `abc.ABC` and
-    `typing.Generic`, up to the first base out of sight: another package's, a builtin, a generic
+    `typing.Generic`, and the first installed package's class that declares its types, whose tables
+    hold its own file's bases' members (`django.test.TestCase`'s `client`, under a project's
+    `BaseTestCase`), up to the first base out of sight: an untyped or generic installed class, a
+    builtin, a generic
     class whose parameters aren't read (see `_generic_line`), a computed one, or one given a
     keyword, which may bind any name, and so ends it. A decorated class, or one given a metaclass, is
     followed: neither unbinds what its body binds. The class's own file's classes are left out: its
@@ -626,9 +629,14 @@ def _order(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) ->
     where: str
     name: str
     where, _, name = defined.rpartition(".")
-    module: Module | None = modules.get(where)
-    if module is None or module.installed:
+    module: Module | None
+    if (module := modules.get(where)) is None:
         return [f"{_OUT}{defined}"]
+    if module.installed:
+        # A class of a package that declares its types ends the order: its tables hold what it
+        # takes from its own file's classes, and what's above those is out of sight.
+        typed: bool = not module.untyped and name in module.bound and name not in module.generics
+        return [defined, f"{_OUT}{defined}"] if typed else [f"{_OUT}{defined}"]
     if (
         name not in module.bases
         or (name in module.generics and _generic_line(modules, (module, name)) is None)

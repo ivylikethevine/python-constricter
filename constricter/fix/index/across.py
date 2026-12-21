@@ -27,6 +27,7 @@ from constricter.fix.index import (
     own_types,
     plain,
     project,
+    publics,
     sides,
     taken,
     tuples,
@@ -122,7 +123,9 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
     )
     # With those of the classes the types above import for type checking (an overloaded method's
     # return, an awaited call's, an item's): read last, as each of them adds to `guarded`.
-    return replace(found, classes=crossed.guarded_classes(modules, path, imported, guarded, _spelled(found)))
+    found = replace(found, classes=crossed.guarded_classes(modules, path, imported, guarded, _spelled(found)))
+    # The private classes those types name, each by its public base, whose import joins `guarded`.
+    return replace(found, publics=publics.publics(modules, path, guarded))
 
 
 def _spelled(found: Outside) -> frozenset[str]:

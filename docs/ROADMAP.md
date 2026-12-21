@@ -18,7 +18,7 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 105 minutes, the longest with every suite's released tests run again; `mega-fixes`
 (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
 run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt`
-run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 40.
+run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 45.
 
 ## Where it stands
 
@@ -43,7 +43,10 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 24: `classed`'s bars, read again on the next mega run with 10 and 2.
+- 24, 40 and 41: read on the next mega run with 10 and 2: `classed`'s bars, and the `self.client`
+  bindings 40 and 41 reach on healthchecks and inventree.
+- 42: the stub packages a project lacks, named; small, nothing blocks it.
+- 43 and 44: measure, then build or drop.
 - 10: agreement read again on each mega run (0.23 blamed for under 0.1 on the latest, 0.15 and
   0.105 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last nine runs (eight mega, one super). Both wait on the next mega run,
@@ -94,6 +97,49 @@ only where another signature open to the call names that class itself (`np.array
 no guess; pandas's `np.vstack` 1 is left. Not measured on a corpus. Done when a mega run holds
 `classed` to the likely bars. A quarter hour to read the run; coverage down by the calls typed by a
 bound alone.
+
+#### 40. An installed typed base, reached through a base in another checked file
+
+`self.client` under healthchecks' `BaseTestCase(django.test.TestCase)`, in `hc/test.py`, had no
+type: a class's order through other checked files stopped at an installed package's class, so a
+test class under the project's own base saw none of `TestCase`'s members, where one directly under
+`TestCase` did (probed with healthchecks' environment, django-stubs installed). On
+`mega-12-19-2026-1958` the unfixed calls on `self.client` are healthchecks' 924 and inventree's 60
+(both with django-stubs), readthedocs' 799 and babybuddy's 113 (without, item 42's). Built: an
+installed package's class that declares its types ends the order as its last line
+(`crossed._order`), with what its own file's classes give it; an untyped or generic one stays out
+of sight. Certain, by declared types. Done when a mega run shows healthchecks' and inventree's
+`self.client` bindings fixed, no type error blamed on them. A quarter hour to read; coverage up by
+about 1,000 bindings, more through their chains.
+
+#### 41. An installed private class, as its public base
+
+django-stubs declares `Client.get` and its siblings to return `_MonkeyPatchedWSGIResponse`, a class
+for type checking alone that no file can import, so `r = self.client.get(url)` was refused (reason
+`declined`) even where `self.client` is typed; healthchecks' tests read `r.status_code` 574 times,
+`r.json()` 61, `r.text` 12, `r.content` 9. Decided: its nearest public base, not the private class
+imported. Built (`fix/index/publics.py`, `Scope.placed`): a private class an installed package
+declaring its types defines, followed by single bases to the first public class of a public module,
+not generic, is written as that class, a guess (`public`), only in a function that reads nothing of
+the name a private class on the way binds (`r.json()`). With 40, healthchecks' `hc` checked alone in
+one process with `--unsafe-fixes`: 900 `public` fixes (`HttpResponseBase`), 51 `SessionBase` and 5
+`Client` by item 40, and 151 calls left on a receiver of no type. Done when a mega run holds `public` to the
+likely bars with item 40's bindings. A quarter hour to read; coverage up by most of item 40's
+`get`s and `post`s.
+
+### Small: under 4 hours
+
+#### 42. The stub packages a project lacks, named
+
+readthedocs and babybuddy install Django without django-stubs, dask and xarray pandas without
+pandas-stubs: their `self.client` calls (799 and 113), 2,116 calls into `django` and 784 into
+`rest_framework` across the corpora, and pandas's 497 direct calls in dask and xarray, have no type
+a stub package would give. How: a table of stub distributions by the package they type
+(django-stubs, djangorestframework-stubs, pandas-stubs, scipy-stubs, pyarrow-stubs, celery-types),
+and a line in the summary naming each
+one an installed untyped package has, with the calls it would reach. No type written; nothing from
+outside the machine. Done when a check of readthedocs names django-stubs with its count. About 3
+hours; coverage unchanged, each project's up by what it installs.
 
 ### Medium: 4 to 8 hours
 
@@ -156,6 +202,26 @@ new, its outputs the same as starting over, byte for byte, on the standard libra
 bar. About 8 hours; coverage unchanged.
 
 ### Measurement
+
+#### 43. A constructor's calls typing its `__init__`'s parameters
+
+`callers` types a plain top-level function's parameters by what every call passes; a class's
+`__init__` isn't one, so `Foo(1, "a")` everywhere types nothing, and `self.x = x` in `__init__`
+leaves `self.x` to `assigned` alone. On `mega-12-19-2026-1958` 6,407 `self.x` reads have no fix,
+and `self.method()` returns resting on them more. The earlier measure of a method's parameters by
+its callers (`COMPLETED.md`, `echoed`) took `self.method(...)` calls, not constructors. How: count
+the unfixed `self.x` whose every assignment is an `__init__` parameter, and of those, the classes
+every constructor call in the checked files passes one type. Done when measured, then built or
+dropped. About 2 hours to measure; coverage unknown until then.
+
+#### 44. An untyped library function returning the class it's passed
+
+`django_dynamic_fixture.get(Model, ...)` is the top unfixed imported call (973 bindings), `G` and
+`N` beside it: the package declares no types, and each returns an instance of the model class
+passed. How: read whether such a function's `return`s construct or return its first parameter's
+class (`type[T] -> T` by its source), as `echoed` reads a method's; check first that
+django-dynamic-fixture's internals can be followed. Done when measured, then built or dropped.
+About 2 hours to measure; coverage up by at most about 1,000 bindings on the Django corpora.
 
 #### 10. Two checkers' agreement, read again
 
@@ -374,6 +440,9 @@ three records and the typos exclusions hold by their nature). About an hour a pa
 - 2026-12-21: the late order dropped again, with resumed rechecks: the standard library 18.5s
   against 19.0s, pandas 30.2s against 19.9s with every CPU; the resumes kept for a cycle's rounds
   (8a, done).
+- 2026-12-21: an installed private class is written as its nearest public base where the function
+  reads nothing the base lacks, not as the private class imported for type checking, which strict
+  pyright reports (41).
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).
 - 2026-11-06: none of 9's four refusals built for now; the exhausted union first if any is (9).
   2026-11-17: kept so, the item moved to Later: 5 new errors in about 3,200 traced fixes.

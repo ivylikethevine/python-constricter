@@ -133,6 +133,16 @@ class Guarded(NamedTuple):
     statement: str | None
 
 
+class Public(NamedTuple):
+    """An installed package's private class's nearest public base, as a file writes it (see `publics`).
+
+    `hidden`: what the private classes on the way to it bind, which the base lacks.
+    """
+
+    base: str
+    hidden: frozenset[str]
+
+
 class Checking(NamedTuple):
     """A module's imports for type checking alone: where they go, whose types need one, and its own.
 
@@ -670,13 +680,16 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     # The generic classes of installed packages it names, as it spells them, a parameter of theirs
     # with no default: bare, a vague part (LVA005).
     installed_generics: frozenset[str] = frozenset()
+    # The private classes of installed packages its types name, as it spells them, each with its
+    # nearest public base (see `constricter.fix.index.publics`).
+    publics: Mapping[str, Public] = field(default_factory=dict[str, Public])
     callees: Mapping[str, Callee] = field(default_factory=dict[str, Callee])
     # Whether a checked file calls one of its open functions: its check kept for a resume knowing
     # their parameters (see `callers.resumable`); a tree checked alone keeps it.
     resumable: bool = True
     # Whether the command may check it again knowing what other files' functions return anew (a
-    # file of a cycle, or one calling a method by its name alone): its check is kept to resume from,
-    # open functions or not (see `project.Index.rechecked`).
+    # file of a cycle): its check is kept to resume from, open functions or not (see
+    # `project.Index.rechecked`).
     rechecked: bool = False
     # See `Seeds`
     parameters: Mapping[str, Mapping[str, Passed]] = field(

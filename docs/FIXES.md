@@ -133,8 +133,10 @@ the value decides it, for a plain `name = value` in a function or module body:
   defines it, in Python's method resolution order, among the module's own classes (each defined
   once, not generic) and then a class another checked file defines (the CLI only), with what it
   takes from its own file's classes and then from the classes above it in other checked files, in
-  its order, up to a base out of sight (another package's, a builtin, a computed one), which ends
-  the search; a method declared there to return a bare `Self` gives the receiver's class
+  its order, to an installed package's class that declares its types, with what that takes from its
+  own file's classes (`self.client` under a project's `BaseTestCase(django.test.TestCase)`, with
+  django-stubs installed), up to a base out of sight (an untyped or generic installed class, a
+  builtin, a computed one), which ends the search; a method declared there to return a bare `Self` gives the receiver's class
   (`df.copy()`, `DataFrame` in one file and `copy` on its base in another). A generic base there
   takes the arguments a class below it gives its parameters (`DataFrameGroupBy(GroupBy[DataFrame])`:
   `GroupBy`'s `count() -> NDFrameT` is a `DataFrame`), and passes them on to its own bases
@@ -164,8 +166,8 @@ the value decides it, for a plain `name = value` in a function or module body:
 - an attribute a class doesn't declare, read of `self` or any value typed as the class: the base's
   that does (an annotation, a `self.x: T`, a `@property`), found as an inherited method is, among
   the module's own classes and then a class another checked file defines (the CLI only), with what
-  that takes from its own file's classes and from those above it in other checked files, as for a
-  method; a class's own attribute (`cls.limit`) the same way, among
+  that takes from its own file's classes and from those above it in other checked files, an
+  installed package's typed class last, as for a method; a class's own attribute (`cls.limit`) the same way, among
   the module's classes. A property declared to return `Self` is the receiver's class. Nothing for a
   name a class before it binds another way, past one out of sight or a generic base in the module's
   own classes, or for one naming a generic base's parameter none binds, or for another
@@ -629,6 +631,12 @@ through aliases and type variables' bounds, the call is that class, as a guess (
 `np.ndarray`. A bound counts only beside a signature returning the class itself, since an argument
 may bind the variable to a class below it: Django's `get_object_or_404(Check, ...)`, whose every
 signature returns a variable bound to `Model`, has no guess.
+A class such a package keeps to itself (a private name, declared for type checking alone), which
+no file can import, is written as its nearest public base, as a guess (`public`): through single
+bases, private ones, to the first public class of a public module, not generic. Only in a
+function, and where it reads nothing of the name that a private class on the way binds:
+django-stubs' `Client.get` returns `_MonkeyPatchedWSGIResponse`, so `r = self.client.get(url)` is
+an `HttpResponseBase` where the test reads `r.status_code`, and none where it reads `r.json()`.
 
 An installed package that declares no types (no `py.typed`, no stubs) is typed by typeshed's
 third-party stubs where basedpyright, installed on the same path, bundles a set for it
@@ -1271,6 +1279,7 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `framework`     | a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)            |
 | `classed`       | an installed function's call, by the class each signature it may match returns (a guess)      |
 | `declared`      | an installed package's own annotation, or typeshed's stub for another version of it (a guess) |
+| `public`        | an installed package's private class, as its nearest public base, nothing else read (a guess) |
 
 The wider types `fix-widen` adds are kinds too: see [below](#wider-types-fix-widen).
 

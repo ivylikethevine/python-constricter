@@ -70,6 +70,7 @@ FIX_KINDS: dict[str, str] = {
     "framework": "a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)",
     "classed": "an installed function's call, by the class each signature it may match returns (a guess)",
     "declared": "an installed package's own annotation, with no `py.typed` to vouch for it (a guess)",
+    "public": "an installed package's private class, as its nearest public base, nothing else read (a guess)",
     "alias": "a module's type alias, a subscript or a union of types: `TypeAlias`",
     "callable": "a function or a bound method bound to a name, by what its call gives",
     "final": "LVA012's `Final`: around its annotation, or with LVA001's type (`Final[int]`)",
@@ -116,6 +117,7 @@ MARK: Final = "# constricter: auto"
 CONSTRUCTOR: Final = "constructor"
 MEMBER: Final = "member"
 NARROW: Final = "narrow"
+PUBLIC: Final = "public"
 NESTING: Final = 3  # LVA006's default depth
 MAX_LENGTH: Final = 4  # LVA011's default: the longest fixed-length tuple an annotation may list
 VAGUE: Final = -1  # LVA005's default level: no vague part at all (see `annotations.vague_fits`)

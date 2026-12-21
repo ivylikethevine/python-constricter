@@ -23,7 +23,7 @@ from types import MappingProxyType
 from typing import Final, NamedTuple, TypeAlias, cast
 
 from constricter.fix.core.imports import checking, inner_imports, nested_classes, rebound_names
-from constricter.fix.core.known import ImportPlan, Inference, Known, Passed
+from constricter.fix.core.known import ImportPlan, Inference, Known, Passed, Public
 from constricter.fix.values.narrowed import Regions, regions
 from constricter.fix.values.shapes import COMPREHENSIONS, Comprehension, is_none
 from constricter.offences import CONSTRUCTOR
@@ -106,6 +106,8 @@ class Facts(NamedTuple):
     untyped: frozenset[str] = frozenset()
     # Installed generic classes it names, a parameter of theirs with no default (`Outside`'s).
     installed_generics: frozenset[str] = frozenset()
+    # Installed private classes its types name, each with its public base (`Outside`'s).
+    publics: Mapping[str, Public] = MappingProxyType({})
     # The names it reads an attribute of (`run`, in `run.cache_clear()`), anywhere in it.
     attributed: frozenset[str] = frozenset()
     # Its functions' parameters' types, where a `Callable` can list them (see `callables.signatures`).

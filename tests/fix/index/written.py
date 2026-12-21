@@ -1,10 +1,11 @@
 """What the cross-file tests check a package with: its files written out, then each name's fix."""
 
 import json
+import sys
 import textwrap
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import TypeAlias, cast
+from typing import Final, TypeAlias, cast
 
 import pytest
 
@@ -12,6 +13,23 @@ from constricter.cli import command as cli
 from constricter.source.words import UTF8
 
 _Json: TypeAlias = dict[str, object]
+_PATH: Final = "path"
+_XDG_CACHE_HOME: Final = "XDG_CACHE_HOME"
+
+
+def site(root: Path, files: Mapping[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Install `files` (each by its path, its source dedented) in `root/site`, first on `sys.path`.
+
+    With a cache of its own: an installed package's read is kept between runs.
+    """
+    name: str
+    text: str
+    for name, text in files.items():
+        path: Path = root / "site" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _ = path.write_text(textwrap.dedent(text), encoding=UTF8, newline="\n")
+    monkeypatch.setattr(sys, _PATH, [str(root / "site"), *sys.path])
+    monkeypatch.setenv(_XDG_CACHE_HOME, str(root / "cache"))
 
 
 def package(root: Path, files: Iterable[tuple[str, str]]) -> None:
