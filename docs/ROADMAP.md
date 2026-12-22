@@ -45,8 +45,9 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 41 and 44: no error blamed on either on `mega-12-21-2026-1347`, but too few told: each waits on
-  traced values (41, healthchecks' tests) or readthedocs checked in its environment (44).
+- 41 and 44: no error blamed on either on `mega-12-21-2026-1347`, but too few told; healthchecks'
+  tests now traced (41) and readthedocs checked in its test requirements (44): an `alt` run reads
+  both.
 - 10: agreement read again on each mega run (0.24 blamed for under 0.1 on the latest, 0.23 and
   0.15 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last ten runs (nine mega, one super). Both wait on the next mega run,
@@ -91,8 +92,9 @@ one process with `--unsafe-fixes`: 900 `public` fixes (`HttpResponseBase`), 51 `
 `Client` by item 40, and 151 calls left on a receiver of no type. On `mega-12-21-2026-1347`: 911
 `public` guesses on the union step, all healthchecks', all checked, no error blamed, none told
 (healthchecks' traced tests bound none of them); its unfixed `self.client` calls 924 to none on a
-receiver of no type, 36 refused (a `r.json()` read) and 12 vague. Done when a run tells 20 of them
-and holds them to the likely bars. A quarter hour to read; coverage up by the 911.
+receiver of no type, 36 refused (a `r.json()` read) and 12 vague. No run had traced healthchecks'
+tests: `manage.py test` is no pytest run, and its suite named no `script`; it does now
+(`corpora.toml`). Done when a run tells 20 of them and holds them to the likely bars. A quarter hour to read; coverage up by the 911.
 
 #### 44. An untyped package's function returning the class it's passed
 
@@ -107,8 +109,9 @@ one process with `--unsafe-fixes`: 980 such fixes (`get` 758, `fixture.get` 214,
 calling for several instances (`n=`, where the package returns a list). On `mega-12-21-2026-1347`
 none of them: readthedocs has no suite there (`alone`), so it's checked without its environment and
 django-dynamic-fixture isn't installed; the other 198 `declared` guesses on the union step (xarray
-119, dask 70) had no error blamed, 7 checked, 15 told, all held. Done when readthedocs, checked in
-its environment, holds them to the likely bars. A quarter hour to read; coverage up by about 980
+119, dask 70) had no error blamed, 7 checked, 15 told, all held. Its sdist now `requires` its pinned
+test requirements (`corpora.toml`), so a run checks it with them. Done when readthedocs, so
+checked, holds them to the likely bars. A quarter hour to read; coverage up by about 980
 bindings there.
 
 ### Medium: 4 to 8 hours

@@ -22,6 +22,8 @@ _OWN_ENVIRONMENT: Final = "own_environment"
 
 _MATPLOTLIB: Final = "matplotlib"
 _PIP: Final = "pip"
+_READTHEDOCS: Final = "readthedocs"
+_HEALTHCHECKS: Final = "healthchecks"
 _STDLIB: Final = "standard library"
 
 _GROUPS: Final = ("fast-small", "fast-large", "slow-small", "slow-large")  # by size and time
@@ -122,6 +124,15 @@ def test_a_corpus_with_no_checkout_requires_what_its_environment_installs() -> N
     assert pinned[_MATPLOTLIB].requires == (f"matplotlib=={pinned[_MATPLOTLIB].version}",)
     assert pinned[_TWISTED].requires == ("zope.interface",)
     assert pinned[_PIP].requires == ()
+    # An application checked alone: its suite's pinned test requirements, as its tests would have them.
+    assert pinned[_READTHEDOCS].requires == ("-r", "readthedocs.org-2026.12.15/requirements/testing.txt")
+
+
+def test_a_django_suite_run_by_manage_py_is_traced_by_its_script() -> None:
+    """`manage.py test` isn't pytest's: its `script` is what a traced run runs."""
+    suite: catalog.Suite = cast("catalog.Suite", catalog.load().entries[_HEALTHCHECKS].suite)
+    assert suite.script == ("manage.py", "test")
+    assert corpus_suite.traceable(suite)
 
 
 def test_an_installed_corpus_is_the_version_the_corpus_group_pins() -> None:

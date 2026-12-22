@@ -1153,6 +1153,7 @@ requires = ["matplotlib==3.11.2"]
 # runner, whose SQLite clones under Python 3.14's `forkserver` the django corpus's note has). Its CI
 # writes an empty `hc/local_settings.py` before mypy, which reports the import of the missing file
 # here: one error, the same after every fix. `pycurl` builds from source, on libcurl's headers.
+# `manage.py test` is its `script` too: a traced run runs it, where it would trace nothing else.
 [corpus.healthchecks]
 why = "an application: Django models, views and forms of its own"
 version = "5.1"
@@ -1164,6 +1165,7 @@ tag = "v5.1"
 source = "hc"
 install = ["pip -r requirements.txt -r requirements-dev.txt"]
 tests = "!python manage.py test"
+script = "manage.py test"
 checks = ["mypy --strict --show-traceback hc"]
 
 # An application (AGPL-3.0, measured here, not shipped): FastAPI on SQLAlchemy 2's `Mapped` columns
@@ -1198,7 +1200,9 @@ package = "LLMs-from-scratch-5c086406c49b09a1186f2a68c6db92d343b038ef"
 
 # An application (MIT): Read the Docs' own Django site (985 modules), from GitHub's archive of its
 # tag, hash-checked twice. Its suite ran on `alt-12-19-2026-0944`, over 2 workers on SQLite: 86% in
-# the run's 900 seconds, on 96 CPU seconds, its tests mostly waiting; so it's checked alone.
+# the run's 900 seconds, on 96 CPU seconds, its tests mostly waiting; so it's checked alone, in an
+# environment of its pinned test requirements (`requirements/testing.txt`, which its suite installs):
+# its Django, Django REST framework and django-dynamic-fixture, as a user's checker finds them.
 [corpus.readthedocs]
 why = "an application: Read the Docs' own Django site"
 version = "2026.12.15"
@@ -1208,6 +1212,7 @@ alone = "its tests mostly wait: past a run's 900 seconds on 2 workers"
 url = "https://github.com/readthedocs/readthedocs.org/archive/refs/tags/2026.12.15.tar.gz"
 sha256 = "30c2d7aceef05f9d8288e5e39fc49b8c91d085da7662497d2fdb093cf34ad583"
 package = "readthedocs.org-2026.12.15/readthedocs"
+requires = ["-r", "readthedocs.org-2026.12.15/requirements/testing.txt"]
 
 # An application (Apache-2.0): Polar's server, FastAPI on SQLAlchemy 2.0's `Mapped` throughout (1,231
 # modules). No server release: GitHub's archive of a commit (2026-12-18), hash-checked twice.
