@@ -662,7 +662,9 @@ annotations, as pyright reads one: its functions' and methods' declared returns 
 into it as guesses (`declared`, with `returned`), through its re-exports (`pd.date_range(...)` is a
 `DatetimeIndex` under `--unsafe-fixes`), and its classes' declared attributes type the reads of
 them the same way (`frame.columns`, of a class declaring `columns: Index`, is an `Index`, a guess
-of kind `declared`); its classmethods and its overloads aren't offered. A function of one signature returning the class a `type[T]` parameter
+of kind `declared`), as do its classmethods' and staticmethods' called on the class
+(`DataFrame.from_records(...)`); its overloads aren't offered, nor a descriptor's `__get__` (pandas's
+`DataFrame.columns`, an `AxisProperty`). A function of one signature returning the class a `type[T]` parameter
 takes is matched as a typed package's is, as a guess too: django-dynamic-fixture's
 `get(Project, ...)`, declared `-> INSTANCE_TYPE` for a `Type[INSTANCE_TYPE]`, is a `Project`; so is
 `G(Project, ...)`, its `G = get` taking `get`'s signature as it is where the module assigns it (a

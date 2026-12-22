@@ -578,8 +578,9 @@ def as_untyped(module: Module) -> Module:
     functions' declared returns become its `returned.calls`, and its classes' methods' its
     `returned.methods`, and its classes' declared attributes its `returned.attributes`, each resting
     on `declared`, so a call to one or a read of one is a guess (`--unsafe-fixes`, or `--likely` where
-    the set passes the bars) as an unannotated function's `return`s are; its classmethods' returns
-    and its overloads aren't offered. A function
+    the set passes the bars) as an unannotated function's `return`s are; its classmethods' and
+    staticmethods' returns stay its `sides`, a call on the class a guess too (see `sides.calls`); its
+    overloads aren't offered. A function
     returning the class a `type[T]` parameter takes keeps its signature, which a call binds
     (`get(Project)` a `Project`), as a guess too.
 
@@ -601,7 +602,8 @@ def as_untyped(module: Module) -> Module:
         returns={},
         methods={},
         classes=dict.fromkeys(module.classes, _UNREAD),  # its classes by name, their attributes unread
-        sides={},
+        # Its classmethods' and staticmethods' returns, a guess where a call reads one (see `sides`).
+        sides=module.sides,
         held_sides={},
         # Its signatures but a class's a `type[T]` parameter takes, marked guesses where they're read
         # (see `stubbed.overloaded`). Its classes' bases stay, for the library class a line of bases

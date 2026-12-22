@@ -88,7 +88,7 @@ _QUERYSET: Final = frozenset(
         "aget",
         "afirst",
         "alast",
-        "acount",
+        "acount",  # Django's async `count()`  # spellchecker: disable-line
         "aexists",
         "aupdate",
         "adelete",

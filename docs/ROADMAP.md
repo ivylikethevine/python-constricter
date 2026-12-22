@@ -43,9 +43,9 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 ## Order of work
 
 - The next mega run reads 2, 10, 45, 47, 52 and 49's numpy comparisons, a quarter hour each, and
-  what's built since: 49a and 49b, 48's type-variable cause, 46's hinted check, 54's attributes and
-  57's `misread`.
-- To build, smallest first: 54's classmethods, 48's dotted-export rule, then 57's other consumers
+  what's built since: 49a and 49b, 48's type-variable cause, 46's hinted check, 54 and 57's
+  `misread`.
+- To build, smallest first: 48's dotted-export rule, then 57's other consumers
   (`reads`, the inherited lookups), each measured apart.
 - To decide: 44's two refusals, 48's exposure question, closing 53, and whether a step whose hints
   were all read from the store counts as measured (Where it stands).
@@ -391,8 +391,14 @@ annotations and classmethods' declared returns as `declared` guesses, as its fun
 hours; coverage up by part of the 660, and as much where Django is installed without stubs.
 Built: class-body annotations (`installed.as_untyped`'s `attributes`, read by `Returned`). On dask
 (16CPU/60GB, one worker) no fix gained or lost and 11 `pd.DataFrame` guesses gain `declared`:
-pandas binds `DataFrame.columns` and `.index` to `AxisProperty(...)`, annotating neither. Left: the
-classmethods' declared returns, and reading a descriptor's `__get__` return.
+pandas binds `DataFrame.columns` and `.index` to `AxisProperty(...)`, annotating neither. Built
+since: classmethods' and staticmethods' declared returns, called on the class (`installed.as_untyped`
+keeps `sides`, `sides.calls` names the untyped package's calls, which join `returned` as `declared`
+guesses). On dask in its suite's environment (16CPU/60GB, one worker): 5,835 fixes to 5,841, none
+lost, the 6 `pd.DataFrame.from_dict` (3), `from_records`, `pd.MultiIndex.from_product` and
+`pd.Categorical.from_codes`. Done when a mega run's `declared` set holds its bars. Left: a
+descriptor's `__get__` return, overloaded in pandas's `AxisProperty`, so out of
+reach until untyped packages' overloads are read.
 
 #### 56. An empty `deque()` filled later
 

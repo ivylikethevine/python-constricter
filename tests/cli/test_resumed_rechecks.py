@@ -68,6 +68,7 @@ def _counted(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     return count
 
 
+@pytest.mark.interpreted
 def test_a_cycles_files_resume_their_checks(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -92,6 +93,7 @@ def _fixes(found: list[Offence]) -> list[str | None]:
     return [each.edit.annotation if isinstance(each.edit, Fix) else None for each in found]
 
 
+@pytest.mark.interpreted
 @pytest.mark.parametrize(
     ("source", "later", "starts"),
     [

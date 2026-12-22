@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Final
+from typing import Final, TypeAlias
 
 import pytest
 
@@ -25,20 +25,21 @@ _LINES: Final = {
     "Box": ("pkg.Box", "builtins.object"),
     "Check": ("pkg.Check", "pkg.Model", "builtins.object"),
 }
+_NONE: Final[dict[str, str]] = {}  # no bound, or nothing bound
+# An argument's type, a parameter's pattern, its type variables' bounds, and what it matches.
+_Match: TypeAlias = tuple[str, str, dict[str, str], tuple[str, dict[str, str]]]
+_MATCHES: Final[list[_Match]] = [
+    ("list[int]", "builtins.list[T]", _NONE, (YES, {"T": "int"})),
+    ("dict[str, int]", "builtins.dict[K, T]", _NONE, (YES, {"K": "str", "T": "int"})),
+    ("Box[int]", "builtins.list[T]", _NONE, (MAYBE, _NONE)),  # another class: not for this pattern
+    ("dict[str, int]", "builtins.dict[T, T]", _NONE, (MAYBE, _NONE)),  # bound two ways
+    ("list[Check]", "builtins.list[T]", {"T": "pkg.Model"}, (YES, {"T": "Check"})),
+    ("list[Box]", "builtins.list[T]", {"T": "pkg.Model"}, (NO, {"T": "Box"})),  # outside its bound
+    ("list[Box]", "builtins.list[T]", {"T": ""}, (MAYBE, {"T": "Box"})),  # a bound that can't be written
+]
 
 
-@pytest.mark.parametrize(
-    ("text", "pattern", "bounds", "expected"),
-    [
-        ("list[int]", "builtins.list[T]", {}, (YES, {"T": "int"})),
-        ("dict[str, int]", "builtins.dict[K, T]", {}, (YES, {"K": "str", "T": "int"})),
-        ("Box[int]", "builtins.list[T]", {}, (MAYBE, {})),  # another class: not for this pattern
-        ("dict[str, int]", "builtins.dict[T, T]", {}, (MAYBE, {})),  # bound two ways
-        ("list[Check]", "builtins.list[T]", {"T": "pkg.Model"}, (YES, {"T": "Check"})),
-        ("list[Box]", "builtins.list[T]", {"T": "pkg.Model"}, (NO, {"T": "Box"})),  # outside its bound
-        ("list[Box]", "builtins.list[T]", {"T": ""}, (MAYBE, {"T": "Box"})),  # a bound that can't be written
-    ],
-)
+@pytest.mark.parametrize(("text", "pattern", "bounds", "expected"), _MATCHES)
 def test_an_argument_binds_a_patterns_type_variables_by_their_places(
     text: str,
     pattern: str,

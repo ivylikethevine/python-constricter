@@ -8,9 +8,9 @@ import re
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, TypeAlias
 
-from constricter.fix.core.known import Guarded, Hints, Origin, Outside, Passed
+from constricter.fix.core.known import Guarded, Hints, Origin, Outside, Passed, Returns
 from constricter.fix.index import (
     awaits,
     beyond,
@@ -34,7 +34,7 @@ from constricter.fix.index import (
     taken,
     tuples,
 )
-from constricter.fix.index.modules import module_at
+from constricter.fix.index.modules import DECLARED, module_at
 from constricter.fix.index.spelling import canonical_origin
 from constricter.fix.index.stubs import stubbed
 from constricter.fix.values.aliased import FACTORIES
@@ -47,6 +47,8 @@ if TYPE_CHECKING:
 # A dotted name in a type (`trio.SocketListener`): a class spelled through a module.
 _DOTTED: Final = re.compile(r"\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 _QUERY_SET: Final = "QuerySet"
+# A file's class-side calls, the names their types need, and those an untyped package's (`sides.calls`)
+_Sides: TypeAlias = tuple[dict[str, str], dict[str, Guarded], frozenset[str]]
 _QUERY_SET_MODULE: Final = "django.db.models.query"  # where django-stubs declares it, generic
 _QUERY_SET_PUBLIC: Final = "django.db.models"  # and the module that re-exports it, as Django's docs import it
 
@@ -66,9 +68,9 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         path,
         (seeded, fixtures.attributes({**named, **seeds})),
     )
-    side_calls: dict[str, str]
-    guarded: dict[str, Guarded]
-    side_calls, guarded = sides.calls(modules, path, imported.guarded)
+    # Its calls to other modules' class-side methods, and those that are an untyped package's.
+    side: _Sides = sides.calls(modules, path, imported.guarded)
+    guarded: dict[str, Guarded] = side[1]
     # Before the installed classes it names are read: a query set passed binds a parameter by it.
     _query_set(modules, path, imported.frameworks, guarded)
     methods: stubbed.Methods = stubbed.methods(modules, path, guarded)
@@ -82,16 +84,15 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         **own_methods.overloaded(modules, path, guarded),
     }
     found: Outside = Outside(
-        calls={**imported.calls, **side_calls, **decorated.own(modules, path)},
+        calls={
+            **imported.calls,
+            **{call: each for call, each in side[0].items() if call not in side[2]},
+            **decorated.own(modules, path),
+        },
         hints=hints,
         type_vars=project.type_vars(modules, path),
         defaulted=project.defaulted(modules, path),
-        returned=awaits.returned(
-            modules,
-            path,
-            guarded,
-            loose.returned(modules, path, guarded, imported.returned),
-        ),
+        returned=_returned(modules, path, imported.returned, side),
         guarded=guarded,
         generics=imported.generics | own.generics,
         defaulted_generics=imported.defaulted_generics,
@@ -137,6 +138,26 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
     found = replace(found, classes=crossed.guarded_classes(modules, path, imported, guarded, _spelled(found)))
     # The private classes those types name, each by its public base, whose import joins `guarded`.
     return replace(found, publics=publics.publics(modules, path, guarded))
+
+
+def _returned(modules: project.Index, path: Path, functions: Returns, side: _Sides) -> Returns:
+    """Find the returns of the unannotated functions and methods the file at `path` calls.
+
+    `functions`: its imported functions' (see `loose.returned`); `side`: its class-side calls (see
+    `sides.calls`), whose untyped packages' ones are added, each a guess (`declared`).
+
+    Returns:
+      Them.
+
+    """
+    imported: Returns = loose.returned(modules, path, side[1], functions)
+    found: Returns = awaits.returned(modules, path, side[1], imported)
+    if not side[2]:
+        return found
+    return found._replace(
+        calls={**found.calls, **{call: side[0][call] for call in side[2]}},
+        guesses={**found.guesses, **dict.fromkeys(side[2], DECLARED)},
+    )
 
 
 def _spelled(found: Outside) -> frozenset[str]:

@@ -76,6 +76,14 @@ ATTRIBUTED: Final = {
 
             def head(self) -> "Frame":
                 return self
+
+            @classmethod
+            def from_records(cls, data) -> "Frame":
+                return cls()
+
+            @staticmethod
+            def empty() -> "Frame":
+                return Frame()
     """,
 }
 READS: Final = """
@@ -86,7 +94,9 @@ def f(frame: Frame) -> None:
     label = frame.name
     top = frame.head()
     missing = frame.other
-    print(cols, label, top, missing)
+    made = Frame.from_records([])
+    blank = Frame.empty()
+    print(cols, label, top, missing, made, blank)
 """
 
 
@@ -95,7 +105,10 @@ def test_an_untyped_packages_class_attributes_are_guesses(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """`frame.columns`, declared `Index` in a package with no `py.typed`: a guess, as its methods' are."""
+    """`frame.columns`, declared `Index` in a package with no `py.typed`: a guess, as its methods' are.
+
+    So are its classmethods' and staticmethods' returns, called on the class.
+    """
     written.site(tmp_path, ATTRIBUTED, monkeypatch)
     use: Path = tmp_path / "project" / "use.py"
     use.parent.mkdir()
@@ -110,9 +123,14 @@ def test_an_untyped_packages_class_attributes_are_guesses(
         "label": "str",
         "top": "Frame",  # a method's, as before
         "missing": None,
+        "made": "Frame",
+        "blank": "Frame",
     }
     assert all(fix is None or fix["unsafe"] for fix in fixes.values())
     assert [cast("_Json", fixes[name])["kinds"] for name in ("cols", "label")] == [[_DECLARED]] * 2
+    assert all(
+        _DECLARED in cast("list[str]", cast("_Json", fixes[name])["kinds"]) for name in ("made", "blank")
+    )
 
 
 def test_a_class_typed_signature_of_an_untyped_package_is_a_guess(
