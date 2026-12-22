@@ -6,6 +6,12 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix`'s `echoed` guess leaves out a method a class under its own in any checked file defines
+  again (a hook), where only the module's own were looked at; a checker's `bool` hint for a
+  comparison of a value known to be no builtin's (`np.nanmin(a) < b`, a `numpy.bool`) is dropped;
+  and a capitalised name an installed package binds to a function it defines (`G = get`) isn't
+  guessed to construct a `G`.
+
 - `--fix` leaves a name untyped where its function binds it again to a value of no known type and
   then subscripts it, its fix's class known to take none: `build = get(Build, ...)`, then
   `build = resp.data` and `build["state"]`, where a type checker would hold the dict to `Build`.

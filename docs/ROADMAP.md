@@ -18,7 +18,7 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 105 minutes, the longest with every suite's released tests run again; `mega-fixes`
 (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
 run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt`
-run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 52.
+run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 58.
 
 ## Where it stands
 
@@ -54,6 +54,7 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 - 45 to 51: root causes behind refusals and the guesses over the bar, each analysed; 47, 49's numpy
   comparisons and 51 first (causes found, small fixes), then 45, 46, 48 (a decision on exposure),
   49's mealie patterns and 50.
+- 52 to 57: gaps `FIXES.md` states, each measured first; 56 and 53 small.
 - 8: speed, last by this file's rule; the late order dropped (8a), another way under the bar left.
 
 ## Now
@@ -221,10 +222,11 @@ named then, a hook other files' classes override (`_validate_setitem_value`), is
 refusal looks only at classes under it in the module. Found since: both are pandas's, a method other
 classes redefine: `core/arrays/_mixins.py:255`'s `npvalue` from `_validate_setitem_value`, which
 subclasses in other files override, and `core/computation/expr.py:727`'s `op: ast.cmpop` (also the
-one `reads` guess blamed), where another path gives an `operator`. How: refuse a method any checked
-file's class under its own defines again (the index's class lines, item 40's
-`crossed._order`). Done when a mega run blames none, or `echoed` is dropped. About 2 hours;
-coverage down by a few dozen guesses.
+one `reads` guess blamed), where another path gives an `operator`. Built: a method a class under
+its own in any checked file binds again isn't echoed (`fix/index/overridden.py`, `Known.overridden`,
+`echoed.echo`). Against HEAD, in one process: pandas's 3 `echoed` guesses withdrawn (the 2 blamed
+and `tests/extension/base/ops.py:217`), the standard library and pydantic the same. Done when a mega
+run blames none. A quarter hour to read; coverage down by 3.
 
 #### 48. The guess kinds far over the blamed bar
 
@@ -252,7 +254,9 @@ pyrefly agree on a precise type where mypy, mealie's checker, has `Any` (pydanti
 generics). Found since, a second pattern: a numpy comparison hinted `bool`, which mypy sees as
 `numpy.bool` (optuna's `maybe_prune = np.nanmin(a) + d < np.nanmin(b)` 2 errors, nibabel's
 `mask_arr`, pandas's `clean`); `--fix`'s own `compare` kind takes only builtin operands, and a hint
-isn't held to that: refuse a `bool` hint for a comparison of operands not known builtins. How: find what makes mypy's view `Any` there, and whether the hint's source can tell
+isn't held to that. Built: a `bool` hint for a comparison of a value known to be no builtin's is
+dropped (`inference.foreign_compared`, `hints._foreign_bool`), measured only on a mega run, whose
+union step asks the checkers. How, for mealie's: find what makes mypy's view `Any` there, and whether the hint's source can tell
 (a call through an untyped decorator, a generic's default); refuse that source, or name the corpus's
 checker in the agreement. Done when the 24's causes are recorded and the rule built. About 4 hours;
 coverage of `--likely` up by `agreed+checker`'s 15,000 if the set passes.
@@ -272,11 +276,87 @@ each of the 5 errors has a cause recorded and a fix or a reason. About 3 hours; 
 `G(Project)` after `from django_dynamic_fixture import G` is guessed a `G` (`constructor`): the
 package binds `G = get`, a function, which the guess doesn't follow (probed with a stand-in package;
 no corpus run has one). The constructor guess (`fix/values/called.py`) takes an imported capitalised
-name for a class without asking what the installed module binds it to. How: follow an imported
-capitalised name through the installed module's
-assignments to what it's bound to, and type the call as that function's, or none. Done when the
-probe's `G(Project)` is a `Project` (item 44's signature) and no constructor guess names a function.
-About 2 hours; coverage unchanged, a wrong guess gone.
+name for a class without asking what the installed module binds it to. Built: a name an installed
+module binds to a function it defines (`G = get = _get`) is one of its `variables`
+(`bindings._functions_bound`), so no constructor of it is guessed; a class alias (pandas's
+`BDay = BusinessDay`) still is, which a first try, taking every assigned name, withdrew. Against
+HEAD, in one process: the standard library, pydantic and pandas the same. Left: type `G(Project)` as
+`get`'s call, following the alias to the function. About 2 hours; coverage up by such calls.
+
+Gaps `FIXES.md` states, against what the tool does elsewhere:
+
+#### 52. A checked file's generic function, matched by its arguments
+
+A declared return naming a type variable "depends on the arguments: its calls aren't typed"
+(`FIXES.md`), but for overloads and a lone `type[T]` signature, where an installed package's
+generic functions are matched by their arguments (`np.empty(n, dtype=...)`, `overloads.chosen`).
+`def first(xs: list[T]) -> T` in a checked file could be read into the same signatures
+(`own_overloads`). Measured on `mega-12-21-2026-1347`'s 55 corpora with a checkout
+(`scripts/scratch/fixes_gaps.py`, by the callee's last name, so an upper bound: `items`, `get` and
+`copy` are other classes' too): 4,050 bindings with no fix call such a function, 1,434 of them
+(35%) typed by a checker's hint on the union step, the bound of what reading the arguments reaches;
+xarray 1,282 (463), mypy 490 (238), pandas 372 (88), pydantic 241 (69), narwhals 213 (94),
+streamlink 214 (27). How: read such a function's signature as an installed one's, matched by
+`overloads.chosen`, its arguments' types written as the file can. About 6 hours; coverage up by
+part of the 1,434.
+
+#### 53. An argument of a class under an installed typed class, in overload matching
+
+An argument whose class is under "a base that can't be followed (another package's) decides
+nothing" in a checked file's overloads (`FIXES.md`); item 40 follows a class through checked files
+to an installed typed base for its members alone. A project's `MyFrame(pd.DataFrame)` passed where
+an overload takes `DataFrame` could match by that line. Measured: 6,140 checked classes have a base
+imported from an installed package (Django's models and forms, pydantic's `BaseModel` among them;
+inventree 1,282, mcp 374, healthchecks 349, botocore 347), typed or not; how many reach a checked
+file's overload isn't counted, and is likely few (a checked file's overloads are pandas's, xarray's
+and the like, whose own classes they take). How: count the calls passing one to such an overload
+first; build on `crossed._order` if they're more than a handful. Small.
+
+#### 54. An untyped package's class attributes and classmethods, as guesses
+
+`declared` reads an untyped package's function and method returns (and item 44 one `type[T]`
+signature); "its classes' attributes, its classmethods and its overloads aren't offered"
+(`FIXES.md`). Where a package is installed without stubs (pandas in dask's and xarray's
+environments, Django in readthedocs'), `df.columns` or `DataFrame.from_records(...)` stay untyped.
+Measured: 660 bindings with no fix (reason `member` or `receiver`) naming a pandas class on dask
+(610) and xarray (50), by their text, an upper bound. How: read an untyped package's class-body
+annotations and classmethods' declared returns as `declared` guesses, as its functions' are. About 4
+hours; coverage up by part of the 660, and as much where Django is installed without stubs.
+
+#### 55. A Django model's custom manager or query set
+
+The `framework` kind types a manager's and a query set's own methods; "a custom manager's or
+query's own methods aren't typed" (`FIXES.md`), though a method returning `self.filter(...)` or
+`self.get_queryset()...` gives a query set of the model by its body. Measured: 1,471 bindings with
+no fix call `Model.objects.<method>(...)` on the Django corpora, 197 a custom method (readthedocs
+131: `create_key` 35, `for_object` 19, `invite` 11, `public` 10; inventree 52: `get_for_model` 29,
+`create_user` 14; healthchecks 10). The other 1,274 are a query set's own methods, which `framework`
+types: of inventree's 611 `filter`, `all`, `exclude` and the like, 135 are refused (`declined`, a
+`QuerySet[Model]` the module can't write: it imports no `QuerySet`, item 45's cause), 163 a model
+imported from outside the checked files, 157 a receiver of no type. How: write `QuerySet` as an
+import for type checking where django-stubs makes it generic (healthchecks' and inventree's
+environments), as item 45 would for an argument; then a custom manager method by its body's
+`return`. About 4 hours; coverage up by part of the 1,471.
+
+#### 56. An empty `deque()` filled later
+
+`filled` types `[]`, `{}`, `set()`, `list()`, `dict()`, `Counter()` and `defaultdict(...)` by what
+the function adds; `collections.deque()` isn't (`FIXES.md`: "`collections.deque()` isn't typed").
+Measured: 10 bindings with no fix to an empty `deque()` on the 55 corpora (networkx 5). Too few to
+build for now: kept for when `filled` is next worked on. Small.
+
+#### 57. A class's members through every base
+
+Member lookups stop past a base out of sight ("Nothing for a name ... past a base out of sight",
+`FIXES.md`), and a class's known members are what its body and its own module's bases bind
+(`crossed.member_names`): item 46's two lost guesses (`EnumDict` under `dict`, `DatetimeIndex`
+under `Index` in another file) are this. How: gather members through every base, the checked files'
+lines, installed typed classes and builtins (`dir`), an out of sight base taken for having
+anything; then use it in `rebound.misread`, `reads` and the inherited lookups. Its consumers:
+`rebound.misread` (2 right guesses lost on the standard library and pandas), `reads` (which would
+then match fewer classes where a base adds members, and more where an unseen base may), and the
+inherited lookups' "nothing past a base out of sight". Each consumer's change is measured apart.
+About 6 hours; coverage up by the 2, more as the lookups reach past bases.
 
 #### 10. Two checkers' agreement, read again
 

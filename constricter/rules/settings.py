@@ -149,6 +149,7 @@ def module_settings(
             generic=generic,
             descriptors={**seen.descriptors, **descriptors(tree)},
             frameworks=seen.frameworks,
+            overridden=seen.overridden,
         ),
         Hierarchy.for_module(
             tree,

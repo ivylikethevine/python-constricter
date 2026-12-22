@@ -17,7 +17,9 @@ KIND: Final = "echoed"  # the guessing mechanism (`FIX_KINDS`)
 def echo(receiver: str, name: str, known: Known) -> tuple[str, Echo] | None:
     """Look up a method of a value typed `receiver` that returns one of its parameters as given.
 
-    The receiver's class's own, or the base's in the module that defines it (see `Lineage`).
+    The receiver's class's own, or the base's in the module that defines it (see `Lineage`). Not one
+    a class under it in any checked file defines again (`Known.overridden`): a hook, which those
+    convert (`_validate_setitem_value`).
 
     Returns:
       The class that defines it, and the parameter; `None` if it isn't one.
@@ -25,7 +27,9 @@ def echo(receiver: str, name: str, known: Known) -> tuple[str, Echo] | None:
     """
     owner: str | None = known.class_side.lineage.definer(receiver, name)
     found: Echo | None = known.returned.echoes.get(owner or "", {}).get(name)
-    return None if owner is None or found is None else (owner, found)
+    if owner is None or found is None or name in known.overridden.get(owner, frozenset()):
+        return None
+    return owner, found
 
 
 def result(receiver: str, name: str, call: ast.Call, known: Known, infer: Infer) -> Inference | None:

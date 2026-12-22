@@ -282,6 +282,9 @@ class Memo:
     # The checked modules whose open functions a checked file calls, each with those files' modules:
     # those a resume can start from (see `callers.calling`).
     calling: dict[str, frozenset[str]] | None = None
+    # What the checked files' classes under each checked class bind, by its dotted path (see
+    # `overridden`).
+    under_bound: dict[str, frozenset[str]] | None = None
 
 
 class Index(NamedTuple):

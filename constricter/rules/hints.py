@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Final
 from constricter.fix.core.known import Hints, Inference
 from constricter.fix.values import hinted
 from constricter.fix.values.doubts import Facts, bare, narrowing, none_tested, says_self, undeclared
+from constricter.fix.values.inference import foreign_compared
 from constricter.rules.scoped import Reading
 from constricter.source.annotations import is_composite
 from constricter.source.flow import members
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from constricter.source.syntax import FunctionDef
 
 _NONE: Final = "None"
+_BOOL: Final = "bool"
 _SELF_WORD: Final = re.compile(r"\bSelf\b")  # `Self` in an annotation, `typing.Self` too
 
 
@@ -94,9 +96,26 @@ def _usable(scope: Reading, target: ast.Name, value: ast.expr | None, found: Hin
         or hinted.renames(target.id, typed, local=scope.kind.function is not None)
         or _undeclared(scope, typed)
         or _misread(scope, target.id, typed)
+        or _foreign_bool(scope, value, typed)
     ):
         return None
     return typed
+
+
+def _foreign_bool(scope: Reading, value: ast.expr | None, annotation: str) -> bool:
+    """Check whether a `bool` hint is for a comparison of another class's value (see `foreign_compared`).
+
+    A numpy value's comparison, printed `bool`, is a `numpy.bool` to mypy.
+
+    Returns:
+      Whether it is.
+
+    """
+    return (
+        annotation == _BOOL
+        and value is not None
+        and foreign_compared(value, scope.settings.known, scope.inferred.types)
+    )
 
 
 def _optional(scope: Reading, name: str, annotation: str) -> str:

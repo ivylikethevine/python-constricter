@@ -37,10 +37,12 @@ SITE: Final = {
 
         def loose(model, value: INSTANCE_TYPE) -> INSTANCE_TYPE:
             return value
+
+        G = get
     """,
 }
 USE: Final = """
-from loosely import get, loose, many, one
+from loosely import G, get, loose, many, one
 
 class Project:
     pass
@@ -50,7 +52,8 @@ def f() -> None:
     listed = many(Project)
     single = one(Project)
     kept = loose(Project, 1)
-    print(got, listed, single, kept)
+    aliased = G(Project)
+    print(got, listed, single, kept, aliased)
 """
 
 
@@ -74,6 +77,7 @@ def test_a_class_typed_signature_of_an_untyped_package_is_a_guess(
     assert got["annotation"] == _PROJECT
     assert got["unsafe"]
     assert _DECLARED in cast("list[str]", got["kinds"])
-    assert {name: fixes[name] for name in ("listed", "single", "kept")} == dict.fromkeys(
-        ("listed", "single", "kept"),
+    # `G = get` is a function under a class's name: no constructor of a `G`.
+    assert {name: fixes[name] for name in ("listed", "single", "kept", "aliased")} == dict.fromkeys(
+        ("listed", "single", "kept", "aliased"),
     )

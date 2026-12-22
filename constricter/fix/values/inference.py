@@ -634,6 +634,29 @@ def _compared(value: ast.Compare, known: Known, declared: Mapping[str, str]) -> 
     return Inference(_BOOL, _COMPARE_REASON, kinds_of(*parts, kind=_COMPARE)) if builtin else None
 
 
+def foreign_compared(value: ast.expr, known: Known, declared: Mapping[str, str]) -> bool:
+    """Check whether `value` compares a value known to be of a class whose comparison may give anything.
+
+    `np.nanmin(a) < b`: a numpy value's comparison is a `numpy.bool`, not a `bool`, where a checker
+    may print `bool`. Not `is`, `is not`, `in` or `not in` alone, which give a `bool` whatever they
+    compare.
+
+    Returns:
+      Whether it does: an operand's type known, with a member no builtin class's.
+
+    """
+    if not isinstance(value, ast.Compare) or all(isinstance(op, _BOOLEAN_TESTS) for op in value.ops):
+        return False
+    part: ast.expr
+    for part in (value.left, *value.comparators):
+        found: Inference | None = inference(part, known, declared)
+        if found is not None and any(
+            _root(member) not in _COMPARABLE for member in members(found.annotation) or ()
+        ):
+            return True
+    return False
+
+
 def _root(annotation: str) -> str:
     """Name an annotation's outer type (`list` for `list[int]`).
 

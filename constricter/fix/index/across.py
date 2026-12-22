@@ -23,6 +23,7 @@ from constricter.fix.index import (
     loose,
     managed,
     offers,
+    overridden,
     own_methods,
     own_types,
     plain,
@@ -120,6 +121,7 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         takers=taken.calls(modules, path, guarded),
         emptied=beyond.emptied(modules, path),
         factories=factories(modules, path),
+        overridden=overridden.overridden(modules, path),
     )
     # With those of the classes the types above import for type checking (an overloaded method's
     # return, an awaited call's, an item's): read last, as each of them adds to `guarded`.

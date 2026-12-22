@@ -526,6 +526,8 @@ class Known:  # pylint: disable=too-many-instance-attributes
     # Its classes and other checked files' it names that are a framework's models, as it spells them,
     # each with the framework (see `index.frameworks`, `values.queries`).
     frameworks: Mapping[str, str] = field(default_factory=dict[str, str])
+    # What its classes' subclasses in every checked file bind, by the class (`Outside.overridden`).
+    overridden: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
 
     def is_builtin(self, name: str) -> bool:
         """Check that `name` still means the builtin: nothing in the module binds it (a parameter, say).
@@ -683,6 +685,9 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     # The private classes of installed packages its types name, as it spells them, each with its
     # nearest public base (see `constricter.fix.index.publics`).
     publics: Mapping[str, Public] = field(default_factory=dict[str, Public])
+    # What its classes' subclasses in the checked files bind, by the class (see
+    # `constricter.fix.index.overridden`): each a name one of them may override.
+    overridden: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     callees: Mapping[str, Callee] = field(default_factory=dict[str, Callee])
     # Whether a checked file calls one of its open functions: its check kept for a resume knowing
     # their parameters (see `callers.resumable`); a tree checked alone keeps it.

@@ -283,6 +283,27 @@ def test_a_name_bound_again_to_another_or_no_known_type_has_no_fix() -> None:
     assert hinted_fixes(wider, {"x": "int"}) == [("x", None, False)]
 
 
+def test_a_bool_hint_for_a_comparison_of_another_class_has_no_fix() -> None:
+    """`np.nanmin(a) < b` printed `bool` is a `numpy.bool` to mypy: a class's comparison may give anything."""
+    source: str = textwrap.dedent(
+        """
+        class Arr:
+            pass
+
+        def f(a: Arr, b: Arr, q) -> None:
+            flag = a < b
+            loose = q < 3
+            tested = a is b
+        """,
+    )
+    hinted: dict[str, str] = {"flag": "bool", "loose": "bool", "tested": "bool"}
+    assert hinted_fixes(source, hinted) == [
+        ("flag", None, False),
+        ("loose", "bool", True),
+        ("tested", "bool", False),
+    ]
+
+
 @pytest.mark.parametrize(
     ("hint", "fix", "shallow"),
     [

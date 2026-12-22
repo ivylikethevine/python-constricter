@@ -23,7 +23,9 @@ the value decides it, for a plain `name = value` in a function or module body:
   `xs.append(0.5)`, is a `list[float]`), others as their union (a guess, `joined`), and no fix where
   what's added isn't known;
 - a call to a capitalised name (`path = Path(...)` gives `Path`, a guess; not a standard-library
-  function, `ET.Comment(...)`), or to a class the checked files define whatever its name's case
+  function, `ET.Comment(...)`, nor a name the module it's imported from binds by assignment, a
+  checked file's, or an installed package's to a function it defines: `G = get`), or to a class
+  the checked files define whatever its name's case
   (`_Definitions()`), if it can be written as a type: a name or dotted name whose first name the
   module binds only by an import or a class statement (not `Klass = ...`, `self.api.X()`,
   `make().X()`); or to a plain function that declares its return type, by an annotation or a
@@ -322,8 +324,8 @@ the value decides it, for a plain `name = value` in a function or module body:
   (`def pick(self, fallback): return fallback`) types each call by what that call passes for it, by
   its place or its name, a guess (`echoed`): `chosen = self.pick(3)` is an `int`. Only a plain,
   undecorated method declaring no return, the parameter unannotated and bound nowhere else in it,
-  and no class under its own in the module defining the method again (a hook whose default gives
-  its argument back); not a call that leaves the parameter its default or passes a `*` or a `**`.
+  and no class under its own defining the method again, in the module or (the CLI only) in any
+  checked file (a hook whose default gives its argument back, `_validate_setitem_value`); not a call that leaves the parameter its default or passes a `*` or a `**`.
   A generator function counts by
   its `yield`s instead: each a statement of its own
   (nothing is sent in), all of one type `T`, and no `return` of a value, give a
@@ -996,6 +998,8 @@ A hint is used only as an annotation the file can hold:
   mypy takes `self` for its class, where pyrefly hints `Self` (`type(self)(...)`, `self[mask]`);
 - a name bound again later has no fix unless every later value is known to fit the hint: the hint is
   the first value's type alone (`n = values.mean()`, hinted `np.float64`, then `n = len(values)`);
+- a `bool` hint for a comparison of a value known to be no builtin's (`np.nanmin(a) < b`) is
+  dropped: a class's comparison may give anything, numpy's a `numpy.bool`, which mypy reads it as;
 - `TypeAlias`, which a checker hints an alias's assignment as, declares a module body's alias
   written as a subscript or a union (`Json: TypeAlias = dict[str, "Json"] | str`): named as the
   module's imports can (`typing`'s or `typing_extensions`'s), else imported from `typing` unless

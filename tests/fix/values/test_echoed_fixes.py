@@ -1,9 +1,13 @@
 """`--fix` for calls of a method that returns one of its parameters as it's given."""
 
 import textwrap
+from pathlib import Path
 from typing import Final, TypeAlias
 
+import pytest
+
 from constricter import Checks, FixPolicy, Offence, check_source
+from tests.fix.index import written
 
 # Each offence's fix, the mechanisms that decided it, and whether it's a guess.
 _Fixed: TypeAlias = dict[str, tuple[str | None, frozenset[str], bool]]
@@ -111,6 +115,39 @@ def test_only_a_plain_method_returning_one_bare_parameter_counts() -> None:
     assert [fixed[name][0] for name in ("either", "gathered", "made")] == [None] * 3
     # A hook a class under it defines again: neither's call is its argument.
     assert (fixed["hooked"][0], KIND in fixed["own"][1]) == (None, False)
+
+
+_BASE: Final = """
+class Base:
+    def run(self) -> None:
+        validated = self.validate(1)
+        kept = self.keep(1)
+        print(validated, kept)
+
+    def validate(self, value):
+        return value
+
+    def keep(self, value):
+        return value
+"""
+_MIDDLE: Final = "from pkg.base import Base\n\nclass Middle(Base):\n    pass\n\nclass Side(Base):\n    pass\n"
+# Under both: reached twice from `Base`.
+_UNDER: Final = """
+from pkg.middle import Middle, Side
+
+class Under(Middle, Side):
+    def validate(self, value):
+        return [value]
+"""
+
+
+def test_a_hook_a_class_in_another_file_defines_again_has_no_fix(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`Under`, two files and a class away, overrides `validate`: its default's echo says nothing."""
+    written.package(tmp_path, (("__init__", ""), ("base", _BASE), ("middle", _MIDDLE), ("under", _UNDER)))
+    assert written.fixes(tmp_path, capsys, "base.py") == {"validated": None, "kept": "int"}
 
 
 def test_the_guess_is_trusted_by_its_kind() -> None:
