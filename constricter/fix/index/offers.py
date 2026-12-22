@@ -70,7 +70,8 @@ def vetted(catalog: project.Index, path: Path, hints: tuple[Hints, ...]) -> tupl
     And those writing a name the file binds that a module it imports whole has a class of too (see
     `_ambiguous`); a hint showing such a name is dropped whole, since what it shows is taken first.
     So is a hint writing bare a name the file binds to a module, or one its edits say is another
-    class than the file's (see `_misbound`).
+    class than the file's (see `_misbound`), or naming a type through a stub that doesn't re-export
+    it (see `_unexported`).
 
     Returns:
       The hints, without them: a hint without its edit is judged by what it shows alone.
@@ -118,8 +119,12 @@ def _kept(
         edit: Offered | None = found.offered.get(where)
         said: Offered = Offered(shown) if edit is None else edit
         text: str = shown
-        if _misbound(catalog, module, bound, shown, said):
-            if edit is None or _misbound(catalog, module, bound, edit.text, said):
+        if _misbound(catalog, module, bound, shown, said) or _unexported(catalog, bound, shown):
+            if (
+                edit is None
+                or _misbound(catalog, module, bound, edit.text, said)
+                or _unexported(catalog, bound, edit.text)
+            ):
                 misbound.add(where)
                 continue
             text = edit.text  # `datetime.datetime`, where the hint shows the module `datetime`
@@ -131,6 +136,7 @@ def _kept(
             where: offered
             for where, offered in found.offered.items()
             if where not in misbound
+            and not _unexported(catalog, bound, offered.text)
             and _sound(catalog, module, offered, types.get(where, ""))
             and not _ambiguous(catalog, target, offered.text, offered.imports)
             and not _ambiguous(catalog, target, found.types.get(where, ""), ())
@@ -380,6 +386,40 @@ def _dotted(text: str, written: set[str], bound: Mapping[str, Origin]) -> dict[s
         if root is not None and root[1] is None:
             found[node.attr] = (_DOT.join([root[0], *parts[1:]]), node.attr)
     return found
+
+
+def _unexported(catalog: project.Index, bound: Mapping[str, Origin], text: str) -> bool:
+    """Check whether a hint's `text` names a type through a stub that imports it without re-exporting it.
+
+    pyrefly writes pandas's `maybe_datetime` a `list[lib.ArrayLike]`, through the module the file
+    imports (`from pandas._libs import lib`), whose stub has `from pandas._typing import ArrayLike`:
+    no attribute of `lib` to a type checker reading the stub (see `Declarations.unexported`). Only
+    a dotted name's last part, through a module the file binds by its first (`bound`).
+
+    Returns:
+      Whether it does.
+
+    """
+    try:
+        tree: ast.Expression = ast.parse(text, mode=EVAL)
+    except SyntaxError:
+        return False
+    nodes: list[ast.AST] = list(ast.walk(tree))
+    roots: set[int] = {id(node.value) for node in nodes if isinstance(node, ast.Attribute)}
+    node: ast.AST
+    for node in nodes:
+        if not isinstance(node, ast.Attribute) or id(node) in roots:
+            continue
+        parts: list[str] = ast.unparse(node.value).split(_DOT)
+        root: Origin | None
+        if (root := bound.get(parts[0])) is None:
+            continue
+        through: project.Module | None = catalog.modules.get(
+            _DOT.join(part for part in (*root, *parts[1:]) if part is not None),
+        )
+        if through is not None and through.declared is not None and node.attr in through.declared.unexported:
+            return True
+    return False
 
 
 def _bare(text: str) -> set[str]:

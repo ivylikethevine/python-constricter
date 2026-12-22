@@ -583,7 +583,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
         attributes=frozenset() if installed else used.attributes(tree),
         installed=installed,
         open=open_functions(tree),
-        declared=declarations(tree) if installed else None,
+        declared=declarations(tree, stub=path.suffix == STUB) if installed else None,
         held=own.held,
         passes=own.passes,
         aliases={alias: generic for alias, generic in aliases.items() if alias not in rebound},

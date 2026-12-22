@@ -614,7 +614,7 @@ def test_jobs_workers_index_and_check_their_own_shares(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each worker indexes its share of the files, then checks it, with the trees it kept: in threads here."""
+    """Each worker indexes its share of the files, then checks those it's given: in threads here."""
     name: str
     for name in ("a.py", "b.py", "c.py"):
         _ = written(tmp_path / name, DEMO)

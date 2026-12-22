@@ -181,7 +181,7 @@ def test_an_inherited_method_is_the_base_class_one() -> None:
 )
 def test_the_order_of_a_class_is_pythons(source: str, order: dict[str, tuple[str, ...]]) -> None:
     """Python's own linearisation, as far as the module sees."""
-    assert inherited.lineage(ast.parse(source), {}, frozenset()).order == order
+    assert inherited.lineage(ast.parse(source), frozenset()).order == order
 
 
 def test_a_class_binds_what_its_body_stores() -> None:
@@ -202,7 +202,7 @@ def test_a_class_binds_what_its_body_stores() -> None:
                 q = 4
         """,
     )
-    assert inherited.lineage(ast.parse(source), {}, frozenset()).bound == {
+    assert inherited.lineage(ast.parse(source), frozenset()).bound == {
         "A": frozenset("abcdgijlmn") | {"P"},
         "P": frozenset({"q"}),
     }
@@ -304,11 +304,119 @@ def test_a_member_of_a_standard_library_base_is_typed_by_the_tables() -> None:
     }
 
 
+_BUILTIN: Final = """
+from typing import TypeVar
+
+K = TypeVar("K")
+
+
+class Local:
+    limit: int = 3
+
+    def near(self) -> str:
+        return ""
+
+    def copy(self) -> bytes:
+        return b""
+
+    def keys(self) -> float:
+        return 1.0
+
+
+class ByDict(dict, Local):
+    def run(self):
+        dict_near = self.near()
+        dict_limit = self.limit
+        dict_copy = self.copy()
+        dict_missing = self.missing()
+        return dict_near, dict_limit, dict_copy, dict_missing
+
+
+class ByError(OSError, Local):
+    def run(self):
+        error_near = self.near()
+        error_keys = self.keys()
+        return error_near, error_keys
+
+
+class Given(dict[str, int], Local):
+    def run(self):
+        given_near = self.near()
+        given_keys = self.keys()
+        return given_near, given_keys
+
+
+class Under(ByDict):
+    def run(self):
+        under_near = self.near()
+        return under_near
+
+
+class Keyed(dict[K, int]):
+    def run(self):
+        keyed_keys = list(self.keys())
+        return keyed_keys
+
+
+class Last(Local, list):
+    def run(self):
+        last_copy = self.copy()
+        return last_copy
+
+
+def use(table: ByDict) -> None:
+    used_near = table.near()
+    used_keys = table.keys()
+"""
+
+
+def test_a_builtin_base_is_passed_for_what_no_builtin_has() -> None:
+    """`dir` says what a builtin has: a later base gives the rest; the builtin's own stays untyped."""
+    assert _fixes(_BUILTIN) == {
+        "dict_near": ("str", False),
+        "dict_limit": ("int", False),
+        "dict_copy": (None, False),  # `dict.copy`, which comes first
+        "dict_missing": (None, False),
+        "error_near": ("str", False),
+        "error_keys": (None, False),  # a name any builtin base of the module's has: `dict.keys`
+        "given_near": ("str", False),
+        "given_keys": (None, False),
+        "under_near": ("str", False),
+        "keyed_keys": (None, False),  # a `list[K]` there, but `K` means nothing outside the class
+        "last_copy": ("bytes", False),  # `Local` comes first
+        "used_near": ("str", False),
+        "used_keys": (None, False),
+    }
+
+
+def test_a_builtins_name_the_module_binds_is_no_builtin() -> None:
+    """A module with a `dict` of its own, anywhere: its base `dict` is out of sight, as it was."""
+    source: str = _BUILTIN.replace("def use(table: ByDict)", "def use(table: ByDict, dict: int = 0)")
+    fixes: _Fixes = _fixes(source)
+    assert fixes["dict_near"] == (None, False)
+    assert fixes["under_near"] == (None, False)
+    assert fixes["error_near"] == ("str", False)  # `OSError` is still the builtin
+
+
+def test_a_builtin_base_hides_its_own_from_the_bases_after_it() -> None:
+    """In the tables other files read too: `flattened` gives a class no method a builtin base has first."""
+    source: str = "class A:\n    def copy(self): ...\n    def near(self): ...\nclass B(dict, A): pass\n"
+    found: inherited.Lineage = inherited.lineage(ast.parse(source), frozenset())
+    assert found.order == {"A": (), "B": ("dict", "A")}
+    assert found.flattened({"A": {"copy": "int", "near": "str"}})["B"] == {"near": "str"}
+    asked: tuple[tuple[str, str], ...] = (("B", "near"), ("B", "copy"), ("dict", "copy"), ("B", "zip"))
+    assert list(starmap(found.definer, asked)) == ["A", None, "dict", None]
+    assert [found.hides("dict", "copy"), found.hides("dict", "near"), found.hides("A", "near")] == [
+        True,
+        False,
+        True,
+    ]
+
+
 def test_a_class_out_of_sight_defines_its_own() -> None:
     """A receiver the module doesn't define is looked up as itself."""
     found: inherited.Lineage = inherited.lineage(
         ast.parse("class A: y = 1\nclass B(A): x = 1"),
-        {},
         frozenset(),
     )
     asked: tuple[tuple[str, str], ...] = (("m.C", "x"), ("B", "x"), ("B", "y"), ("B", "z"))

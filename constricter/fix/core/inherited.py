@@ -4,19 +4,20 @@ A class the module defines takes a member its body doesn't bind from its bases, 
 resolution order, as far as the module sees: its own classes, each defined once and not generic,
 then a class another checked file or the standard library's tables define, whose members are
 known whole. The order ends there, or before the first base out of sight (an installed package's,
-subscripted, computed), which may define anything.
+subscripted, computed), which may define anything; a builtin base (`dict`, `Exception`) is passed
+for a name no builtin has.
 """
 
 import ast
 import builtins
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from types import MappingProxyType
 from typing import Final, NamedTuple, TypeAlias, cast
 
 from constricter.fix.core.signatures import AWAIT
 from constricter.source.annotations import node_name
-from constricter.source.declarations import generic_classes
+from constricter.source.declarations import generic_classes, self_returns
 from constricter.source.syntax import FUNCTION_DEFS, child_statements, expressions
 from constricter.source.walked import classes, walk
 
@@ -43,6 +44,10 @@ class Lineage(NamedTuple):
     end at none (a mixin) doesn't end the order, which goes on past it for what it doesn't bind.
     `library`: the standard-library classes held whole that an order goes on past, or that a line
     of bases ends at beside another (see `SEVERAL`), each with its members' names.
+    `builtin`: the builtin classes among the bases, as written (`dict`, `Exception`,
+    `dict[KT, VT]`), each with the names a builtin base of the module's has (`dir`): an order
+    goes on past one for a name none has. `untyped`: those of them nothing here types the members
+    of: all but one another file's or the tables' class is known by (see `lineage`'s `imported`).
     """
 
     order: Mapping[str, tuple[str, ...]] = MappingProxyType({})
@@ -50,22 +55,24 @@ class Lineage(NamedTuple):
     selfish: Mapping[str, frozenset[str]] = MappingProxyType({})
     beyond: Mapping[str, Beyond] = MappingProxyType({})
     library: Mapping[str, frozenset[str]] = MappingProxyType({})
+    builtin: Mapping[str, frozenset[str]] = MappingProxyType({})
+    untyped: frozenset[str] = frozenset()
 
     def definer(self, receiver: str, name: str) -> str | None:
         """Find the class whose `name` an instance of `receiver` has.
 
         Returns:
           `receiver` itself if it binds `name`, or isn't one of the module's classes; else the first
-          class of its order that does, or that another file defines; `None` if none in sight does.
-          For another file's class whose bases end at a standard-library class, that class, where
-          nothing on the way binds `name` (see `beyond`).
+          class of its order that does, or that another file defines; `None` if none in sight does,
+          or an untyped builtin base has it first. For another file's class whose bases end at a
+          standard-library class, that class, where nothing on the way binds `name` (see `beyond`).
 
         """
-        found: str | None = (
-            receiver
-            if receiver not in self.bound or name in self.bound[receiver]
-            else next((base for base in self.order[receiver] if self._binds(base, name)), None)
-        )
+        found: str | None = receiver
+        if receiver in self.bound and name not in self.bound[receiver]:
+            found = next((base for base in self.order[receiver] if self._binds(base, name)), None)
+            if found in self.untyped:
+                return None
         library: Beyond | None = self.beyond.get(found or "")
         if library is None or name in library[1]:
             return found
@@ -87,7 +94,18 @@ class Lineage(NamedTuple):
             return name in end[1]
         if base in self.library:
             return name in self.library[base]
+        if base in self.builtin:
+            return name in self.builtin[base]
         return base not in self.bound or name in self.bound[base]
+
+    def hides(self, base: str, name: str) -> bool:
+        """Check whether `base`, of a class's order, binds `name`, typed or not: no class after it gives it.
+
+        Returns:
+          Whether its body binds it, or it's a builtin base and one has it.
+
+        """
+        return name in self.bound.get(base, ()) or name in self.builtin.get(base, ())
 
     def selfish_of(self, owner: str) -> frozenset[str]:
         """Name the methods an instance of `owner` has that are declared to return a bare `Self`.
@@ -124,24 +142,25 @@ class Lineage(NamedTuple):
                         selfish: bool = name in self.selfish.get(base, ())
                         found.setdefault(owner, {})[name] = owner if selfish else annotation
                 hidden |= self.bound.get(base, frozenset()) | self.beyond.get(base, ("", frozenset()))[1]
-                hidden |= self.library.get(base, frozenset())
+                hidden |= self.library.get(base, frozenset()) | self.builtin.get(base, frozenset())
         return found
 
 
 def lineage(
     tree: ast.Module,
-    selfish: Mapping[str, frozenset[str]],
     imported: frozenset[str],
     beyond: Mapping[str, Beyond] | None = None,
     library: Mapping[str, Library] | None = None,
+    taken: Collection[str] = (),
 ) -> Lineage:
     """Read the ancestry of the classes the module defines once each.
 
-    `selfish`: its `self_returns`; `imported`: the classes other checked files and the standard
-    library define, as it spells them; `beyond`: see `Lineage`; `library`: the standard-library
-    classes held whole among them (see `Library`), and those `beyond` ends at beside another. An
-    order goes on past one of those to the next base, but one that shares an ancestor with it,
-    whose place between them the tables don't say.
+    `imported`: the classes other checked files and the standard library define, as it spells
+    them; `beyond`: see `Lineage`; `library`: the standard-library classes held whole among them
+    (see `Library`), and those `beyond` ends at beside another. An order goes on past one of those
+    to the next base, but one that shares an ancestor with it, whose place between them the tables
+    don't say. `taken`: every name the module binds (`imports.taken_names`): a builtin's name among
+    them is no builtin there.
 
     Returns:
       It (see `Lineage`).
@@ -149,16 +168,18 @@ def lineage(
     """
     nodes: Sequence[ast.ClassDef] = classes(tree)
     counts: Counter[str] = Counter(node.name for node in nodes)
-    generic: frozenset[str] = generic_classes(tree)
     # Each class's bases as written: one out of sight is no key here.
     parents: dict[str, list[str]] = {
         node.name: [ast.unparse(base) for base in node.bases if node_name(base) not in _EMPTY]
         for node in nodes
         if counts[node.name] == 1
     }
-    # A class of the module's is seen through; so is another file's known whole (see `Lineage.beyond`).
-    seen: frozenset[str] = (frozenset(parents) - (generic - _given(nodes, imported))).union(
-        base for base, end in (beyond or {}).items() if not end[0]
+    builtin: dict[str, frozenset[str]] = _builtin(nodes, taken)
+    # A class of the module's is seen through; so is another file's known whole (see `Lineage.beyond`),
+    # and a builtin, for what it doesn't have (see `Lineage.builtin`).
+    seen: frozenset[str] = (frozenset(parents) - (generic_classes(tree) - _given(nodes, imported))).union(
+        (base for base, end in (beyond or {}).items() if not end[0]),
+        builtin,
     )
     order: dict[str, tuple[str, ...]] = {}
     held: Mapping[str, Library] = library or {}
@@ -170,10 +191,39 @@ def lineage(
     return Lineage(
         order,
         {node.name: frozenset(_bound(node.body)) for node in nodes if node.name in parents},
-        selfish,
+        self_returns(tree),
         MappingProxyType({}) if beyond is None else beyond,
         {base: held[base][0] for base in passed | several(beyond or {}) if base in held},
+        builtin,
+        frozenset(builtin) - imported,
     )
+
+
+def _builtin(nodes: Sequence[ast.ClassDef], taken: Collection[str]) -> dict[str, frozenset[str]]:
+    """Find the builtin classes the module's classes inherit from, bare or given arguments.
+
+    `taken`: the names the module binds itself, none of them a builtin's there.
+
+    Returns:
+      Each as written, with the names any of them has (`dir`): one order may hold several, placed
+      by their own bases, which the module's classes' order doesn't say.
+
+    """
+    heads: dict[str, str] = {}  # each one as written, and its name
+    base: ast.expr
+    for base in (base for node in nodes for base in node.bases):
+        head: ast.expr = base.value if isinstance(base, ast.Subscript) else base
+        if (
+            isinstance(head, ast.Name)
+            and head.id not in taken
+            and head.id not in _EMPTY
+            and isinstance(cast("object", getattr(builtins, head.id, None)), type)
+        ):
+            heads[ast.unparse(base)] = head.id
+    names: frozenset[str] = frozenset[str]().union(
+        *(dir(cast("object", getattr(builtins, head))) for head in heads.values()),
+    )
+    return dict.fromkeys(heads, names)
 
 
 def _sighted(

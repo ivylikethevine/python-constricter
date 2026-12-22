@@ -1,6 +1,7 @@
 """Compare the working tree's check and `--fix` outputs with a commit's, byte for byte.
 
-  local/.venv/bin/python -u scripts/scratch/equivalence.py OUT [--ref REF] [--jobs N] [--only NAME,...]
+  local/.venv/bin/python -u scripts/scratch/equivalence.py OUT [--ref REF] [--jobs N] [--ref-jobs N]
+      [--only NAME,...] [--fork]
 
 For a change meant to keep every output the same. REF's `constricter` (HEAD by default) is taken
 from git into OUT/ref; each output is written by it and by the working tree's, both run from here
@@ -8,7 +9,9 @@ from git into OUT/ref; each output is written by it and by the working tree's, b
 safety), into OUT/ref and OUT/tree. The outputs: a check of the standard library, pydantic and pandas
 with `--show-fixes`, and pydantic's `--unsafe-fixes` with LVA013 (`--only` names some). pandas is
 checked in its suite's environment (`VIRTUAL_ENV`). `--jobs` is the check's, 0 (every CPU) unless
-given. Prints each output as `same` or `differs`, and exits 1 if any differs.
+given, and `--ref-jobs` REF's where it's another (1, to hold the workers' output to one process's);
+`--fork` runs both through `forked.py`, whose workers a sandbox allows. Prints each output as
+`same` or `differs`, and exits 1 if any differs.
 """
 
 import argparse
@@ -76,8 +79,8 @@ def extracted(ref: str, into: Path) -> None:
             _ = (into / name).write_bytes((_HERE / name).read_bytes())
 
 
-def written(code: Path, name: str, jobs: int, out: Path) -> None:
-    """Write output `name` as the package under `code` finds it, into `out`."""
+def written(code: Path, name: str, jobs: int, out: Path, *, fork: bool = False) -> None:
+    """Write output `name` as the package under `code` finds it, into `out`; `fork`: by `forked.py`."""
     options: tuple[str, ...]
     tree: Path
     venv: Path | None
@@ -85,10 +88,11 @@ def written(code: Path, name: str, jobs: int, out: Path) -> None:
     env: dict[str, str] = {**os.environ, "PYTHONPATH": str(code)}
     if venv is not None:
         env["VIRTUAL_ENV"] = str(venv)
+    run: list[str] = [str(_HERE / "scripts/scratch/forked.py")] if fork else ["-m", "constricter"]
     with (out / f"{name}.json").open("wb") as stdout, (out / f"{name}.err").open("wb") as stderr:
         done: subprocess.CompletedProcess[bytes] = subprocess.run(
             # `-P`: the working directory isn't put first, so `PYTHONPATH` alone says which package runs.
-            [_PYTHON, "-P", "-m", "constricter", f"--jobs={jobs}", *options, str(tree)],
+            [_PYTHON, "-P", *run, f"--jobs={jobs}", *options, str(tree)],
             stdout=stdout,
             stderr=stderr,
             env=env,
@@ -111,6 +115,8 @@ def main() -> int:
     _ = parser.add_argument("--ref", default="HEAD")
     _ = parser.add_argument("--jobs", type=int, default=0)
     _ = parser.add_argument("--only", default=",".join(_OUTPUTS))
+    _ = parser.add_argument("--fork", action="store_true")
+    _ = parser.add_argument("--ref-jobs", type=int)
     given: argparse.Namespace = parser.parse_args()
     out: Path = given.out
     names: list[str] = given.only.split(",")
@@ -122,8 +128,9 @@ def main() -> int:
     differs: bool = False
     name: str
     for name in names:
-        written(ref, name, given.jobs, ref)
-        written(_HERE, name, given.jobs, tree)
+        ref_jobs: int = given.jobs if given.ref_jobs is None else given.ref_jobs
+        written(ref, name, ref_jobs, ref, fork=given.fork)
+        written(_HERE, name, given.jobs, tree, fork=given.fork)
         same: bool = (ref / f"{name}.json").read_bytes() == (tree / f"{name}.json").read_bytes()
         differs = differs or not same
         print(f"{name:16} {'same' if same else 'differs'}")

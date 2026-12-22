@@ -6,6 +6,19 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--jobs` gives a file to whichever worker is free the first time it's checked, the files most
+  others wait on first, where each worker had its own share from the start and a file waited for
+  its worker: a check of the standard library with 16 workers takes a fifth less (22.6s to 18.2s,
+  forked in a sandbox on 16CPU/60GB), its output the same.
+
+- `--fix` types a method or an attribute a class takes from a base written after a builtin one
+  (`self.helper()` under `class Table(dict, Mixin)`), where the builtin base ended the search: a
+  builtin is passed for a name none of the module's builtin bases has.
+
+- `--fix --infer-with` drops a checker's hint that names a type through a stub importing it without
+  re-exporting it (`list[lib.ArrayLike]`, where `lib.pyi` has `from pandas._typing import ArrayLike`),
+  which a type checker reports as not defined; its edit is taken where that names the type otherwise.
+
 - `--fix` types a Django model's custom manager or query set method called on `Book.objects`, by
   its declared return or, where every `return` is a query of `self`'s, as `QuerySet[Book]` or what
   one gives; a checked file's function returning its type variable inside a class

@@ -18,7 +18,7 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 105 minutes, the longest with every suite's released tests run again; `mega-fixes`
 (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
 run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt`
-run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 59.
+run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 60.
 
 ## Where it stands
 
@@ -42,11 +42,12 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
+- 59 first: `main`'s CI run again, its macOS 3.14 compiled leg lost to runner capacity.
 - The next mega run reads 2, 10, 45, 47, 52 and 49's numpy comparisons, a quarter hour each, and
-  what's built since: 49a and 49b, 48's type-variable cause, 46's hinted check, 54 and 57's
-  `misread`.
-- To build, smallest first: 48's dotted-export rule, then 57's other consumers
-  (`reads`, the inherited lookups), each measured apart.
+  what's built since: 49a and 49b, 48's type-variable cause and its stub's unexported imports, 46's
+  hinted check, 54 and 57's `misread`.
+- To build: 57's lookups above a builtin base in another checked file; its `reads` waits on a
+  decision (57).
 - To decide: 44's two refusals, 48's exposure question, closing 53, and whether a step whose hints
   were all read from the store counts as measured (Where it stands).
 - 58: the typing tools declined or never evaluated, each looked at again (58a to 58l).
@@ -132,6 +133,21 @@ by the callee's last name, an upper bound): 4,050 bindings with no fix call such
 238, pandas 88). Done when a mega run measures how many of the 1,434 it reaches, its sets holding
 their bars. A quarter hour to read.
 
+### Small: under 4 hours
+
+#### 59. A macOS leg no runner took, cancelled at 20 minutes
+
+On `main`, CI's macOS 3.14 compiled leg was cancelled 20 minutes after it was queued, where the
+other compiled legs take 4 to 7 minutes: no runner took it. It ran no step, so its 30-minute timeout
+never counted, and its check run says "The job was not acquired by Runner of type hosted even after
+multiple attempts", beside GitHub's notice of capacity constraints on macOS arm64 runners. Three of
+that run's four macOS test legs waited 10 to 12 minutes for a runner, and the pull request's run
+before it lost its macOS 3.12 test leg the same way. Nothing in the workflow cancels it (the run's
+concurrency group had no newer run); `Build` and `Tested` are skipped behind a cancelled leg, so
+the run fails. Left: the run's failed jobs run again. Done when the leg passes on `main` in the
+other legs' time; if legs are lost again, counted here before anything is built for it. Minutes;
+coverage unchanged.
+
 ### Medium: 4 to 8 hours
 
 #### 8. A parallel check, past its longest chain
@@ -189,8 +205,24 @@ on 16CPU/60GB (`parallel_timings.py`): rechecking whole files, the standard libr
 30.2s against 19.9s, peaks 0.8 to 1 GiB higher (2026-12-21). Kept from it: a cycle's file checked
 again resumes its last check (`checker._resumed`) where only what other files' functions return is
 new, its outputs the same as starting over, byte for byte, on the standard library and pandas
-(`scripts/scratch/resumes.py`), and with every CPU (`equivalence.py`). Left: another way under the
-bar. About 8 hours; coverage unchanged.
+(`scripts/scratch/resumes.py`), and with every CPU (`equivalence.py`).
+
+Built: a file's first check by whichever worker is free. Each file was shared out to a worker
+before the round, and a worker answered for a whole batch at once, so a file that could start
+waited for its own worker while others had nothing, and what waited on it for the batch's last
+file: in the first round no worker was busy more than 7.5s of 12.9. Now a file no worker has
+checked goes to the first free one, alone, those the longest chain of components waits on first (by
+bytes, `schedule._Pooled.urgency`); it's that worker's from then on (`Workers.owners`), which keeps
+its check for a resume. The standard library, 16 workers forked in a sandbox on 16CPU/60GB
+(`parallel_timeline.py --fork`, which reads slower than a fork server outside one): 22.6s to 18.2s
+and 18.3s, the first round 12.9s to 9.6s, its workers busy 75% of it from 47%; the outputs the
+same, byte for byte, on the standard library, pydantic (with `--unsafe-fixes` too) and pandas
+(`equivalence.py --fork`). Not timed outside a sandbox, nor on pandas: time both again first.
+Where the 18.2s go: the index 1.8s, the main process 1.2s before the index settles and 0.5s
+planning the order, the first round 9.1s, the two rounds after it 2.5s and 1.5s with the workers
+busy under 40% (every file asked again of its own worker, in the order), and 1.6s between and
+after them. Left: another way under the bar, which the first round alone is over. About 8 hours;
+coverage unchanged.
 
 ### Measurement
 
@@ -282,12 +314,14 @@ which the guess ignored while it took the untyped `base` for a `str`; `overloads
 `Known.type_vars`); the name clash (49a); no hint naming what the module's top level binds to a
 plain value, nor for a module-level name a `class` or `def` declares in another arm
 (`hints._misbinds`, `doubts.top_level`); `TypeAlias` only for a value with no call, number or
-`bytes` outside a `Literal` (`hints._type_expression`). Measured only on a mega run. Left: a dotted
-name only through a module that exports it (pandas's `lib.ArrayLike`, 1 error), which needs a
-stub's export rules (an import re-exported only `as` itself or in `__all__`) the index doesn't
-read; and exposure, item 48's decision (the blamed bar counts both now). Done when a mega run reads
-the built ones' errors gone and the decision is taken. About 2 hours for the export rule; coverage
-of `--likely` up by what passes.
+`bytes` outside a `Literal` (`hints._type_expression`); no hint naming a type through a stub that
+imports it without re-exporting it (`offers._unexported`, by `Declarations.unexported`: pyrefly's
+`list[lib.ArrayLike]`, where pandas's `lib.pyi` has `from pandas._typing import ArrayLike`, 1
+error), a stub's imports re-exported only `as` themselves or in its `__all__`; a typed package's
+source modules are left, their imports re-exported to mypy unless it's told otherwise. Measured only
+on a mega run. Left: exposure, item 48's decision (the blamed bar counts both now). Done when a mega
+run reads the built ones' errors gone and the decision is taken. A quarter hour to read; coverage of
+`--likely` up by what passes.
 
 #### 49. Checkers agreeing on a type the project's own checker doesn't see
 
@@ -422,8 +456,23 @@ About 6 hours; coverage up by the 2, more as the lookups reach past bases. Built
 `rebound.misread`: `crossed.whole` (the checked files' line, a typed installed class's tables,
 `dir` of a builtin base, `None` past any other) and `Read.whole` for the module's own classes. On
 `enum.py` with `test_enum.py`, `enumdict` is a guess again; on pandas (16CPU/60GB, one worker)
-`test_indexing.py`'s `index` is too, 48,066 fixes to 48,067, none lost; pydantic unchanged. Left: `reads` and
-the inherited lookups, each measured apart.
+`test_indexing.py`'s `index` is too, 48,066 fixes to 48,067, none lost; pydantic unchanged. Built
+for the inherited lookups of a module's own classes: a builtin base (`dict`, `list`, `Exception`,
+`dict[str, int]`) ended every search, and is passed now for a name no builtin base of the module
+has (`inherited.Lineage.builtin`, by `dir`; `self.helper()` under `class Table(dict, Mixin)`), what
+the builtin has itself left untyped. No fix gained or lost on pydantic (1,151) or pandas (48,067),
+one worker on 16CPU/60GB (`scripts/scratch/fix_diff.py`): a base written after a builtin one is
+rare. Left, each measured apart:
+
+- `reads`, left for now. It needs each class's members through every base and other files'
+  classes' ancestors too, or a base and its subclass in another file both match and neither is the
+  root; and a decision on a class with a base out of sight: its known members as now, or a rival for
+  every read, which withdraws the guess wherever a module has such a class.
+- Another file's class above a builtin base (`class Wide(Table)`, `Table(dict, Mixin)` in another
+  checked file: `crossed.above` and `beyond` end at the builtin).
+- A builtin base given type variables (`class LimitedDict(dict[KT, VT])`): passed, its own members
+  untyped, since `KT` means nothing outside the class; inside it pydantic's `to_remove` is a
+  `list[KT]`, 2 fixes.
 
 #### 58. Typing tools declined or never evaluated, looked at again
 

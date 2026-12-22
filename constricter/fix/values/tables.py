@@ -20,7 +20,6 @@ from constricter.source.declarations import (
     partial_method_returns,
     partial_returns,
     returns,
-    self_returns,
 )
 from constricter.source.decorators import Held, Pass, passes
 from constricter.source.syntax import Start, import_bindings
@@ -71,7 +70,7 @@ def module_tables(tree: ast.Module) -> Tables:
 
     """
     own: dict[str, dict[str, str]] = class_methods(tree)
-    order: Lineage = lineage(tree, self_returns(tree), frozenset())
+    order: Lineage = lineage(tree, frozenset(), taken=taken_names(tree)[0])
     sides: dict[str, dict[str, str]] = order.flattened(own)
     awaited: dict[str, dict[str, str]] = method_returns(tree, awaited=True)
     made: list[str] = _new_types(tree)

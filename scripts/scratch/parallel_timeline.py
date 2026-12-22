@@ -1,9 +1,10 @@
 """Time a check with workers by phase, and each worker's busy and idle time in each round.
 
-  local/.venv/bin/python -u scripts/scratch/parallel_timeline.py PATH [--jobs N] [-- OPTIONS...]
+  local/.venv/bin/python -u scripts/scratch/parallel_timeline.py PATH [--jobs N] [--fork] [-- OPTIONS...]
 
-Run from the checkout (as `peak_rss.py`), outside a sandbox (workers need the forkserver's socket),
-on a quiet machine; for pandas, with `VIRTUAL_ENV` set to its suite's environment. The check is
+Run from the checkout (as `peak_rss.py`), outside a sandbox (workers need the forkserver's socket)
+or with `--fork`, which forks the workers as a sandbox allows (compare only runs started the same
+way), on a quiet machine; for pandas, with `VIRTUAL_ENV` set to its suite's environment. The check is
 `peak_rss.py`'s, `--jobs` 0 (every CPU) unless given. The main process's phases are marked as
 `peak_phases.py` marks them: the workers' index (`Workers.read`), the index settled
 (`plain.settled`), each round of checks (`schedule.checked`), and the index sent to the workers in
@@ -14,6 +15,7 @@ seconds no worker was busy (the main process, or the order's waits), the most on
 and its longest batch.
 """
 
+import multiprocessing
 import os
 import sys
 import threading
@@ -71,6 +73,9 @@ def checked() -> tuple[float, float]:
     rounds.plain.settled = marked("settled", rounds.plain.settled)
     rounds.schedule.checked = marked("check", rounds.schedule.checked)
     args: list[str] = sys.argv[1:]
+    if "--fork" in args:
+        args.remove("--fork")
+        multiprocessing.set_start_method("fork")
     extra: list[str] = args[args.index("--") + 1 :] if "--" in args else []
     args = args[: args.index("--")] if "--" in args else args
     jobs: str = args[args.index("--jobs") + 1] if "--jobs" in args else "0"

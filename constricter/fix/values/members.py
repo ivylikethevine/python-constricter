@@ -391,7 +391,7 @@ def _declarer(receiver: str, name: str, known: Known) -> str | None:
     for base in lineage.order.get(receiver, ()):
         if name in known.classes.get(base, {}):
             return base
-        if name in lineage.bound.get(base, ()):
+        if lineage.hides(base, name):
             break
     return None
 
@@ -689,7 +689,7 @@ def assigned_owner(receiver: str, name: str, known: Known) -> str | None:
     for owner in (receiver, *lineage.order.get(receiver, ())):
         if name in known.returned.attributes.get(owner, {}):
             return owner
-        if name in lineage.bound.get(owner, ()):
+        if lineage.hides(owner, name):
             break
     return None
 

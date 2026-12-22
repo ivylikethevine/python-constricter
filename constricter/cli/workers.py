@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, Final, Self, TypeAlias, cast
 
 from constricter.cli import collecting
-from constricter.cli.paths import shares
+from constricter.cli.paths import shares, size
 from constricter.cli.runs import FileRun
 from constricter.fix.core.known import Hints, Outside, Returns
 from constricter.fix.index import project
@@ -53,16 +53,18 @@ Told: TypeAlias = bytes | mmap.mmap  # what `Workers.tell` gives each worker: a 
 
 
 class Workers:
-    """Worker processes, each with its own share of the files, which it indexes and then checks.
+    """Worker processes, each indexing its own share of the files, then checking those it's given.
 
-    The checks a worker keeps for a resume (`parsed.keep`), within its part of the budget, are its
-    files': sharing the files out anew for each round (a pool's way) would start them over.
+    A file's first check is any worker's (see `claim`), and every later one that worker's: the
+    checks it keeps for a resume (`parsed.keep`), within its part of the budget, are its files',
+    and sharing the files out anew for each round (a pool's way) would start them over.
     """
 
     def __init__(self, paths: Sequence[Path], jobs: int) -> None:
-        """Share `paths` out among up to `jobs` workers (see `paths.shares`)."""
+        """Share `paths` out among up to `jobs` workers (see `paths.shares`), to index."""
         self.paths: Sequence[Path] = paths
         self.shares: list[list[int]] = shares(paths, jobs)
+        self.owners: dict[Path, int] = {}  # the worker that checked each file, a run's rounds through
         self.stack: contextlib.ExitStack = contextlib.ExitStack()
         self.pools: list[ProcessPoolExecutor] = []  # started by `__enter__`
         self.told: Path = Path()  # in a directory of their own, made by `__enter__`
@@ -165,14 +167,27 @@ class Workers:
         """
         return self.pools[worker].submit(function, check, asked)
 
-    def worker(self, at: int) -> int:
-        """Find the worker whose share has the file at `at` (an index in the paths).
+    def owner(self, at: int) -> int | None:
+        """Find the worker that has checked the file at `at` (an index in the paths), in any round.
 
         Returns:
-          Its index.
+          Its index; `None` for a file none has checked yet, which any may.
 
         """
-        return next(worker for worker, share in enumerate(self.shares) if at in share)
+        return self.owners.get(self.paths[at])
+
+    def claim(self, at: int, worker: int) -> None:
+        """Make the file at `at` this worker's from now on: it's about to check it first."""
+        self.owners[self.paths[at]] = worker
+
+    def size(self, at: int) -> int:
+        """Size the file at `at`, as `paths.shares` does: what its check's time goes by.
+
+        Returns:
+          Its bytes.
+
+        """
+        return size(self.paths[at])
 
 
 @dataclass

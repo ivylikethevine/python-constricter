@@ -112,7 +112,6 @@ def module_settings(
                 free_of_all(own.sides, free),
                 inherited.lineage(
                     tree,
-                    selfish,
                     # A base whose line the index followed is in sight too, another package's included,
                     # and a generic class given its arguments (`Result[Row]`), whose members bind them.
                     frozenset(bases).union(
@@ -122,6 +121,7 @@ def module_settings(
                     ),
                     beyond,
                     library,
+                    imports.taken_names(tree)[0],
                 ),
                 classvars.variables(tree, classvars.imported(tree), outside, checks.plain_bases),
                 classvars.own_plain(tree, classvars.imported(tree), outside, checks.plain_bases),

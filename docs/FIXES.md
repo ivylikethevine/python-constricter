@@ -169,7 +169,11 @@ the value decides it, for a plain `name = value` in a function or module body:
   (`return self` gives the receiver's class): another checked file's method's too (the CLI only), a
   class there having those it takes from its own file's classes. Another checked file's mixin, whose
   line of bases ends at no library class, doesn't end the search: what that line doesn't bind is the
-  next base's (`self.id()` under `class Tests(Mixin, unittest.TestCase)`). A generic library base
+  next base's (`self.id()` under `class Tests(Mixin, unittest.TestCase)`). A builtin base of one of
+  the module's own classes (`dict`, `Exception`, `dict[str, int]`) doesn't end it either, for a
+  name no builtin base of the module has (`dir`): `self.helper()` under `class Table(dict, Mixin)`
+  is `Mixin`'s, an attribute the same way, where a builtin's name the module binds anywhere is no
+  builtin; what the builtin has itself stays untyped (`self.keys()`). A generic library base
   given its arguments types what the class takes from it (`self.popitem()` under
   `collections.OrderedDict[str, int]` is a `tuple[str, int]`; a subscript, a loop and `.items()`
   too). Nothing for a name the class's body binds any other way, past a base out of sight (a
@@ -1069,7 +1073,13 @@ says: the import it adds (basedpyright's `from h2.events import Event`), or the 
 through a module the file imports (ty's and pyrefly's `list[h2.events.Event]`, after
 `import h2.events`); and a class from a module no checked file is, an installed package's the index
 didn't read included, is never a checked file's own (hypercorn's `Event`): the hint's
-`list[Event]` is dropped, ty's and pyrefly's written as their edits spell it. A type alias naming a type variable, in a forward reference alone too
+`list[Event]` is dropped, ty's and pyrefly's written as their edits spell it. A name written
+through a stub (`.pyi`) that imports it without re-exporting it is no attribute of that module to a
+type checker (pyrefly's `list[lib.ArrayLike]`, where pandas's `lib.pyi` has
+`from pandas._typing import ArrayLike`): such a hint is dropped, or judged as its edit spells it
+where that names it otherwise. A stub re-exports an import written `as` itself
+(`from m import X as X`) or listed in its `__all__`; a stub with a `*` import, or an `__all__` that
+isn't lists of strings, is taken to re-export everything, as a source file is. A type alias naming a type variable, in a forward reference alone too
 (`Union["Mapper[_T]", "AliasedInsp[_T]"]`), takes arguments as a generic class does: neither a
 hint's edit nor a fix writes it bare (a fix copying another file's bare annotation of it included). Where what a hint shows names something the file
 can't, the annotation as its edit spells it is judged too (`things.Thing[str]`, through

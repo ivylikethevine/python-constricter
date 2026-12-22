@@ -129,7 +129,7 @@ def shares(paths: Sequence[Path], workers: int) -> list[list[int]]:
     """
     loads: list[int] = [0] * min(workers, len(paths))
     found: list[list[int]] = [[] for _ in loads]
-    sizes: list[int] = [_size(path) for path in paths]
+    sizes: list[int] = [size(path) for path in paths]
     index: int
     for index in sorted(range(len(paths)), key=lambda at: -sizes[at]):
         least: int = loads.index(min(loads))
@@ -138,7 +138,7 @@ def shares(paths: Sequence[Path], workers: int) -> list[list[int]]:
     return [sorted(share) for share in found if share]
 
 
-def _size(path: Path) -> int:
+def size(path: Path) -> int:
     """Find a file's size, to balance the workers by.
 
     Returns:
