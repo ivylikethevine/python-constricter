@@ -39,16 +39,17 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   count as measured (pip's `infer-basedpyright` held 4.1 GB given 0.64, and took 95 minutes for
   80); why the union step now checks about 2,100 to 2,800 fewer hints than before (item 10); item
   6's wording survivors (and the guard's and the trace's 16 `--help` texts), a snapshot test of
-  `--help` and of the reasons, or left.
+  `--help` and of the reasons, or left; urllib3's union step on `mega-12-21-2026-1347` erring in 2
+  of its dummy server's tests at setup (`test_assert_hostname_invalid_san`, a proxy one), 0.01 to
+  0.02s each, which no other step of it did.
 
 ## Order of work
 
-- 24, 40, 41 and 44: read on the next mega run with 10 and 2: `classed`'s bars, the `self.client`
-  bindings 40 and 41 reach on healthchecks and inventree, and 44's `declared` guesses on
-  readthedocs.
-- 10: agreement read again on each mega run (0.23 blamed for under 0.1 on the latest, 0.15 and
-  0.105 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
-  alone; they passed on the last nine runs (eight mega, one super). Both wait on the next mega run,
+- 41 and 44: no error blamed on either on `mega-12-21-2026-1347`, but too few told: each waits on
+  traced values (41, healthchecks' tests) or readthedocs checked in its environment (44).
+- 10: agreement read again on each mega run (0.24 blamed for under 0.1 on the latest, 0.23 and
+  0.15 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
+  alone; they passed on the last ten runs (nine mega, one super). Both wait on the next mega run,
   a quarter hour each to read.
 - 8: speed, last by this file's rule; the late order dropped (8a), another way under the bar left.
 
@@ -73,43 +74,8 @@ by dialect 'sqlite' on behalf of `Insert`"), where in one process the suite's pl
 with the registry their order clears, by the names the runs record them under (a test holds to
 `mega-11-16-2026-1443`'s record), the union's own failures named as the other steps' are (a test
 with a failure no other run has). Done when a mega run where they fail lists them apart, not as
-new; they passed on the nine mega and super runs since the catalog entry. A quarter hour to read
+new; they passed on the ten mega and super runs since the catalog entry. A quarter hour to read
 the run that shows it; coverage unchanged.
-
-#### 24. A `classed` guess through a type variable's bound
-
-`--fix` guesses an installed function's call its signatures don't agree on, the arguments of no
-known type, by the class every signature they may match returns, where a type checker reads that
-class bare (fix kind `classed`, built): `np.array(rows)` an `np.ndarray`. Measured first on
-`mega-12-19-2026-0325` (`scripts/scratch/overload_agreement.py`): of numpy's 4,031 unfixed calls,
-2,986 go to a function whose every overload returns an `ndarray` (`np.array` 1,642, `np.asarray`
-179, `np.zeros` 176, `np.arange` 150, `np.empty` 115); a checker's hint types 1,854 of them, an
-`ndarray` in 1,814 (97.8%). On `mega-12-19-2026-1958` (104 minutes, 16CPU/60GB): 4,345 `classed`
-guesses on `fix-unsafe`, 3,502 on the union step (`np.ndarray` 2,640, `ndarray` 337, `DataFrame`
-101, `Series` 33, `DataArray` 26), no test changed by one; on the union step 2,579 checked, 3 blamed
-(0.12 per 100, the bar under 0.1), 2,075 of 2,082 told held (99.7%). The 3: healthchecks' 2,
-Django's `get_object_or_404(Check, ...)` typed `Model`, its type variable's bound, where the class
-passed binds it to `Check` (6 errors each step); pandas's 1, a `np.vstack` overload refusing the
-bare `np.ndarray` (1). Built since: a signature's class taken from a type variable's bound counts
-only where another signature open to the call names that class itself (`np.array`'s
-`NDArray[ScalarT]` beside its `ArrayT: ndarray`; `ReadSignature.bounded`), so healthchecks' 2 have
-no guess; pandas's `np.vstack` 1 is left. Not measured on a corpus. Done when a mega run holds
-`classed` to the likely bars. A quarter hour to read the run; coverage down by the calls typed by a
-bound alone.
-
-#### 40. An installed typed base, reached through a base in another checked file
-
-`self.client` under healthchecks' `BaseTestCase(django.test.TestCase)`, in `hc/test.py`, had no
-type: a class's order through other checked files stopped at an installed package's class, so a
-test class under the project's own base saw none of `TestCase`'s members, where one directly under
-`TestCase` did (probed with healthchecks' environment, django-stubs installed). On
-`mega-12-19-2026-1958` the unfixed calls on `self.client` are healthchecks' 924 and inventree's 60
-(both with django-stubs), readthedocs' 799 and babybuddy's 113 (without, item 42's). Built: an
-installed package's class that declares its types ends the order as its last line
-(`crossed._order`), with what its own file's classes give it; an untyped or generic one stays out
-of sight. Certain, by declared types. Done when a mega run shows healthchecks' and inventree's
-`self.client` bindings fixed, no type error blamed on them. A quarter hour to read; coverage up by
-about 1,000 bindings, more through their chains.
 
 #### 41. An installed private class, as its public base
 
@@ -122,9 +88,11 @@ declaring its types defines, followed by single bases to the first public class 
 not generic, is written as that class, a guess (`public`), only in a function that reads nothing of
 the name a private class on the way binds (`r.json()`). With 40, healthchecks' `hc` checked alone in
 one process with `--unsafe-fixes`: 900 `public` fixes (`HttpResponseBase`), 51 `SessionBase` and 5
-`Client` by item 40, and 151 calls left on a receiver of no type. Done when a mega run holds `public` to the
-likely bars with item 40's bindings. A quarter hour to read; coverage up by most of item 40's
-`get`s and `post`s.
+`Client` by item 40, and 151 calls left on a receiver of no type. On `mega-12-21-2026-1347`: 911
+`public` guesses on the union step, all healthchecks', all checked, no error blamed, none told
+(healthchecks' traced tests bound none of them); its unfixed `self.client` calls 924 to none on a
+receiver of no type, 36 refused (a `r.json()` read) and 12 vague. Done when a run tells 20 of them
+and holds them to the likely bars. A quarter hour to read; coverage up by the 911.
 
 #### 44. An untyped package's function returning the class it's passed
 
@@ -136,8 +104,12 @@ likely bars with item 40's bindings. A quarter hour to read; coverage up by most
 a `type[T]` parameter takes keeps its signature and its module's type variables, and a call
 matched by it is a guess (`declared`, as its other annotations are). readthedocs checked alone in
 one process with `--unsafe-fixes`: 980 such fixes (`get` 758, `fixture.get` 214, `new` 8), none
-calling for several instances (`n=`, where the package returns a list). Done when a mega run holds
-`declared` to the likely bars with them. A quarter hour to read; coverage up by about 980 bindings.
+calling for several instances (`n=`, where the package returns a list). On `mega-12-21-2026-1347`
+none of them: readthedocs has no suite there (`alone`), so it's checked without its environment and
+django-dynamic-fixture isn't installed; the other 198 `declared` guesses on the union step (xarray
+119, dask 70) had no error blamed, 7 checked, 15 told, all held. Done when readthedocs, checked in
+its environment, holds them to the likely bars. A quarter hour to read; coverage up by about 980
+bindings there.
 
 ### Medium: 4 to 8 hours
 
@@ -224,6 +196,7 @@ with `scripts/guess_report.py --from FOLDER --step infer-union`:
 | `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
 | `mega-12-19-2026-0325` |   9,580 |             14 |           0.15 |  8,491 |     98.2 |
 | `mega-12-19-2026-1958` |  10,307 |             24 |           0.23 |  8,853 |     98.1 |
+| `mega-12-21-2026-1347` |  10,174 |             24 |           0.24 |  8,806 |     98.0 |
 
 The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass at
 about 12,400 checked, 9 at the 9,580 of `mega-12-19-2026-0325`, whose step checked about 2,800

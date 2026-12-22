@@ -949,6 +949,21 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   manager's method) and 44 Flask-SQLAlchemy ones. On `alt-12-19-2026-1414` and
   `alt-apps-extended-12-19-2026-1420` and `-1436` (16CPU/60GB), no suite changed by a fix and no
   type checker's new error traced to one.
+- **An installed function's call by the class its signatures return** (`classed`, a guess):
+  `np.array(rows)`, its arguments of no known type, an `np.ndarray`, where every signature they may
+  match returns that class bare; a type variable's bound counts only beside a signature naming the
+  class itself (`ReadSignature.bounded`: Django's `get_object_or_404(Check, ...)` isn't a `Model`).
+  Measured first on `mega-12-19-2026-0325` (`scripts/scratch/overload_agreement.py`): 2,986 of
+  numpy's 4,031 unfixed calls go to a function whose every overload returns an `ndarray`. On
+  `mega-12-21-2026-1347`'s union step: 3,497 guesses, 2,576 checked, 1 blamed (0.04 per 100),
+  2,077 of 2,084 told held (99.7%), the likely bars met; `call+classed` and its sets among the
+  likely ones.
+- **An installed typed base, reached through a base in another checked file.** A class's order
+  through other checked files ended at an installed package's class, so a test class under the
+  project's own `BaseTestCase(django.test.TestCase)` saw none of `TestCase`'s members; such a class
+  that declares its types ends the order as its last line (`crossed._order`). On
+  `mega-12-21-2026-1347`, healthchecks' unfixed calls on `self.client` 924 to none on a receiver of
+  no type (with the `public` guesses), inventree's 60 to 32, no error blamed on either.
 
 ## Command and output
 
