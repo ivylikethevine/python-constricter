@@ -199,6 +199,20 @@ def own(tree: ast.Module) -> Own:
     )
 
 
+def undeclared(tree: ast.Module) -> frozenset[str]:
+    """Name a module's top-level functions whose calls a checker reading no body takes for anything.
+
+    Each defined once, declaring no return (see `_undeclared`), and not an `async def`.
+
+    Returns:
+      Them.
+
+    """
+    return frozenset(
+        name for name, function in own(tree).functions.items() if _undeclared(function, awaited=False)
+    )
+
+
 def _method(found: Own, owner: str, name: str) -> FunctionDef | None:
     """Find the method a class's instance takes by `name`: its own, or the first of its bases'.
 

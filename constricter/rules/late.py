@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Final, cast
 
 from constricter.empty import Empty
 from constricter.fix.core.imports import imports_of
-from constricter.fix.core.known import ImportPlan, Inference
+from constricter.fix.core.known import Hints, ImportPlan, Inference
 from constricter.fix.values import callables, displays, hinted
 from constricter.fix.values import fills as filling
 from constricter.fix.values import unchecked as misused
@@ -41,7 +41,7 @@ from constricter.offences import (
     at,
 )
 from constricter.rules import widened
-from constricter.rules.rebinding import Refit, refit
+from constricter.rules.rebinding import Refit, fits, refit
 from constricter.rules.rebound import apart, converted, emptied, heads, looped, misread, operated, unites
 from constricter.rules.scope import Scope, guesses_in
 from constricter.source.annotations import node_name, roots
@@ -67,6 +67,7 @@ _NUMBERS: Final = ("bool", "int", "float", "complex")
 _BAR: Final = " | "
 _CALLERS: Final = "callers"  # and of a parameter typed by what every call passes it
 _NONE: Final = "None"
+_UNSAID: Final = frozenset({"Unknown", "Any", "typing.Any"})  # a hint's word for a type it doesn't know
 _FINAL: Final = "Final"
 _TYPING_FINAL: Final = "typing.Final"
 _FINALS: Final = frozenset({_TYPING_FINAL, "typing_extensions.Final"})
@@ -207,6 +208,9 @@ def rebinds(scope: Scope) -> None:
             # which the fix's class isn't: a checker holds the value to the fix (`build = resp.data`).
             scope.offences[index] = replace(o, edit=None)
             continue
+        if _hinted_misfit(scope, o.name, fix, rest):
+            scope.offences[index] = replace(o, edit=None)
+            continue
         found: Refit | Fix | None = refit(
             o,
             fix,
@@ -216,6 +220,36 @@ def rebinds(scope: Scope) -> None:
         )
         refitted: Fix | None = _offered(scope, found) if isinstance(found, Refit) else found
         scope.offences[index] = replace(o, edit=refitted)
+
+
+def _hinted_misfit(scope: Scope, name: str, fix: Fix, rest: list[Binding]) -> bool:
+    """Check whether a type checker hints a later binding of no known type another type than the fix.
+
+    A hint `--fix` takes as no fix itself (too vague, too deep: httpx's later `item`, a
+    `tuple[str, str | int | float | bool | None]`) still says the value isn't the fix's (`item: str`),
+    which a checker holds it to; where it doesn't know either (`Unknown`, `Any`), it says nothing.
+
+    Returns:
+      Whether one does.
+
+    """
+    declared: frozenset[str] = members(fix.annotation) or frozenset({fix.annotation})
+    binding: Binding
+    for binding in rest:
+        if binding.value is not None or binding.guess is not None:
+            continue
+        where: tuple[int, int] = (binding.at[0], binding.at[1] + len(name.encode()))
+        found: Hints
+        for found in scope.settings.hints:
+            text: str | None = found.types.get(where) if found.kind == hinted.KIND else None
+            atoms: frozenset[str] | None = None if text is None else members(text)
+            if (
+                atoms
+                and not atoms & _UNSAID
+                and not all(fits(atom, declared, scope.settings.hierarchy) for atom in atoms)
+            ):
+                return True
+    return False
 
 
 def _offered(scope: Scope, found: Refit) -> Fix | None:

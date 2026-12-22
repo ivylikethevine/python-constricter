@@ -24,6 +24,7 @@ from constricter.fix.values.called import ENUM_FACTORIES, TYPING_FACTORIES
 from constricter.source.words import EVAL
 
 _Defined: TypeAlias = tuple[str, str]  # where the index defines a class: its module, and its name there
+_DOT: Final = "."
 # The standard library's classes the tables leave out, as they make classes rather than instances.
 _UNTABLED: Final = {
     "enum": frozenset(ENUM_FACTORIES),
@@ -115,10 +116,10 @@ def _kept(
     shown: str
     for where, shown in found.types.items():
         edit: Offered | None = found.offered.get(where)
-        imports: tuple[str, ...] = () if edit is None else edit.imports
+        said: Offered = Offered(shown) if edit is None else edit
         text: str = shown
-        if _misbound(catalog, module, bound, shown, imports):
-            if edit is None or _misbound(catalog, module, bound, edit.text, imports):
+        if _misbound(catalog, module, bound, shown, said):
+            if edit is None or _misbound(catalog, module, bound, edit.text, said):
                 misbound.add(where)
                 continue
             text = edit.text  # `datetime.datetime`, where the hint shows the module `datetime`
@@ -328,15 +329,15 @@ def _misbound(
     module: tuple[str, bool],
     bound: Mapping[str, Origin],
     text: str,
-    imports: tuple[str, ...],
+    edit: Offered,
 ) -> bool:
     """Check whether a hint's `text` writes bare a name the file binds to a module, or to another class.
 
     A checker names a class by its bare name, whatever the file binds that name to: sphinx's
     `img: Image`, `PIL.Image.Image` where the file's `Image` is the module (`from PIL import Image`),
     and httpx's `resp: Response`, httpcore's class where the file's `Response` is httpx's own. Which
-    class it means is where its edits' `imports` import it from (see `_meant`): another than the
-    file's, by where the index defines each, is another class. `bound`: what each name the file binds is.
+    class it means is what its `edit` says (see `_meant`): another than the file's, by where the
+    index defines each, is another class. `bound`: what each name the file binds is.
 
     Returns:
       Whether it does.
@@ -345,8 +346,40 @@ def _misbound(
     written: set[str] = _bare(text) & bound.keys()
     if any(_whole(catalog, bound[name]) for name in written):
         return True
-    meant: dict[str, Origin] = _meant(module, imports, written)
+    meant: dict[str, Origin] = _meant(module, edit.imports, written)
+    meant.update(
+        (name, origin) for name, origin in _dotted(edit.text, written, bound).items() if name not in meant
+    )
     return any(_differs(catalog, bound[name], origin) for name, origin in meant.items())
+
+
+def _dotted(text: str, written: set[str], bound: Mapping[str, Origin]) -> dict[str, Origin]:
+    """Read which class each of `written` is, where a hint's edit writes it dotted instead of bare.
+
+    ty and pyrefly label hypercorn's `events` a `list[Event]` and write `list[h2.events.Event]`,
+    through the module the file imports (`import h2.events`): h2's `Event`, not the file's own. Only
+    through a module the file binds by its first part (`np` for numpy, `h2` for `h2.events`).
+
+    Returns:
+      Each such name, and its class.
+
+    """
+    try:
+        tree: ast.Expression = ast.parse(text, mode=EVAL)
+    except SyntaxError:
+        return {}
+    found: dict[str, Origin] = {}
+    node: ast.AST
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Attribute) or node.attr not in written or node.attr in found:
+            continue
+        parts: list[str] = ast.unparse(node.value).split(_DOT)
+        if not all(part.isidentifier() for part in parts):
+            continue
+        root: Origin | None = bound.get(parts[0])
+        if root is not None and root[1] is None:
+            found[node.attr] = (_DOT.join([root[0], *parts[1:]]), node.attr)
+    return found
 
 
 def _bare(text: str) -> set[str]:
@@ -410,7 +443,9 @@ def _differs(catalog: project.Index, bound: Origin, meant: Origin) -> bool:
 
     It isn't where the file's name is the module that defines it, or where the index defines each
     elsewhere. A class the index doesn't have isn't told from the file's, unless the file's is a
-    checked file's own and it's the standard library's (`pathlib.Path`, where the file has a `Path`).
+    checked file's own and `meant` is from a module no checked file is: the standard library's
+    (`pathlib.Path`, where the file has a `Path`), or an installed package's the index didn't read
+    (h2's `Event`, where hypercorn's file binds its own), which can't define a checked file's class.
 
     Returns:
       Whether it isn't.
@@ -426,7 +461,18 @@ def _differs(catalog: project.Index, bound: Origin, meant: Origin) -> bool:
     defined: _Defined | None
     if (defined := _defined(catalog, meant)) is not None:
         return defined != (found[0].name, found[1])
-    return not found[0].installed and _class(catalog, meant) is not None
+    return not found[0].installed and not _checked(catalog, meant[0])
+
+
+def _checked(catalog: project.Index, name: str) -> bool:
+    """Check whether module `name` is, or is under a package that is, a checked file's.
+
+    Returns:
+      Whether it is: a module of the project's own packages, even one the index doesn't have.
+
+    """
+    module: project.Module | None = catalog.modules.get(name) or catalog.modules.get(name.partition(_DOT)[0])
+    return module is not None and not module.installed
 
 
 def _private(catalog: project.Index, name: str) -> bool:

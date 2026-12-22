@@ -77,6 +77,7 @@ FIX_KINDS: dict[str, str] = {
     "checker": "a type checker's inferred type, from its inlay hints (`--infer-with`; a guess)",
     "traced": "what a traced run bound the name to (`--infer-from`; a guess)",
     "agreed": "with `checker`: a later type checker's hint gives the same type (a guess)",
+    "unseen": "with `checker`: the value rests on a call of a checked function declaring no return (a guess)",
     "open": "`open(path, mode)`'s file object, by its literal mode (`io.TextIOWrapper`, ...)",
     "text": "a function overloaded on `str` against `bytes` alone: its `str` signature's (a guess)",
     "operand": "a `str`'s or `bytes`'s `+` or `*` with a value of no known type: the text's (a guess)",
@@ -93,6 +94,7 @@ FIX_KINDS: dict[str, str] = {
     "untyped-calls": "a call of a checked file's function declaring no return: `Any`, marked (`fix-widen`)",
     "unknown-calls": "any other call of no known type: `Any`, marked (`fix-widen`)",
 }
+UNSEEN: Final = "unseen"
 UNTYPED_PARAMETERS: Final = "untyped-parameters"
 UNIONS: Final = "unions"
 VAGUE_KIND: Final = "vague"

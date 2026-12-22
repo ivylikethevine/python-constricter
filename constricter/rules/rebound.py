@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from functools import lru_cache
 from typing import Final, TypeAlias, cast
 
-from constricter.fix.values.reads import Members
+from constricter.fix.values.reads import Members, Read
 from constricter.offences import (
     UNIONS,
     at,
@@ -234,16 +234,27 @@ def misread(
     then `build["state"]`): a checker holds that value to the first binding's declared type, a
     model, say, with no `__getitem__`. `fixed`: the fix's annotation, and the members of the classes
     the module names (see `fix.values.reads`). Only where a class of it is known to have no
-    `__getitem__`, its members known: not a builtin's, nor a `DataFrame`, which takes a subscript.
+    `__getitem__` through every base (see `Read.whole`): not a builtin's, nor a `DataFrame`, which
+    takes a subscript, nor one under `dict` or a base out of sight.
 
     Returns:
       Whether it does.
 
     """
     classes: Mapping[str, Members] = fixed[1]
-    if not any(head in classes and _GETITEM not in classes[head].names for head in heads(fixed[0])):
+    if not isinstance(classes, Read) or not any(_lacks(classes.whole(head)) for head in heads(fixed[0])):
         return False
     return any(where > later for where in _subscripted(function).get(name, ()))
+
+
+def _lacks(whole: frozenset[str] | None) -> bool:
+    """Check whether a class's members, all known, have no `__getitem__`.
+
+    Returns:
+      Whether they haven't; not for a class that may have anything (`None`).
+
+    """
+    return whole is not None and _GETITEM not in whole
 
 
 @per_file

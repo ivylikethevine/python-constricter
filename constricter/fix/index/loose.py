@@ -7,7 +7,7 @@ override one. A file is checked after the modules whose classes it names that ha
 it calls (`needs`).
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 from constricter.fix.core.known import Guarded, Returns
@@ -70,33 +70,71 @@ def returned(
     target: Module | None
     if (target := module_at(catalog, path)) is None:
         return found
-    methods: dict[str, dict[str, str]] = {}
     guesses: dict[str, frozenset[str]] = dict(found.guesses)
     called: frozenset[str] = _called(target)
+    methods: dict[str, dict[str, str]] = _taken(
+        catalog,
+        target,
+        _classes(catalog, target),
+        (lambda defined: defined[0].returned.methods.get(defined[1], {}), called),
+        (guesses, {} if guarded is None else guarded),
+    )
+    # An untyped package's classes' declared attributes the file reads (see `installed.as_untyped`).
+    attributes: dict[str, dict[str, str]] = _taken(
+        catalog,
+        target,
+        _attributed(catalog, target),
+        (lambda defined: defined[0].returned.attributes.get(defined[1], {}), target.attributes),
+        (guesses, {} if guarded is None else guarded),
+    )
+    if not (methods or attributes):
+        return found
+    return found._replace(guesses=guesses, methods=methods, attributes=attributes)
+
+
+def _taken(
+    catalog: Index,
+    target: Module,
+    classes: Iterator[tuple[str, tuple[Module, str]]],
+    asked: tuple[Callable[[tuple[Module, str]], Mapping[str, str]], frozenset[str]],
+    into: tuple[dict[str, frozenset[str]], dict[str, Guarded]],
+) -> dict[str, dict[str, str]]:
+    """Take what `target` uses of each of `classes`' table `asked` (its methods' returns, its attributes).
+
+    `asked`: the table's reader, and the names `target` uses; `into`: the guesses, which each kept
+    one's origins join (as `C.m`, the class as `target` spells it), and its imports for type checking.
+
+    Returns:
+      Each class's, as `target` spells it, as it can write them.
+
+    """
+    found: dict[str, dict[str, str]] = {}
     key: str
     defined: tuple[Module, str]
-    for key, defined in _classes(catalog, target):
-        wanted: dict[str, str] = {
-            name: each
-            for name, each in defined[0].returned.methods.get(defined[1], {}).items()
-            if name in called
-        }
+    for key, defined in classes:
+        wanted: dict[str, str] = {name: each for name, each in asked[0](defined).items() if name in asked[1]}
         kept: dict[str, str] = (
-            spelling.portable(
-                catalog.modules,
-                (target, defined),
-                key,
-                wanted,
-                {} if guarded is None else guarded,
-            )
-            if wanted
-            else {}
+            spelling.portable(catalog.modules, (target, defined), key, wanted, into[1]) if wanted else {}
         )
         if kept:
-            methods[key] = kept
+            found[key] = kept
         name: str
         for name in kept:
             rests: frozenset[str] | None
             if (rests := defined[0].returned.guesses.get(f"{defined[1]}.{name}")) is not None:
-                guesses[f"{key}.{name}"] = rests
-    return found._replace(guesses=guesses, methods=methods) if methods else found
+                into[0][f"{key}.{name}"] = rests
+    return found
+
+
+def _attributed(catalog: Index, target: Module) -> Iterator[tuple[str, tuple[Module, str]]]:
+    """Find the classes `target` names whose module's `returned.attributes` has one it reads.
+
+    Yields:
+      Each, as it spells it, and the module defining it and its name there.
+
+    """
+    key: str
+    defined: tuple[Module, str]
+    for key, defined in crossed.spelled_classes(catalog, target, (target.names, target.attributes), set()):
+        if not target.attributes.isdisjoint(defined[0].returned.attributes.get(defined[1], {})):
+            yield key, defined

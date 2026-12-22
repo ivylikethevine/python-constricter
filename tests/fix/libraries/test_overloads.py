@@ -115,10 +115,18 @@ TEXTS: Final = """
 import copy
 import os
 import re
+from typing import AnyStr, TypeVar
+
+T = TypeVar("T")
 
 
 class Foo:
     pass
+
+
+def walked(top: AnyStr, base, other: T) -> None:
+    p = os.path.join(top, base)
+    q = os.path.join(other, base)
 
 
 def f(root, name, path, n, raw: bytes, obj: Foo) -> None:
@@ -140,7 +148,8 @@ def test_a_text_overload_is_guessed_the_str_one() -> None:
     """Arguments of no known type are taken for `str`, where `bytes` would give the same with `bytes`.
 
     Not where they decide something else (`os.getenv`'s default), the type is a plain type
-    variable's (`copy.copy`), no signature takes the call with them `str`s, or none is untyped.
+    variable's (`copy.copy`), no signature takes the call with them `str`s, none is untyped, or
+    another is typed by a type variable (beets' `path: AnyStr`, its paths `bytes`).
     """
     found: list[Offence] = check_source(textwrap.dedent(TEXTS))
     assert {o.name: (o.fix, o.unsafe) for o in found if o.code == UNANNOTATED} == {
@@ -155,6 +164,8 @@ def test_a_text_overload_is_guessed_the_str_one() -> None:
         "j": (None, False),
         "k": ("str", False),  # by its literal
         "m": ("str", True),
+        "p": (None, False),  # `AnyStr` decides
+        "q": (None, False),  # as the module's own type variable does
     }
     kinds: dict[str, frozenset[str]] = {o.name: o.edit.kinds for o in found if o.edit is not None}
     assert kinds["a"] == {"stdlib", "text"}

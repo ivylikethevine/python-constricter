@@ -387,7 +387,10 @@ class Table:
         self.assigned: dict[int, list[Assigned]] = {}  # each checked function's `self.x = value`s
         self.used: dict[int, list[Used]] = {}  # each checked function's reads of `self`'s empty containers
         methods: dict[str, dict[str, str]] = {owner: dict(typed) for owner, typed in imported.methods.items()}
-        self.tables: _Tables = _Tables(dict(imported.calls), methods, dict(imported.guesses), {}, {})
+        attributes: dict[str, dict[str, str]] = {
+            owner: dict(typed) for owner, typed in imported.attributes.items()
+        }
+        self.tables: _Tables = _Tables(dict(imported.calls), methods, dict(imported.guesses), attributes, {})
         self.returned: Returned = Returned(*self.tables)
         self.entries: list[tuple[Slot, str]] = []
         self.stamps: dict[int, int] = {}

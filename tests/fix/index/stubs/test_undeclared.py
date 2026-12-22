@@ -65,6 +65,56 @@ def f() -> None:
 """
 
 
+ATTRIBUTED: Final = {
+    "framed/__init__.py": """
+        class Index:
+            pass
+
+        class Frame:
+            columns: Index
+            name: str = "x"
+
+            def head(self) -> "Frame":
+                return self
+    """,
+}
+READS: Final = """
+from framed import Frame
+
+def f(frame: Frame) -> None:
+    cols = frame.columns
+    label = frame.name
+    top = frame.head()
+    missing = frame.other
+    print(cols, label, top, missing)
+"""
+
+
+def test_an_untyped_packages_class_attributes_are_guesses(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`frame.columns`, declared `Index` in a package with no `py.typed`: a guess, as its methods' are."""
+    written.site(tmp_path, ATTRIBUTED, monkeypatch)
+    use: Path = tmp_path / "project" / "use.py"
+    use.parent.mkdir()
+    _ = use.write_text(textwrap.dedent(READS), encoding=UTF8, newline="\n")
+    _ = cli.main(["--format=json", "--jobs=1", "--unsafe-fixes", str(use)])
+    results: list[_Json] = cast("list[_Json]", json.loads(capsys.readouterr().out))
+    fixes: dict[str, _Json | None] = {
+        str(result["message"]).split("'")[1]: cast("_Json | None", result["fix"]) for result in results
+    }
+    assert {name: None if fix is None else fix["annotation"] for name, fix in fixes.items()} == {
+        "cols": "Index",  # imported for type checking
+        "label": "str",
+        "top": "Frame",  # a method's, as before
+        "missing": None,
+    }
+    assert all(fix is None or fix["unsafe"] for fix in fixes.values())
+    assert [cast("_Json", fixes[name])["kinds"] for name in ("cols", "label")] == [[_DECLARED]] * 2
+
+
 def test_a_class_typed_signature_of_an_untyped_package_is_a_guess(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

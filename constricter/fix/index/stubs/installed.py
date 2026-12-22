@@ -576,9 +576,10 @@ def as_untyped(module: Module) -> Module:
 
     What pyright reads with `useLibraryCodeForTypes`, held to the source's own annotations: its
     functions' declared returns become its `returned.calls`, and its classes' methods' its
-    `returned.methods`, each resting on `declared`, so a call to one is a guess (`--unsafe-fixes`,
-    or `--likely` where the set passes the bars) as an unannotated function's `return`s are; its
-    classes' attributes, its classmethods' returns and its overloads aren't offered. A function
+    `returned.methods`, and its classes' declared attributes its `returned.attributes`, each resting
+    on `declared`, so a call to one or a read of one is a guess (`--unsafe-fixes`, or `--likely` where
+    the set passes the bars) as an unannotated function's `return`s are; its classmethods' returns
+    and its overloads aren't offered. A function
     returning the class a `type[T]` parameter takes keeps its signature, which a call binds
     (`get(Project)` a `Project`), as a guess too.
 
@@ -588,7 +589,12 @@ def as_untyped(module: Module) -> Module:
     """
     guesses: dict[str, frozenset[str]] = dict.fromkeys(module.returns, DECLARED)
     methods: dict[str, dict[str, str]] = {owner: dict(each) for owner, each in module.methods.items()}
-    guesses.update({f"{owner}.{name}": DECLARED for owner, each in methods.items() for name in each})
+    attributes: dict[str, dict[str, str]] = {
+        owner: dict(each) for owner, each in module.classes.items() if each
+    }
+    table: dict[str, dict[str, str]]
+    for table in (methods, attributes):
+        guesses.update({f"{owner}.{name}": DECLARED for owner, each in table.items() for name in each})
     return replace(
         module,
         untyped=True,
@@ -616,6 +622,7 @@ def as_untyped(module: Module) -> Module:
             {**module.returned.guesses, **guesses},
             module.returned.names,
             {**module.returned.methods, **methods},
+            attributes,
         ),
         loose=module.loose | frozenset(name for each in methods.values() for name in each),
     )

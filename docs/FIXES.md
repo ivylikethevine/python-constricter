@@ -268,7 +268,8 @@ the value decides it, for a plain `name = value` in a function or module body:
   guess (`text`): its arguments of no known type taken for `str`s, `os.path.join(root, name)` is a
   `str`, `os.listdir(path)` a `list[str]`, `re.compile(pattern)` a `re.Pattern[str]`; only where
   taking them for `bytes` gives that type with `str` written `bytes`, and for `int`s doesn't (as
-  `copy.copy(x)`'s type variable does);
+  `copy.copy(x)`'s type variable does), and not where another argument is typed by a type
+  variable (beets' `path: AnyStr`, whose paths are `bytes`): the caller's type decides;
 - a member of a generic class the module or another checked file defines (`class Result(Generic[T])`,
   `class Box[T]`), its type parameters bound by the receiver's arguments: `rows.first()` on a
   `Result[Row]` whose `first` returns `T | None` is a `Row | None`, a property or an annotated
@@ -659,8 +660,9 @@ guesses below where it's another, or the distribution isn't found; a module the 
 partial set's) is left to the package's own source. Otherwise it is read for its own
 annotations, as pyright reads one: its functions' and methods' declared returns type the calls
 into it as guesses (`declared`, with `returned`), through its re-exports (`pd.date_range(...)` is a
-`DatetimeIndex` under `--unsafe-fixes`); its classes' attributes, its classmethods and its
-overloads aren't offered. A function of one signature returning the class a `type[T]` parameter
+`DatetimeIndex` under `--unsafe-fixes`), and its classes' declared attributes type the reads of
+them the same way (`frame.columns`, of a class declaring `columns: Index`, is an `Index`, a guess
+of kind `declared`); its classmethods and its overloads aren't offered. A function of one signature returning the class a `type[T]` parameter
 takes is matched as a typed package's is, as a guess too: django-dynamic-fixture's
 `get(Project, ...)`, declared `-> INSTANCE_TYPE` for a `Type[INSTANCE_TYPE]`, is a `Project`; so is
 `G(Project, ...)`, its `G = get` taking `get`'s signature as it is where the module assigns it (a
@@ -833,14 +835,19 @@ than the fix says, the fix is changed, made a guess, or not offered:
   `int` it's bound to), and `total = 0` then `total += 0.5` declares `total: float` (fix kind
   `rebound`); another type that doesn't fit (`x = 1` then `x = "a"`, a class and its base) leaves it
   untyped. A later value whose type isn't known may be anything, which makes the fix a guess, and no
-  fix where it's bound in another arm of the first one's `if`, `try` or `match` (`dtype = "None"`,
+  fix where a type checker hints it another type (`--infer-with`), even one `--fix` takes as no fix
+  of its own (httpx's `item: str`, later hinted `tuple[str, str | int | float | bool | None]`);
+  none where it's bound in another arm of the first one's `if`, `try` or `match` (`dtype = "None"`,
   `else: dtype = self.categories.dtype`): only one arm runs, and a checker that knows the other's
   type holds it to the first's. Nor where it's bound again to a call on itself of no known type
   (`item = proper(item)`, `match = match.groupdict()`, `code = table.get(code) or SYNTAX`), a
   conversion as often as not; a number by an augmented assignment with an operand of no known type
   (`factor *= other`); an empty display of another class (`flag = any(xs)`, then `flag = {}`),
   which a checker holds to the first's; or, for a loop's target, any value of no known type past
-  the loop: another use of the name, which the loop's values say nothing of. A class or alias the file spells two ways is one type (`CoreSchema`
+  the loop: another use of the name, which the loop's values say nothing of. Nor where it's read as
+  a container after such a binding (`build = resp.data`, then `build["state"]`) and the fix's class
+  has no `__getitem__` through any base it has: one under `dict`, under `Index` in another checked
+  file or under a base out of sight may take a subscript, and keeps the fix. A class or alias the file spells two ways is one type (`CoreSchema`
   and `core_schema.CoreSchema`, after importing the name and its module; the CLI only, whose index
   says where each is defined);
 - after it's bound again, a name is what it was bound to: certain where that's a member of its
@@ -1024,11 +1031,22 @@ A hint is used only as an annotation the file can hold:
   the first value's type alone (`n = values.mean()`, hinted `np.float64`, then `n = len(values)`);
 - a `bool` hint for a comparison of a value known to be no builtin's (`np.nanmin(a) < b`) is
   dropped: a class's comparison may give anything, numpy's a `numpy.bool`, which mypy reads it as;
+- a hint for a value resting on a call of a checked function that declares no return (the module's
+  own, or another checked file's), read through attributes, calls, subscripts and the function's
+  names bound once (`repos = get_repositories(session)`, then `repos.groups.get(...)`), is marked
+  `unseen`, a set of its own: mypy reads such a call as `Any`, so the type is one a project checked
+  by mypy never saw;
+- a hint naming what the module's top level binds to a plain value (a literal or a display:
+  urllib3's `SSLContext = None` before a `try:` imports the class) is no fix, the name a variable
+  to a type checker; nor is one for a module-level name a `class` or a `def` declares in another
+  arm (pydantic's `class IPvAnyAddress` beside `if TYPE_CHECKING:`'s `IPvAnyAddress = ...`);
 - `TypeAlias`, which a checker hints an alias's assignment as, declares a module body's alias
   written as a subscript or a union (`Json: TypeAlias = dict[str, "Json"] | str`): named as the
   module's imports can (`typing`'s or `typing_extensions`'s), else imported from `typing` unless
-  `min-python` is older than 3.10, where the import would fail. Never a bare class's alias (`Alias = Class`), which declared one loses the class's type parameters, nor a
-  function's local.
+  `min-python` is older than 3.10, where the import would fail. Never a bare class's alias
+  (`Alias = Class`), which declared one loses the class's type parameters, nor a function's local,
+  nor a value with a call, a number or a `bytes` in it outside a `Literal` (nibabel's
+  `MAX_FLOAT = sctypes["float"][-1]`), which is no type expression.
 
 A hint carries the edits an editor applies to accept it: the annotation, and an import for each
 class in it the file doesn't have, which basedpyright, ty and pyrefly send as a statement to add
@@ -1044,7 +1062,12 @@ one writing bare a name the file binds to a module, or one its edits import from
 than the file's is defined: sphinx's `img: Image`, `PIL.Image.Image` where the file's `Image` is the
 module (`from PIL import Image`), and httpx's `resp: Response`, httpcore's class where the file's
 `Response` is httpx's own; an edit spelling the class otherwise (`datetime.datetime`, where the file
-imports the module `datetime`) is judged in its place. A type alias naming a type variable, in a forward reference alone too
+imports the module `datetime`) is judged in its place. Which class a hint means is what its edit
+says: the import it adds (basedpyright's `from h2.events import Event`), or the dotted name it writes
+through a module the file imports (ty's and pyrefly's `list[h2.events.Event]`, after
+`import h2.events`); and a class from a module no checked file is, an installed package's the index
+didn't read included, is never a checked file's own (hypercorn's `Event`): the hint's
+`list[Event]` is dropped, ty's and pyrefly's written as their edits spell it. A type alias naming a type variable, in a forward reference alone too
 (`Union["Mapper[_T]", "AliasedInsp[_T]"]`), takes arguments as a generic class does: neither a
 hint's edit nor a fix writes it bare (a fix copying another file's bare annotation of it included). Where what a hint shows names something the file
 can't, the annotation as its edit spells it is judged too (`things.Thing[str]`, through
@@ -1295,6 +1318,7 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `checker`       | a type checker's inferred type, from its inlay hints (`--infer-with`; a guess)                |
 | `traced`        | what a traced run bound the name to (`--infer-from`; a guess)                                 |
 | `agreed`        | with `checker`: a later type checker's hint gives the same type (a guess)                     |
+| `unseen`        | with `checker`: the value rests on a call of a checked function declaring no return (a guess) |
 | `rebound`       | a name later bound to a wider type: the type every value fits (`int`, then `float`)           |
 | `optional`      | `x = None`, then only ever a value of one known type `T`: `T \| None`                         |
 | `filled`        | an empty container, then only what the function adds to it (a guess)                          |

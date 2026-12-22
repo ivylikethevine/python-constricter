@@ -56,6 +56,7 @@ _Line: TypeAlias = tuple[Module, str]  # a class in a method resolution order: i
 _GET: Final = "__get__"
 _SELF: Final = "Self"  # a generic class's method returning its receiver (see `GenericClass`)
 _OUT: Final = "?"  # before a base out of sight, which ends a class's order (see `above`)
+_DOT: Final = "."
 _PASSED: Final = frozenset({classvars.OBJECT, *classvars.PASSED_OVER})  # bases that bind nothing
 _Table: TypeAlias = Callable[[Module], Mapping[str, Mapping[str, str]]]  # a kind of member, by class
 
@@ -198,6 +199,57 @@ def _bound_members(module: Module, name: str, seen: set[str]) -> frozenset[str]:
     return frozenset(module.bound[name]).union(
         *(_bound_members(module, base, seen) for base in module.bases.get(name, ())),
     )
+
+
+def whole_members(catalog: Index, path: Path) -> dict[str, frozenset[str] | None]:
+    """Name every member of each class other checked files define that the file at `path` names.
+
+    Through its whole method resolution order (see `whole`), as the file spells the class.
+
+    Returns:
+      Each one's members, `None` for one with a base out of sight; nothing for a file `catalog`
+      doesn't have.
+
+    """
+    target: Module | None
+    if (target := module_at(catalog, path)) is None:
+        return {}
+    return {
+        key: whole(catalog.modules, defined)
+        for key, defined in spelled_classes(catalog, target, (target.names, target.attributes), set())
+    }
+
+
+def whole(modules: Mapping[str, Module], defined: tuple[Module, str]) -> frozenset[str] | None:
+    """Name what a class's body and every class above it bind, through its method resolution order.
+
+    The checked files' classes, the first installed package's class that declares its types (its
+    tables hold its own file's bases'), and a builtin base's own (`dir(dict)`).
+
+    Returns:
+      Them; `None` past any other base out of sight (a computed one, an untyped or generic
+      installed class, a standard-library class): it may have anything.
+
+    """
+    found: set[str] = set()
+    sighted: set[str] = set()
+    each: str
+    for each in _order(modules, f"{defined[0].name}.{defined[1]}", frozenset()):
+        out: str = each.removeprefix(_OUT)
+        where: str
+        name: str
+        where, _, name = out.rpartition(_DOT)
+        module: Module | None = modules.get(where)
+        if each == out and module is not None:
+            found.update(module.bound.get(name, ()))
+            sighted.add(out)
+        elif module is not None and module.installed and out in sighted:
+            continue  # a typed installed class, whose tables hold what it takes
+        elif not where and name in classvars.BUILTIN_BASES:
+            found.update(classvars.BUILTIN_BASES[name])
+        else:
+            return None
+    return frozenset(found)
 
 
 def guarded_classes(

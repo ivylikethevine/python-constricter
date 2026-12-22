@@ -151,6 +151,7 @@ def module_settings(
             frameworks=seen.frameworks,
             queries=seen.queries,
             overridden=seen.overridden,
+            type_vars=defined_type_vars(tree) | free,
         ),
         Hierarchy.for_module(
             tree,
@@ -176,6 +177,7 @@ def module_settings(
             (defined_type_vars(tree) | free, defaulted_type_vars(tree) | seen.defaulted),
         )._replace(
             untyped=seen.untyped,
+            undeclared=widened.undeclared(tree),
             installed_generics=seen.installed_generics,
             publics=seen.publics,
             attributed=frozenset(
@@ -190,7 +192,7 @@ def module_settings(
             keyed(tree, seen.parameters),
             seen.fixtures,
             marked=marked(tree),
-            reads=reads.members(tree, imported, seen.same, seen.read_members),
+            reads=reads.members(tree, imported, seen.same, seen.read_members, seen.whole_members),
             named=seen.named,
         ),
     )

@@ -107,6 +107,7 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         overloaded=overloaded,
         installed_classes=stubbed.classes(modules, path),
         read_members=crossed.member_names(modules, path),
+        whole_members=crossed.whole_members(modules, path),
         installed_parameters=methods.parameters,
         installed_lineage=lineage,
         written=lineage.written(),

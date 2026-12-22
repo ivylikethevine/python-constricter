@@ -102,6 +102,7 @@ CLASSED: Final = "classed"
 # no types (see `ReadSignature.guessed`).
 DECLARED: Final = "declared"
 _TAKEN_FOR: Final = ("str", "bytes", "int")  # what an untyped argument is taken for, in turn
+_ANY_STR: Final = "AnyStr"  # `typing`'s text type variable
 
 
 class Argument(NamedTuple):
@@ -264,14 +265,16 @@ def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: K
 
     Each argument of no known type is taken for a `str`, a `bytes` and an `int` in turn; text is
     nearly always a `str`. An `int` typed as the `str` is with `str` written `int` is a plain type
-    variable's (`copy.copy(x)`), not text's.
+    variable's (`copy.copy(x)`), not text's. Not where an argument is typed by a type variable
+    (beets' `path: AnyStr`, its paths `bytes`): its caller's type decides, and the call is no `str`'s.
 
     Returns:
       What the `str`s give, where it and the `bytes`' are certain and differ only in `str` for
       `bytes` (`list[str]`, `list[bytes]`); else `None`.
 
     """
-    if not any(_untyped(arg) for arg in (*read.args, *read.keywords.values())):
+    parts: tuple[Argument, ...] = (*read.args, *read.keywords.values())
+    if not any(_untyped(arg) for arg in parts) or any(_variable(arg, known) for arg in parts):
         return None
     typed: list[str | None] = [
         _agreed(
@@ -295,6 +298,16 @@ def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: K
         return None
     swapped: list[str] = [substituted(textual, {"str": kind}) for kind in _TAKEN_FOR[1:]]
     return textual if swapped[0] == raw and swapped[1] != number else None
+
+
+def _variable(arg: Argument, known: Known) -> bool:
+    """Check whether an argument is typed by a type variable: the module's, one it imports, `AnyStr`.
+
+    Returns:
+      Whether it is.
+
+    """
+    return arg.text is not None and (arg.text in known.type_vars or arg.text == _ANY_STR)
 
 
 def _untyped(arg: Argument) -> bool:

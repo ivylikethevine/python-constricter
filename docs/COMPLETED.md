@@ -996,6 +996,25 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   a `Project | None`), none lost; readthedocs none, its environment having no django-stubs, so no
   `QuerySet[Model]` it can write, and its `create_key` and `invite` returning other things;
   inventree none, its 52 being Django's own managers' (`ContentType.objects.get_for_model`).
+- **A generic function matched by its arguments** (item 52; a mega run's sets still to read). A
+  function of one signature returning a type variable a parameter binds is read as its overloads
+  are (`declared._generic`): alone (`def unwrap(self, value: T) -> T`, pydantic's
+  `smart_deepcopy(obj: Obj) -> Obj`), inside a parameter's generic class (`first(xs: list[T])`,
+  `pick(d: dict[K, T])`, django-stubs' `QuerySet[_T]`), bound by the argument's type arguments by
+  their places as a receiver's `self` is matched (`Accepts`' `g`, `receivers.argument_matches`),
+  installed packages' signatures and checked files' alike, none where the variable is a union's
+  member (`T | None`, which a checker binds to part of the type); and a return of it inside a class
+  (`def wrap(value: T) -> list[T]`, `own_overloads._templated`). Against HEAD in one process: the
+  standard library the same; pydantic 1 more certain fix (`json_schema =
+smart_deepcopy(list_schema)`); pandas 152, each `pd.read_excel(...)` a `DataFrame`, its other
+  overload's `dict[IntStrT, DataFrame]` now read (4 `view(dtype)` fixes through a union member,
+  right but refused); healthchecks' two `get_object_or_404(...)` a `Check` and a `Channel` (item
+  45), with 44 more `QuerySet[...]` fixes from the type-checking import of `QuerySet`.
+- **`echoed`'s overridden hooks** (item 47; a mega run's to read). A method a class under its own
+  in any checked file binds again isn't echoed (`fix/index/overridden.py`, `Known.overridden`):
+  pandas's `npvalue` (`_validate_setitem_value`, overridden in other files) and `op: ast.cmpop`,
+  both blamed on `mega-12-21-2026-1347`. Against HEAD in one process: pandas's 3 `echoed` guesses
+  withdrawn, the standard library and pydantic the same.
 - **An untyped package's alias of a function** (item 51). `G(Project)` after
   `from django_dynamic_fixture import G`: the package's `G = get` takes `get`'s signature as it is
   where it's assigned (`declared._function_alias`), so the call is `get`'s, a `Project`
@@ -2225,6 +2244,21 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   conventions (under `--fix`, above) now guess. Not added: paperless-ngx (OCR packages to install), prefect (a
   framework more than an application), PythonDataScienceHandbook (its notebooks' licence
   CC-BY-NC-ND). Each checkout with no pytest settings of its own is given empty ones (above).
+
+- **Open questions answered from `mega-12-21-2026-1347`'s records.** The union step's checked
+  hints fell by about 2,500 between `mega-12-16-2026-2258` and `mega-12-19-2026-0325` because hints
+  are asked only for what `--fix` leaves untyped, and the mechanisms built between them typed more
+  first: pandas's agreed hints 5,037 to 2,012 while its union-step fixes rose 52,845 to 53,807,
+  xarray's 2,465 to 1,852. urllib3's 2 union-step errors (`test_assert_hostname_invalid_san` and a
+  proxy test) were its dummy server's EADDRINUSE on the busy machine, the retry leaving a socket
+  open that pytest's unraisable-exception check fails at setup: no fix's. nibabel's union step
+  fails no test there. matplotlib's 99, 98 and 33 fewer hinted fixes were `mega-11-16-2026-1443`
+  against `-11-11`; its hinted steps now fix 12,702, 12,707 and 13,411 against `fix-unsafe`'s
+  11,207, so not read further. What a second pass still fixes after one checker's hints
+  (`report.json`'s `left`): the standard library 4, 1 and 9 after basedpyright's, ty's and
+  pyrefly's, pip 2 and 5, celery 6 and yt-dlp 1 after basedpyright's, the union step none (twisted's
+  12 and dask's 5 of earlier runs gone). pip's hinted steps read all 5 rounds from the store and
+  held 0.88 to 0.91 GB given 0.55 to 0.57, 26 to 44 seconds.
 
 ## CI, security and releases
 

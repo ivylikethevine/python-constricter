@@ -530,6 +530,8 @@ class Known:  # pylint: disable=too-many-instance-attributes
     queries: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     # What its classes' subclasses in every checked file bind, by the class (`Outside.overridden`).
     overridden: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
+    # Its type variables, its own and those it imports (`AnyStr` is `typing`'s, named apart).
+    type_vars: frozenset[str] = frozenset()
 
     def is_builtin(self, name: str) -> bool:
         """Check that `name` still means the builtin: nothing in the module binds it (a parameter, say).
@@ -548,7 +550,9 @@ class Returns(NamedTuple):
     `u.f`); `guesses`: for one whose `return`s are guesses, what they rest on (`FIX_KINDS`);
     `names`: what each name their types use that the module imports for type checking alone
     (see `Guarded`) refers to. `methods`: its classes' methods' (`Returned.methods`), by class (as
-    the importing file spells it), a guessed one's origins in `guesses` as `C.m`.
+    the importing file spells it), a guessed one's origins in `guesses` as `C.m`. `attributes`: an
+    untyped package's classes' declared attributes (`Returned.attributes`), likewise, `C.x`'s origins
+    `declared`.
     """
 
     # Plain `dict`s, not `MappingProxyType`s: the CLI's worker processes are sent them, pickled.
@@ -556,6 +560,7 @@ class Returns(NamedTuple):
     guesses: Mapping[str, frozenset[str]] = Empty()
     names: Mapping[str, Origin] = Empty()
     methods: Mapping[str, Mapping[str, str]] = Empty()
+    attributes: Mapping[str, Mapping[str, str]] = Empty()
 
 
 class Offered(NamedTuple):
@@ -608,6 +613,7 @@ class Call(NamedTuple):
 
 
 Callee: TypeAlias = tuple[str, str]  # a checked file's function: its module and name
+_Whole: TypeAlias = frozenset[str] | None  # a class's members through every base; `None`: may have any
 
 
 class Observed(NamedTuple):
@@ -713,6 +719,9 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     # Every member of each class it names and reads a member of, as it spells the class, other checked
     # files' and installed packages' (see `crossed.member_names`): what `fix.values.reads` matches.
     read_members: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
+    # Every member of each class other checked files define that it names, through its whole method
+    # resolution order, `None` past a base out of sight (see `crossed.whole_members`).
+    whole_members: Mapping[str, frozenset[str] | None] = field(default_factory=dict[str, _Whole])
     # See `LibraryNames.parameters`
     installed_parameters: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     # See `LibraryNames.lineage`

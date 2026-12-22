@@ -32,7 +32,7 @@ from constricter.source.declarations import generic_classes
 from constricter.source.flow import members
 from constricter.source.memos import per_file
 from constricter.source.quoted import parsed
-from constricter.source.syntax import FunctionDef, Start, own_nodes, within
+from constricter.source.syntax import FunctionDef, Start, child_statements, own_nodes, within
 from constricter.source.walked import classes, of_type, walk
 from constricter.source.words import EVAL, Word
 
@@ -48,6 +48,13 @@ _READ_KINDS: Final = tuple(_READS)
 _TESTS: Final = (ast.If, ast.While, ast.Assert, ast.IfExp, ast.comprehension, ast.Match)
 _SELF: Final = "Self"
 _STDLIB: Final = "stdlib"  # the fix kind of what typeshed declares
+_PLAIN: Final = (
+    ast.Constant,
+    ast.List,
+    ast.Dict,
+    ast.Set,
+    ast.Tuple,
+)  # a value no type checker takes for a type
 _COMPREHENSION: Final = "comprehension"
 _LITERAL: Final = "literal"
 _NONE: Final = "None"
@@ -104,6 +111,11 @@ class Facts(NamedTuple):
     lazy: Sequence[Start] | None = None
     # The other checked files' functions it calls that declare no return (see `Outside.untyped`).
     untyped: frozenset[str] = frozenset()
+    # Its own top-level functions that declare no return (see `rules.widened.undeclared`).
+    undeclared: frozenset[str] = frozenset()
+    # What its top level binds to a plain value, and by `class` or `def` (see `top_level`).
+    valued: frozenset[str] = frozenset()
+    defined: frozenset[str] = frozenset()
     # Installed generic classes it names, a parameter of theirs with no default (`Outside`'s).
     installed_generics: frozenset[str] = frozenset()
     # Installed private classes its types name, each with its public base (`Outside`'s).
@@ -155,7 +167,43 @@ def facts(
         nested=nested_classes(tree),
         enums=enums(tree),
         once=bound_once(tree),
+        valued=top_level(tree)[0],
+        defined=top_level(tree)[1],
     )
+
+
+@per_file
+@lru_cache(maxsize=2)  # asked twice of each module, once a field
+def top_level(tree: ast.Module) -> tuple[frozenset[str], frozenset[str]]:
+    """Name what a module's top level (its `if` and `try` arms too) binds to a plain value, or declares.
+
+    A name bound to a literal or a display (urllib3's `SSLContext = None`, before a `try:` imports
+    the class) is a variable to a type checker, whatever else binds it: never a type. One a `class`
+    or a `def` binds in one arm (pydantic's `class IPvAnyAddress` beside `if TYPE_CHECKING:`'s
+    `IPvAnyAddress = IPvAnyAddressType`) is that declaration, whatever another arm binds it to.
+
+    Returns:
+      Those bound to a value, and those declared.
+
+    """
+    valued: set[str] = set()
+    defined: set[str] = set()
+    waiting: list[ast.stmt | None] = [None, *reversed(tree.body)]  # `None` ends it
+    stmt: ast.stmt
+    for stmt in iter(waiting.pop, None):
+        value: ast.expr
+        name: str
+        targets: list[ast.expr]
+        match stmt:
+            case ast.ClassDef(name=name) | ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name):
+                defined.add(name)
+            case ast.Assign(targets=targets, value=value) if isinstance(value, _PLAIN):
+                valued.update(target.id for target in targets if isinstance(target, ast.Name))
+            case ast.If() | ast.Try() | ast.TryStar():
+                waiting.extend(reversed(list(child_statements(stmt))))
+            case _:
+                pass
+    return frozenset(valued), frozenset(defined)
 
 
 def enums(tree: ast.Module) -> frozenset[str]:

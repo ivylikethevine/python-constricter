@@ -23,6 +23,7 @@ from constricter.fix.values.documented import KIND as DOCUMENTED
 from constricter.fix.values.loops import comprehended, dict_view, looped, rebased
 from constricter.fix.values.members import (
     assigned_attribute,
+    assigned_owner,
     awaited,
     class_variable,
     keyed,
@@ -47,6 +48,7 @@ if TYPE_CHECKING:
     from constricter.fix.core.signatures import ReadSignature
 
 _F_STRING_REASON: Final = "an f-string"
+_DECLARED: Final = frozenset({"declared"})  # the fix kind of an untyped package's own annotation
 _NOT_REASON: Final = "`not`, always a `bool`"
 _IN_REASON: Final = "`in` or `is`, always a `bool`"
 _LITERAL_REASON: Final = "a literal"
@@ -344,6 +346,9 @@ def _unannotated(receiver: str, attr: str, known: Known) -> Inference | None:
     """
     text: str | None
     if (text := assigned_attribute(receiver, attr, known)) is not None:
+        owner: str | None = assigned_owner(receiver, attr, known)
+        if known.returned.guesses.get(f"{owner}.{attr}") == _DECLARED:  # an untyped package's own annotation
+            return Inference(text, f"`{receiver}.{attr}`'s declared type", _DECLARED)
         return Inference(text, f"`{receiver}.{attr}`'s assignments", frozenset({ASSIGNED}))
     if (text := class_variable(receiver, attr, known)) is not None:
         return Inference(text, f"`{attr}`'s value in its class's body", frozenset({MEMBER}))
