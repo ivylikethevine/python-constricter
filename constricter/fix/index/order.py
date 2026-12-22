@@ -24,6 +24,17 @@ class Plan(NamedTuple):
     names: dict[int, str]  # each file's module name, if it's the only file with it
     of: dict[int, int]  # each file's component
 
+    def rechecked(self) -> frozenset[str]:
+        """Name the modules a check may check again knowing others' returns anew (`Index.rechecked`).
+
+        Returns:
+          A cycle's.
+
+        """
+        return frozenset(
+            self.names[at] for files in self.components if len(files) > 1 for at in files if at in self.names
+        )
+
 
 def plan(catalog: Index, paths: Sequence[Path]) -> Plan:
     """Order the files in `paths` for checking: each after the files whose unannotated functions it calls.

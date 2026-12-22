@@ -10,7 +10,7 @@ from constricter.fix.core.known import PARAM, Inference, Known, stood
 from constricter.fix.libraries import stdlib, walks
 from constricter.fix.libraries.library import library_class
 from constricter.fix.libraries.opened import opened, opened_path
-from constricter.fix.libraries.overloads import CLASSED, TEXT
+from constricter.fix.libraries.overloads import CLASSED, DECLARED, TEXT
 from constricter.fix.values import called, decided, displays, echoed, shapes
 from constricter.fix.values.inference import (
     CONTAINER_BUILDERS,
@@ -25,6 +25,7 @@ from constricter.fix.values.inference import (
     operand_typed,
     scalar,
     texted,
+    undeclared,
 )
 from constricter.fix.values.loops import dict_view, targets_typed
 from constricter.fix.values.members import (
@@ -48,7 +49,7 @@ _PARAM: Final = "param"
 # a node's field, but a constant's value; a list holds `None` for a `**` key or a required keyword's default
 _Field: TypeAlias = ast.AST | list[ast.AST | str | None] | str | int | None
 # What types a value without its guessed names only as a guess of its own.
-_GUESSED_ALONE: Final = frozenset({TEXT, OPERAND, CLASSED})
+_GUESSED_ALONE: Final = frozenset({TEXT, OPERAND, CLASSED, DECLARED})
 _UNKNOWN: Final = "_constricter_unknown"  # a name no scope binds: a value of no known type
 _CERTAIN_BUILTINS: Final = frozenset(
     BUILTIN_RETURNS.keys() | CONTAINER_BUILDERS.keys() | ITERATORS | {"type", "getattr"},
@@ -197,11 +198,13 @@ def _guessed_call(node: ast.AST, known: Known, declared: Mapping[str, str]) -> s
     """Name the guess a call's own type is, whatever its arguments: a text overload's, an installed class's.
 
     Returns:
-      `TEXT` (see `texted`), `CLASSED` (see `classed`), or `None`.
+      `TEXT` (see `texted`), `DECLARED` (see `undeclared`), `CLASSED` (see `classed`), or `None`.
 
     """
     if texted(node, known, declared):
         return TEXT
+    if undeclared(node, known):
+        return DECLARED
     return CLASSED if classed(node, known, declared) else None
 
 

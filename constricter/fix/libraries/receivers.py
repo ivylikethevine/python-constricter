@@ -7,7 +7,7 @@ defined and its ancestors. Each match is `YES`, `NO` or `MAYBE`.
 """
 
 import ast
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Final, NamedTuple, cast
 
 from constricter.fix.core.known import Known
@@ -99,6 +99,70 @@ def matches(receiver: Receiver, signature: ReadSignature, bound: dict[str, str])
         del found[name]
     bound.update(found)
     return MAYBE if clashing and verdict == YES else verdict
+
+
+def argument_matches(
+    text: str,
+    pattern: str,
+    bounds: Mapping[str, str],
+    known: Known,
+) -> tuple[str, dict[str, str]]:
+    """Match an argument's type against a parameter's pattern naming type variables (`list[T]`).
+
+    As a receiver's (see `matches`): part by part, each type variable bound to what it stands
+    against, then held to its bound in `bounds` (`""`: one that can't be written, `MAYBE`).
+
+    Returns:
+      The verdict, `YES` only where every class fits and every bound holds; and what the type
+      variables are bound to, none unless every class fits, and none bound two ways.
+
+    """
+    receiver: Receiver = Receiver(text, known)
+    found: dict[str, str] = {}
+    if _unified(receiver, parsed(pattern), parsed(text), {}, found) != YES:
+        return MAYBE, {}
+    bound: dict[str, str] = {name: each for name, each in found.items() if each != _CLASHING}
+    verdict: str = YES if len(bound) == len(found) else MAYBE
+    name: str
+    each: str
+    for name, each in bound.items():
+        limit: str | None
+        if (limit := bounds.get(name)) is not None:
+            held: str = _either(receiver, [parsed(limit)], parsed(each), {}, {}) if limit else MAYBE
+            verdict = both(verdict, held)
+    return verdict, bound
+
+
+def variables_of(pattern: str) -> frozenset[str]:
+    """Name the type variables a pattern names: its bare names, not a dotted path's first part.
+
+    Returns:
+      Them.
+
+    """
+    tree: ast.expr = parsed(pattern)
+    rooted: set[int] = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    return frozenset(
+        node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and id(node) not in rooted
+    )
+
+
+def unioned(pattern: str) -> bool:
+    """Check whether a type variable is a union's member anywhere in a pattern (`T | None`, `list[T | int]`).
+
+    A type checker binds it to part of the argument's type there (`str` of a `str | None`), which
+    `argument_matches` would bind to all of it.
+
+    Returns:
+      Whether one is.
+
+    """
+    return any(
+        isinstance(member, ast.Name)
+        for node in ast.walk(parsed(pattern))
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr)
+        for member in (node.left, node.right)
+    )
 
 
 def _unified(

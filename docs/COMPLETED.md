@@ -281,6 +281,17 @@ What constricter does today and what was measured on the way, by scope. What's n
   462 on Django and 179 on SQLAlchemy, none bringing an error where the traced name is bound, and
   Django's tests the same after; pandas's traced tests take 99s on 14 workers, as they do untraced,
   Django's 20 minutes in one process.
+- **Item 9's traced errors, read again** (item 50). Of the 5 a traced fix brought on
+  `mega-12-21-2026-1347`: nibabel's `value = assign.value`, an `ast.Constant | ast.UnaryOp` its
+  function tests against each member, so mypy's last test is redundant, is now the nearest public
+  ancestor the run's standard-library classes share where the function tests the name's type
+  (`traced._shared`): `ast.expr`. pint's `quantity: Quantity` twice is right; mypy can't resolve
+  `Quantity` through the cycle the added type-checking import closes (the class is built through
+  its numpy facet), a checker's limit the run can't speak to. sqlalchemy's `fk` and `index` are
+  right by the run and expose declarations their bodies checked against `Any`: `skip_fn` declared
+  to take a `ForeignKeyConstraint` where its docstring says each `ForeignKey`, and `index.table` a
+  `Table | None` passed where a `FromClause` is declared; exposure, item 48's decision. No
+  refusal built.
 - **Annotations held to a run** (`python -m constricter.trace --check`, `constricter/witness.py`):
   each annotated parameter, each local declared `name: T` at every statement that binds it, each
   `return` (a coroutine's where `sys.monitoring` tells it from a suspension), a `*args: T` as a
@@ -949,6 +960,68 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   manager's method) and 44 Flask-SQLAlchemy ones. On `alt-12-19-2026-1414` and
   `alt-apps-extended-12-19-2026-1420` and `-1436` (16CPU/60GB), no suite changed by a fix and no
   type checker's new error traced to one.
+- **An installed function's call by the class its signatures return** (`classed`, a guess):
+  `np.array(rows)`, its arguments of no known type, an `np.ndarray`, where every signature they may
+  match returns that class bare; a type variable's bound counts only beside a signature naming the
+  class itself (`ReadSignature.bounded`: Django's `get_object_or_404(Check, ...)` isn't a `Model`).
+  Measured first on `mega-12-19-2026-0325` (`scripts/scratch/overload_agreement.py`): 2,986 of
+  numpy's 4,031 unfixed calls go to a function whose every overload returns an `ndarray`. On
+  `mega-12-21-2026-1347`'s union step: 3,497 guesses, 2,576 checked, 1 blamed (0.04 per 100),
+  2,077 of 2,084 told held (99.7%), the likely bars met; `call+classed` and its sets among the
+  likely ones.
+- **An installed typed base, reached through a base in another checked file.** A class's order
+  through other checked files ended at an installed package's class, so a test class under the
+  project's own `BaseTestCase(django.test.TestCase)` saw none of `TestCase`'s members; such a class
+  that declares its types ends the order as its last line (`crossed._order`). On
+  `mega-12-21-2026-1347`, healthchecks' unfixed calls on `self.client` 924 to none on a receiver of
+  no type (with the `public` guesses), inventree's 60 to 32, no error blamed on either.
+- **An installed private class, as its public base** (`public`, a guess). django-stubs' `Client.get`
+  returns `_MonkeyPatchedWSGIResponse`, a class for type checking alone no file can import: it's
+  written as its nearest public base (`HttpResponseBase`), through single bases, only where the
+  function reads nothing of the name a private class on the way binds (`r.json()`); decided over
+  importing the private class, which strict pyright reports (`fix/index/publics.py`). healthchecks'
+  tests are traced since its suite names its `script` (`manage.py test`, no pytest run). On
+  `alt-12-21-2026-1812`'s union step: 911 guesses, all checked, none blamed, 911 told, all held.
+- **A Django model's custom manager or query set** (`framework`, a guess). `Book.objects.public()`,
+  where `objects` is made of a checked class (`as_manager()`, a manager, `from_queryset(...)()`, or
+  an abstract base model's), by the method's declared return as the calling file writes it, else by
+  its body where every `return` is a query of `self`'s or what one gives (`values.query_methods`,
+  `index.custom_queries`). Measured first: of 1,471 bindings with no fix calling
+  `Model.objects.<method>(...)` on the Django corpora, 197 called such a method (readthedocs 131,
+  inventree 52, healthchecks 10); of the query set's own methods, inventree's were refused for a
+  `QuerySet` the module didn't import, so where django-stubs make `QuerySet` generic, a file naming a
+  Django model is offered it from `django.db.models` for type checking (`across._query_set`):
+  healthchecks' `QuerySet[...]` fixes 11 to 40, inventree's 0 to 116. Against HEAD in one process:
+  healthchecks 11 more (`Profile.objects.for_user(...)` a `Profile`, `Project.objects.for_api_key`
+  a `Project | None`), none lost; readthedocs none, its environment having no django-stubs, so no
+  `QuerySet[Model]` it can write, and its `create_key` and `invite` returning other things;
+  inventree none, its 52 being Django's own managers' (`ContentType.objects.get_for_model`).
+- **A generic function matched by its arguments** (item 52; a mega run's sets still to read). A
+  function of one signature returning a type variable a parameter binds is read as its overloads
+  are (`declared._generic`): alone (`def unwrap(self, value: T) -> T`, pydantic's
+  `smart_deepcopy(obj: Obj) -> Obj`), inside a parameter's generic class (`first(xs: list[T])`,
+  `pick(d: dict[K, T])`, django-stubs' `QuerySet[_T]`), bound by the argument's type arguments by
+  their places as a receiver's `self` is matched (`Accepts`' `g`, `receivers.argument_matches`),
+  installed packages' signatures and checked files' alike, none where the variable is a union's
+  member (`T | None`, which a checker binds to part of the type); and a return of it inside a class
+  (`def wrap(value: T) -> list[T]`, `own_overloads._templated`). Against HEAD in one process: the
+  standard library the same; pydantic 1 more certain fix (`json_schema =
+smart_deepcopy(list_schema)`); pandas 152, each `pd.read_excel(...)` a `DataFrame`, its other
+  overload's `dict[IntStrT, DataFrame]` now read (4 `view(dtype)` fixes through a union member,
+  right but refused); healthchecks' two `get_object_or_404(...)` a `Check` and a `Channel` (item
+  45), with 44 more `QuerySet[...]` fixes from the type-checking import of `QuerySet`.
+- **`echoed`'s overridden hooks** (item 47; a mega run's to read). A method a class under its own
+  in any checked file binds again isn't echoed (`fix/index/overridden.py`, `Known.overridden`):
+  pandas's `npvalue` (`_validate_setitem_value`, overridden in other files) and `op: ast.cmpop`,
+  both blamed on `mega-12-21-2026-1347`. Against HEAD in one process: pandas's 3 `echoed` guesses
+  withdrawn, the standard library and pydantic the same.
+- **An untyped package's alias of a function** (item 51). `G(Project)` after
+  `from django_dynamic_fixture import G`: the package's `G = get` takes `get`'s signature as it is
+  where it's assigned (`declared._function_alias`), so the call is `get`'s, a `Project`
+  (`declared`); a name bound to anything else later has none. No corpus calls such an alias; the
+  stand-in package's test holds it. Against HEAD in one process, with item 55's and the traced
+  reading below: the standard library, pydantic and pandas the same (pandas's 152 more fixes in
+  the same run are item 52's `read_excel`).
 
 ## Command and output
 
@@ -2171,6 +2244,21 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   conventions (under `--fix`, above) now guess. Not added: paperless-ngx (OCR packages to install), prefect (a
   framework more than an application), PythonDataScienceHandbook (its notebooks' licence
   CC-BY-NC-ND). Each checkout with no pytest settings of its own is given empty ones (above).
+
+- **Open questions answered from `mega-12-21-2026-1347`'s records.** The union step's checked
+  hints fell by about 2,500 between `mega-12-16-2026-2258` and `mega-12-19-2026-0325` because hints
+  are asked only for what `--fix` leaves untyped, and the mechanisms built between them typed more
+  first: pandas's agreed hints 5,037 to 2,012 while its union-step fixes rose 52,845 to 53,807,
+  xarray's 2,465 to 1,852. urllib3's 2 union-step errors (`test_assert_hostname_invalid_san` and a
+  proxy test) were its dummy server's EADDRINUSE on the busy machine, the retry leaving a socket
+  open that pytest's unraisable-exception check fails at setup: no fix's. nibabel's union step
+  fails no test there. matplotlib's 99, 98 and 33 fewer hinted fixes were `mega-11-16-2026-1443`
+  against `-11-11`; its hinted steps now fix 12,702, 12,707 and 13,411 against `fix-unsafe`'s
+  11,207, so not read further. What a second pass still fixes after one checker's hints
+  (`report.json`'s `left`): the standard library 4, 1 and 9 after basedpyright's, ty's and
+  pyrefly's, pip 2 and 5, celery 6 and yt-dlp 1 after basedpyright's, the union step none (twisted's
+  12 and dask's 5 of earlier runs gone). pip's hinted steps read all 5 rounds from the store and
+  held 0.88 to 0.91 GB given 0.55 to 0.57, 26 to 44 seconds.
 
 ## CI, security and releases
 

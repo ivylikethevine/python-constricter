@@ -452,6 +452,16 @@ def _ancestors(path: str) -> tuple[str, ...]:
     return tuple(_BASES[path].split(",")) if path in _BASES else ()
 
 
+def ancestors(path: str) -> tuple[str, ...]:
+    """List a standard-library class's public ancestors, nearest first (`ast.Constant`'s `ast.expr`).
+
+    Returns:
+      Them; none for a class the tables don't have.
+
+    """
+    return _ancestors(path)
+
+
 class Method(NamedTuple):
     """A standard-library method whose arguments decide its type, on a receiver of a known type.
 

@@ -56,6 +56,7 @@ _Line: TypeAlias = tuple[Module, str]  # a class in a method resolution order: i
 _GET: Final = "__get__"
 _SELF: Final = "Self"  # a generic class's method returning its receiver (see `GenericClass`)
 _OUT: Final = "?"  # before a base out of sight, which ends a class's order (see `above`)
+_DOT: Final = "."
 _PASSED: Final = frozenset({classvars.OBJECT, *classvars.PASSED_OVER})  # bases that bind nothing
 _Table: TypeAlias = Callable[[Module], Mapping[str, Mapping[str, str]]]  # a kind of member, by class
 
@@ -198,6 +199,57 @@ def _bound_members(module: Module, name: str, seen: set[str]) -> frozenset[str]:
     return frozenset(module.bound[name]).union(
         *(_bound_members(module, base, seen) for base in module.bases.get(name, ())),
     )
+
+
+def whole_members(catalog: Index, path: Path) -> dict[str, frozenset[str] | None]:
+    """Name every member of each class other checked files define that the file at `path` names.
+
+    Through its whole method resolution order (see `whole`), as the file spells the class.
+
+    Returns:
+      Each one's members, `None` for one with a base out of sight; nothing for a file `catalog`
+      doesn't have.
+
+    """
+    target: Module | None
+    if (target := module_at(catalog, path)) is None:
+        return {}
+    return {
+        key: whole(catalog.modules, defined)
+        for key, defined in spelled_classes(catalog, target, (target.names, target.attributes), set())
+    }
+
+
+def whole(modules: Mapping[str, Module], defined: tuple[Module, str]) -> frozenset[str] | None:
+    """Name what a class's body and every class above it bind, through its method resolution order.
+
+    The checked files' classes, the first installed package's class that declares its types (its
+    tables hold its own file's bases'), and a builtin base's own (`dir(dict)`).
+
+    Returns:
+      Them; `None` past any other base out of sight (a computed one, an untyped or generic
+      installed class, a standard-library class): it may have anything.
+
+    """
+    found: set[str] = set()
+    sighted: set[str] = set()
+    each: str
+    for each in _order(modules, f"{defined[0].name}.{defined[1]}", frozenset()):
+        out: str = each.removeprefix(_OUT)
+        where: str
+        name: str
+        where, _, name = out.rpartition(_DOT)
+        module: Module | None = modules.get(where)
+        if each == out and module is not None:
+            found.update(module.bound.get(name, ()))
+            sighted.add(out)
+        elif module is not None and module.installed and out in sighted:
+            continue  # a typed installed class, whose tables hold what it takes
+        elif not where and name in classvars.BUILTIN_BASES:
+            found.update(classvars.BUILTIN_BASES[name])
+        else:
+            return None
+    return frozenset(found)
 
 
 def guarded_classes(
@@ -582,7 +634,10 @@ def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, st
     """Name the classes other checked files define above a class, in its method resolution order.
 
     Python's linearisation, over the checked files' classes, passing over `object`, `abc.ABC` and
-    `typing.Generic`, up to the first base out of sight: another package's, a builtin, a generic
+    `typing.Generic`, and the first installed package's class that declares its types, whose tables
+    hold its own file's bases' members (`django.test.TestCase`'s `client`, under a project's
+    `BaseTestCase`), up to the first base out of sight: an untyped or generic installed class, a
+    builtin, a generic
     class whose parameters aren't read (see `_generic_line`), a computed one, or one given a
     keyword, which may bind any name, and so ends it. A decorated class, or one given a metaclass, is
     followed: neither unbinds what its body binds. The class's own file's classes are left out: its
@@ -626,9 +681,14 @@ def _order(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) ->
     where: str
     name: str
     where, _, name = defined.rpartition(".")
-    module: Module | None = modules.get(where)
-    if module is None or module.installed:
+    module: Module | None
+    if (module := modules.get(where)) is None:
         return [f"{_OUT}{defined}"]
+    if module.installed:
+        # A class of a package that declares its types ends the order: its tables hold what it
+        # takes from its own file's classes, and what's above those is out of sight.
+        typed: bool = not module.untyped and name in module.bound and name not in module.generics
+        return [defined, f"{_OUT}{defined}"] if typed else [f"{_OUT}{defined}"]
     if (
         name not in module.bases
         or (name in module.generics and _generic_line(modules, (module, name)) is None)

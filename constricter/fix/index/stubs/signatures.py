@@ -25,6 +25,8 @@ from constricter.fix.core.signatures import (
     CONTAINER_BINDS,
     CONTAINER_VERDICTS,
     ELEMENT_VERDICTS,
+    GENERIC_BINDS,
+    GENERIC_BOUNDS,
     LITERALS,
     Accepts,
     Constant,
@@ -77,6 +79,7 @@ from constricter.fix.index.stubs.declared import Alias, Class, Declarations, Sig
 from constricter.fix.index.stubs.names import ALIAS_DEPTH, ARG, Resolved, Resolver
 from constricter.fix.index.stubs.read import MEMO, Asked, Expanded
 from constricter.fix.libraries.overloads import CONTAINERS, SCALARS, substituted
+from constricter.fix.libraries.receivers import unioned, variables_of
 from constricter.source.words import EVAL
 
 _BAR: Final = " | "
@@ -232,10 +235,10 @@ class Reader(Resolver):
             for param in signature.params
         )
         returns: str | None
-        klass: str | None
+        klass: tuple[str | None, bool]  # the class it returns, and whether it's a bound (see `_head_class`)
         returns, klass = self._returns(signature.returns, scope)
         if signature.self_type is None:
-            return ReadSignature(params, returns, None, klass=klass)
+            return ReadSignature(params, returns, None, klass=klass[0], bounded=klass[1])
         # A method declaring its `self` (`self: NDArray[ScalarT]`) is for such instances alone.
         receiver: str | None = self.pattern(parse_text(signature.self_type), scope)
         # Each type variable `self`'s pattern names, bounded (its constraints, for a constrained one).
@@ -263,10 +266,10 @@ class Reader(Resolver):
             None if receiver is not None else [MAYBE],
             receiver,
             tuple(bounds),
-            klass,
+            *klass,
         )
 
-    def _returns(self, declared: str | None, scope: Scope) -> tuple[str | None, str | None]:
+    def _returns(self, declared: str | None, scope: Scope) -> tuple[str | None, tuple[str | None, bool]]:
         """Read a signature's declared return: as a template, and as the class it is (see `_head_class`).
 
         Returns:
@@ -274,35 +277,46 @@ class Reader(Resolver):
 
         """
         if declared is None:
-            return None, None
+            return None, (None, False)
         expr: ast.expr = ast.parse(declared, mode=EVAL).body
-        return self._template(expr, scope, 0), self._head_class(expr, scope, 0)
+        return self._template(expr, scope, 0), self._head_class(expr, scope, 0, bounded=False)
 
-    def _head_class(self, expr: ast.expr, scope: Scope, hops: int) -> str | None:
+    def _head_class(
+        self,
+        expr: ast.expr,
+        scope: Scope,
+        hops: int,
+        *,
+        bounded: bool,
+    ) -> tuple[str | None, bool]:
         """Find the class a return is, whatever binds its type variables (see `ReadSignature.klass`).
 
         A subscript's class; an alias's value's; a type variable's bound's (not a constrained one's).
+        `bounded`: whether a type variable's bound was read on the way.
 
         Returns:
           Its public dotted path, where an installed package defines it and every type parameter of
-          it has a default, or it has none (a type checker reads it bare); else `None`.
+          it has a default, or it has none (a type checker reads it bare), else `None`; and whether
+          it's a type variable's bound (see `ReadSignature.bounded`).
 
         """
         if hops > ALIAS_DEPTH:
-            return None
-        found: str | tuple[ast.expr, Scope] | None = self._head_step(expr, scope)
-        return self._head_class(found[0], found[1], hops + 1) if isinstance(found, tuple) else found
+            return None, False
+        found: str | tuple[ast.expr, Scope, bool] | None = self._head_step(expr, scope)
+        if not isinstance(found, tuple):
+            return found, bounded and found is not None
+        return self._head_class(found[0], found[1], hops + 1, bounded=bounded or found[2])
 
-    def _head_step(self, expr: ast.expr, scope: Scope) -> str | tuple[ast.expr, Scope] | None:
+    def _head_step(self, expr: ast.expr, scope: Scope) -> str | tuple[ast.expr, Scope, bool] | None:
         """Take one step of `_head_class`.
 
         Returns:
           The class's path; what to read next, and where (a quoted annotation, an alias's value, a
-          type variable's bound); or `None`.
+          type variable's bound), with whether it's a bound; or `None`.
 
         """
         if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
-            return parse_text(expr.value), scope
+            return parse_text(expr.value), scope, False
         head: ast.expr = expr.value if isinstance(expr, ast.Subscript) else expr
         resolved: Resolved | None = (
             self.resolve(head, scope) if isinstance(head, ast.Name | ast.Attribute) else None
@@ -310,10 +324,12 @@ class Reader(Resolver):
         if resolved is None:
             return None
         if not isinstance(resolved, Atom):
-            return parse_text(resolved[0].value), resolved[1]
+            return parse_text(resolved[0].value), resolved[1], False
         if resolved.kind == VAR:
             bound: str | None = None if resolved.constrained or resolved.scope is None else resolved.bound
-            return None if bound is None or resolved.scope is None else (parse_text(bound), resolved.scope)
+            return (
+                None if bound is None or resolved.scope is None else (parse_text(bound), resolved.scope, True)
+            )
         generic: bool = (
             resolved.kind != CLASS
             or resolved.module is None
@@ -394,6 +410,7 @@ class Reader(Resolver):
             if class_bounded(atoms):
                 found[CLASS_BOUNDED] = True
         self._containers(atoms, scope, found)
+        self._generic(annotation, atoms, scope, found)
         if not scope.module.installed:  # a checked file's: by the checked files' classes it names
             own_types.accept(self.modules, atoms, lambda arg, where: self._atoms(arg, where, 1), found)
         return found
@@ -430,6 +447,35 @@ class Reader(Resolver):
             and owned(only, scope.owner)
         ):
             found[CONTAINER_BINDS] = only.name
+
+    def _generic(self, annotation: ast.expr, atoms: Sequence[Atom], scope: Scope, found: Accepts) -> None:
+        """Add a parameter's pattern to `found`, where it names type variables inside a generic class.
+
+        `list[T]`, `dict[K, T]`, Django's `type[_T] | Manager[_T] | QuerySet[_T]`: an argument's
+        type binds them by their places (see `Accepts`), each bounded one's bound written too. None
+        where a variable is constrained, a `ParamSpec`, or a union's member (`T | None`, which binds
+        part of an argument's type); nor for a type variable alone (`atoms`), which `t` and `bc` bind.
+        """
+        if len(atoms) == 1 and atoms[0].kind == VAR:
+            return
+        pattern: str | None = self.pattern(annotation, scope)
+        variables: frozenset[str] = frozenset() if pattern is None else variables_of(pattern)
+        if pattern is None or not variables or unioned(pattern):
+            return
+        bounds: dict[str, str] = {}
+        name: str
+        for name in sorted(variables):
+            resolved: Resolved | None = self.resolve(ast.Name(name), scope)
+            if not isinstance(resolved, Atom) or resolved.kind != VAR or resolved.constrained:
+                return
+            if resolved.bound is None:
+                continue
+            if resolved.bound == PARAM_SPEC or resolved.scope is None:
+                return
+            bounds[name] = self.pattern(parse_text(resolved.bound), resolved.scope) or ""
+        found[GENERIC_BINDS] = pattern
+        if bounds:
+            found[GENERIC_BOUNDS] = bounds
 
     def _container(self, atom: Atom, container: str, hops: int) -> Taken:
         """Decide whether one atom takes a builtin `container` argument, and what its elements must be.

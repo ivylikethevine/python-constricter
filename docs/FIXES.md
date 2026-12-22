@@ -23,7 +23,9 @@ the value decides it, for a plain `name = value` in a function or module body:
   `xs.append(0.5)`, is a `list[float]`), others as their union (a guess, `joined`), and no fix where
   what's added isn't known;
 - a call to a capitalised name (`path = Path(...)` gives `Path`, a guess; not a standard-library
-  function, `ET.Comment(...)`), or to a class the checked files define whatever its name's case
+  function, `ET.Comment(...)`, nor a name the module it's imported from binds by assignment, a
+  checked file's, or an installed package's to a function it defines: `G = get`), or to a class
+  the checked files define whatever its name's case
   (`_Definitions()`), if it can be written as a type: a name or dotted name whose first name the
   module binds only by an import or a class statement (not `Klass = ...`, `self.api.X()`,
   `make().X()`); or to a plain function that declares its return type, by an annotation or a
@@ -125,16 +127,28 @@ the value decides it, for a plain `name = value` in a function or module body:
   `Book._default_manager`), through any of the query set's own methods (`filter`, `order_by`,
   `all`, ...): `get`, `create`, `latest`, `earliest` a `Book`, `first` and `last` a `Book | None`,
   `count` and `update` an `int`, `exists` a `bool`, and a query set itself `QuerySet[Book]` where
-  the module imports Django's `QuerySet`; on a Flask-SQLAlchemy model (under a `db.Model` whose `db`
-  is a `flask_sqlalchemy.SQLAlchemy()`), `Book.query`'s the same way: `one`, `first_or_404`,
-  `get_or_404` a `Book`, `first`, `one_or_none`, `get` a `Book | None`, `all` a `list[Book]`,
-  `count` an `int`. A custom manager's or query's own methods aren't typed;
+  the module imports Django's `QuerySet`, or where django-stubs, installed, make it generic (then
+  imported from `django.db.models` for type checking). A custom manager's or query set's own method
+  (a model's `objects = BookQuerySet.as_manager()`, `BookManager()` or
+  `BookManager.from_queryset(BookQuerySet)()`, a class the checked files define, or an abstract
+  base model's), called on `Book.objects`: by its declared return, as the calling file can write
+  it (`for_user(self, user) -> Profile`), else by its body, where every `return` is a query of
+  `self`'s (`self.filter(...)`, `self.get_queryset()`, `super().get_queryset()`, a name bound only to
+  such, another such method of the class, two joined by `|` or `&`), through the query set's own
+  methods, or what one of those gives at the end: `public()`, returning
+  `self.filter(...).distinct()`, a `QuerySet[Book]`; not one a class under it defines again, one
+  returning a parameter's or a loop's value, or a generator. On a Flask-SQLAlchemy model (under a
+  `db.Model` whose `db` is a `flask_sqlalchemy.SQLAlchemy()`), `Book.query`'s the same way: `one`,
+  `first_or_404`, `get_or_404` a `Book`, `first`, `one_or_none`, `get` a `Book | None`, `all` a
+  `list[Book]`, `count` an `int`;
 - a method a class doesn't define, called on `self` or any value typed as the class: the base's that
   defines it, in Python's method resolution order, among the module's own classes (each defined
   once, not generic) and then a class another checked file defines (the CLI only), with what it
   takes from its own file's classes and then from the classes above it in other checked files, in
-  its order, up to a base out of sight (another package's, a builtin, a computed one), which ends
-  the search; a method declared there to return a bare `Self` gives the receiver's class
+  its order, to an installed package's class that declares its types, with what that takes from its
+  own file's classes (`self.client` under a project's `BaseTestCase(django.test.TestCase)`, with
+  django-stubs installed), up to a base out of sight (an untyped or generic installed class, a
+  builtin, a computed one), which ends the search; a method declared there to return a bare `Self` gives the receiver's class
   (`df.copy()`, `DataFrame` in one file and `copy` on its base in another). A generic base there
   takes the arguments a class below it gives its parameters (`DataFrameGroupBy(GroupBy[DataFrame])`:
   `GroupBy`'s `count() -> NDFrameT` is a `DataFrame`), and passes them on to its own bases
@@ -164,8 +178,8 @@ the value decides it, for a plain `name = value` in a function or module body:
 - an attribute a class doesn't declare, read of `self` or any value typed as the class: the base's
   that does (an annotation, a `self.x: T`, a `@property`), found as an inherited method is, among
   the module's own classes and then a class another checked file defines (the CLI only), with what
-  that takes from its own file's classes and from those above it in other checked files, as for a
-  method; a class's own attribute (`cls.limit`) the same way, among
+  that takes from its own file's classes and from those above it in other checked files, an
+  installed package's typed class last, as for a method; a class's own attribute (`cls.limit`) the same way, among
   the module's classes. A property declared to return `Self` is the receiver's class. Nothing for a
   name a class before it binds another way, past one out of sight or a generic base in the module's
   own classes, or for one naming a generic base's parameter none binds, or for another
@@ -254,7 +268,8 @@ the value decides it, for a plain `name = value` in a function or module body:
   guess (`text`): its arguments of no known type taken for `str`s, `os.path.join(root, name)` is a
   `str`, `os.listdir(path)` a `list[str]`, `re.compile(pattern)` a `re.Pattern[str]`; only where
   taking them for `bytes` gives that type with `str` written `bytes`, and for `int`s doesn't (as
-  `copy.copy(x)`'s type variable does);
+  `copy.copy(x)`'s type variable does), and not where another argument is typed by a type
+  variable (beets' `path: AnyStr`, whose paths are `bytes`): the caller's type decides;
 - a member of a generic class the module or another checked file defines (`class Result(Generic[T])`,
   `class Box[T]`), its type parameters bound by the receiver's arguments: `rows.first()` on a
   `Result[Row]` whose `first` returns `T | None` is a `Row | None`, a property or an annotated
@@ -320,8 +335,8 @@ the value decides it, for a plain `name = value` in a function or module body:
   (`def pick(self, fallback): return fallback`) types each call by what that call passes for it, by
   its place or its name, a guess (`echoed`): `chosen = self.pick(3)` is an `int`. Only a plain,
   undecorated method declaring no return, the parameter unannotated and bound nowhere else in it,
-  and no class under its own in the module defining the method again (a hook whose default gives
-  its argument back); not a call that leaves the parameter its default or passes a `*` or a `**`.
+  and no class under its own defining the method again, in the module or (the CLI only) in any
+  checked file (a hook whose default gives its argument back, `_validate_setitem_value`); not a call that leaves the parameter its default or passes a `*` or a `**`.
   A generator function counts by
   its `yield`s instead: each a statement of its own
   (nothing is sent in), all of one type `T`, and no `return` of a value, give a
@@ -626,7 +641,15 @@ the file imports re-exports has its members there (`pytest.LogCaptureFixture`'s 
 types (`np.array(rows)`, `rows` of no known type: an `NDArray[ScalarT]` of no bound scalar, the
 argument's own array class, an `NDArray[Any]`), but each is one class a type checker reads bare,
 through aliases and type variables' bounds, the call is that class, as a guess (`classed`):
-`np.ndarray`.
+`np.ndarray`. A bound counts only beside a signature returning the class itself, since an argument
+may bind the variable to a class below it: Django's `get_object_or_404(Check, ...)`, whose every
+signature returns a variable bound to `Model`, has no guess.
+A class such a package keeps to itself (a private name, declared for type checking alone), which
+no file can import, is written as its nearest public base, as a guess (`public`): through single
+bases, private ones, to the first public class of a public module, not generic. Only in a
+function, and where it reads nothing of the name that a private class on the way binds:
+django-stubs' `Client.get` returns `_MonkeyPatchedWSGIResponse`, so `r = self.client.get(url)` is
+an `HttpResponseBase` where the test reads `r.status_code`, and none where it reads `r.json()`.
 
 An installed package that declares no types (no `py.typed`, no stubs) is typed by typeshed's
 third-party stubs where basedpyright, installed on the same path, bundles a set for it
@@ -637,8 +660,15 @@ guesses below where it's another, or the distribution isn't found; a module the 
 partial set's) is left to the package's own source. Otherwise it is read for its own
 annotations, as pyright reads one: its functions' and methods' declared returns type the calls
 into it as guesses (`declared`, with `returned`), through its re-exports (`pd.date_range(...)` is a
-`DatetimeIndex` under `--unsafe-fixes`); its classes' attributes, its classmethods and its
-overloads aren't offered. Not `typing_extensions`, whose classes are typing forms typed by
+`DatetimeIndex` under `--unsafe-fixes`), and its classes' declared attributes type the reads of
+them the same way (`frame.columns`, of a class declaring `columns: Index`, is an `Index`, a guess
+of kind `declared`), as do its classmethods' and staticmethods' called on the class
+(`DataFrame.from_records(...)`); its overloads aren't offered, nor a descriptor's `__get__` (pandas's
+`DataFrame.columns`, an `AxisProperty`). A function of one signature returning the class a `type[T]` parameter
+takes is matched as a typed package's is, as a guess too: django-dynamic-fixture's
+`get(Project, ...)`, declared `-> INSTANCE_TYPE` for a `Type[INSTANCE_TYPE]`, is a `Project`; so is
+`G(Project, ...)`, its `G = get` taking `get`'s signature as it is where the module assigns it (a
+name bound to any other value later has none). Not `typing_extensions`, whose classes are typing forms typed by
 typeshed: `TypeVar("T")` is never a `TypeVar`. `mypy_extensions` is read for its classes alone
 (`tag: u8 = read_tag(data)`), its typing forms (`TypedDict`, `Arg`) being none.
 
@@ -660,8 +690,14 @@ a generic class without its arguments; but for a type variable alone that a para
 class (`kind: type[T]`), the module's own or one a checked file defines, which a call passing a class
 names: `query_one("#x", Static)` is a `Static`, overloaded or not (an undecorated function or method
 with that one signature), `query_one("#x", int)` an `int`, and nothing for a generic class without
-its arguments or a builtin outside the variable's bound. One signature binding no class
-(`engine: type[Base]) -> Base`) leaves its declared return, whatever its argument. Overloads under
+its arguments or a builtin outside the variable's bound. So is a type variable alone that a
+parameter alone binds (`def unwrap(self, value: T) -> T`, `smart_deepcopy(obj: Obj) -> Obj`): the
+call is what it passes, as the call writes it; and one inside a generic class a parameter names
+(`first(xs: list[T])`, by an argument's type arguments, as an installed package's are below):
+`first(["a"])` is a `str`; and a return naming such a variable inside a class: `wrap(1)`, of
+`def wrap(value: T) -> list[T]`, is a `list[int]` (nothing where the return names a class the calling
+file can't write). One signature binding no class (`engine: type[Base]) -> Base`) leaves its declared return,
+whatever its argument. Overloads under
 `if TYPE_CHECKING:` are read, and a subclass takes a checked base's method, up to a class binding the
 name or a base that can't be followed.
 
@@ -675,8 +711,14 @@ standard-library class it names (`SupportsIndex`) by the `scalars` table; and a 
 argument binds a `type[T]` parameter's `T`, as does an alias of one (`np.int32`). A builtin
 container argument is taken by its elements where the parameter says what they must be
 (`tuple[int, ...]`), and binds a bounded type variable its bound takes (numpy's shape: `(n, 2)` is a
-`tuple[int, int]`). An installed class's methods are matched the same way, on a receiver whose type
-is known: its type arguments bind the class's type parameters, `Self` is the receiver's type, and a
+`tuple[int, int]`). A parameter naming its type variables inside a generic class (`list[T]`,
+`dict[K, T]`, django-stubs' `get_object_or_404(klass: type[_T] | Manager[_T] | QuerySet[_T])`) is
+matched as a receiver's `self` is (below): an argument whose type is that class binds each variable
+by its type argument at that place (`get_object_or_404(Check.objects.filter(...))` is a `Check`),
+held to its bound, where a class that certainly isn't one leaves the parameter as it was read; a
+variable it binds two ways stays unbound, and one that is a union's member (`T | None`,
+`DTypeT | _HasDType[DTypeT]`), which a checker binds to part of an argument's type, binds nothing. An installed class's methods are matched the same way, on
+a receiver whose type is known: its type arguments bind the class's type parameters, `Self` is the receiver's type, and a
 method its class inherits is its base's. A method declaring its `self`
 (`def sum(self: NDArray[ScalarT]) -> ScalarT`) is matched against the receiver's type: argument by
 argument, a type variable bound to what's there and checked against its bound, and a class by the
@@ -795,14 +837,19 @@ than the fix says, the fix is changed, made a guess, or not offered:
   `int` it's bound to), and `total = 0` then `total += 0.5` declares `total: float` (fix kind
   `rebound`); another type that doesn't fit (`x = 1` then `x = "a"`, a class and its base) leaves it
   untyped. A later value whose type isn't known may be anything, which makes the fix a guess, and no
-  fix where it's bound in another arm of the first one's `if`, `try` or `match` (`dtype = "None"`,
+  fix where a type checker hints it another type (`--infer-with`), even one `--fix` takes as no fix
+  of its own (httpx's `item: str`, later hinted `tuple[str, str | int | float | bool | None]`);
+  none where it's bound in another arm of the first one's `if`, `try` or `match` (`dtype = "None"`,
   `else: dtype = self.categories.dtype`): only one arm runs, and a checker that knows the other's
   type holds it to the first's. Nor where it's bound again to a call on itself of no known type
   (`item = proper(item)`, `match = match.groupdict()`, `code = table.get(code) or SYNTAX`), a
   conversion as often as not; a number by an augmented assignment with an operand of no known type
   (`factor *= other`); an empty display of another class (`flag = any(xs)`, then `flag = {}`),
   which a checker holds to the first's; or, for a loop's target, any value of no known type past
-  the loop: another use of the name, which the loop's values say nothing of. A class or alias the file spells two ways is one type (`CoreSchema`
+  the loop: another use of the name, which the loop's values say nothing of. Nor where it's read as
+  a container after such a binding (`build = resp.data`, then `build["state"]`) and the fix's class
+  has no `__getitem__` through any base it has: one under `dict`, under `Index` in another checked
+  file or under a base out of sight may take a subscript, and keeps the fix. A class or alias the file spells two ways is one type (`CoreSchema`
   and `core_schema.CoreSchema`, after importing the name and its module; the CLI only, whose index
   says where each is defined);
 - after it's bound again, a name is what it was bound to: certain where that's a member of its
@@ -984,11 +1031,24 @@ A hint is used only as an annotation the file can hold:
   mypy takes `self` for its class, where pyrefly hints `Self` (`type(self)(...)`, `self[mask]`);
 - a name bound again later has no fix unless every later value is known to fit the hint: the hint is
   the first value's type alone (`n = values.mean()`, hinted `np.float64`, then `n = len(values)`);
+- a `bool` hint for a comparison of a value known to be no builtin's (`np.nanmin(a) < b`) is
+  dropped: a class's comparison may give anything, numpy's a `numpy.bool`, which mypy reads it as;
+- a hint for a value resting on a call of a checked function that declares no return (the module's
+  own, or another checked file's), read through attributes, calls, subscripts and the function's
+  names bound once (`repos = get_repositories(session)`, then `repos.groups.get(...)`), is marked
+  `unseen`, a set of its own: mypy reads such a call as `Any`, so the type is one a project checked
+  by mypy never saw;
+- a hint naming what the module's top level binds to a plain value (a literal or a display:
+  urllib3's `SSLContext = None` before a `try:` imports the class) is no fix, the name a variable
+  to a type checker; nor is one for a module-level name a `class` or a `def` declares in another
+  arm (pydantic's `class IPvAnyAddress` beside `if TYPE_CHECKING:`'s `IPvAnyAddress = ...`);
 - `TypeAlias`, which a checker hints an alias's assignment as, declares a module body's alias
   written as a subscript or a union (`Json: TypeAlias = dict[str, "Json"] | str`): named as the
   module's imports can (`typing`'s or `typing_extensions`'s), else imported from `typing` unless
-  `min-python` is older than 3.10, where the import would fail. Never a bare class's alias (`Alias = Class`), which declared one loses the class's type parameters, nor a
-  function's local.
+  `min-python` is older than 3.10, where the import would fail. Never a bare class's alias
+  (`Alias = Class`), which declared one loses the class's type parameters, nor a function's local,
+  nor a value with a call, a number or a `bytes` in it outside a `Literal` (nibabel's
+  `MAX_FLOAT = sctypes["float"][-1]`), which is no type expression.
 
 A hint carries the edits an editor applies to accept it: the annotation, and an import for each
 class in it the file doesn't have, which basedpyright, ty and pyrefly send as a statement to add
@@ -1004,7 +1064,12 @@ one writing bare a name the file binds to a module, or one its edits import from
 than the file's is defined: sphinx's `img: Image`, `PIL.Image.Image` where the file's `Image` is the
 module (`from PIL import Image`), and httpx's `resp: Response`, httpcore's class where the file's
 `Response` is httpx's own; an edit spelling the class otherwise (`datetime.datetime`, where the file
-imports the module `datetime`) is judged in its place. A type alias naming a type variable, in a forward reference alone too
+imports the module `datetime`) is judged in its place. Which class a hint means is what its edit
+says: the import it adds (basedpyright's `from h2.events import Event`), or the dotted name it writes
+through a module the file imports (ty's and pyrefly's `list[h2.events.Event]`, after
+`import h2.events`); and a class from a module no checked file is, an installed package's the index
+didn't read included, is never a checked file's own (hypercorn's `Event`): the hint's
+`list[Event]` is dropped, ty's and pyrefly's written as their edits spell it. A type alias naming a type variable, in a forward reference alone too
 (`Union["Mapper[_T]", "AliasedInsp[_T]"]`), takes arguments as a generic class does: neither a
 hint's edit nor a fix writes it bare (a fix copying another file's bare annotation of it included). Where what a hint shows names something the file
 can't, the annotation as its edit spells it is judged too (`things.Thing[str]`, through
@@ -1150,7 +1215,11 @@ given too: for the bindings `--fix` can't type itself, each a guess (fix kind `t
 hint is (not vague, not too deep, no generic class bare, every name one the file can use). A class
 the file doesn't name is imported under `if TYPE_CHECKING:`, where the checked files or an installed
 package's public module define it. Up to three types seen for one name are their union, which is a
-fix only where the function tests the name, as a checker's union is.
+fix only where the function tests the name, as a checker's union is. A name the function tests the
+type of, whose run saw two or more of the standard library's classes, is the nearest public
+ancestor they share instead: the classes are cases it tells apart of a type wider than the run saw
+(nibabel's `value = assign.value`, an `ast.Constant` or an `ast.UnaryOp`, then tested against
+each, is an `ast.expr`); classes sharing none, or not all the standard library's, stay their union.
 
 Only a local no annotation types gets one: a name an assignment or a `for` loop binds to a value
 taken from a parameter no checker types (`row = rows[0].load()`, `made = make(n)`,
@@ -1251,6 +1320,7 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `checker`       | a type checker's inferred type, from its inlay hints (`--infer-with`; a guess)                |
 | `traced`        | what a traced run bound the name to (`--infer-from`; a guess)                                 |
 | `agreed`        | with `checker`: a later type checker's hint gives the same type (a guess)                     |
+| `unseen`        | with `checker`: the value rests on a call of a checked function declaring no return (a guess) |
 | `rebound`       | a name later bound to a wider type: the type every value fits (`int`, then `float`)           |
 | `optional`      | `x = None`, then only ever a value of one known type `T`: `T \| None`                         |
 | `filled`        | an empty container, then only what the function adds to it (a guess)                          |
@@ -1269,6 +1339,7 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `framework`     | a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)            |
 | `classed`       | an installed function's call, by the class each signature it may match returns (a guess)      |
 | `declared`      | an installed package's own annotation, or typeshed's stub for another version of it (a guess) |
+| `public`        | an installed package's private class, as its nearest public base, nothing else read (a guess) |
 
 The wider types `fix-widen` adds are kinds too: see [below](#wider-types-fix-widen).
 

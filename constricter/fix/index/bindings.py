@@ -203,13 +203,15 @@ def variables(body: Sequence[ast.stmt]) -> frozenset[str]:
     A name bound to a call's result (`Observer = _get_observer_cls()`), unless the call makes a type
     (`ShuffleId = NewType("ShuffleId", str)`, a `namedtuple`, an `Enum`; `_MAKERS`), or bound, by
     assignment or import, in more than one arm of an `if` or a `try` (`if is_linux(): from .inotify
-    import InotifyObserver as Observer` / `else: ...`), whatever the test.
+    import InotifyObserver as Observer` / `else: ...`), whatever the test. And a name bound to a
+    function the top level defines (`G = get = _get`, django-dynamic-fixture's): a function, whatever
+    its name's case.
 
     Returns:
       Each such name.
 
     """
-    called: set[str] = set()
+    called: set[str] = set(_functions_bound(body))
     counts: Counter[str] = Counter()
     stmt: ast.stmt
     name: str
@@ -237,6 +239,27 @@ def variables(body: Sequence[ast.stmt]) -> frozenset[str]:
             case _:
                 pass
     return frozenset(called) | frozenset(each for each, count in counts.items() if count > 1)
+
+
+def _functions_bound(body: Sequence[ast.stmt]) -> frozenset[str]:
+    """Name what a module's top level binds to a function it defines: `G = get`, `G = get = _get`.
+
+    By the last binding of each, in order: one bound to anything else after is none.
+
+    Returns:
+      Each such name.
+
+    """
+    functions: set[str] = set()
+    bound: dict[str, bool] = {}
+    stmt: ast.stmt
+    for stmt in body:
+        if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef):
+            functions.add(stmt.name)
+        elif isinstance(stmt, ast.Assign):
+            function: bool = isinstance(stmt.value, ast.Name) and stmt.value.id in functions
+            bound.update((target.id, function) for target in stmt.targets if isinstance(target, ast.Name))
+    return frozenset(name for name, function in bound.items() if function and name not in functions)
 
 
 def _bound(body: Sequence[ast.stmt]) -> Counter[str]:

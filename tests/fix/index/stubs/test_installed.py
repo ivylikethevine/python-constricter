@@ -923,6 +923,11 @@ OVERLOADED: Final = {
         def looped(obj: bytes) -> Loop: ...
         @overload
         def looped(obj: object) -> Around: ...
+
+        @overload
+        def bound[A: Array](obj: A) -> A: ...
+        @overload
+        def bound[B: Array](obj: type[B]) -> B: ...
     """,
 }
 MAKING: Final = """
@@ -934,7 +939,8 @@ def run(rows):
     b = made.boxed(rows)
     c = made.mixed(rows)
     d = made.looped(rows)
-    return a, b, c, d
+    e = made.bound(rows)
+    return a, b, c, d, e
 """
 
 
@@ -944,7 +950,10 @@ def test_overloads_returning_one_class_type_a_call_by_it_as_a_guess(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Through an alias, a type variable's bound; not a class whose parameter has no default, two, or none."""
+    """Through an alias, a type variable's bound beside the class itself.
+
+    Not a class whose parameter has no default, two, none, or every signature's a bound's.
+    """
     site: Path = _site(tmp_path, OVERLOADED)
     monkeypatch.setattr(sys, _PATH, [str(site), *sys.path])
     monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
@@ -956,6 +965,6 @@ def test_overloads_returning_one_class_type_a_call_by_it_as_a_guess(
         str(each["message"]).split("'")[1]: cast("_Json | None", each["fix"])
         for each in cast("list[_Json]", json.loads(capsys.readouterr().out))
     }
-    assert [fixes[name] for name in ("b", "c", "d")] == [None, None, None]
+    assert [fixes[name] for name in ("b", "c", "d", "e")] == [None, None, None, None]
     made: _Json = cast("_Json", fixes["a"])
     assert (made["annotation"], made["unsafe"], made["kinds"]) == ("made.Array", True, ["call", "classed"])

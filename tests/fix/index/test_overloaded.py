@@ -2,12 +2,16 @@
 
 import textwrap
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final, cast
 
 from constricter.cli import command as cli
+from constricter.fix.core.signatures import GENERIC_BINDS, GENERIC_BOUNDS
 from constricter.fix.index import own_methods, project
 from constricter.fix.index.stubs import stubbed
 from constricter.source.words import UTF8
+
+if TYPE_CHECKING:
+    from constricter.fix.core.signatures import Accepts
 
 _PY_GLOB: Final = "*.py"
 
@@ -564,6 +568,122 @@ def test_a_type_of_a_concrete_class_leaves_the_declared_return(tmp_path: Path) -
     _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
     fixed: str = use.read_text(encoding=UTF8)
     assert all(line in fixed for line in _CONCRETE_FIXED), fixed
+
+
+_BARE: Final = """
+from typing import TypeVar
+
+from pkg.variables import Kind
+
+T = TypeVar("T")
+
+
+class Holder:
+    def unwrap(self, value: T) -> T:
+        return value
+
+
+def keep(value: Kind) -> Kind:
+    return value
+
+
+def first(values: list[T]) -> T:
+    return values[0]
+
+
+def wrap(value: T) -> list[T]:
+    return [value]
+
+
+def pair(values: list[T]) -> tuple[T, T]:
+    return values[0], values[0]
+"""
+_BARE_USE: Final = """
+from pkg.bare import Holder, first, keep, pair, wrap
+
+
+def use(holder: Holder, loose) -> None:
+    number = holder.unwrap(3)
+    kept = keep("a")
+    listed = first(["a"])
+    unknown = keep(loose)
+    wrapped = wrap(1)
+    paired = pair(["a"])
+"""
+_BARE_FIXED: Final = (
+    "    number: int = holder.unwrap(",
+    "    kept: str = keep(",
+    "    listed: str = first(",
+    "    unknown = keep(",
+    "    wrapped: list[int] = wrap(",
+    "    paired: tuple[str, str] = pair(",
+)
+
+
+def test_a_type_variable_a_parameter_is_alone_binds_its_argument(tmp_path: Path) -> None:
+    """`unwrap(value: T) -> T` is what its call passes; `first(values: list[T])` and `-> list[T]` too."""
+    _ = _write(tmp_path, "pkg/__init__.py", "")
+    _ = _write(tmp_path, "pkg/variables.py", _VARIABLES)
+    _ = _write(tmp_path, "pkg/bare.py", _BARE)
+    use: Path = _write(tmp_path, "pkg/use.py", _BARE_USE)
+    _ = cli.main(["--fix", "-q", "--jobs=1", str(tmp_path)])
+    fixed: str = use.read_text(encoding=UTF8)
+    assert all(line in fixed for line in _BARE_FIXED), fixed
+
+
+_KINDS: Final = """
+from typing import Generic, ParamSpec, TypeVar
+
+T = TypeVar("T")
+S = TypeVar("S", str, bytes)
+B = TypeVar("B", bound=int)
+P = ParamSpec("P")
+
+
+class Hook(Generic[P]):
+    pass
+
+
+def plain(values: list[T]) -> T:
+    return values[0]
+
+
+def constrained(values: list[S]) -> S:
+    return values[0]
+
+
+def bounded(values: list[B]) -> B:
+    return values[0]
+
+
+def spec(hook: Hook[P], value: T) -> T:
+    return value
+
+
+def maybe(values: list[T | None]) -> T:
+    return values[0]
+"""
+
+
+_LISTED: Final = "builtins.list[T]"  # `list[T]` as a pattern
+
+
+def test_a_parameter_naming_a_type_variable_in_a_generic_class_is_read_as_a_pattern(tmp_path: Path) -> None:
+    """A bounded one's bound with it; none for a constrained one, a `ParamSpec`, or a union's member."""
+    _ = _write(tmp_path, "pkg/__init__.py", "")
+    _ = _write(tmp_path, "pkg/kinds.py", _KINDS)
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
+    module: project.Module = catalog.modules["pkg.kinds"]
+    taken: dict[str, Accepts] = {
+        name: cast("Accepts", stubbed.read_signatures(catalog.modules, module, name)[0].params[0][3])
+        for name in ("plain", "constrained", "bounded", "spec", "maybe")
+    }
+    assert taken["plain"].get(GENERIC_BINDS) == _LISTED
+    assert GENERIC_BOUNDS not in taken["plain"]
+    assert taken["bounded"].get(GENERIC_BOUNDS) == {"B": "builtins.int"}
+    assert GENERIC_BINDS not in taken["constrained"]
+    assert GENERIC_BINDS not in taken["spec"]
+    assert GENERIC_BINDS not in taken["maybe"]
 
 
 _VARIABLES: Final = """

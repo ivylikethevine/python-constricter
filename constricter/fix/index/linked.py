@@ -53,7 +53,8 @@ def values(catalog: Index, path: Path) -> frozenset[str]:
     `F`, by `F = duckdb.FunctionExpression` in another checked module (its `assigned`): a value,
     whatever its name looks like, and a call of it constructs nothing a type can be written for. And
     `Observer`, by `Observer = _get_observer_cls()` in an installed module, or bound there in more than
-    one arm of an `if` (its `variables`): a variable to a checker, whatever it holds at run time.
+    one arm of an `if`, or to a function it defines (`G = get`, django-dynamic-fixture's), its
+    `variables`: a variable to a checker, whatever it holds at run time.
     Imported at the file's top level, or inside a function for its own use (`inner`).
 
     Returns:

@@ -32,6 +32,8 @@ from constricter.fix.core.signatures import (
     ELEMENT_OF,
     ELEMENT_VERDICTS,
     FUTURE_BINDS,
+    GENERIC_BINDS,
+    GENERIC_BOUNDS,
     INSTANCE,
     LITERALS,
     OWN,
@@ -51,6 +53,7 @@ from constricter.fix.libraries.receivers import (
     UNFOLLOWED,
     YES,
     Receiver,
+    argument_matches,
     both,
     matches,
     parsed,
@@ -95,7 +98,11 @@ TEXT: Final = "text"  # the fix kind (and guessing mechanism) of a text overload
 # The fix kind (and guessing mechanism) of an installed function's call typed by the class every
 # signature it may match returns (see `_classed`).
 CLASSED: Final = "classed"
+# The fix kind (and guessing mechanism) of a call typed by the signature of a package that declares
+# no types (see `ReadSignature.guessed`).
+DECLARED: Final = "declared"
 _TAKEN_FOR: Final = ("str", "bytes", "int")  # what an untyped argument is taken for, in turn
+_ANY_STR: Final = "AnyStr"  # `typing`'s text type variable
 
 
 class Argument(NamedTuple):
@@ -135,10 +142,11 @@ class Argument(NamedTuple):
 
 
 class Arguments(NamedTuple):
-    """A call's arguments: positional, then by keyword."""
+    """A call's arguments: positional, then by keyword; and what the module knows, their classes' lineage."""
 
     args: list[Argument]
     keywords: dict[str, Argument]
+    known: Known | None = None
 
 
 def chosen(
@@ -167,7 +175,13 @@ def chosen(
     installed: tuple[ReadSignature, ...] | None = known.names.installed.get(name)
     variants: tuple[tuple[ReadSignature, ...], ...] = _signatures(name) if installed is None else (installed,)
     receiver: Receiver | None = None if method is None else receiver_of(method, known)
-    kinds: frozenset[str] = frozenset({KIND if installed is None else _CALL})
+    kinds: frozenset[str] = frozenset(
+        {KIND}
+        if installed is None
+        else {_CALL, DECLARED}
+        if all(each.guessed for each in installed)
+        else {_CALL},
+    )
     reason: str = f"`{name}`'s return type, for its arguments"
     annotation: str | None = _agreed(variants, read, method, receiver, known)
     if annotation is None and method is None and name in stdlib.OVERLOADS:
@@ -228,16 +242,22 @@ def _classed(signatures: Sequence[ReadSignature], read: Arguments, known: Known)
 
     `np.array(rows)`, `rows` of no known type: one signature returns its argument's class, one an
     `NDArray[ScalarT]` of a scalar no argument binds, another `NDArray[Any]`; each an `ndarray`,
-    which a type checker reads bare with its parameters' defaults (see `ReadSignature.klass`).
+    which a type checker reads bare with its parameters' defaults (see `ReadSignature.klass`). A
+    class that's a type variable's bound counts only beside a signature naming it itself: where
+    every one returns the variable (Django's `get_object_or_404(Check, ...)`, `_T: Model`), an
+    argument binds it to a class below the bound.
 
     Returns:
       The class, written as the module can; `None` where one returns another, or none, or isn't
-      such a class.
+      such a class, or each is a bound.
 
     """
-    found: set[str | None] = {signature.klass for signature, _ in _open(signatures, read, None, None)}
+    opened: list[ReadSignature] = [signature for signature, _ in _open(signatures, read, None, None)]
+    found: set[str | None] = {signature.klass for signature in opened}
     klass: str | None = found.pop() if len(found) == 1 else None
-    return None if klass is None else write((klass, {}), known)
+    if klass is None or all(signature.bounded for signature in opened):
+        return None
+    return write((klass, {}), known)
 
 
 def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: Known) -> str | None:
@@ -245,14 +265,16 @@ def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: K
 
     Each argument of no known type is taken for a `str`, a `bytes` and an `int` in turn; text is
     nearly always a `str`. An `int` typed as the `str` is with `str` written `int` is a plain type
-    variable's (`copy.copy(x)`), not text's.
+    variable's (`copy.copy(x)`), not text's. Not where an argument is typed by a type variable
+    (beets' `path: AnyStr`, its paths `bytes`): its caller's type decides, and the call is no `str`'s.
 
     Returns:
       What the `str`s give, where it and the `bytes`' are certain and differ only in `str` for
       `bytes` (`list[str]`, `list[bytes]`); else `None`.
 
     """
-    if not any(_untyped(arg) for arg in (*read.args, *read.keywords.values())):
+    parts: tuple[Argument, ...] = (*read.args, *read.keywords.values())
+    if not any(_untyped(arg) for arg in parts) or any(_variable(arg, known) for arg in parts):
         return None
     typed: list[str | None] = [
         _agreed(
@@ -260,6 +282,7 @@ def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: K
             Arguments(
                 [Argument(kind) if _untyped(arg) else arg for arg in read.args],
                 {key: Argument(kind) if _untyped(arg) else arg for key, arg in read.keywords.items()},
+                read.known,
             ),
             None,
             None,
@@ -275,6 +298,16 @@ def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: K
         return None
     swapped: list[str] = [substituted(textual, {"str": kind}) for kind in _TAKEN_FOR[1:]]
     return textual if swapped[0] == raw and swapped[1] != number else None
+
+
+def _variable(arg: Argument, known: Known) -> bool:
+    """Check whether an argument is typed by a type variable: the module's, one it imports, `AnyStr`.
+
+    Returns:
+      Whether it is.
+
+    """
+    return arg.text is not None and (arg.text in known.type_vars or arg.text == _ANY_STR)
 
 
 def _untyped(arg: Argument) -> bool:
@@ -370,7 +403,7 @@ def _arguments(call: ast.Call, infer: _Infer, known: Known) -> Arguments | None:
         if keyword.arg is None:
             return None
         keywords[keyword.arg] = _argument(keyword.value, infer, known)
-    return Arguments([_argument(arg, infer, known) for arg in call.args], keywords)
+    return Arguments([_argument(arg, infer, known) for arg in call.args], keywords, known)
 
 
 def _argument(value: ast.expr, infer: _Infer, known: Known) -> Argument:
@@ -611,13 +644,14 @@ def _matched(params: Sequence[Parameter], read: Arguments) -> tuple[str, dict[st
     param: Parameter
     arg: Argument
     for param, arg in pairs:
-        verdict: str = _verdict(param[3], arg)
+        verdict: str
+        generic: dict[str, str]
+        verdict, generic = _generic(param[3], arg, read.known)
         verdicts.add(verdict)
-        bound: tuple[str, str] | None
-        if (bound := None if verdict != YES else _binding(param[3], arg)) is not None:
-            variable: str
-            text: str
-            variable, text = bound
+        bound: tuple[str, str] | None = None if verdict != YES else _binding(param[3], arg)
+        variable: str
+        text: str
+        for variable, text in (*(() if bound is None else (bound,)), *generic.items()):
             if types.setdefault(variable, text) != text:
                 verdicts.add(MAYBE)
                 clashing.add(variable)
@@ -626,6 +660,28 @@ def _matched(params: Sequence[Parameter], read: Arguments) -> tuple[str, dict[st
     return (MAYBE if MAYBE in verdicts else YES), {
         name: text for name, text in types.items() if name not in clashing
     }
+
+
+def _generic(accepts: Accepts | None, arg: Argument, known: Known | None) -> tuple[str, dict[str, str]]:
+    """Decide whether a parameter takes an argument, its type matched against its pattern where it has one.
+
+    A parameter naming its type variables inside a generic class (`list[T]`, `QuerySet[_T]`, `g`):
+    an argument of that class binds them by its type arguments' places, where every class fits,
+    even where a bound may not hold (the call is then an error).
+
+    Returns:
+      The verdict (see `_verdict`), and the type variables the pattern binds.
+
+    """
+    verdict: str = _verdict(accepts, arg)
+    taken: Accepts = accepts or {"v": ""}
+    pattern: str | None = taken.get(GENERIC_BINDS)
+    if pattern is None or known is None or arg.text is None or verdict == NO:
+        return verdict, {}
+    matched: str
+    bound: dict[str, str]
+    matched, bound = argument_matches(arg.text, pattern, taken.get(GENERIC_BOUNDS, {}), known)
+    return (verdict if matched == MAYBE else matched), bound
 
 
 def _binding(accepts: Accepts | None, arg: Argument) -> tuple[str, str] | None:

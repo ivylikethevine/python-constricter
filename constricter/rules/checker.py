@@ -167,11 +167,16 @@ def checked_tree(
     # A second check's scopes it didn't check again are its first's, finished then.
     finished: frozenset[int] = _kept_scopes(tree)
     done: _Round = _resumed(tree, checks, outside) or _started(tree, checks, lines, own, outside)
-    # Kept with the tree, for as long as it is: a second check may only know its parameters anew,
-    # which only a module with an open function's can (`callers` types no other's), and only one
-    # some checked file calls (`Outside.resumable`).
-    if open_functions(tree) and (outside is None or outside.resumable):
+    # Kept with the tree, for as long as it is: a second check may know its parameters anew, which
+    # only a module with an open function's can (`callers` types no other's), and only one some
+    # checked file calls (`Outside.resumable`); or what other files' functions return anew, where the
+    # command may check it again so (`Outside.rechecked`).
+    if (open_functions(tree) and (outside is None or outside.resumable)) or (
+        outside is not None and outside.rechecked
+    ):
         vars(tree)[_KEPT] = _Kept(outside, checks, done)
+    elif _KEPT in vars(tree):  # an earlier check's, which this one's outside no longer matches
+        forget(tree)
     settings: Settings = done.settings
     scopes: list[Scope] = done.scopes()
     # A finding's kind is the code that reports it (LVA008, LVA009, LVA010).
@@ -343,30 +348,50 @@ class _Kept(NamedTuple):
 
 
 def _resumed(tree: ast.Module, checks: Checks, outside: Outside | None) -> _Round | None:
-    """Check a module again from where its last check ended, where only its parameters are typed anew.
+    """Check a module again from where its last check ended, only its parameters or imports' returns new.
 
     A file whose functions' parameters every call types (`Outside.parameters`) is checked a second
-    time knowing them: with the same tree, checks and everything else from outside, only those
-    functions are checked again, and what their new types reach, as any round's are (`_rounds`).
+    time knowing them; one whose imported functions and methods return anew (`Outside.returned`: a
+    cycle's file, its others checked again), knowing that. With the same tree, checks and
+    everything else from outside, only the functions given new parameters or naming what returns
+    anew (or its class) are checked again, and what their new types reach, as any round's are
+    (`_rounds`).
 
     Returns:
-      The check; or `None` where it must start over: no check kept, anything else changed, LVA012
-      asked for (its fix rewrites a scope's own), or a name of the module's top level typed anew.
+      The check; or `None` where it must start over: no check kept, anything else changed (what an
+      import's types name among it), a method Python calls unwritten returning anew (`__enter__`),
+      the module's or a class's body naming what returns anew (its fixes' imports are the file's
+      first), LVA012 asked for (its fix rewrites a scope's own), or a name of the module's top level
+      typed anew.
 
     """
     kept: _Kept | None = _kept(tree)
     if kept is None or outside is None or kept.outside is None or checks.final or kept.checks != checks:
         return None
-    if replace(outside, parameters={}) != replace(kept.outside, parameters={}):
+    before: Returns = kept.outside.returned
+    if replace(outside, parameters={}, returned=before) != replace(kept.outside, parameters={}):
+        return None
+    anew: frozenset[str] = returned.changed(before, outside.returned)
+    if (
+        outside.returned.names != before.names
+        or returned.implicit(anew)
+        or any(
+            returned.reads_any(part, anew)
+            for stmt in _body_statements(tree.body)
+            for part in _own_parts(stmt)
+        )
+    ):
         return None
     seeded: Seeded = kept.done.settings.parameters or Seeded()
     passed: Mapping[int, Mapping[str, Passed]] = keyed(tree, outside.parameters)
     again: set[int] = {
         id(scope)
         for scope, func in kept.done.functions
-        if seeded.callers.get(id(func)) != passed.get(id(func))
+        if seeded.callers.get(id(func)) != passed.get(id(func)) or returned.reads_any(func, anew)
     }
     settings: Settings = replace(kept.done.settings, parameters=seeded._replace(callers=passed))
+    if anew:
+        settings = _knowing(settings, outside.returned, kept.done.found)
     done: _Round = _rounds(tree, kept.done._replace(settings=settings), outside.returned, again)
     return done if bound_once(tree, done.settings) == seeded.module else None
 
@@ -630,6 +655,21 @@ def _bodies(
     ):
         return body_scopes(tree, settings)
     return bodies
+
+
+def _own_parts(stmt: ast.stmt) -> list[ast.AST]:
+    """Find what a module's or class's body runs of one of its statements (see `_body_statements`).
+
+    Returns:
+      A function's or class's decorators, defaults, annotations, bases and keywords, not its body;
+      any other statement whole.
+
+    """
+    if isinstance(stmt, FUNCTION_DEFS):
+        return [*stmt.decorator_list, stmt.args, *([] if stmt.returns is None else [stmt.returns])]
+    if isinstance(stmt, ast.ClassDef):
+        return [*stmt.decorator_list, *stmt.bases, *stmt.keywords]
+    return [stmt]
 
 
 def _body_statements(body: Sequence[ast.stmt]) -> Iterator[ast.stmt]:

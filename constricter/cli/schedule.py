@@ -2,8 +2,9 @@
 
 A component (files calling each other's functions) is checked once all it comes after have settled,
 knowing what their functions return; then, while their `return`s change what its files import, its
-files are checked again, up to `CYCLE_ROUNDS` times, before it settles. With worker processes, a
-component starts as soon as it can, rather than in lockstep with the others.
+files are checked again, up to `CYCLE_ROUNDS` times, before it settles; each resumes its last check
+(see `checker._resumed`), which is kept till then. With worker processes, a component starts as
+soon as it can, rather than in lockstep with the others.
 """
 
 import contextlib
@@ -127,9 +128,9 @@ class _Planned:
     ) -> None:
         """Plan checking `paths` with `modules` and their hints, after `rounds`."""
         self.paths: Sequence[Path] = paths
-        self.modules: project.Index = modules
         self.hinted: Mapping[Path, tuple[Hints, ...]] = hinted
         self.plan: order.Plan = order.plan(modules, paths)
+        self.modules: project.Index = modules._replace(rechecked=self.plan.rechecked())
         self.runs: dict[int, FileRun] = {}
         self.earlier: Rounds = rounds
         self.given: dict[int, Outside] = {}  # what each file was last checked knowing
@@ -207,15 +208,15 @@ class _Planned:
         (`callers.calling`); the resume is for those the calls type a parameter of (`callers.parameters`).
         Once the module and every file calling it are checked, what they pass says: a module none of
         their calls types is forgotten here, its kept tree and check freed, where the rest of the
-        round would hold them (`forget_kept`).
+        round would hold them (`forget_kept`). A cycle's file kept for its rounds alone is forgotten
+        as the cycle settles.
 
         Returns:
           Their indexes in the paths.
 
         """
-        names: list[str] = [
-            self.plan.names[at] for at in self.plan.components[component] if at in self.plan.names
-        ]
+        files: list[int] = self.plan.components[component]
+        names: list[str] = [self.plan.names[at] for at in files if at in self.plan.names]
         found: list[int] = []
         name: str
         for name in self.resumes.settled(names):
@@ -223,6 +224,9 @@ class _Planned:
             observed: list[Observed] = [run.calls for run in runs if isinstance(run, CheckRun)]
             if name not in callers.parameters(observed, self.modules):
                 found.append(self.resumes.at[name])
+        resumed: frozenset[int] = frozenset(self.resumes.at.values())
+        if len(files) > 1:
+            found.extend(at for at in files if at not in resumed)
         return found
 
     def settled(self, component: int) -> bool:

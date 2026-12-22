@@ -70,12 +70,14 @@ FIX_KINDS: dict[str, str] = {
     "framework": "a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)",
     "classed": "an installed function's call, by the class each signature it may match returns (a guess)",
     "declared": "an installed package's own annotation, with no `py.typed` to vouch for it (a guess)",
+    "public": "an installed package's private class, as its nearest public base, nothing else read (a guess)",
     "alias": "a module's type alias, a subscript or a union of types: `TypeAlias`",
     "callable": "a function or a bound method bound to a name, by what its call gives",
     "final": "LVA012's `Final`: around its annotation, or with LVA001's type (`Final[int]`)",
     "checker": "a type checker's inferred type, from its inlay hints (`--infer-with`; a guess)",
     "traced": "what a traced run bound the name to (`--infer-from`; a guess)",
     "agreed": "with `checker`: a later type checker's hint gives the same type (a guess)",
+    "unseen": "with `checker`: the value rests on a call of a checked function declaring no return (a guess)",
     "open": "`open(path, mode)`'s file object, by its literal mode (`io.TextIOWrapper`, ...)",
     "text": "a function overloaded on `str` against `bytes` alone: its `str` signature's (a guess)",
     "operand": "a `str`'s or `bytes`'s `+` or `*` with a value of no known type: the text's (a guess)",
@@ -92,6 +94,7 @@ FIX_KINDS: dict[str, str] = {
     "untyped-calls": "a call of a checked file's function declaring no return: `Any`, marked (`fix-widen`)",
     "unknown-calls": "any other call of no known type: `Any`, marked (`fix-widen`)",
 }
+UNSEEN: Final = "unseen"
 UNTYPED_PARAMETERS: Final = "untyped-parameters"
 UNIONS: Final = "unions"
 VAGUE_KIND: Final = "vague"
@@ -116,6 +119,7 @@ MARK: Final = "# constricter: auto"
 CONSTRUCTOR: Final = "constructor"
 MEMBER: Final = "member"
 NARROW: Final = "narrow"
+PUBLIC: Final = "public"
 NESTING: Final = 3  # LVA006's default depth
 MAX_LENGTH: Final = 4  # LVA011's default: the longest fixed-length tuple an annotation may list
 VAGUE: Final = -1  # LVA005's default level: no vague part at all (see `annotations.vague_fits`)

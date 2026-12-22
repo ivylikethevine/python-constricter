@@ -23,7 +23,7 @@ from constricter.fix.index import annotated, bindings, own_stubs, used
 from constricter.fix.index.origins import guarded_origins, inner_origins, origins_of, skipped, starred
 from constricter.fix.index.params import Param, open_functions
 from constricter.fix.index.stubs.declared import Declarations, Signature, declarations, kinds, overloads
-from constricter.fix.values import classvars, fills
+from constricter.fix.values import classvars, fills, query_methods
 from constricter.fix.values.returned import held_back, unannotated
 from constricter.fix.values.stored import untouched
 from constricter.fix.values.tables import Tables, module_tables
@@ -189,6 +189,11 @@ class Module:  # pylint: disable=too-many-instance-attributes
     # Its top-level functions `@contextmanager` makes managers: what each declares it yields, `""`
     # For one declaring nothing, which its `yield`s may type (see `constricter.fix.values.entered`).
     managers: Mapping[str, str] = field(default_factory=dict[str, str])
+    # Its classes' methods a Django query of `self` gives back, with what each gives (`{}` the
+    # model), and the classes each of its classes' `objects` manager is made from, as written (see
+    # `constricter.fix.values.query_methods`).
+    query_methods: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
+    managed_by: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     # Its top-level `async def`s declaring no return, which their `return`s may type (see `returned`).
     unawaited: frozenset[str] = frozenset()
     # Its functions that declare a parameter a builtin container (see `constricter.fix.values.fills.takers`).
@@ -253,7 +258,7 @@ Above: TypeAlias = tuple[ClassKey, ...]  # the classes above one, in its order (
 
 
 @dataclass
-class Memo:
+class Memo:  # pylint: disable=too-many-instance-attributes
     """What's worked out once of an index's classes, for every file that asks.
 
     Which classes its modules define, what they're named by and their bases don't change as the
@@ -282,6 +287,9 @@ class Memo:
     # The checked modules whose open functions a checked file calls, each with those files' modules:
     # those a resume can start from (see `callers.calling`).
     calling: dict[str, frozenset[str]] | None = None
+    # What the checked files' classes under each checked class bind, by its dotted path (see
+    # `overridden`).
+    under_bound: dict[str, frozenset[str]] | None = None
 
 
 class Index(NamedTuple):
@@ -293,6 +301,9 @@ class Index(NamedTuple):
     # Each checked `conftest.py` outside any package, by its directory: several share the one name.
     conftests: Mapping[str, Module] = Empty()
     memo: Memo | None = None  # `None`: nothing is kept (an index made by hand)
+    # The modules a check may check again knowing what others' functions return anew, set as the
+    # check's order is planned (see `cli.schedule`): their checks are kept to resume from.
+    rechecked: frozenset[str] = frozenset()
 
 
 @lru_cache(maxsize=65536)  # asked of each checked file a dozen times: its folders are looked at once
@@ -601,6 +612,8 @@ def read(path: Path, name: str | None = None) -> Module | None:
         overloads={} if installed else overloads(tree),
         folder="" if installed else str(path.resolve().parent),
         managers={} if installed else bindings.managers(tree),
+        query_methods={} if installed else query_methods.methods(tree),
+        managed_by={} if installed else query_methods.managers(tree),
         takers={} if installed else fills.takers(tree),
         emptied={} if installed else untouched(tree),
         annotated={} if installed else annotated.annotations(tree),

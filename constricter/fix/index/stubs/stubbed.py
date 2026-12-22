@@ -55,7 +55,11 @@ def overloaded(catalog: Index, path: Path, guarded: dict[str, Guarded] | None = 
             continue
         where: tuple[str, str]
         if (where := (defined[0].name, defined[1])) not in memo:
-            memo[where] = read_signatures(modules, *defined)
+            memo[where] = tuple(
+                # A package declaring no types: what its signature gives is a guess (`declared`).
+                each._replace(guessed=True) if defined[0].untyped else each
+                for each in read_signatures(modules, *defined)
+            )
         found[key] = memo[where]
     return {key: read for key, read in found.items() if read}
 

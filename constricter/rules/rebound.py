@@ -2,14 +2,16 @@
 
 By a conversion (`converted`: a call on itself), an operator with an operand of a type that isn't
 known (`operated`, `unites`), an empty display whose class the fix doesn't name (`emptied`), in
-another arm of an `if` (`apart`), or as a loop's target past the loop (`looped`).
+another arm of an `if` (`apart`), as a loop's target past the loop (`looped`), or to a value then
+read as a container the fix's class isn't (`misread`).
 """
 
 import ast
 from collections.abc import Mapping
 from functools import lru_cache
-from typing import Final, TypeAlias
+from typing import Final, TypeAlias, cast
 
+from constricter.fix.values.reads import Members, Read
 from constricter.offences import (
     UNIONS,
     at,
@@ -25,6 +27,7 @@ _LIST: Final = "list"
 _TUPLE: Final = "tuple"
 # The arms a binding is in: each branching statement around it (by `id()`), and which of its arms.
 _Arms: TypeAlias = tuple[tuple[int, int], ...]
+_Where: TypeAlias = tuple[int, int]  # a node's line and column
 
 
 def unites(scope: Scope, name: str) -> bool:
@@ -214,6 +217,85 @@ def looped(function: FunctionDef) -> Mapping[tuple[int, int], int]:
                 if isinstance(target, ast.Name):
                     found[at(target)] = node.end_lineno or node.lineno
     return found
+
+
+_GETITEM: Final = "__getitem__"
+
+
+def misread(
+    function: FunctionDef,
+    name: str,
+    later: tuple[int, int],
+    fixed: tuple[str, Mapping[str, Members]],
+) -> bool:
+    """Check whether the function subscripts `name` after `later`, its binding, as the fix's type can't.
+
+    A name bound again to a value of no known type, then read as a container (`build = resp.data`,
+    then `build["state"]`): a checker holds that value to the first binding's declared type, a
+    model, say, with no `__getitem__`. `fixed`: the fix's annotation, and the members of the classes
+    the module names (see `fix.values.reads`). Only where a class of it is known to have no
+    `__getitem__` through every base (see `Read.whole`): not a builtin's, nor a `DataFrame`, which
+    takes a subscript, nor one under `dict` or a base out of sight.
+
+    Returns:
+      Whether it does.
+
+    """
+    classes: Mapping[str, Members] = fixed[1]
+    if not isinstance(classes, Read) or not any(_lacks(classes.whole(head)) for head in heads(fixed[0])):
+        return False
+    return any(where > later for where in _subscripted(function).get(name, ()))
+
+
+def _lacks(whole: frozenset[str] | None) -> bool:
+    """Check whether a class's members, all known, have no `__getitem__`.
+
+    Returns:
+      Whether they haven't; not for a class that may have anything (`None`).
+
+    """
+    return whole is not None and _GETITEM not in whole
+
+
+@per_file
+@lru_cache(maxsize=1024)  # asked of each of a function's names bound again to a value of no known type
+def _subscripted(function: FunctionDef) -> Mapping[str, tuple[_Where, ...]]:
+    """Find where a function reads an item of a name: `name[key]`.
+
+    Not one in the value a binding of the name takes (`obj = obj["A"]`): that reads the value before.
+
+    Returns:
+      Each such name, and where each read is.
+
+    """
+    found: dict[str, list[_Where]] = {}
+    before: set[int] = set()  # the reads of a name in the value it's bound to, by `id()`
+    node: ast.AST
+    for node in walk(function):
+        if isinstance(node, ast.Assign):
+            bound: set[str] = {target.id for target in node.targets if isinstance(target, ast.Name)}
+            before.update(id(each) for each in ast.walk(node.value) if _item_of(each) in bound)
+    for node in walk(function):
+        name: str | None
+        if (name := _item_of(node)) is not None and id(node) not in before:
+            found.setdefault(name, []).append(at(cast("ast.Subscript", node).value))
+    return {name: tuple(each) for name, each in found.items()}
+
+
+def _item_of(node: ast.AST) -> str | None:
+    """Name what a read of an item is of, where it's a name's: `name` in `name[key]`.
+
+    Returns:
+      It, or `None`.
+
+    """
+    if (
+        isinstance(node, ast.Subscript)
+        and isinstance(node.ctx, ast.Load)
+        and isinstance(node.value, ast.Name)
+    ):
+        return node.value.id
+    return None
 
 
 def apart(function: FunctionDef, first: tuple[int, int], later: tuple[int, int]) -> bool:

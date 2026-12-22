@@ -2,20 +2,29 @@
 
 import ast
 import re
-from typing import TYPE_CHECKING, Final
+from collections.abc import Mapping
+from types import EllipsisType, NoneType
+from typing import TYPE_CHECKING, Final, TypeAlias
 
 from constricter.fix.core.known import Hints, Inference
 from constricter.fix.values import hinted
 from constricter.fix.values.doubts import Facts, bare, narrowing, none_tested, says_self, undeclared
+from constricter.fix.values.inference import foreign_compared
+from constricter.offences import UNSEEN
 from constricter.rules.scoped import Reading
-from constricter.source.annotations import is_composite
+from constricter.source.annotations import dotted, is_composite, node_name
 from constricter.source.flow import members
+from constricter.source.walked import walk
+from constricter.source.words import EVAL
 
 if TYPE_CHECKING:
     from constricter.source.syntax import FunctionDef
 
 _NONE: Final = "None"
+_BOOL: Final = "bool"
 _SELF_WORD: Final = re.compile(r"\bSelf\b")  # `Self` in an annotation, `typing.Self` too
+_Values: TypeAlias = Mapping[str, ast.expr]  # a function's names bound once, each to its value
+_LITERAL: Final = "Literal"
 
 
 def hint(scope: Reading, target: ast.Name, value: ast.expr | None = None) -> Inference | None:
@@ -33,7 +42,9 @@ def hint(scope: Reading, target: ast.Name, value: ast.expr | None = None) -> Inf
 
     """
     where: tuple[int, int] = (target.lineno, target.end_col_offset or 0)
-    composite: bool = value is not None and scope.kind.function is None and is_composite(value)
+    composite: bool = (
+        value is not None and scope.kind.function is None and is_composite(value) and _type_expression(value)
+    )
     hints: tuple[Hints, ...] = scope.settings.hints
     flag: bool = any(each.kind == hinted.KIND and hinted.flagged(each.types.get(where, "")) for each in hints)
     place: int
@@ -58,8 +69,104 @@ def hint(scope: Reading, target: ast.Name, value: ast.expr | None = None) -> Inf
         for other in hints[place + 1 :] if _agreeable(scope, found) else ():
             said = other.types.get(where) if other.kind == hinted.KIND else None
             agreeing += said is not None and _usable(scope, target, value, other, said) == typed
-        return hinted.inference(typed, found, agreeing)
+        made: Inference = hinted.inference(typed, found, agreeing)
+        if found.kind == hinted.KIND and _unseen(scope, value):
+            made = made._replace(kinds=made.kinds | {UNSEEN})
+        return made
     return None
+
+
+def _unseen(scope: Reading, value: ast.expr | None) -> bool:
+    """Check whether a value rests on a call of a checked function that declares no return.
+
+    mealie's `repos.groups.get_by_slug_or_id(...)`, after `repos = get_repositories(session)`: mypy
+    reads such a call as `Any`, and everything read from it, where the other checkers infer the
+    function's return; their hint is a type the project's own mypy never checked (`UNSEEN`). The
+    value's root is followed through the calls, attributes, subscripts and awaits it's read
+    through, and the function's names bound once, by a plain assignment, to their values.
+
+    Returns:
+      Whether it does.
+
+    """
+    facts: Facts = scope.settings.facts
+    untyped: frozenset[str] = facts.untyped | facts.undeclared
+    if value is None or not untyped:
+        return False
+    return _rooted(value, untyped, _assigned_once(scope.kind.function), frozenset())
+
+
+def _rooted(node: ast.expr, untyped: frozenset[str], assigned: _Values, seen: frozenset[str]) -> bool:
+    """Follow a value to its root, as `_unseen` does, a name not twice.
+
+    Returns:
+      Whether it's a call of one of `untyped`.
+
+    """
+    spelled: str | None = dotted(node.func) if isinstance(node, ast.Call) else None
+    if spelled is not None and spelled in untyped and spelled.partition(".")[0] not in assigned:
+        return True
+    inner: ast.expr
+    name: str
+    match node:
+        case (
+            ast.Call(func=inner)
+            | ast.Attribute(value=inner)
+            | ast.Subscript(value=inner)
+            | ast.Await(value=inner)
+        ):
+            return _rooted(inner, untyped, assigned, seen)
+        case ast.Name(id=name) if name in assigned and name not in seen:
+            return _rooted(assigned[name], untyped, assigned, seen | {name})
+        case _:
+            return False
+
+
+def _assigned_once(function: "FunctionDef | None") -> dict[str, ast.expr]:
+    """Find what a function's names bound once, by a plain assignment and nothing else, are bound to.
+
+    Returns:
+      Each such name's value; none at a module's level.
+
+    """
+    if function is None:
+        return {}
+    counts: dict[str, int] = {}
+    values: dict[str, ast.expr] = {}
+    node: ast.AST
+    for node in walk(function):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            counts[node.id] = counts.get(node.id, 0) + 1
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            values[node.targets[0].id] = node.value
+    return {name: value for name, value in values.items() if counts.get(name) == 1}
+
+
+def _type_expression(value: ast.expr) -> bool:
+    """Check whether a subscript or a union could be a type: no number, no bytes, no call in it.
+
+    nibabel's `MAX_FLOAT = sctypes["float"][-1]`, a class a dict's list holds, which a checker
+    hints an alias: a value, not a type expression, which `TypeAlias` declared makes an error. A
+    `Literal`'s values are its own.
+
+    Returns:
+      Whether it could.
+
+    """
+    literal: set[int] = {
+        id(inner)
+        for node in ast.walk(value)
+        if isinstance(node, ast.Subscript) and node_name(node.value) == _LITERAL
+        for inner in ast.walk(node.slice)
+    }
+    return not any(
+        id(node) not in literal
+        and (
+            isinstance(node, ast.Call)
+            or (isinstance(node, ast.Constant) and not isinstance(node.value, str | NoneType | EllipsisType))
+        )
+        for node in ast.walk(value)
+    )
 
 
 def _agreeable(scope: Reading, found: Hints) -> bool:  # a checker's hint, where its agreement is offered
@@ -94,9 +201,49 @@ def _usable(scope: Reading, target: ast.Name, value: ast.expr | None, found: Hin
         or hinted.renames(target.id, typed, local=scope.kind.function is not None)
         or _undeclared(scope, typed)
         or _misread(scope, target.id, typed)
+        or _foreign_bool(scope, value, typed) | _misbinds(scope, target.id, typed)
     ):
         return None
     return typed
+
+
+def _misbinds(scope: Reading, name: str, annotation: str) -> bool:
+    """Check whether a hint names a module's variable, or is for a name the module declares otherwise.
+
+    urllib3's `SSLContext = None`, before a `try:` imports the class: a variable to a type checker,
+    so `context: SSLContext` is no type. pydantic's `if TYPE_CHECKING: IPvAnyAddress = ...`, beside
+    an `else:` defining `class IPvAnyAddress`: at the module's level, the name is that declaration,
+    and the hint (`str`, read from the alias's string) annotates nothing.
+
+    Returns:
+      Whether it does.
+
+    """
+    facts: Facts = scope.settings.facts
+    if scope.kind.function is None and scope.kind.owner is None and name in facts.defined:
+        return True
+    tree: ast.Expression = ast.parse(annotation, mode=EVAL)  # as `hinted.hinted` wrote it
+    rooted: set[int] = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    return any(
+        isinstance(node, ast.Name) and id(node) not in rooted and node.id in facts.valued - facts.defined
+        for node in ast.walk(tree)
+    )
+
+
+def _foreign_bool(scope: Reading, value: ast.expr | None, annotation: str) -> bool:
+    """Check whether a `bool` hint is for a comparison of another class's value (see `foreign_compared`).
+
+    A numpy value's comparison, printed `bool`, is a `numpy.bool` to mypy.
+
+    Returns:
+      Whether it is.
+
+    """
+    return (
+        annotation == _BOOL
+        and value is not None
+        and foreign_compared(value, scope.settings.known, scope.inferred.types)
+    )
 
 
 def _optional(scope: Reading, name: str, annotation: str) -> str:

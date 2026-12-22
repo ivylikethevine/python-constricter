@@ -23,6 +23,7 @@ from constricter.fix.values.documented import KIND as DOCUMENTED
 from constricter.fix.values.loops import comprehended, dict_view, looped, rebased
 from constricter.fix.values.members import (
     assigned_attribute,
+    assigned_owner,
     awaited,
     class_variable,
     keyed,
@@ -44,7 +45,10 @@ from constricter.source.flow import members
 if TYPE_CHECKING:
     from types import EllipsisType
 
+    from constricter.fix.core.signatures import ReadSignature
+
 _F_STRING_REASON: Final = "an f-string"
+_DECLARED: Final = frozenset({"declared"})  # the fix kind of an untyped package's own annotation
 _NOT_REASON: Final = "`not`, always a `bool`"
 _IN_REASON: Final = "`in` or `is`, always a `bool`"
 _LITERAL_REASON: Final = "a literal"
@@ -342,6 +346,9 @@ def _unannotated(receiver: str, attr: str, known: Known) -> Inference | None:
     """
     text: str | None
     if (text := assigned_attribute(receiver, attr, known)) is not None:
+        owner: str | None = assigned_owner(receiver, attr, known)
+        if known.returned.guesses.get(f"{owner}.{attr}") == _DECLARED:  # an untyped package's own annotation
+            return Inference(text, f"`{receiver}.{attr}`'s declared type", _DECLARED)
         return Inference(text, f"`{receiver}.{attr}`'s assignments", frozenset({ASSIGNED}))
     if (text := class_variable(receiver, attr, known)) is not None:
         return Inference(text, f"`{attr}`'s value in its class's body", frozenset({MEMBER}))
@@ -632,6 +639,29 @@ def _compared(value: ast.Compare, known: Known, declared: Mapping[str, str]) -> 
     return Inference(_BOOL, _COMPARE_REASON, kinds_of(*parts, kind=_COMPARE)) if builtin else None
 
 
+def foreign_compared(value: ast.expr, known: Known, declared: Mapping[str, str]) -> bool:
+    """Check whether `value` compares a value known to be of a class whose comparison may give anything.
+
+    `np.nanmin(a) < b`: a numpy value's comparison is a `numpy.bool`, not a `bool`, where a checker
+    may print `bool`. Not `is`, `is not`, `in` or `not in` alone, which give a `bool` whatever they
+    compare.
+
+    Returns:
+      Whether it does: an operand's type known, with a member no builtin class's.
+
+    """
+    if not isinstance(value, ast.Compare) or all(isinstance(op, _BOOLEAN_TESTS) for op in value.ops):
+        return False
+    part: ast.expr
+    for part in (value.left, *value.comparators):
+        found: Inference | None = inference(part, known, declared)
+        if found is not None and any(
+            _root(member) not in _COMPARABLE for member in members(found.annotation) or ()
+        ):
+            return True
+    return False
+
+
 def _root(annotation: str) -> str:
     """Name an annotation's outer type (`list` for `list[int]`).
 
@@ -815,6 +845,21 @@ def classed(value: ast.AST, known: Known, declared: Mapping[str, str]) -> bool:
         return False
     found: Inference | None = inference(value, known, declared)
     return found is not None and overloads.CLASSED in found.kinds
+
+
+def undeclared(value: ast.AST, known: Known) -> bool:
+    """Check whether `value` is a call of a package's that declares no types, by its signature: a guess.
+
+    See `ReadSignature.guessed`.
+
+    Returns:
+      Whether it is.
+
+    """
+    found: tuple[ReadSignature, ...] = (
+        known.names.installed.get(dotted(value.func) or "", ()) if isinstance(value, ast.Call) else ()
+    )
+    return bool(found) and all(each.guessed for each in found)
 
 
 def texted(value: ast.AST, known: Known, declared: Mapping[str, str]) -> bool:

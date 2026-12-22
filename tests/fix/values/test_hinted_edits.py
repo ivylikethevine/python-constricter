@@ -305,6 +305,26 @@ def test_a_hint_declares_an_alias_fix_alone_cant_vouch_for() -> None:
     assert [o.edit.kinds for o in offences if o.edit is not None] == [{"checker"}]
 
 
+def test_an_alias_is_declared_only_for_what_could_be_a_type() -> None:
+    """Not a value read through a subscript (`sctypes["float"][-1]`), nor a call; a `Literal`'s own values."""
+    source: str = (
+        "from typing import Literal, TypeAlias\n"
+        "sctypes = {}\n"
+        'MAX_FLOAT = sctypes["float"][-1]\n'
+        "Made = make()[0]\n"
+        "Mode = Literal[1, b'x', 'r']\n"
+        'Json = dict[str, "Json"] | None | ...\n'
+    )
+    names: dict[str, str] = dict.fromkeys(("MAX_FLOAT", "Made", "Mode", "Json"), "TypeAlias")
+    offences: list[Offence] = [o for o in checked(source, names, Checks(all_scopes=True)) if o.name in names]
+    assert {o.name: o.fix for o in offences} == {
+        "MAX_FLOAT": None,
+        "Made": None,
+        "Mode": "TypeAlias",
+        "Json": "TypeAlias",
+    }
+
+
 def test_an_alias_is_declared_only_where_typealias_is_bound_by_then() -> None:
     """A module body's annotation is evaluated: an import of `TypeAlias` further down doesn't name it."""
     source: str = "Pair = tuple[int, str]\nfrom typing import TypeAlias\nJson = dict[str, int]\n"
@@ -373,6 +393,127 @@ def test_a_hint_two_checkers_agree_on_rests_on_their_agreement() -> None:
     ignored: Checks = Checks(fixes=FixPolicy(ignore=frozenset({"agreed"})))
     alone: list[Offence] = check_source(source, checks=ignored, outside=Outside(hints=(first, second, third)))
     assert [sorted(o.edit.kinds) if o.edit else None for o in alone] == [["checker"]] * 3
+
+
+_UNSEEN: Final = """
+def make(q):
+    return q
+
+
+top = make(None)
+
+
+def declared(q) -> int:
+    return 1
+
+
+def f(q) -> None:
+    repos = make(q)
+    group = repos.groups.get(q)
+    direct = make(q).first
+    typed = declared(q)
+    loose = q.other()
+    twice = make(q)
+    twice = q
+    reread = twice.value
+"""
+
+
+def test_a_hint_resting_on_a_call_of_a_function_declaring_no_return_is_marked() -> None:
+    """Such a call mypy reads as `Any`: the hint is a set of its own (`unseen`), through names bound once."""
+    # Where each name's hint goes: its line, and the column its name ends at.
+    ends: dict[str, tuple[int, int]] = {
+        "top": (6, 3),
+        "repos": (14, 9),
+        "group": (15, 9),
+        "direct": (16, 10),
+        "typed": (17, 9),
+        "loose": (18, 9),
+        "reread": (21, 10),
+    }
+    types: dict[tuple[int, int], str] = dict.fromkeys(ends.values(), "int")
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_UNSEEN),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(TY, types), Hints(CHECKER, types))),
+    )
+    assert {o.name: sorted(o.edit.kinds) for o in offences if o.edit is not None and o.name in ends} == {
+        "top": ["agreed", "checker", "unseen"],  # at the module's level too
+        "repos": ["agreed", "checker", "unseen"],
+        "group": ["agreed", "checker", "unseen"],
+        "direct": ["agreed", "checker", "unseen"],
+        "typed": ["call"],  # `--fix`'s own, before any hint
+        "loose": ["agreed", "checker"],
+        "reread": ["agreed", "checker"],  # `twice` is bound twice: its value isn't followed
+    }
+
+
+_MISBINDS: Final = """
+from typing import TYPE_CHECKING
+
+SSLContext = None
+try:
+    from ssl import SSLContext
+except ImportError:
+    pass
+
+if TYPE_CHECKING:
+    Address = str
+else:
+    class Address:
+        pass
+
+
+def f(q) -> None:
+    context = q.make()
+    other = q.make()
+"""
+
+
+def test_a_hint_naming_a_variable_or_for_a_declared_name_is_no_fix() -> None:
+    """A name bound to a plain value is a variable, never a type; one a `class` declares isn't annotated."""
+    types: dict[tuple[int, int], str] = {(11, 11): "str", (18, 11): "SSLContext", (19, 9): "int"}
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_MISBINDS),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(TY, types),)),
+    )
+    assert {o.name: o.fix for o in offences if o.name in {"Address", "context", "other"}} == {
+        "Address": None,
+        "context": None,
+        "other": "int",
+    }
+
+
+_LATER: Final = """
+def f(pairs, again, unknown) -> None:
+    item = "a"
+    print(item)
+    item = pairs.get()
+    print(item)
+    kept = "a"
+    print(kept)
+    kept = again.get()
+    print(kept)
+    loose = "a"
+    print(loose)
+    loose = unknown.get()
+    print(loose)
+"""
+
+
+def test_a_later_binding_a_checker_hints_another_type_takes_the_fix() -> None:
+    """`item = "a"`, later bound to what a checker hints vaguely, no fix in itself: still another type."""
+    types: dict[tuple[int, int], str] = {(5, 8): "dict[str, Any]", (9, 8): "str", (13, 9): "Unknown"}
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_LATER),
+        outside=Outside(hints=(Hints(TY, types),)),
+    )
+    assert {o.name: o.fix for o in offences if o.line in {3, 7, 11}} == {
+        "item": None,
+        "kept": "str",  # the same type
+        "loose": "str",  # one the checker doesn't know either: a guess, as before (`rebound`)
+    }
 
 
 def test_the_first_checker_whose_hint_is_usable_wins() -> None:

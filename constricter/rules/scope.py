@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Final
 
 from constricter.fix.core.imports import guarded_imports, imports_of, through, unwritable
-from constricter.fix.core.known import ImportPlan, Inference, Known, Typed
+from constricter.fix.core.known import ImportPlan, Inference, Known, Public, Typed
 from constricter.fix.libraries import stdlib
 from constricter.fix.libraries.library import chains
 from constricter.fix.values import aliased, callables, fills, hinted, lineage
@@ -34,6 +34,7 @@ from constricter.offences import (
     LONG_TUPLE,
     MEMBER,
     NESTED_TYPE,
+    PUBLIC,
     UNANNOTATED,
     UNANNOTATED_MEMBER,
     UNTYPED_PARAMETERS,
@@ -418,14 +419,44 @@ class Scope:
     def placed(self, name: str, fix: Inference, origins: frozenset[str], *, unsafe: bool) -> Fix | None:
         """Offer `name`'s fix where it can go: at its binding, or declared before a chained assignment.
 
+        An installed package's private class is its public base (see `publics`), as a guess, where the
+        function reads nothing of `name` that the base lacks.
+
         Returns:
           The fix (see `offer`).
 
         """
+        public: Public | None
+        if (public := self.settings.facts.publics.get(fix.annotation)) is not None:
+            read: frozenset[str] | None = self._read_of(name)
+            if read is None or public.hidden & read:
+                return None
+            fix = fix._replace(
+                annotation=public.base,
+                reason=f"{fix.reason}, as its public base",
+                kinds=fix.kinds | {PUBLIC},
+            )
+            origins, unsafe = origins | {PUBLIC}, True
         span: tuple[int, int] | None
         if (span := self.assignments.chained.get(name)) is None:
             return self.offer(fix, origins, unsafe=unsafe)
         return self.offer(fix, origins, unsafe=unsafe, edit=Edit.DECLARE, span=span)
+
+    def _read_of(self, name: str) -> frozenset[str] | None:
+        """Name the attributes this scope's function reads of `name`, its nested functions' too.
+
+        Returns:
+          Them; `None` at a module's or a class's level, where any function may read it.
+
+        """
+        function: FunctionDef | None
+        if (function := self.kind.function) is None:
+            return None
+        return frozenset(
+            node.attr
+            for node in ast.walk(function)
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == name
+        )
 
     def offer(
         self,

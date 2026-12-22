@@ -29,6 +29,7 @@ from typing import Final, NamedTuple, TypeAlias, cast
 
 from constricter import recording
 from constricter.fix.core.known import Hints, Offered
+from constricter.fix.libraries import stdlib
 from constricter.fix.values.bodies import terminates
 from constricter.fix.values.hinted import TRACED
 
@@ -159,22 +160,37 @@ def hints(found: Trace, source: bytes) -> Hints | None:
         returned: Offered | None
         if (returned := _returned(node, bindings, found.modules, digest)) is not None:
             returns[node.lineno, node.col_offset] = returned
+        tested: set[str] = _tested(node)
         targets: list[ast.Name]
         for targets in _untyped(node, stored.get(id(node), frozenset()), receivers.get(id(node))).values():
-            # A binding the run never reached may hold anything.
-            seen: list[tuple[str, ...]] = [
-                bindings.get(target.lineno, {}).get(target.id, ()) for target in targets
-            ]
-            typed: Offered | None = (
-                _typed(sorted({spelling for each in seen for spelling in each}), found.modules, digest)
-                if all(seen)
-                else None
-            )
-            if typed is not None:
+            typed: Offered | None
+            if (
+                typed := _held(targets, bindings, (found.modules, digest), tested=targets[0].id in tested)
+            ) is not None:
                 types.update({(target.lineno, target.end_col_offset or 0): typed.text for target in targets})
             if typed is not None and typed.imports:
                 offered.update({(target.lineno, target.end_col_offset or 0): typed for target in targets})
     return Hints(_LABEL, types, offered, TRACED, returns) if types or returns else None
+
+
+def _held(
+    targets: Sequence[ast.Name],
+    bindings: _Bindings,
+    where: tuple[Mapping[str, str], str],
+    *,
+    tested: bool,
+) -> Offered | None:
+    """Join what a local's bindings held, as `_typed` does; `tested`: whether its function tests its type.
+
+    `where`: see `_typed`'s `modules` and `digest`.
+
+    Returns:
+      Its annotation, or `None` where a binding the run never reached may hold anything.
+
+    """
+    seen: list[tuple[str, ...]] = [bindings.get(target.lineno, {}).get(target.id, ()) for target in targets]
+    spellings: list[str] = sorted({spelling for each in seen for spelling in each})
+    return _typed(_shared(spellings) if tested else spellings, *where) if all(seen) else None
 
 
 def _returned(
@@ -366,22 +382,75 @@ def _unannotated(function: _Function, receiver: str | None = None) -> set[str | 
         for arg, default in defaults
         if default is not None and not (isinstance(default, ast.Constant) and default.value is None)
     }
+    typed.update(
+        node.id for node in _own(function) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+    )
+    typed.update(_tested(function))
+    typed.update(_TYPED if receiver is None else {*_TYPED, receiver})
+    return {arg.arg for arg in _params(function) if arg.annotation is None and arg.arg not in typed}
+
+
+def _tested(function: _Function) -> set[str]:
+    """Name what a function tests the type of: a name a test passes to a call, or matches.
+
+    `isinstance(rows, list)`, a `TypeGuard`'s call.
+
+    Returns:
+      Them.
+
+    """
+    found: set[str] = set()
     node: ast.AST
     for node in _own(function):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-            typed.add(node.id)
-        elif isinstance(node, ast.Match) and isinstance(node.subject, ast.Name):
-            typed.add(node.subject.id)
+        if isinstance(node, ast.Match) and isinstance(node.subject, ast.Name):
+            found.add(node.subject.id)
         elif isinstance(node, ast.If | ast.While | ast.IfExp | ast.Assert):
-            typed.update(
+            found.update(
                 passed.id
                 for call in ast.walk(node.test)
                 if isinstance(call, ast.Call)
                 for passed in (*call.args, *(keyword.value for keyword in call.keywords))
                 if isinstance(passed, ast.Name)
             )
-    typed.update(_TYPED if receiver is None else {*_TYPED, receiver})
-    return {arg.arg for arg in _params(function) if arg.annotation is None and arg.arg not in typed}
+    return found
+
+
+def _shared(spellings: Sequence[str]) -> list[str]:
+    """Write the standard-library classes a run saw a name hold as the nearest public ancestor they share.
+
+    For a name the function tests the type of: the classes are cases it tells apart, of a type wider
+    than the run saw (nibabel's `value = assign.value`, an `ast.Constant` or an `ast.UnaryOp`, then
+    tested against each: an `ast.expr`). `None` stays beside it.
+
+    Returns:
+      Them so (`ast:expr`); as they are where they're fewer than two classes, or not all the standard
+      library's (a builtin among them), or share no public ancestor.
+
+    """
+    paths: list[str] = []
+    spelling: str
+    for spelling in spellings:
+        found: re.Match[str] | None
+        if (found := _CLASS.fullmatch(spelling)) is not None:
+            paths.append(f"{found[1]}.{found[2]}")
+        elif spelling != recording.NONE:
+            return list(spellings)
+    # The tables' ancestors are the standard library's public classes: no builtin, `object` among them.
+    lines: list[tuple[str, ...]] = [(path, *stdlib.ancestors(path)) for path in paths]
+    shared: str | None = (
+        next((each for each in lines[0] if all(each in line for line in lines[1:])), None)
+        if len(lines) > 1
+        else None
+    )
+    if shared is None:
+        return list(spellings)
+    module: str
+    name: str
+    module, _, name = shared.rpartition(".")
+    return [
+        f"{module}{recording.SEPARATOR}{name}",
+        *([recording.NONE] if recording.NONE in spellings else []),
+    ]
 
 
 def _untyped(function: _Function, stored: frozenset[str], receiver: str | None) -> dict[str, list[ast.Name]]:

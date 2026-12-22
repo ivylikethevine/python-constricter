@@ -133,11 +133,11 @@ def _later(rest: list[Binding], declared: frozenset[str], hierarchy: Hierarchy) 
             continue
         if binding.value is None and binding.guess is not None:
             origins |= binding.guess[1]
-        misfits.update(atom for atom in found if not _fits(atom, declared, hierarchy))
+        misfits.update(atom for atom in found if not fits(atom, declared, hierarchy))
     return _Later(frozenset(misfits), origins, unknown)
 
 
-def _fits(atom: str, declared: frozenset[str], hierarchy: Hierarchy) -> bool:
+def fits(atom: str, declared: frozenset[str], hierarchy: Hierarchy) -> bool:
     """Check whether a value of type `atom` fits a name declared as the union `declared`.
 
     As value flow's `Hierarchy.fits` has it, but a generic only fits the same text: an annotation that
@@ -163,6 +163,6 @@ def _widest(atoms: frozenset[str], hierarchy: Hierarchy) -> str | None:
     if len(atoms) == 1:
         return next(iter(atoms))
     widest: list[str] = [
-        atom for atom in atoms if all(_fits(other, frozenset({atom}), hierarchy) for other in atoms)
+        atom for atom in atoms if all(fits(other, frozenset({atom}), hierarchy) for other in atoms)
     ]
     return widest[0] if widest and atoms <= _NUMBERS else None

@@ -320,6 +320,8 @@ _MODELS: Final = "class Response:\n    pass\n\n\nclass Path:\n    pass\n"
 _BOUND: Final = """
 from typing import TYPE_CHECKING
 
+import ext.events
+
 from .models import Path, Response
 
 if TYPE_CHECKING:
@@ -377,6 +379,14 @@ def _bound(tmp_path: Path) -> list[Path]:
         ("Image", Offered("pkg.Image.Image", ("import pkg.Image",)), "pkg.Image.Image"),
         ("Pic", Offered("Pic", ("from elsewhere.Pic import Pic",)), None),  # a module the index hasn't
         ("Pic", Offered("Pic", ("from pkg.other import Response as Pic",)), "Pic"),  # the file's, unknown
+        # An installed package's class the index didn't read (hypercorn's `list[Event]`, h2's): by
+        # basedpyright's import, dropped; by ty's and pyrefly's dotted edit, written as the edit has it.
+        ("list[Response]", Offered("list[Response]", ("from ext.events import Response",)), None),
+        ("list[Response]", Offered("list[ext.events.Response]"), "list[ext.events.Response]"),
+        ("Response", Offered("pkg.models.Response"), "Response"),  # dotted, the file's own
+        ("Response", Offered("models.Response"), "Response"),  # through no module the file binds: unsaid
+        ("Response", Offered("x.Response"), "Response"),  # through a name the file binds to a value
+        ("Response", Offered("x[0].Response"), "Response"),  # through no name at all
     ],
 )
 def test_a_hint_naming_another_thing_than_the_file_binds_is_dropped(

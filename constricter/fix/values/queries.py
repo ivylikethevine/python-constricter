@@ -12,7 +12,7 @@ import ast
 from collections.abc import Mapping
 from typing import Final, NamedTuple
 
-from constricter.fix.core.known import ImportPlan, Inference, Known
+from constricter.fix.core.known import Guarded, ImportPlan, Inference, Known
 from constricter.source.annotations import dotted
 
 DJANGO: Final = "django"
@@ -33,6 +33,9 @@ class _Convention(NamedTuple):
     roots: frozenset[str]
     same: frozenset[str]
     gives: Mapping[str, str]
+
+
+QUERY_SET_OF: Final = f"{_QUERY_SET}[{{}}]"  # a Django query set of a model, the model as `{}`
 
 
 _CONVENTIONS: Final = {
@@ -97,6 +100,8 @@ _CONVENTIONS: Final = {
         },
     ),
 }
+DJANGO_SAME: Final = _CONVENTIONS[DJANGO].same  # a Django query set's methods giving one back
+DJANGO_GIVES: Final = _CONVENTIONS[DJANGO].gives  # and those giving the model, or a fixed type
 
 
 def chained(value: ast.expr, known: Known, declared: Mapping[str, str]) -> Inference | None:
@@ -119,8 +124,13 @@ def chained(value: ast.expr, known: Known, declared: Mapping[str, str]) -> Infer
     method: str = value.func.attr
     convention: _Convention = _CONVENTIONS[framework]
     text: str | None = convention.gives.get(method)
-    if text is None and method in convention.same and framework == DJANGO and _query_set_named(known):
-        text = f"{_QUERY_SET}[{{}}]"
+    if text is None and framework == DJANGO and isinstance(value.func.value, ast.Attribute):
+        # A custom manager's or query set's own method, by what its body returns (`Module.queries`).
+        text = known.queries.get(model, {}).get(method)
+    if text is None and method in convention.same and framework == DJANGO:
+        text = QUERY_SET_OF
+    if text == QUERY_SET_OF and not _query_set_named(known):
+        return None
     if text is None:
         return None
     reason: str = f"{framework}'s `{model}` query's `{method}()`"
@@ -181,11 +191,26 @@ def _typed_query_set(annotation: str, known: Known) -> tuple[str, str] | None:
 
 
 def _query_set_named(known: Known) -> bool:
-    """Check whether the module names Django's `QuerySet` as `QuerySet`, by its import.
+    """Check whether the module names Django's `QuerySet` as `QuerySet`, by its import or one to add.
+
+    The index offers one for type checking where django-stubs makes the class generic
+    (`across._query_set`).
 
     Returns:
       Whether it does.
 
     """
     plan: ImportPlan | None = known.names.plan
-    return plan is not None and plan.bound.get(_QUERY_SET) in _DJANGO_QUERY_SETS
+    return plan is not None and _plan_names_query_set(plan)
+
+
+def _plan_names_query_set(plan: ImportPlan) -> bool:
+    """Check whether an import plan binds `QuerySet` to Django's, or offers that import for type checking.
+
+    Returns:
+      Whether it does.
+
+    """
+    guarded: Guarded | None = plan.guarded.get(_QUERY_SET)
+    offered: str | None = None if guarded is None else ".".join(part for part in guarded.origin if part)
+    return plan.bound.get(_QUERY_SET) in _DJANGO_QUERY_SETS or offered in _DJANGO_QUERY_SETS

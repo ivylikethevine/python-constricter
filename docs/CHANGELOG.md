@@ -6,9 +6,58 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` types a Django model's custom manager or query set method called on `Book.objects`, by
+  its declared return or, where every `return` is a query of `self`'s, as `QuerySet[Book]` or what
+  one gives; a checked file's function returning its type variable inside a class
+  (`def wrap(value: T) -> list[T]`) by its argument; and an untyped package's alias of a function
+  (`G = get`) by that function's signature. `--infer-from` types a name its function tests the
+  type of, whose run saw several of the standard library's classes, as the nearest ancestor they
+  share (`ast.expr`), where it wrote their union.
+
+- `--fix` types a call of a checked file's function returning a type variable a parameter of it
+  alone binds (`def unwrap(self, value: T) -> T`) by what the call passes, as it typed one bound by a
+  `type[T]` parameter; a call whose parameter names a type variable inside a generic class
+  (`first(xs: list[T])`, django-stubs' `get_object_or_404(... | QuerySet[_T])`) by the argument's
+  type arguments, an installed package's or a checked file's; and a Django model's query set
+  `QuerySet[Book]` where django-stubs make it generic, imported for type checking, where before only
+  a module importing `QuerySet` had one.
+
+- `--fix`'s `echoed` guess leaves out a method a class under its own in any checked file defines
+  again (a hook), where only the module's own were looked at; a checker's `bool` hint for a
+  comparison of a value known to be no builtin's (`np.nanmin(a) < b`, a `numpy.bool`) is dropped;
+  and a capitalised name an installed package binds to a function it defines (`G = get`) isn't
+  guessed to construct a `G`.
+
+- `--fix` leaves a name untyped where its function binds it again to a value of no known type and
+  then subscripts it, its fix's class known to take none: `build = get(Build, ...)`, then
+  `build = resp.data` and `build["state"]`, where a type checker would hold the dict to `Build`.
+
+- `--fix` follows a class up its bases in other checked files to an installed package's class that
+  declares its types, where it stopped before: `self.client` under a project's
+  `BaseTestCase(django.test.TestCase)`, with django-stubs installed, is a `Client`, as it was
+  under `TestCase` itself.
+
+- `--fix --unsafe-fixes` writes an installed package's private class, which no file can import, as
+  its nearest public base, where the function reads nothing of the name that the base lacks (fix
+  kind `public`): `r = self.client.get(url)` is an `HttpResponseBase` with django-stubs, where
+  `Client.get` returns `_MonkeyPatchedWSGIResponse`.
+
+- `--fix --unsafe-fixes` types a call into an installed package that declares no types by its
+  signature where that returns the class a `type[T]` parameter takes (fix kind `declared`):
+  django-dynamic-fixture's `get(Project, ...)` is a `Project`.
+
 - `--fix` guesses an installed function's call whose overloads, its arguments of no known type,
   return different types of one class a type checker reads bare (fix kind `classed`):
-  `np.array(rows)`, `np.zeros(n)`, `np.asarray(x)` an `np.ndarray`.
+  `np.array(rows)`, `np.zeros(n)`, `np.asarray(x)` an `np.ndarray`. A type variable's bound counts
+  only beside a signature returning the class itself: `get_object_or_404(Check, ...)`, every
+  signature of which returns a variable bound to `Model`, isn't guessed a `Model`.
+
+- A file of a cycle (files calling each other's unannotated functions), checked again once the
+  others return more, resumes its last check: only its functions naming what returns anew are
+  checked again, where it was checked whole. It starts over where a method Python calls unwritten
+  (`__enter__`) or what a module's or class's body names returns anew. Its tree and check are kept
+  till the cycle settles. The findings are the same: on the standard library and pandas, each in
+  one process, byte for byte.
 
 - LVA005 reports an installed package's generic class written without its arguments in an
   annotation (`x: npt.NDArray`, `x: arrays.Array`), where one of its type parameters has no

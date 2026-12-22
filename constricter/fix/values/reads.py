@@ -20,6 +20,7 @@ from typing import Final, NamedTuple, TypeAlias, cast
 from constricter.empty import Empty
 from constricter.fix.core.known import Classes
 from constricter.fix.libraries import stdlib
+from constricter.fix.values.classvars import BUILTIN_BASES, OBJECT, PASSED_OVER
 from constricter.overrides import override
 from constricter.source.syntax import FunctionDef, Start, within
 from constricter.source.walked import of_type
@@ -30,6 +31,10 @@ _PROBES: Final = frozenset({"isinstance", "hasattr", "getattr", "type"})
 _DUNDER: Final = "__"
 Named: TypeAlias = Mapping[str, frozenset[str]]  # every member of each class a file names, by its spelling
 _UNNAMED: Final[Named] = Empty()  # a tree checked alone names no other file's class
+# Every member of each class another checked file defines, by its spelling; `None`: it may have any.
+Whole: TypeAlias = Mapping[str, frozenset[str] | None]
+_UNSEEN: Final[Whole] = Empty()
+_PASSED: Final = frozenset({OBJECT, *PASSED_OVER, *(name.rpartition(".")[2] for name in PASSED_OVER)})
 # Each builtin type's members, as the running Python has them.
 _BUILTIN_MEMBERS: Final = tuple(
     frozenset(dir(kind))
@@ -61,11 +66,16 @@ class Read(Mapping[str, Members]):
         imported: dict[str, Members],
         own: dict[str, ast.ClassDef],
         attributes: Sequence[ast.Attribute],
+        whole: Whole = _UNSEEN,
     ) -> None:
-        """Keep the imported classes' members, the module's own classes, and every attribute it takes."""
+        """Keep the imported classes' members, the module's own classes, and every attribute it takes.
+
+        `whole`: other checked files' classes' members through every base (see `whole`).
+        """
         self.imported: dict[str, Members] = imported
         self.own: dict[str, ast.ClassDef] = own
         self.attributes: Sequence[ast.Attribute] = attributes
+        self.others: Whole = whole
         self.names: tuple[str, ...] = tuple(dict.fromkeys([*imported, *own]))
         self.worked: dict[str, Members] = {}
         self.read: dict[str, _Spans] | None = None
@@ -94,6 +104,40 @@ class Read(Mapping[str, Members]):
                 seen.add(base)
             found = self.worked[key] = Members(frozenset(names), frozenset(seen - {key}))
         return found
+
+    def whole(self, key: str) -> frozenset[str] | None:
+        """Name every member of a class, through every base: what `self[key]` names, and more.
+
+        A builtin base's own (`dir(dict)`) and another checked file's class's through its bases (see
+        `crossed.whole_members`). For `rebound.misread`, which asks whether a class lacks a member.
+
+        Returns:
+          Them; `None` for a class with a base out of sight, which may have anything, and for one
+          the module has none of.
+
+        """
+        if key not in self.own:
+            return self.others.get(key)
+        names: set[str] = set(self[key].names)
+        chain: Iterable[str] = (key, *(name for name in self[key].ancestors if name in self.own))
+        name: str
+        for name in chain:
+            node: ast.ClassDef = self.own[name]
+            if node.keywords:  # a metaclass may bind anything
+                return None
+            base: ast.expr
+            for base in node.bases:
+                spelled: str = ast.unparse(base.value if isinstance(base, ast.Subscript) else base)
+                if spelled in self.own or spelled in _PASSED:
+                    continue
+                if spelled in BUILTIN_BASES:
+                    names |= BUILTIN_BASES[spelled]
+                    continue
+                other: frozenset[str] | None
+                if (other := self.others.get(spelled)) is None:
+                    return None
+                names |= other
+        return frozenset(names)
 
     @override
     def __iter__(self) -> Iterator[str]:
@@ -142,6 +186,7 @@ def members(
     imported: Classes | None = None,
     same: Iterable[frozenset[str]] = (),
     named: Named = _UNNAMED,
+    whole: Whole = _UNSEEN,
 ) -> Read:
     """Name the members of each class `tree` defines once at its top level, and of those it imports.
 
@@ -150,7 +195,8 @@ def members(
     defines or imports. `imported`: the typed members of the classes it imports from other checked
     files, as it spells each (see `Classes`), each by one spelling of those `same` groups (the
     shortest); `named`: every member of the classes it names and reads a member of, typed or not,
-    other checked files' and installed packages' (see `crossed.member_names`).
+    other checked files' and installed packages' (see `crossed.member_names`); `whole`: other checked
+    files' classes' members through every base, for `Read.whole`.
 
     Returns:
       Each class's members, by its name as the module spells it.
@@ -170,7 +216,7 @@ def members(
             defined.setdefault(stmt.name, []).append(stmt)
     own: dict[str, ast.ClassDef] = {name: nodes[0] for name, nodes in defined.items() if len(nodes) == 1}
     # Kept with no class too: a standard-library class may have every member read (see `typed`).
-    return Read(found, own, cast("Sequence[ast.Attribute]", of_type(tree, ast.Attribute)))
+    return Read(found, own, cast("Sequence[ast.Attribute]", of_type(tree, ast.Attribute)), whole)
 
 
 def readable(classes: Mapping[str, Members], function: FunctionDef, names: Iterable[str]) -> frozenset[str]:

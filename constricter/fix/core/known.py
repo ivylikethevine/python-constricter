@@ -133,6 +133,16 @@ class Guarded(NamedTuple):
     statement: str | None
 
 
+class Public(NamedTuple):
+    """An installed package's private class's nearest public base, as a file writes it (see `publics`).
+
+    `hidden`: what the private classes on the way to it bind, which the base lacks.
+    """
+
+    base: str
+    hidden: frozenset[str]
+
+
 class Checking(NamedTuple):
     """A module's imports for type checking alone: where they go, whose types need one, and its own.
 
@@ -516,6 +526,12 @@ class Known:  # pylint: disable=too-many-instance-attributes
     # Its classes and other checked files' it names that are a framework's models, as it spells them,
     # each with the framework (see `index.frameworks`, `values.queries`).
     frameworks: Mapping[str, str] = field(default_factory=dict[str, str])
+    # What those Django models' custom managers' methods give, by the model (`Outside.queries`).
+    queries: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
+    # What its classes' subclasses in every checked file bind, by the class (`Outside.overridden`).
+    overridden: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
+    # Its type variables, its own and those it imports (`AnyStr` is `typing`'s, named apart).
+    type_vars: frozenset[str] = frozenset()
 
     def is_builtin(self, name: str) -> bool:
         """Check that `name` still means the builtin: nothing in the module binds it (a parameter, say).
@@ -534,7 +550,9 @@ class Returns(NamedTuple):
     `u.f`); `guesses`: for one whose `return`s are guesses, what they rest on (`FIX_KINDS`);
     `names`: what each name their types use that the module imports for type checking alone
     (see `Guarded`) refers to. `methods`: its classes' methods' (`Returned.methods`), by class (as
-    the importing file spells it), a guessed one's origins in `guesses` as `C.m`.
+    the importing file spells it), a guessed one's origins in `guesses` as `C.m`. `attributes`: an
+    untyped package's classes' declared attributes (`Returned.attributes`), likewise, `C.x`'s origins
+    `declared`.
     """
 
     # Plain `dict`s, not `MappingProxyType`s: the CLI's worker processes are sent them, pickled.
@@ -542,6 +560,7 @@ class Returns(NamedTuple):
     guesses: Mapping[str, frozenset[str]] = Empty()
     names: Mapping[str, Origin] = Empty()
     methods: Mapping[str, Mapping[str, str]] = Empty()
+    attributes: Mapping[str, Mapping[str, str]] = Empty()
 
 
 class Offered(NamedTuple):
@@ -594,6 +613,7 @@ class Call(NamedTuple):
 
 
 Callee: TypeAlias = tuple[str, str]  # a checked file's function: its module and name
+_Whole: TypeAlias = frozenset[str] | None  # a class's members through every base; `None`: may have any
 
 
 class Observed(NamedTuple):
@@ -667,13 +687,26 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     descriptors: Mapping[str, str | None] = field(default_factory=dict[str, str | None])
     # Its classes and theirs that are a framework's models, as it spells them (see `Known.frameworks`).
     frameworks: Mapping[str, str] = field(default_factory=dict[str, str])
+    # What those Django models' custom managers' and query sets' methods give, by the model as it
+    # spells it: each method's, the model as `{}` (see `constricter.fix.index.custom_queries`).
+    queries: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     # The generic classes of installed packages it names, as it spells them, a parameter of theirs
     # with no default: bare, a vague part (LVA005).
     installed_generics: frozenset[str] = frozenset()
+    # The private classes of installed packages its types name, as it spells them, each with its
+    # nearest public base (see `constricter.fix.index.publics`).
+    publics: Mapping[str, Public] = field(default_factory=dict[str, Public])
+    # What its classes' subclasses in the checked files bind, by the class (see
+    # `constricter.fix.index.overridden`): each a name one of them may override.
+    overridden: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     callees: Mapping[str, Callee] = field(default_factory=dict[str, Callee])
     # Whether a checked file calls one of its open functions: its check kept for a resume knowing
     # their parameters (see `callers.resumable`); a tree checked alone keeps it.
     resumable: bool = True
+    # Whether the command may check it again knowing what other files' functions return anew (a
+    # file of a cycle): its check is kept to resume from, open functions or not (see
+    # `project.Index.rechecked`).
+    rechecked: bool = False
     # See `Seeds`
     parameters: Mapping[str, Mapping[str, Passed]] = field(
         default_factory=dict[str, Mapping[str, Passed]],
@@ -686,6 +719,9 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     # Every member of each class it names and reads a member of, as it spells the class, other checked
     # files' and installed packages' (see `crossed.member_names`): what `fix.values.reads` matches.
     read_members: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
+    # Every member of each class other checked files define that it names, through its whole method
+    # resolution order, `None` past a base out of sight (see `crossed.whole_members`).
+    whole_members: Mapping[str, frozenset[str] | None] = field(default_factory=dict[str, _Whole])
     # See `LibraryNames.parameters`
     installed_parameters: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     # See `LibraryNames.lineage`

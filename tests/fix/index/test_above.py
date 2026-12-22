@@ -332,3 +332,83 @@ def test_a_line_python_cant_order_or_see_past_types_nothing(
         "computed": None,
         "inconsistent": None,  # `Top` before `Side`, which is under it: a `TypeError` to Python
     }
+
+
+# An installed package declaring its types: `Case` takes `Root`'s members in its own file; `Held` is
+# generic. And one declaring none.
+_KIT: Final = {
+    "kit/py.typed": "",
+    "kit/__init__.py": "from kit.cases import Case as Case, Held as Held\n",
+    "kit/cases.py": """
+        from typing import Generic, TypeVar
+
+        T = TypeVar("T")
+
+        class Client:
+            def go(self) -> int: ...
+
+        class Root:
+            client: Client
+            def size(self) -> int: ...
+
+        class Case(Root):
+            def own(self) -> str: ...
+
+        class Held(Generic[T]):
+            def size(self) -> int: ...
+    """,
+    "loose/__init__.py": "class Loose:\n    def size(self) -> int:\n        return 1\n",
+}
+_BASES: Final = """
+from kit import Case, Held
+from loose import Loose
+
+class Base(Case):
+    def mine(self) -> bytes:
+        return b""
+
+class HeldBase(Held[int]):
+    pass
+
+class LooseBase(Loose):
+    pass
+"""
+_CASES: Final = """
+from pkg.base import Base, HeldBase, LooseBase
+
+class Sub(Base):
+    def go(self) -> None:
+        client = self.client
+        went = self.client.go()
+        sized = self.size()
+        owned = self.own()
+        mine = self.mine()
+        print(client, went, sized, owned, mine)
+
+def f(base: Base, held: HeldBase, loose: LooseBase) -> None:
+    other = base.size()
+    generic = held.size()
+    untyped = loose.size()
+    print(other, generic, untyped)
+"""
+
+
+def test_an_installed_class_that_declares_its_types_ends_the_line(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Under a checked file's base, its members are the subclass's: not a generic one's, nor an untyped's."""
+    written.site(tmp_path, _KIT, monkeypatch)
+    checked: Path = tmp_path / "project"
+    written.package(checked, (("__init__", ""), ("base", _BASES), ("use", _CASES)))
+    assert written.fixes(checked, capsys) == {
+        "client": "Client",
+        "went": "int",
+        "sized": "int",  # `Root`'s, which `Case`'s file gives it
+        "owned": "str",
+        "mine": "bytes",
+        "other": "int",
+        "generic": None,  # its parameters aren't read
+        "untyped": None,
+    }
