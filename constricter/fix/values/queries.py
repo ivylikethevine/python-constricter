@@ -12,7 +12,7 @@ import ast
 from collections.abc import Mapping
 from typing import Final, NamedTuple
 
-from constricter.fix.core.known import ImportPlan, Inference, Known
+from constricter.fix.core.known import Guarded, ImportPlan, Inference, Known
 from constricter.source.annotations import dotted
 
 DJANGO: Final = "django"
@@ -181,11 +181,26 @@ def _typed_query_set(annotation: str, known: Known) -> tuple[str, str] | None:
 
 
 def _query_set_named(known: Known) -> bool:
-    """Check whether the module names Django's `QuerySet` as `QuerySet`, by its import.
+    """Check whether the module names Django's `QuerySet` as `QuerySet`, by its import or one to add.
+
+    The index offers one for type checking where django-stubs makes the class generic
+    (`across._query_set`).
 
     Returns:
       Whether it does.
 
     """
     plan: ImportPlan | None = known.names.plan
-    return plan is not None and plan.bound.get(_QUERY_SET) in _DJANGO_QUERY_SETS
+    return plan is not None and _plan_names_query_set(plan)
+
+
+def _plan_names_query_set(plan: ImportPlan) -> bool:
+    """Check whether an import plan binds `QuerySet` to Django's, or offers that import for type checking.
+
+    Returns:
+      Whether it does.
+
+    """
+    guarded: Guarded | None = plan.guarded.get(_QUERY_SET)
+    offered: str | None = None if guarded is None else ".".join(part for part in guarded.origin if part)
+    return plan.bound.get(_QUERY_SET) in _DJANGO_QUERY_SETS or offered in _DJANGO_QUERY_SETS

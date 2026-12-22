@@ -25,6 +25,8 @@ from constricter.fix.core.signatures import (
     CONTAINER_BINDS,
     CONTAINER_VERDICTS,
     ELEMENT_VERDICTS,
+    GENERIC_BINDS,
+    GENERIC_BOUNDS,
     LITERALS,
     Accepts,
     Constant,
@@ -77,6 +79,7 @@ from constricter.fix.index.stubs.declared import Alias, Class, Declarations, Sig
 from constricter.fix.index.stubs.names import ALIAS_DEPTH, ARG, Resolved, Resolver
 from constricter.fix.index.stubs.read import MEMO, Asked, Expanded
 from constricter.fix.libraries.overloads import CONTAINERS, SCALARS, substituted
+from constricter.fix.libraries.receivers import unioned, variables_of
 from constricter.source.words import EVAL
 
 _BAR: Final = " | "
@@ -407,6 +410,7 @@ class Reader(Resolver):
             if class_bounded(atoms):
                 found[CLASS_BOUNDED] = True
         self._containers(atoms, scope, found)
+        self._generic(annotation, atoms, scope, found)
         if not scope.module.installed:  # a checked file's: by the checked files' classes it names
             own_types.accept(self.modules, atoms, lambda arg, where: self._atoms(arg, where, 1), found)
         return found
@@ -443,6 +447,35 @@ class Reader(Resolver):
             and owned(only, scope.owner)
         ):
             found[CONTAINER_BINDS] = only.name
+
+    def _generic(self, annotation: ast.expr, atoms: Sequence[Atom], scope: Scope, found: Accepts) -> None:
+        """Add a parameter's pattern to `found`, where it names type variables inside a generic class.
+
+        `list[T]`, `dict[K, T]`, Django's `type[_T] | Manager[_T] | QuerySet[_T]`: an argument's
+        type binds them by their places (see `Accepts`), each bounded one's bound written too. None
+        where a variable is constrained, a `ParamSpec`, or a union's member (`T | None`, which binds
+        part of an argument's type); nor for a type variable alone (`atoms`), which `t` and `bc` bind.
+        """
+        if len(atoms) == 1 and atoms[0].kind == VAR:
+            return
+        pattern: str | None = self.pattern(annotation, scope)
+        variables: frozenset[str] = frozenset() if pattern is None else variables_of(pattern)
+        if pattern is None or not variables or unioned(pattern):
+            return
+        bounds: dict[str, str] = {}
+        name: str
+        for name in sorted(variables):
+            resolved: Resolved | None = self.resolve(ast.Name(name), scope)
+            if not isinstance(resolved, Atom) or resolved.kind != VAR or resolved.constrained:
+                return
+            if resolved.bound is None:
+                continue
+            if resolved.bound == PARAM_SPEC or resolved.scope is None:
+                return
+            bounds[name] = self.pattern(parse_text(resolved.bound), resolved.scope) or ""
+        found[GENERIC_BINDS] = pattern
+        if bounds:
+            found[GENERIC_BOUNDS] = bounds
 
     def _container(self, atom: Atom, container: str, hops: int) -> Taken:
         """Decide whether one atom takes a builtin `container` argument, and what its elements must be.

@@ -127,8 +127,9 @@ the value decides it, for a plain `name = value` in a function or module body:
   `Book._default_manager`), through any of the query set's own methods (`filter`, `order_by`,
   `all`, ...): `get`, `create`, `latest`, `earliest` a `Book`, `first` and `last` a `Book | None`,
   `count` and `update` an `int`, `exists` a `bool`, and a query set itself `QuerySet[Book]` where
-  the module imports Django's `QuerySet`; on a Flask-SQLAlchemy model (under a `db.Model` whose `db`
-  is a `flask_sqlalchemy.SQLAlchemy()`), `Book.query`'s the same way: `one`, `first_or_404`,
+  the module imports Django's `QuerySet`, or where django-stubs, installed, make it generic (then
+  imported from `django.db.models` for type checking); on a Flask-SQLAlchemy model (under a
+  `db.Model` whose `db` is a `flask_sqlalchemy.SQLAlchemy()`), `Book.query`'s the same way: `one`, `first_or_404`,
   `get_or_404` a `Book`, `first`, `one_or_none`, `get` a `Book | None`, `all` a `list[Book]`,
   `count` an `int`. A custom manager's or query's own methods aren't typed;
 - a method a class doesn't define, called on `self` or any value typed as the class: the base's that
@@ -674,8 +675,13 @@ a generic class without its arguments; but for a type variable alone that a para
 class (`kind: type[T]`), the module's own or one a checked file defines, which a call passing a class
 names: `query_one("#x", Static)` is a `Static`, overloaded or not (an undecorated function or method
 with that one signature), `query_one("#x", int)` an `int`, and nothing for a generic class without
-its arguments or a builtin outside the variable's bound. One signature binding no class
-(`engine: type[Base]) -> Base`) leaves its declared return, whatever its argument. Overloads under
+its arguments or a builtin outside the variable's bound. So is a type variable alone that a
+parameter alone binds (`def unwrap(self, value: T) -> T`, `smart_deepcopy(obj: Obj) -> Obj`): the
+call is what it passes, as the call writes it; and one inside a generic class a parameter names
+(`first(xs: list[T])`, by an argument's type arguments, as an installed package's are below):
+`first(["a"])` is a `str`. A return naming such a variable inside a class (`-> list[T]`) isn't
+typed. One signature binding no class (`engine: type[Base]) -> Base`) leaves its declared return,
+whatever its argument. Overloads under
 `if TYPE_CHECKING:` are read, and a subclass takes a checked base's method, up to a class binding the
 name or a base that can't be followed.
 
@@ -689,8 +695,14 @@ standard-library class it names (`SupportsIndex`) by the `scalars` table; and a 
 argument binds a `type[T]` parameter's `T`, as does an alias of one (`np.int32`). A builtin
 container argument is taken by its elements where the parameter says what they must be
 (`tuple[int, ...]`), and binds a bounded type variable its bound takes (numpy's shape: `(n, 2)` is a
-`tuple[int, int]`). An installed class's methods are matched the same way, on a receiver whose type
-is known: its type arguments bind the class's type parameters, `Self` is the receiver's type, and a
+`tuple[int, int]`). A parameter naming its type variables inside a generic class (`list[T]`,
+`dict[K, T]`, django-stubs' `get_object_or_404(klass: type[_T] | Manager[_T] | QuerySet[_T])`) is
+matched as a receiver's `self` is (below): an argument whose type is that class binds each variable
+by its type argument at that place (`get_object_or_404(Check.objects.filter(...))` is a `Check`),
+held to its bound, where a class that certainly isn't one leaves the parameter as it was read; a
+variable it binds two ways stays unbound, and one that is a union's member (`T | None`,
+`DTypeT | _HasDType[DTypeT]`), which a checker binds to part of an argument's type, binds nothing. An installed class's methods are matched the same way, on
+a receiver whose type is known: its type arguments bind the class's type parameters, `Self` is the receiver's type, and a
 method its class inherits is its base's. A method declaring its `self`
 (`def sum(self: NDArray[ScalarT]) -> ScalarT`) is matched against the receiver's type: argument by
 argument, a type variable bound to what's there and checked against its bound, and a class by the

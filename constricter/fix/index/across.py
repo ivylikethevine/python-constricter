@@ -37,6 +37,7 @@ from constricter.fix.index.modules import module_at
 from constricter.fix.index.spelling import canonical_origin
 from constricter.fix.index.stubs import stubbed
 from constricter.fix.values.aliased import FACTORIES
+from constricter.fix.values.queries import DJANGO
 
 if TYPE_CHECKING:
     from constricter.fix.core.signatures import ReadSignature
@@ -44,6 +45,9 @@ if TYPE_CHECKING:
 
 # A dotted name in a type (`trio.SocketListener`): a class spelled through a module.
 _DOTTED: Final = re.compile(r"\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
+_QUERY_SET: Final = "QuerySet"
+_QUERY_SET_MODULE: Final = "django.db.models.query"  # where django-stubs declares it, generic
+_QUERY_SET_PUBLIC: Final = "django.db.models"  # and the module that re-exports it, as Django's docs import it
 
 
 def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hints, ...]]) -> Outside:
@@ -64,6 +68,8 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
     side_calls: dict[str, str]
     guarded: dict[str, Guarded]
     side_calls, guarded = sides.calls(modules, path, imported.guarded)
+    # Before the installed classes it names are read: a query set passed binds a parameter by it.
+    _query_set(modules, path, imported.frameworks, guarded)
     methods: stubbed.Methods = stubbed.methods(modules, path, guarded)
     hints: tuple[Hints, ...] = offers.vetted(modules, path, hinted.get(path, ()))
     # What only a hint can name: the classes the file imports for type checking alone.
@@ -168,6 +174,49 @@ def factories(modules: project.Index, path: Path) -> frozenset[str]:
         if where[1] is not None and f"{where[0]}.{where[1]}" in FACTORIES:
             found.add(local)
     return frozenset(found)
+
+
+def _query_set(
+    modules: project.Index,
+    path: Path,
+    frameworks: Mapping[str, str],
+    guarded: dict[str, Guarded],
+) -> None:
+    """Offer Django's `QuerySet` to the file at `path` to import for type checking, where it's generic.
+
+    A file naming a Django model, which doesn't bind `QuerySet` itself, with django-stubs installed
+    (`django.db.models.query`'s `QuerySet` declares its type parameters): `Book.objects.filter(...)`
+    is a `QuerySet[Book]` there, as a type checker reads it (see `queries.chained`).
+    """
+    target: project.Module | None = module_at(modules, path)
+    if (
+        target is None
+        or DJANGO not in frameworks.values()
+        or _QUERY_SET in target.names
+        or _QUERY_SET in guarded
+        or not _generic_query_set(modules)
+    ):
+        return
+    guarded[_QUERY_SET] = Guarded(
+        (_QUERY_SET_PUBLIC, _QUERY_SET),
+        f"from {_QUERY_SET_PUBLIC} import {_QUERY_SET}",
+    )
+
+
+def _generic_query_set(modules: project.Index) -> bool:
+    """Check whether the installed Django declares `QuerySet` generic: django-stubs' does.
+
+    Returns:
+      Whether it does.
+
+    """
+    defining: project.Module | None = modules.modules.get(_QUERY_SET_MODULE)
+    return (
+        defining is not None
+        and defining.installed
+        and not defining.untyped
+        and _QUERY_SET in defining.generics
+    )
 
 
 def _resumable(modules: project.Index, path: Path) -> bool:

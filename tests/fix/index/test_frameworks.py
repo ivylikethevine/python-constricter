@@ -9,6 +9,7 @@ import pytest
 
 from constricter.cli import command as cli
 from constricter.source.words import UTF8
+from tests.fix.index import written
 
 _Json: TypeAlias = dict[str, object]
 
@@ -146,6 +147,85 @@ def test_a_django_managers_queries_are_typed_by_the_model(
         "initial": ("str", False),  # nor a subscript's
     }
     assert _fixes(tmp_path, capsys, "unnamed.py") == {"narrowed": (None, False)}
+
+
+# django-stubs, as much as a query set needs: `QuerySet` generic, re-exported by `django.db.models`.
+_STUBS: Final = {
+    "django-stubs/__init__.pyi": "",
+    "django-stubs/db/__init__.pyi": "",
+    "django-stubs/db/models/__init__.pyi": (
+        "from .base import Model as Model\nfrom .query import QuerySet as QuerySet\n"
+    ),
+    "django-stubs/db/models/base.pyi": "class Model: ...\n",
+    "django-stubs/db/models/query.pyi": """
+        from typing import Generic, TypeVar
+
+        _T = TypeVar("_T")
+
+        class QuerySet(Generic[_T]):
+            def first(self) -> _T | None: ...
+    """,
+    "django-stubs/db/models/manager.pyi": """
+        from typing import Generic, TypeVar
+
+        from django.db.models.query import QuerySet
+
+        _T = TypeVar("_T")
+
+        class Manager(QuerySet[_T]): ...
+    """,
+    "django-stubs/shortcuts.pyi": """
+        from typing import Any, TypeVar
+
+        from django.db.models.base import Model
+        from django.db.models.manager import Manager
+        from django.db.models.query import QuerySet
+
+        _T = TypeVar("_T", bound=Model)
+
+        def get_object_or_404(
+            klass: type[_T] | Manager[_T] | QuerySet[_T], *args: Any, **kwargs: Any
+        ) -> _T: ...
+    """,
+}
+_FOUND: Final = """
+from django.shortcuts import get_object_or_404
+
+from pkg.models import Check
+
+
+def view(code: str) -> None:
+    found = get_object_or_404(Check.objects.filter(code=code))
+    print(found)
+"""
+
+
+def test_a_query_set_is_imported_for_type_checking_where_django_stubs_make_it_generic(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """With django-stubs installed, a module that imports no `QuerySet` gets one for type checking."""
+    written.site(tmp_path, _STUBS, monkeypatch)
+    name: str
+    source: str
+    for name, source in (("__init__", ""), ("models", _MODELS), ("unnamed", _UNNAMED)):
+        _write(tmp_path / "project" / "pkg" / f"{name}.py", source)
+    assert _fixes(tmp_path / "project", capsys, "unnamed.py") == {"narrowed": ("QuerySet[Check]", True)}
+
+
+def test_a_query_set_passed_binds_its_model(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`get_object_or_404(Check.objects.filter(...))`: its `QuerySet[_T]` parameter binds `_T` to `Check`."""
+    written.site(tmp_path, _STUBS, monkeypatch)
+    name: str
+    source: str
+    for name, source in (("__init__", ""), ("models", _MODELS), ("found", _FOUND)):
+        _write(tmp_path / "project" / "pkg" / f"{name}.py", source)
+    assert _fixes(tmp_path / "project", capsys, "found.py") == {"found": ("Check", True)}
 
 
 def test_a_flask_sqlalchemy_models_query_is_typed_by_the_model(

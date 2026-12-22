@@ -51,10 +51,11 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   0.15 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last ten runs (nine mega, one super). Both wait on the next mega run,
   a quarter hour each to read.
-- 45 to 51: root causes behind refusals and the guesses over the bar, each analysed; 47, 49's numpy
-  comparisons and 51 first (causes found, small fixes), then 45, 46, 48 (a decision on exposure),
-  49's mealie patterns and 50.
-- 52 to 57: gaps `FIXES.md` states, each measured first; 56 and 53 small.
+- 45 to 51: root causes behind refusals and the guesses over the bar, each analysed; 45, 47, 49's
+  numpy comparisons and 51 built, each waiting on the next mega run; then 46, 48 (a decision on
+  exposure), 49's mealie patterns and 50.
+- 52 to 57: gaps `FIXES.md` states, each measured first; 52 built, waiting on the next mega run;
+  55's custom managers next, then 56 and 53, small.
 - 8: speed, last by this file's rule; the late order dropped (8a), another way under the bar left.
 
 ## Now
@@ -185,10 +186,13 @@ class are each a certain fix, probed in healthchecks' environment. healthchecks'
 set (`hc/front/views.py:129` and `:153`, `Check.objects.select_related("project")`), and that
 argument has no type: a Django query set is `QuerySet[Check]` only where the module imports
 `QuerySet` (`framework`), which `views.py` doesn't; matched with an argument of no known type, only
-`classed`'s bound was left. How: type an argument for the signature's match whether the file can
-write its type or not; then see whether the bound-only refusal (`ReadSignature.bounded`) is still
-needed. Done when those two are a `Check` and a `Channel` and a mega run's `call` and `classed`
-sets hold their bars. About 3 hours; coverage up by calls passed such arguments.
+`classed`'s bound was left. Since (item 55): with django-stubs installed the argument is a
+`QuerySet[Check]`, imported for type checking. Built (item 52's rest): a parameter naming its type
+variable inside a generic class binds it by the argument's type arguments, and the offered
+`QuerySet` is in the file's installed classes' lineage, so `QuerySet[Check]` matches
+`QuerySet[_T]`. Against HEAD, healthchecks' fix diff in one process: the two are a `Check` and a
+`Channel` (`hc/front/views.py:129`, `:153`), 44 fixes more and none lost. Done when a mega run's
+`call` and `classed` sets hold their bars. Waits on the next mega run.
 
 #### 46. A name bound again to a value of no known type, its later uses unchecked
 
@@ -296,9 +300,22 @@ generic functions are matched by their arguments (`np.empty(n, dtype=...)`, `ove
 `copy` are other classes' too): 4,050 bindings with no fix call such a function, 1,434 of them
 (35%) typed by a checker's hint on the union step, the bound of what reading the arguments reaches;
 xarray 1,282 (463), mypy 490 (238), pandas 372 (88), pydantic 241 (69), narwhals 213 (94),
-streamlink 214 (27). How: read such a function's signature as an installed one's, matched by
-`overloads.chosen`, its arguments' types written as the file can. About 6 hours; coverage up by
-part of the 1,434.
+streamlink 214 (27). Built, part: a function of one signature returning a type variable alone that
+a parameter alone binds (`def unwrap(self, value: T) -> T`, pydantic's `smart_deepcopy(obj: Obj) ->
+Obj`) is read as its overloads are (`declared._generic`, `own_overloads._bound`): its call is what
+it passes. Against HEAD in one process: pydantic 1 more certain fix (`json_schema =
+smart_deepcopy(list_schema)`, a `core_schema.ListSchema`), the standard library and pandas the
+same: such bare type variables are rare; the reach is in the rest. Built, the rest: a type
+variable inside a parameter's generic class (`first(xs: list[T])`, `pick(d: dict[K, T])`,
+Django's `QuerySet[_T]`) is bound by an argument's type arguments, by their places, as a
+receiver's `self` is matched (`Accepts`' `g`, `receivers.argument_matches`), an installed
+package's signatures and a checked file's alike; none where the variable is a union's member
+(`T | None`, numpy's `DTypeT | _HasDType[DTypeT]`), which a checker binds to part of the type. The
+standard library's tables don't carry it. Against HEAD in one process: the standard library and
+pandas the same (pandas 4 more `view(dtype)` fixes before the union-member refusal, each right),
+pydantic the one fix above; healthchecks item 45's two. Left: a return naming the variable inside
+a class (`-> list[T]`), which a checked file's signature can't write as a template; and the reach
+on the 1,434, measured on the next mega run. Waits on it.
 
 #### 53. An argument of a class under an installed typed class, in overload matching
 
@@ -333,10 +350,12 @@ no fix call `Model.objects.<method>(...)` on the Django corpora, 197 a custom me
 `create_user` 14; healthchecks 10). The other 1,274 are a query set's own methods, which `framework`
 types: of inventree's 611 `filter`, `all`, `exclude` and the like, 135 are refused (`declined`, a
 `QuerySet[Model]` the module can't write: it imports no `QuerySet`, item 45's cause), 163 a model
-imported from outside the checked files, 157 a receiver of no type. How: write `QuerySet` as an
-import for type checking where django-stubs makes it generic (healthchecks' and inventree's
-environments), as item 45 would for an argument; then a custom manager method by its body's
-`return`. About 4 hours; coverage up by part of the 1,471.
+imported from outside the checked files, 157 a receiver of no type. Built, part: where django-stubs
+make `QuerySet` generic, a file naming a Django model that binds no `QuerySet` is offered it from
+`django.db.models` for type checking (`across._query_set`, `queries._query_set_named`): checked
+alone in one process with `--unsafe-fixes`, healthchecks' `QuerySet[...]` fixes 11 to 40,
+inventree's 0 to 116. Left: a custom manager's method by its body's `return`. About 3 hours;
+coverage up by part of the 197.
 
 #### 56. An empty `deque()` filled later
 

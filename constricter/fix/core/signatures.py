@@ -23,6 +23,8 @@ CONTAINER_BINDS: Final = "bc"
 OWN: Final = "own"
 OWN_ELEMENTS: Final = "own_e"
 FUTURE_BINDS: Final = "f"
+GENERIC_BINDS: Final = "g"
+GENERIC_BOUNDS: Final = "gb"
 # `Accepts`' keys every table's parameter may have, and `Signature`'s, as the tables are written
 # (`stdlib_tables.overloads`) and matched.
 LITERALS: Final = "lit"
@@ -61,7 +63,10 @@ class Accepts(TypedDict, total=False):
     elements must be, a verdict per `SCALARS` type for them; `bc`: the bounded type variable a
     container argument it takes binds. `f`: the type variable the parameter is, bounded by a future
     (`asyncio.ensure_future`'s `_FT`), which a future or a task binds to its type, and no
-    coroutine's call does.
+    coroutine's call does. `g`: for an installed package's or a checked file's parameter naming its
+    type variables inside a generic class (`list[T]`, `QuerySet[_T]`), its annotation as a pattern
+    (see `ReadSignature.receiver`), which an argument's type binds them by, place by place; `gb`:
+    each bounded one's bound, likewise (`""`: one that can't be written).
     `own`: for a checked file's parameter that takes nothing but checked files' classes, their paths,
     which an argument's class is matched against by its lineage; `own_e`: those a builtin sequence's
     or set's elements must be, for one that takes iterables of them (see `index.own_types`).
@@ -85,6 +90,8 @@ class Accepts(TypedDict, total=False):
     be: dict[str, str]
     bc: str
     f: str
+    g: str
+    gb: dict[str, str]
     own: list[str]
     own_e: list[str]
 

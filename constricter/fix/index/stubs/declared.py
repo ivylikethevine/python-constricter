@@ -30,6 +30,7 @@ _BOUND: Final = "bound"
 _STAR: Final = "*"
 _SELF: Final = "Self"  # a method returning its instance's own type
 _TYPE_OF: Final = frozenset({"type", "Type"})  # a class as a value: `type[T]`, `typing.Type[T]`
+_ANY_STR: Final = "AnyStr"  # `typing`'s type variable
 
 
 class Signature(NamedTuple):
@@ -108,20 +109,40 @@ def overloads(tree: ast.Module) -> dict[str, tuple[Signature, ...]]:
       Each one's overloads' signatures, as written.
 
     """
-    found: dict[str, tuple[Signature, ...]] = _overloads(tree.body)
+    variables: frozenset[str] = _variables(tree)
+    found: dict[str, tuple[Signature, ...]] = _overloads(tree.body, variables)
     names: list[str] = [stmt.name for stmt in tree.body if isinstance(stmt, ast.ClassDef)]
     stmt: ast.stmt
     for stmt in tree.body:
         if isinstance(stmt, ast.ClassDef) and names.count(stmt.name) == 1:
             found.update(
                 (f"{stmt.name}.{name}", tuple(_unbound(each) for each in written))
-                for name, written in _overloads(stmt.body).items()
+                for name, written in _overloads(stmt.body, variables).items()
                 if all(each.params for each in written)
             )
     return found
 
 
-def _overloads(body: Sequence[ast.stmt]) -> dict[str, tuple[Signature, ...]]:
+def _variables(tree: ast.Module) -> frozenset[str]:
+    """Name what may be a type variable in a module's signatures: its own, `AnyStr`, or a name it imports.
+
+    An imported name is one only where it's a type variable where it's defined, which the index
+    asks (see `stubbed.overloaded`).
+
+    Returns:
+      Them.
+
+    """
+    imported: set[str] = {
+        alias.asname or alias.name
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+    }
+    return defined_type_vars(tree) | imported | {_ANY_STR}
+
+
+def _overloads(body: Sequence[ast.stmt], variables: frozenset[str]) -> dict[str, tuple[Signature, ...]]:
     signatures: dict[str, list[Signature]] = {}
     overloaded: set[str] = set()
     typed: dict[str, Signature | None] = {}  # the others, by their last definition
@@ -130,7 +151,7 @@ def _overloads(body: Sequence[ast.stmt]) -> dict[str, tuple[Signature, ...]]:
         if isinstance(stmt, ast.FunctionDef):
             _signature(stmt, signatures, overloaded, frozenset())
             if stmt.name not in overloaded:
-                typed[stmt.name] = _read(stmt) if _class_typed(stmt) else None
+                typed[stmt.name] = _read(stmt) if _class_typed(stmt) or _generic(stmt, variables) else None
     found: dict[str, tuple[Signature, ...]] = {
         name: (signature,) for name, signature in typed.items() if signature is not None
     }
@@ -150,6 +171,32 @@ def _checker_sees(body: Sequence[ast.stmt]) -> Iterator[ast.stmt]:
         yield stmt
         if isinstance(stmt, ast.If) and node_name(stmt.test) == _TYPE_CHECKING:
             yield from _checker_sees(stmt.body)
+
+
+def _generic(node: ast.FunctionDef, variables: frozenset[str]) -> bool:
+    """Check whether an undecorated function's declared return names what a parameter's may bind.
+
+    `def first(xs: list[T]) -> T`: a name of `variables` in both its return and a parameter's
+    annotation, which a call's argument binds.
+
+    Returns:
+      Whether it does.
+
+    """
+    if node.decorator_list or node.returns is None:
+        return False
+    returned: set[str] = {
+        each.id for each in ast.walk(node.returns) if isinstance(each, ast.Name)
+    } & variables
+    args: ast.arguments = node.args
+    taken: set[str] = {
+        each.id
+        for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)
+        if arg.annotation is not None
+        for each in ast.walk(arg.annotation)
+        if isinstance(each, ast.Name)
+    }
+    return bool(returned & taken)
 
 
 def _class_typed(node: ast.FunctionDef) -> bool:

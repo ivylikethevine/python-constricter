@@ -32,6 +32,8 @@ from constricter.fix.core.signatures import (
     ELEMENT_OF,
     ELEMENT_VERDICTS,
     FUTURE_BINDS,
+    GENERIC_BINDS,
+    GENERIC_BOUNDS,
     INSTANCE,
     LITERALS,
     OWN,
@@ -51,6 +53,7 @@ from constricter.fix.libraries.receivers import (
     UNFOLLOWED,
     YES,
     Receiver,
+    argument_matches,
     both,
     matches,
     parsed,
@@ -138,10 +141,11 @@ class Argument(NamedTuple):
 
 
 class Arguments(NamedTuple):
-    """A call's arguments: positional, then by keyword."""
+    """A call's arguments: positional, then by keyword; and what the module knows, their classes' lineage."""
 
     args: list[Argument]
     keywords: dict[str, Argument]
+    known: Known | None = None
 
 
 def chosen(
@@ -275,6 +279,7 @@ def _text(variants: Sequence[Sequence[ReadSignature]], read: Arguments, known: K
             Arguments(
                 [Argument(kind) if _untyped(arg) else arg for arg in read.args],
                 {key: Argument(kind) if _untyped(arg) else arg for key, arg in read.keywords.items()},
+                read.known,
             ),
             None,
             None,
@@ -385,7 +390,7 @@ def _arguments(call: ast.Call, infer: _Infer, known: Known) -> Arguments | None:
         if keyword.arg is None:
             return None
         keywords[keyword.arg] = _argument(keyword.value, infer, known)
-    return Arguments([_argument(arg, infer, known) for arg in call.args], keywords)
+    return Arguments([_argument(arg, infer, known) for arg in call.args], keywords, known)
 
 
 def _argument(value: ast.expr, infer: _Infer, known: Known) -> Argument:
@@ -626,13 +631,14 @@ def _matched(params: Sequence[Parameter], read: Arguments) -> tuple[str, dict[st
     param: Parameter
     arg: Argument
     for param, arg in pairs:
-        verdict: str = _verdict(param[3], arg)
+        verdict: str
+        generic: dict[str, str]
+        verdict, generic = _generic(param[3], arg, read.known)
         verdicts.add(verdict)
-        bound: tuple[str, str] | None
-        if (bound := None if verdict != YES else _binding(param[3], arg)) is not None:
-            variable: str
-            text: str
-            variable, text = bound
+        bound: tuple[str, str] | None = None if verdict != YES else _binding(param[3], arg)
+        variable: str
+        text: str
+        for variable, text in (*(() if bound is None else (bound,)), *generic.items()):
             if types.setdefault(variable, text) != text:
                 verdicts.add(MAYBE)
                 clashing.add(variable)
@@ -641,6 +647,28 @@ def _matched(params: Sequence[Parameter], read: Arguments) -> tuple[str, dict[st
     return (MAYBE if MAYBE in verdicts else YES), {
         name: text for name, text in types.items() if name not in clashing
     }
+
+
+def _generic(accepts: Accepts | None, arg: Argument, known: Known | None) -> tuple[str, dict[str, str]]:
+    """Decide whether a parameter takes an argument, its type matched against its pattern where it has one.
+
+    A parameter naming its type variables inside a generic class (`list[T]`, `QuerySet[_T]`, `g`):
+    an argument of that class binds them by its type arguments' places, where every class fits,
+    even where a bound may not hold (the call is then an error).
+
+    Returns:
+      The verdict (see `_verdict`), and the type variables the pattern binds.
+
+    """
+    verdict: str = _verdict(accepts, arg)
+    taken: Accepts = accepts or {"v": ""}
+    pattern: str | None = taken.get(GENERIC_BINDS)
+    if pattern is None or known is None or arg.text is None or verdict == NO:
+        return verdict, {}
+    matched: str
+    bound: dict[str, str]
+    matched, bound = argument_matches(arg.text, pattern, taken.get(GENERIC_BOUNDS, {}), known)
+    return (verdict if matched == MAYBE else matched), bound
 
 
 def _binding(accepts: Accepts | None, arg: Argument) -> tuple[str, str] | None:

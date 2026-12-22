@@ -6,6 +6,14 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` types a call of a checked file's function returning a type variable a parameter of it
+  alone binds (`def unwrap(self, value: T) -> T`) by what the call passes, as it typed one bound by a
+  `type[T]` parameter; a call whose parameter names a type variable inside a generic class
+  (`first(xs: list[T])`, django-stubs' `get_object_or_404(... | QuerySet[_T])`) by the argument's
+  type arguments, an installed package's or a checked file's; and a Django model's query set
+  `QuerySet[Book]` where django-stubs make it generic, imported for type checking, where before only
+  a module importing `QuerySet` had one.
+
 - `--fix`'s `echoed` guess leaves out a method a class under its own in any checked file defines
   again (a hook), where only the module's own were looked at; a checker's `bool` hint for a
   comparison of a value known to be no builtin's (`np.nanmin(a) < b`, a `numpy.bool`) is dropped;
