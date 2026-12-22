@@ -22,8 +22,13 @@ SITE: Final = {
 
         INSTANCE_TYPE = typing.TypeVar("INSTANCE")
 
-        def get(model: typing.Type[INSTANCE_TYPE], n: int = 1, **kwargs) -> INSTANCE_TYPE:
+        def _get(model, n=1, **kwargs):
             return model()
+
+        G = get = _get
+
+        def get(model: typing.Type[INSTANCE_TYPE], n: int = 1, **kwargs) -> INSTANCE_TYPE:
+            return _get(model, n, **kwargs)
 
         def many(model: typing.Type[INSTANCE_TYPE]) -> list[INSTANCE_TYPE]:
             return [model()]
@@ -39,10 +44,12 @@ SITE: Final = {
             return value
 
         G = get
+        H = get
+        H = _get
     """,
 }
 USE: Final = """
-from loosely import G, get, loose, many, one
+from loosely import G, H, get, loose, many, one
 
 class Project:
     pass
@@ -53,7 +60,8 @@ def f() -> None:
     single = one(Project)
     kept = loose(Project, 1)
     aliased = G(Project)
-    print(got, listed, single, kept, aliased)
+    rebound = H(Project)
+    print(got, listed, single, kept, aliased, rebound)
 """
 
 
@@ -62,7 +70,7 @@ def test_a_class_typed_signature_of_an_untyped_package_is_a_guess(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """`get(Project)` a `Project`, as `declared`; none for its other signatures."""
+    """`get(Project)` a `Project`, as `declared`, and through `G = get`; none for its other signatures."""
     written.site(tmp_path, SITE, monkeypatch)
     use: Path = tmp_path / "project" / "use.py"
     use.parent.mkdir()
@@ -72,12 +80,13 @@ def test_a_class_typed_signature_of_an_untyped_package_is_a_guess(
     fixes: dict[str, _Json | None] = {
         str(result["message"]).split("'")[1]: cast("_Json | None", result["fix"]) for result in results
     }
-    got: _Json | None = fixes["got"]
-    assert got is not None
-    assert got["annotation"] == _PROJECT
-    assert got["unsafe"]
-    assert _DECLARED in cast("list[str]", got["kinds"])
-    # `G = get` is a function under a class's name: no constructor of a `G`.
-    assert {name: fixes[name] for name in ("listed", "single", "kept", "aliased")} == dict.fromkeys(
-        ("listed", "single", "kept", "aliased"),
+    each: _Json | None
+    for each in (fixes["got"], fixes["aliased"]):  # `G = get`, as `get` is then: no constructor of a `G`
+        assert each is not None
+        assert each["annotation"] == _PROJECT
+        assert each["unsafe"]
+        assert _DECLARED in cast("list[str]", each["kinds"])
+    # `H` bound to the untyped `_get` last.
+    assert {name: fixes[name] for name in ("listed", "single", "kept", "rebound")} == dict.fromkeys(
+        ("listed", "single", "kept", "rebound"),
     )

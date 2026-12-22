@@ -35,6 +35,9 @@ class _Convention(NamedTuple):
     gives: Mapping[str, str]
 
 
+QUERY_SET_OF: Final = f"{_QUERY_SET}[{{}}]"  # a Django query set of a model, the model as `{}`
+
+
 _CONVENTIONS: Final = {
     DJANGO: _Convention(
         frozenset({"objects", "_default_manager"}),
@@ -97,6 +100,8 @@ _CONVENTIONS: Final = {
         },
     ),
 }
+DJANGO_SAME: Final = _CONVENTIONS[DJANGO].same  # a Django query set's methods giving one back
+DJANGO_GIVES: Final = _CONVENTIONS[DJANGO].gives  # and those giving the model, or a fixed type
 
 
 def chained(value: ast.expr, known: Known, declared: Mapping[str, str]) -> Inference | None:
@@ -119,8 +124,13 @@ def chained(value: ast.expr, known: Known, declared: Mapping[str, str]) -> Infer
     method: str = value.func.attr
     convention: _Convention = _CONVENTIONS[framework]
     text: str | None = convention.gives.get(method)
-    if text is None and method in convention.same and framework == DJANGO and _query_set_named(known):
-        text = f"{_QUERY_SET}[{{}}]"
+    if text is None and framework == DJANGO and isinstance(value.func.value, ast.Attribute):
+        # A custom manager's or query set's own method, by what its body returns (`Module.queries`).
+        text = known.queries.get(model, {}).get(method)
+    if text is None and method in convention.same and framework == DJANGO:
+        text = QUERY_SET_OF
+    if text == QUERY_SET_OF and not _query_set_named(known):
+        return None
     if text is None:
         return None
     reason: str = f"{framework}'s `{model}` query's `{method}()`"

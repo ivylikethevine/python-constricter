@@ -128,10 +128,19 @@ the value decides it, for a plain `name = value` in a function or module body:
   `all`, ...): `get`, `create`, `latest`, `earliest` a `Book`, `first` and `last` a `Book | None`,
   `count` and `update` an `int`, `exists` a `bool`, and a query set itself `QuerySet[Book]` where
   the module imports Django's `QuerySet`, or where django-stubs, installed, make it generic (then
-  imported from `django.db.models` for type checking); on a Flask-SQLAlchemy model (under a
-  `db.Model` whose `db` is a `flask_sqlalchemy.SQLAlchemy()`), `Book.query`'s the same way: `one`, `first_or_404`,
-  `get_or_404` a `Book`, `first`, `one_or_none`, `get` a `Book | None`, `all` a `list[Book]`,
-  `count` an `int`. A custom manager's or query's own methods aren't typed;
+  imported from `django.db.models` for type checking). A custom manager's or query set's own method
+  (a model's `objects = BookQuerySet.as_manager()`, `BookManager()` or
+  `BookManager.from_queryset(BookQuerySet)()`, a class the checked files define, or an abstract
+  base model's), called on `Book.objects`: by its declared return, as the calling file can write
+  it (`for_user(self, user) -> Profile`), else by its body, where every `return` is a query of
+  `self`'s (`self.filter(...)`, `self.get_queryset()`, `super().get_queryset()`, a name bound only to
+  such, another such method of the class, two joined by `|` or `&`), through the query set's own
+  methods, or what one of those gives at the end: `public()`, returning
+  `self.filter(...).distinct()`, a `QuerySet[Book]`; not one a class under it defines again, one
+  returning a parameter's or a loop's value, or a generator. On a Flask-SQLAlchemy model (under a
+  `db.Model` whose `db` is a `flask_sqlalchemy.SQLAlchemy()`), `Book.query`'s the same way: `one`,
+  `first_or_404`, `get_or_404` a `Book`, `first`, `one_or_none`, `get` a `Book | None`, `all` a
+  `list[Book]`, `count` an `int`;
 - a method a class doesn't define, called on `self` or any value typed as the class: the base's that
   defines it, in Python's method resolution order, among the module's own classes (each defined
   once, not generic) and then a class another checked file defines (the CLI only), with what it
@@ -653,7 +662,9 @@ into it as guesses (`declared`, with `returned`), through its re-exports (`pd.da
 `DatetimeIndex` under `--unsafe-fixes`); its classes' attributes, its classmethods and its
 overloads aren't offered. A function of one signature returning the class a `type[T]` parameter
 takes is matched as a typed package's is, as a guess too: django-dynamic-fixture's
-`get(Project, ...)`, declared `-> INSTANCE_TYPE` for a `Type[INSTANCE_TYPE]`, is a `Project`. Not `typing_extensions`, whose classes are typing forms typed by
+`get(Project, ...)`, declared `-> INSTANCE_TYPE` for a `Type[INSTANCE_TYPE]`, is a `Project`; so is
+`G(Project, ...)`, its `G = get` taking `get`'s signature as it is where the module assigns it (a
+name bound to any other value later has none). Not `typing_extensions`, whose classes are typing forms typed by
 typeshed: `TypeVar("T")` is never a `TypeVar`. `mypy_extensions` is read for its classes alone
 (`tag: u8 = read_tag(data)`), its typing forms (`TypedDict`, `Arg`) being none.
 
@@ -679,8 +690,9 @@ its arguments or a builtin outside the variable's bound. So is a type variable a
 parameter alone binds (`def unwrap(self, value: T) -> T`, `smart_deepcopy(obj: Obj) -> Obj`): the
 call is what it passes, as the call writes it; and one inside a generic class a parameter names
 (`first(xs: list[T])`, by an argument's type arguments, as an installed package's are below):
-`first(["a"])` is a `str`. A return naming such a variable inside a class (`-> list[T]`) isn't
-typed. One signature binding no class (`engine: type[Base]) -> Base`) leaves its declared return,
+`first(["a"])` is a `str`; and a return naming such a variable inside a class: `wrap(1)`, of
+`def wrap(value: T) -> list[T]`, is a `list[int]` (nothing where the return names a class the calling
+file can't write). One signature binding no class (`engine: type[Base]) -> Base`) leaves its declared return,
 whatever its argument. Overloads under
 `if TYPE_CHECKING:` are read, and a subclass takes a checked base's method, up to a class binding the
 name or a base that can't be followed.
@@ -1178,7 +1190,11 @@ given too: for the bindings `--fix` can't type itself, each a guess (fix kind `t
 hint is (not vague, not too deep, no generic class bare, every name one the file can use). A class
 the file doesn't name is imported under `if TYPE_CHECKING:`, where the checked files or an installed
 package's public module define it. Up to three types seen for one name are their union, which is a
-fix only where the function tests the name, as a checker's union is.
+fix only where the function tests the name, as a checker's union is. A name the function tests the
+type of, whose run saw two or more of the standard library's classes, is the nearest public
+ancestor they share instead: the classes are cases it tells apart of a type wider than the run saw
+(nibabel's `value = assign.value`, an `ast.Constant` or an `ast.UnaryOp`, then tested against
+each, is an `ast.expr`); classes sharing none, or not all the standard library's, stay their union.
 
 Only a local no annotation types gets one: a name an assignment or a `for` loop binds to a value
 taken from a parameter no checker types (`row = rows[0].load()`, `made = make(n)`,

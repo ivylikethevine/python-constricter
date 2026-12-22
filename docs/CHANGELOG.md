@@ -6,6 +6,14 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` types a Django model's custom manager or query set method called on `Book.objects`, by
+  its declared return or, where every `return` is a query of `self`'s, as `QuerySet[Book]` or what
+  one gives; a checked file's function returning its type variable inside a class
+  (`def wrap(value: T) -> list[T]`) by its argument; and an untyped package's alias of a function
+  (`G = get`) by that function's signature. `--infer-from` types a name its function tests the
+  type of, whose run saw several of the standard library's classes, as the nearest ancestor they
+  share (`ast.expr`), where it wrote their union.
+
 - `--fix` types a call of a checked file's function returning a type variable a parameter of it
   alone binds (`def unwrap(self, value: T) -> T`) by what the call passes, as it typed one bound by a
   `type[T]` parameter; a call whose parameter names a type variable inside a generic class

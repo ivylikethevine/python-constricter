@@ -338,6 +338,57 @@ def test_a_local_has_what_its_bindings_held() -> None:
     }
 
 
+_TESTED: Final = """
+import ast
+
+
+def value_of(assign, flag):
+    value = assign.value
+    if isinstance(value, ast.Constant):
+        return value.value
+    maybe = assign.other
+    if isinstance(maybe, ast.Name):
+        return maybe.id
+    loose = assign.loose
+    if isinstance(loose, ast.Name):
+        return loose
+    mixed = assign.mixed
+    if isinstance(mixed, int):
+        return mixed
+    plain = assign.plain
+    lone = assign.lone
+    if isinstance(lone, int):
+        return lone
+    unrelated = assign.unrelated
+    if isinstance(unrelated, ast.Name):
+        return unrelated
+    return value, plain
+"""
+_TESTED_HELD: Final = {
+    "value": ["ast:Constant", "ast:UnaryOp"],
+    "maybe": ["ast:Name", "ast:Attribute", "None"],
+    "loose": ["ast:Name", "ast:AST"],
+    "mixed": ["int", "ast:Name"],
+    "plain": ["ast:Constant", "ast:UnaryOp"],
+    "lone": ["int"],
+    "unrelated": ["ast:Name", "io:StringIO"],
+}
+
+
+def test_classes_a_function_tells_apart_are_what_they_share() -> None:
+    """A name it tests the type of holds a type wider than the run saw: its classes' nearest ancestor."""
+    found: Hints | None = traced.hints(_trace(_TESTED, _seen(_TESTED, _TESTED_HELD, {})), _TESTED.encode())
+    assert _named(_TESTED, found) == {
+        "value": ("expr", ("from ast import expr",)),
+        "maybe": ("expr | None", ("from ast import expr",)),
+        "loose": ("AST", ("from ast import AST",)),  # one of them is the other's ancestor
+        "mixed": ("Name | int", ("from ast import Name",)),  # nothing shared but `object`
+        "plain": ("Constant | UnaryOp", ("from ast import Constant", "from ast import UnaryOp")),  # untested
+        "lone": ("int", ()),
+        "unrelated": ("Name | StringIO", ("from ast import Name", "from io import StringIO")),  # none shared
+    }
+
+
 _RETURNING: Final = """
 def same(value):
     return value

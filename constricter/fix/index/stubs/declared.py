@@ -278,6 +278,7 @@ def declarations(tree: ast.Module) -> Declarations:
                     bases[stmt.name] = names
                 classes[stmt.name] = _class(stmt, type_vars, variables)
             case _:
+                _function_alias(stmt, signatures)
                 _assignment(stmt, aliases, variables)
     return Declarations(
         {name: tuple(found) for name, found in signatures.items() if found},
@@ -288,6 +289,29 @@ def declarations(tree: ast.Module) -> Declarations:
         bases,
         classes,
     )
+
+
+def _function_alias(stmt: ast.stmt, signatures: dict[str, list[Signature]]) -> None:
+    """Give each name an assignment binds the signatures of the function it assigns (`G = get`).
+
+    As the function is then: django-dynamic-fixture's `G = get = _get`, then `def get(...)` typed,
+    then `G = get`, leaves `G` the typed one. A name a function's was bound to anything else has none.
+    """
+    targets: list[ast.expr]
+    target: ast.expr
+    value: ast.expr
+    match stmt:
+        case ast.Assign(targets=targets, value=value):
+            pass
+        case ast.AnnAssign(target=target, value=ast.expr() as value):
+            targets = [target]
+        case _:
+            return
+    copied: list[Signature] | None = signatures.get(value.id) if isinstance(value, ast.Name) else None
+    each: ast.expr
+    for each in targets:
+        if isinstance(each, ast.Name) and (copied is not None or each.id in signatures):
+            signatures[each.id] = list(copied or ())
 
 
 def _checked_classes(body: list[ast.stmt]) -> Iterator[ast.ClassDef]:

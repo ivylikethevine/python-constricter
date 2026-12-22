@@ -589,9 +589,17 @@ def keep(value: Kind) -> Kind:
 
 def first(values: list[T]) -> T:
     return values[0]
+
+
+def wrap(value: T) -> list[T]:
+    return [value]
+
+
+def pair(values: list[T]) -> tuple[T, T]:
+    return values[0], values[0]
 """
 _BARE_USE: Final = """
-from pkg.bare import Holder, first, keep
+from pkg.bare import Holder, first, keep, pair, wrap
 
 
 def use(holder: Holder, loose) -> None:
@@ -599,17 +607,21 @@ def use(holder: Holder, loose) -> None:
     kept = keep("a")
     listed = first(["a"])
     unknown = keep(loose)
+    wrapped = wrap(1)
+    paired = pair(["a"])
 """
 _BARE_FIXED: Final = (
     "    number: int = holder.unwrap(",
     "    kept: str = keep(",
     "    listed: str = first(",
     "    unknown = keep(",
+    "    wrapped: list[int] = wrap(",
+    "    paired: tuple[str, str] = pair(",
 )
 
 
 def test_a_type_variable_a_parameter_is_alone_binds_its_argument(tmp_path: Path) -> None:
-    """`unwrap(self, value: T) -> T` is what its call passes; `first(values: list[T])` its element."""
+    """`unwrap(value: T) -> T` is what its call passes; `first(values: list[T])` and `-> list[T]` too."""
     _ = _write(tmp_path, "pkg/__init__.py", "")
     _ = _write(tmp_path, "pkg/variables.py", _VARIABLES)
     _ = _write(tmp_path, "pkg/bare.py", _BARE)

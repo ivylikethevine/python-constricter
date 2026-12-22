@@ -8,7 +8,7 @@ import ast
 from typing import Final
 
 from constricter.fix.core.known import SPELLED, Guarded
-from constricter.fix.core.signatures import CLASS_BINDS, GENERIC_BINDS, ReadSignature
+from constricter.fix.core.signatures import CLASS_BINDS, GENERIC_BINDS, Accepts, ReadSignature
 from constricter.fix.index import spelling
 from constricter.fix.index.modules import Index, Module
 from constricter.fix.index.stubs.declared import Signature
@@ -50,14 +50,14 @@ def spelled(
       with one that binds no class (`kind: type[Base]) -> Base`), whose declared return stands.
 
     """
-    if len(read) == 1 and not (_class_bound(read[0]) or _bound(read[0])):
+    if len(read) == 1 and not _templated(read[0]):
         return ()
     found: list[ReadSignature] = []
     names: dict[str, Guarded] = dict(guarded or {})
     signature: Signature
     each: ReadSignature
     for signature, each in zip(defined[0].overloads[defined[1]], read, strict=True):
-        if _class_bound(each) or _bound(each):
+        if _templated(each):
             found.append(each)
             continue
         text: str | None = (
@@ -78,37 +78,26 @@ def spelled(
     return tuple(found)
 
 
-def _class_bound(read: ReadSignature) -> bool:
-    """Check whether a signature returns a type variable alone that a parameter's `type[...]` binds.
+def _templated(read: ReadSignature) -> bool:
+    """Check whether a signature's return names a type variable a parameter binds, alone or inside a class.
+
+    `kind: type[T]) -> T`, by the class passed; `def unwrap(self, value: T) -> T`, a parameter of it
+    alone; `def first(values: list[T]) -> T`, one of it inside a generic class; and as much for a
+    return of it inside one (`-> list[T]`): a call's argument binds `T`, as the call writes it.
 
     Returns:
       Whether it does.
 
     """
-    return read.returns is not None and any(
-        accepts is not None and accepts.get(CLASS_BINDS) == read.returns for *_, accepts in read.params
-    )
-
-
-def _bound(read: ReadSignature) -> bool:
-    """Check whether a signature returns a type variable alone that a parameter binds by an argument's type.
-
-    `def unwrap(self, value: T) -> T`, a parameter of it alone; `def first(values: list[T]) -> T`, one
-    of it inside a generic class: a call's argument binds `T`, its type as the call writes it.
-
-    Returns:
-      Whether it does.
-
-    """
-    returns: str | None = read.returns
-    return returns is not None and any(
-        accepts is not None
-        and (
-            accepts.get(_ANY_BINDS) == returns
-            or returns in variables_of(accepts.get(GENERIC_BINDS) or _NO_PATTERN)
-        )
-        for *_, accepts in read.params
-    )
+    if read.returns is None:
+        return False
+    bound: set[str] = set()
+    accepts: Accepts | None
+    for *_, accepts in read.params:
+        if accepts is not None:
+            bound.update(name for name in (accepts.get(_ANY_BINDS), accepts.get(CLASS_BINDS)) if name)
+            bound.update(variables_of(accepts.get(GENERIC_BINDS) or _NO_PATTERN))
+    return not variables_of(read.returns).isdisjoint(bound)
 
 
 def _unquoted(returns: str) -> str:

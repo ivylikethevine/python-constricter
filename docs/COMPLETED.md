@@ -281,6 +281,17 @@ What constricter does today and what was measured on the way, by scope. What's n
   462 on Django and 179 on SQLAlchemy, none bringing an error where the traced name is bound, and
   Django's tests the same after; pandas's traced tests take 99s on 14 workers, as they do untraced,
   Django's 20 minutes in one process.
+- **Item 9's traced errors, read again** (item 50). Of the 5 a traced fix brought on
+  `mega-12-21-2026-1347`: nibabel's `value = assign.value`, an `ast.Constant | ast.UnaryOp` its
+  function tests against each member, so mypy's last test is redundant, is now the nearest public
+  ancestor the run's standard-library classes share where the function tests the name's type
+  (`traced._shared`): `ast.expr`. pint's `quantity: Quantity` twice is right; mypy can't resolve
+  `Quantity` through the cycle the added type-checking import closes (the class is built through
+  its numpy facet), a checker's limit the run can't speak to. sqlalchemy's `fk` and `index` are
+  right by the run and expose declarations their bodies checked against `Any`: `skip_fn` declared
+  to take a `ForeignKeyConstraint` where its docstring says each `ForeignKey`, and `index.table` a
+  `Table | None` passed where a `FromClause` is declared; exposure, item 48's decision. No
+  refusal built.
 - **Annotations held to a run** (`python -m constricter.trace --check`, `constricter/witness.py`):
   each annotated parameter, each local declared `name: T` at every statement that binds it, each
   `return` (a coroutine's where `sys.monitoring` tells it from a suspension), a `*args: T` as a
@@ -971,6 +982,27 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   importing the private class, which strict pyright reports (`fix/index/publics.py`). healthchecks'
   tests are traced since its suite names its `script` (`manage.py test`, no pytest run). On
   `alt-12-21-2026-1812`'s union step: 911 guesses, all checked, none blamed, 911 told, all held.
+- **A Django model's custom manager or query set** (`framework`, a guess). `Book.objects.public()`,
+  where `objects` is made of a checked class (`as_manager()`, a manager, `from_queryset(...)()`, or
+  an abstract base model's), by the method's declared return as the calling file writes it, else by
+  its body where every `return` is a query of `self`'s or what one gives (`values.query_methods`,
+  `index.custom_queries`). Measured first: of 1,471 bindings with no fix calling
+  `Model.objects.<method>(...)` on the Django corpora, 197 called such a method (readthedocs 131,
+  inventree 52, healthchecks 10); of the query set's own methods, inventree's were refused for a
+  `QuerySet` the module didn't import, so where django-stubs make `QuerySet` generic, a file naming a
+  Django model is offered it from `django.db.models` for type checking (`across._query_set`):
+  healthchecks' `QuerySet[...]` fixes 11 to 40, inventree's 0 to 116. Against HEAD in one process:
+  healthchecks 11 more (`Profile.objects.for_user(...)` a `Profile`, `Project.objects.for_api_key`
+  a `Project | None`), none lost; readthedocs none, its environment having no django-stubs, so no
+  `QuerySet[Model]` it can write, and its `create_key` and `invite` returning other things;
+  inventree none, its 52 being Django's own managers' (`ContentType.objects.get_for_model`).
+- **An untyped package's alias of a function** (item 51). `G(Project)` after
+  `from django_dynamic_fixture import G`: the package's `G = get` takes `get`'s signature as it is
+  where it's assigned (`declared._function_alias`), so the call is `get`'s, a `Project`
+  (`declared`); a name bound to anything else later has none. No corpus calls such an alias; the
+  stand-in package's test holds it. Against HEAD in one process, with item 55's and the traced
+  reading below: the standard library, pydantic and pandas the same (pandas's 152 more fixes in
+  the same run are item 52's `read_excel`).
 
 ## Command and output
 

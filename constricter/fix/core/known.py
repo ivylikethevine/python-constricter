@@ -526,6 +526,8 @@ class Known:  # pylint: disable=too-many-instance-attributes
     # Its classes and other checked files' it names that are a framework's models, as it spells them,
     # each with the framework (see `index.frameworks`, `values.queries`).
     frameworks: Mapping[str, str] = field(default_factory=dict[str, str])
+    # What those Django models' custom managers' methods give, by the model (`Outside.queries`).
+    queries: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     # What its classes' subclasses in every checked file bind, by the class (`Outside.overridden`).
     overridden: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
 
@@ -679,6 +681,9 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     descriptors: Mapping[str, str | None] = field(default_factory=dict[str, str | None])
     # Its classes and theirs that are a framework's models, as it spells them (see `Known.frameworks`).
     frameworks: Mapping[str, str] = field(default_factory=dict[str, str])
+    # What those Django models' custom managers' and query sets' methods give, by the model as it
+    # spells it: each method's, the model as `{}` (see `constricter.fix.index.custom_queries`).
+    queries: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     # The generic classes of installed packages it names, as it spells them, a parameter of theirs
     # with no default: bare, a vague part (LVA005).
     installed_generics: frozenset[str] = frozenset()
