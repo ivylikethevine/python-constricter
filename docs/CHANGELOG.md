@@ -6,6 +6,10 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` leaves a name untyped where its function binds it again to a value of no known type and
+  then subscripts it, its fix's class known to take none: `build = get(Build, ...)`, then
+  `build = resp.data` and `build["state"]`, where a type checker would hold the dict to `Build`.
+
 - `--fix` follows a class up its bases in other checked files to an installed package's class that
   declares its types, where it stopped before: `self.client` under a project's
   `BaseTestCase(django.test.TestCase)`, with django-stubs installed, is a `Client`, as it was

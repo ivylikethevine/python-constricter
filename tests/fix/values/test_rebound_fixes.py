@@ -252,6 +252,53 @@ def test_a_name_bound_again_to_an_empty_display_of_another_class_has_no_fix() ->
     }
 
 
+def test_a_name_bound_again_to_no_known_type_then_read_as_a_container_has_no_fix() -> None:
+    """`build = make()`, then `build = resp.data` and `build["state"]`: a checker holds it to `Build`."""
+    source: str = """
+    class Build:
+        pk: int = 0
+
+    class Frame:
+        def __getitem__(self, key: str) -> int:
+            return 0
+
+    def make() -> Build:
+        return Build()
+
+    def frame() -> Frame:
+        return Frame()
+
+    def g(resp) -> None:
+        table = frame()
+        table = resp.table
+        print(table["a"])
+        build = make()
+        build = resp.data
+        print(build["state"])
+        kept = make()
+        print(kept)
+        kept = resp.data
+        print(kept.pk)
+        early = make()
+        print(early)
+        early = resp.data
+        names = ["a"]
+        names = resp.names
+        print(names[0])
+        own = make()
+        own = own["a"]
+    """
+    found: list[Offence] = check_source(textwrap.dedent(source))
+    assert {o.name: (o.fix, o.unsafe) for o in found} == {
+        "table": ("Frame", True),  # its class takes a subscript
+        "build": (None, False),
+        "kept": ("Build", True),  # an attribute read, not an item's
+        "early": ("Build", True),
+        "names": ("list[str]", True),  # a list takes a subscript
+        "own": ("Build", True),  # the item read is of the value before
+    }
+
+
 def test_a_later_with_or_loop_target_holds_the_first_bindings_fix() -> None:
     """Its known type fits the fix, or leaves none: `open(path)` then `open(path, "rb")` are two types."""
     source: str = """

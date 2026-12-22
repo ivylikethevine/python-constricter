@@ -964,6 +964,13 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   that declares its types ends the order as its last line (`crossed._order`). On
   `mega-12-21-2026-1347`, healthchecks' unfixed calls on `self.client` 924 to none on a receiver of
   no type (with the `public` guesses), inventree's 60 to 32, no error blamed on either.
+- **An installed private class, as its public base** (`public`, a guess). django-stubs' `Client.get`
+  returns `_MonkeyPatchedWSGIResponse`, a class for type checking alone no file can import: it's
+  written as its nearest public base (`HttpResponseBase`), through single bases, only where the
+  function reads nothing of the name a private class on the way binds (`r.json()`); decided over
+  importing the private class, which strict pyright reports (`fix/index/publics.py`). healthchecks'
+  tests are traced since its suite names its `script` (`manage.py test`, no pytest run). On
+  `alt-12-21-2026-1812`'s union step: 911 guesses, all checked, none blamed, 911 told, all held.
 
 ## Command and output
 

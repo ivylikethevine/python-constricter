@@ -18,7 +18,7 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 105 minutes, the longest with every suite's released tests run again; `mega-fixes`
 (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
 run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt`
-run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 45.
+run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 52.
 
 ## Where it stands
 
@@ -45,13 +45,15 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 41 and 44: no error blamed on either on `mega-12-21-2026-1347`, but too few told; healthchecks'
-  tests now traced (41) and readthedocs checked in its test requirements (44): an `alt` run reads
-  both.
+- 44: checked once on readthedocs, 28 new errors in 1,032 fixes, short of the bars; two refusals
+  proposed, to decide.
 - 10: agreement read again on each mega run (0.24 blamed for under 0.1 on the latest, 0.23 and
   0.15 before); 2: confirmed by a mega run where sqlalchemy's four fail, which turns on their order
   alone; they passed on the last ten runs (nine mega, one super). Both wait on the next mega run,
   a quarter hour each to read.
+- 45 to 51: root causes behind refusals and the guesses over the bar, each analysed; 47, 49's numpy
+  comparisons and 51 first (causes found, small fixes), then 45, 46, 48 (a decision on exposure),
+  49's mealie patterns and 50.
 - 8: speed, last by this file's rule; the late order dropped (8a), another way under the bar left.
 
 ## Now
@@ -78,24 +80,6 @@ with a failure no other run has). Done when a mega run where they fail lists the
 new; they passed on the ten mega and super runs since the catalog entry. A quarter hour to read
 the run that shows it; coverage unchanged.
 
-#### 41. An installed private class, as its public base
-
-django-stubs declares `Client.get` and its siblings to return `_MonkeyPatchedWSGIResponse`, a class
-for type checking alone that no file can import, so `r = self.client.get(url)` was refused (reason
-`declined`) even where `self.client` is typed; healthchecks' tests read `r.status_code` 574 times,
-`r.json()` 61, `r.text` 12, `r.content` 9. Decided: its nearest public base, not the private class
-imported. Built (`fix/index/publics.py`, `Scope.placed`): a private class an installed package
-declaring its types defines, followed by single bases to the first public class of a public module,
-not generic, is written as that class, a guess (`public`), only in a function that reads nothing of
-the name a private class on the way binds (`r.json()`). With 40, healthchecks' `hc` checked alone in
-one process with `--unsafe-fixes`: 900 `public` fixes (`HttpResponseBase`), 51 `SessionBase` and 5
-`Client` by item 40, and 151 calls left on a receiver of no type. On `mega-12-21-2026-1347`: 911
-`public` guesses on the union step, all healthchecks', all checked, no error blamed, none told
-(healthchecks' traced tests bound none of them); its unfixed `self.client` calls 924 to none on a
-receiver of no type, 36 refused (a `r.json()` read) and 12 vague. No run had traced healthchecks'
-tests: `manage.py test` is no pytest run, and its suite named no `script`; it does now
-(`corpora.toml`). Done when a run tells 20 of them and holds them to the likely bars. A quarter hour to read; coverage up by the 911.
-
 #### 44. An untyped package's function returning the class it's passed
 
 `django_dynamic_fixture.get(Model, ...)` was the top unfixed imported call on
@@ -110,9 +94,20 @@ calling for several instances (`n=`, where the package returns a list). On `mega
 none of them: readthedocs has no suite there (`alone`), so it's checked without its environment and
 django-dynamic-fixture isn't installed; the other 198 `declared` guesses on the union step (xarray
 119, dask 70) had no error blamed, 7 checked, 15 told, all held. Its sdist now `requires` its pinned
-test requirements (`corpora.toml`), so a run checks it with them. Done when readthedocs, so
-checked, holds them to the likely bars. A quarter hour to read; coverage up by about 980
-bindings there.
+test requirements (`corpora.toml`): on `alt-12-21-2026-1812` 891 of its `get(Model, ...)` calls are
+fixed, one left. But readthedocs has no suite, so no run type-checks or traces it, and no guess of
+its is held to a bar; the bars need its checks and tests, which its suite gave (its tests past a
+run's 900 seconds on 2 workers). Checked once instead (`scripts/scratch/declared_errors.py`):
+basedpyright, standard mode, in its environment, on a copy fixed with `--unsafe-fixes` without
+`declared` and on one with it (1,032 `declared` fixes): 28 new errors, none gone. 21 are one
+pattern in `rtd_tests/tests/test_api.py`: `build = get(Build, ...)`, then `build = resp.data` and
+`build["state"]`, a name bound again to a value of no known type and read as another; every kind
+annotates so (a certain `call` fix too, probed), `declared` met it first. 7 are Django read without
+django-stubs: a model's reverse relation (`remote_repository_relations`), a `ForeignKey`'s
+attribute (`organization.slug`), a form's members, once the model or its argument is typed. Short
+of the bars (under 0.1 blamed per 100). Left, each a proposal: refuse a name the function binds
+again to a value of no known type and reads after (every kind; measured first), or a Django model's
+class from an untyped Django. A quarter hour to read once decided; coverage up by the 891.
 
 ### Medium: 4 to 8 hours
 
@@ -175,6 +170,113 @@ new, its outputs the same as starting over, byte for byte, on the standard libra
 bar. About 8 hours; coverage unchanged.
 
 ### Measurement
+
+Root causes left behind a refusal or a guess kept out of `--likely`: each item finds the cause from
+the blamed errors and the code, then fixes it, or records why it can't be.
+
+#### 45. A query set passed to `get_object_or_404`, untyped for its signature's match
+
+Item 24 refused a `classed` guess resting on a type variable's bound alone, after healthchecks'
+two `get_object_or_404` calls were typed `Model`, its `_T`'s bound, where a checker binds `_T` to
+the model. Found since: the binding works from a class (with django-stubs, `klass: type[_T] |
+Manager[_T] | QuerySet[_T]`): `get_object_or_404(User, ...)`, a checked file's `Check` and a local
+class are each a certain fix, probed in healthchecks' environment. healthchecks' two pass a query
+set (`hc/front/views.py:129` and `:153`, `Check.objects.select_related("project")`), and that
+argument has no type: a Django query set is `QuerySet[Check]` only where the module imports
+`QuerySet` (`framework`), which `views.py` doesn't; matched with an argument of no known type, only
+`classed`'s bound was left. How: type an argument for the signature's match whether the file can
+write its type or not; then see whether the bound-only refusal (`ReadSignature.bounded`) is still
+needed. Done when those two are a `Check` and a `Channel` and a mega run's `call` and `classed`
+sets hold their bars. About 3 hours; coverage up by calls passed such arguments.
+
+#### 46. A name bound again to a value of no known type, its later uses unchecked
+
+A first binding's fix is a guess (`rebound`) where a later binding's type isn't known, and a checker
+holds every later use to the annotation. `late.rebinds` refuses it by pattern: a call on the name
+itself, an operator, an empty display, another arm, a loop's target past the loop, and (2026-12-21)
+a subscript the fix's class can't take (`rebound.misread`: readthedocs' 21 errors). An attribute the
+class lacks (`build = resp.data`, then `build.items()`), a call or an iteration still pass. How:
+check each use after such a binding against the fix's members where the index knows them
+(`crossed.member_names`, the tables' classes), and refuse where one isn't; measure what that
+withdraws, and what `rebound`'s blamed guesses (4 on `mega-12-21-2026-1347`) were. The subscript
+check refuses only where the class's members are known and lack `__getitem__` (a first one, by a
+list of builtin names, withdrew 156 right guesses on pandas, `DataFrame` 66 among them); readthedocs'
+`declared` errors 28 to 7, 4 fixes withdrawn. A subscript in the binding's own value reads the
+value before (`obj = obj["A"]`), and isn't counted. Two right guesses withdrawn still, one each on
+the standard library and pandas against HEAD: `test_enum.py`'s `enumdict = EnumDict()` and
+`tests/indexes/datetimes/test_indexing.py`'s `index = date_range(...)`. A class's known members are
+what its body and its own module's bases bind (`crossed.member_names`), so a `__getitem__` from
+`dict` or from `Index` in another file isn't among them; the full check needs each class's members
+through every base it has, out of sight ones counted as having anything. Found since, on `mega-12-21-2026-1347`'s 197 blamed
+errors: 38 are `[assignment]`, most a later binding mypy types and `--fix` doesn't (beets' `cur:
+str` later a `bytes`, httpx's `item: str` later a tuple, rich's `Table` later a `ConsoleRenderable`):
+the cause is a later value's type `--fix` misses, of which a use after it is one symptom. Done when
+the patterns are one check, measured on a mega run. About 6 hours; coverage down by the misfits.
+
+#### 47. `echoed`'s overridden hooks
+
+`echoed` types a method returning one of its parameters as the call passes it; kept in November at
+2 errors in 20 fixes, it's 2 blamed in 7 checked on `mega-12-21-2026-1347` (28.57 per 100). The cause
+named then, a hook other files' classes override (`_validate_setitem_value`), isn't handled: the
+refusal looks only at classes under it in the module. Found since: both are pandas's, a method other
+classes redefine: `core/arrays/_mixins.py:255`'s `npvalue` from `_validate_setitem_value`, which
+subclasses in other files override, and `core/computation/expr.py:727`'s `op: ast.cmpop` (also the
+one `reads` guess blamed), where another path gives an `operator`. How: refuse a method any checked
+file's class under its own defines again (the index's class lines, item 40's
+`crossed._order`). Done when a mega run blames none, or `echoed` is dropped. About 2 hours;
+coverage down by a few dozen guesses.
+
+#### 48. The guess kinds far over the blamed bar
+
+On `mega-12-21-2026-1347`'s union step, per 100 checked: `reads` 3.45, `text` 2.50, `returned`
+1.45, `optional` 1.38, `comprehension` 0.71, `unpack` 0.62, `loop` 0.55, `joined` 0.56, `checker`
+0.45; the bar is under 0.1. Each stays out of `--likely`, and no item reads why. Found since, of
+the 197 blamed errors (by rule: `[arg-type]` 47, `[assignment]` 38, `[attr-defined]` 14, `[index]`
+11, `[return-value]` 10): most are exposure, a right annotation whose value now meets a signature
+the code broke under `Any` (healthchecks' `delete_objs: list[DeleteObject]` passing a `str | None`
+where `str` is declared, mealie's `UUID | None` as a dict's key, pandas's `frozenset[str]` for a
+`set[str]`). Each kind's own: `returned` 5 of its 13 streamlink's `session.http.get(url, schema=...)`
+typed `Response`, which returns the schema's value with `schema=` (a return its arguments decide,
+the declined 27); `text` beets' `str` for a function taking `bytes` too; `reads` the one `echoed`
+has (47). How: tell exposure from a wrong type in the bars (a decision: the blamed bar counts both
+now), then fix each kind's own. Done when each kind has its causes recorded
+and the fixable ones built. About 8 hours over the kinds; coverage of `--likely` up by what passes.
+
+#### 49. Checkers agreeing on a type the project's own checker doesn't see
+
+Item 10's `agreed+checker` fails the blamed bar on the same 24 errors two runs running; mealie's 10
+are three patterns: a checker's `X | None` mypy then reports at each use, a generic pinned narrower
+than a declared return (`PaginationBase[HouseholdOut]` for `PaginationBase[HouseholdSummary]`), a
+model passed where a sibling is declared (`RecipeOut` for `RecipeDraft`). basedpyright, ty and
+pyrefly agree on a precise type where mypy, mealie's checker, has `Any` (pydantic and FastAPI
+generics). Found since, a second pattern: a numpy comparison hinted `bool`, which mypy sees as
+`numpy.bool` (optuna's `maybe_prune = np.nanmin(a) + d < np.nanmin(b)` 2 errors, nibabel's
+`mask_arr`, pandas's `clean`); `--fix`'s own `compare` kind takes only builtin operands, and a hint
+isn't held to that: refuse a `bool` hint for a comparison of operands not known builtins. How: find what makes mypy's view `Any` there, and whether the hint's source can tell
+(a call through an untyped decorator, a generic's default); refuse that source, or name the corpus's
+checker in the agreement. Done when the 24's causes are recorded and the rule built. About 4 hours;
+coverage of `--likely` up by `agreed+checker`'s 15,000 if the set passes.
+
+#### 50. Item 9's traced errors, without a refusal
+
+Item 9's four proposals each refuse a traced fix by a pattern (an exhausted union, a class whose
+module imports the fixed one, a declared parameter the run contradicts, an `X | None` exposed). How:
+read each error's cause again for what a traced value can't say (a union the function's tests
+narrow, a parameter's declared type), and fix that reading rather than refusing the shape. On
+`mega-12-21-2026-1347` they're the same 5 (nibabel's `value`, pint's `quantity` twice, sqlalchemy's
+`fk` and `index`): an exhausted union, an import cycle, and exposure as item 48 finds it. Done when
+each of the 5 errors has a cause recorded and a fix or a reason. About 3 hours; coverage unchanged.
+
+#### 51. A capitalised alias of a function, guessed a constructor
+
+`G(Project)` after `from django_dynamic_fixture import G` is guessed a `G` (`constructor`): the
+package binds `G = get`, a function, which the guess doesn't follow (probed with a stand-in package;
+no corpus run has one). The constructor guess (`fix/values/called.py`) takes an imported capitalised
+name for a class without asking what the installed module binds it to. How: follow an imported
+capitalised name through the installed module's
+assignments to what it's bound to, and type the call as that function's, or none. Done when the
+probe's `G(Project)` is a `Project` (item 44's signature) and no constructor guess names a function.
+About 2 hours; coverage unchanged, a wrong guess gone.
 
 #### 10. Two checkers' agreement, read again
 

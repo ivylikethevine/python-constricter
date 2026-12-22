@@ -10,11 +10,12 @@ its function's use of the name makes an error of, dropped), and `finals` (LVA012
 import ast
 import bisect
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 from typing import TYPE_CHECKING, Final, cast
 
+from constricter.empty import Empty
 from constricter.fix.core.imports import imports_of
 from constricter.fix.core.known import ImportPlan, Inference
 from constricter.fix.values import callables, displays, hinted
@@ -41,7 +42,7 @@ from constricter.offences import (
 )
 from constricter.rules import widened
 from constricter.rules.rebinding import Refit, refit
-from constricter.rules.rebound import apart, converted, emptied, heads, looped, operated, unites
+from constricter.rules.rebound import apart, converted, emptied, heads, looped, misread, operated, unites
 from constricter.rules.scope import Scope, guesses_in
 from constricter.source.annotations import node_name, roots
 from constricter.source.flow import Binding, Lifetime, members
@@ -50,7 +51,8 @@ from constricter.source.syntax import FunctionDef
 from constricter.source.walked import children
 
 if TYPE_CHECKING:
-    from constricter.rules.scoped import Late, Plain
+    from constricter.fix.values.reads import Members
+    from constricter.rules.scoped import Late, Plain, Seeded
 from constricter.source.words import EVAL
 
 _DISCARD: Final = "_"
@@ -152,12 +154,15 @@ def rebinds(scope: Scope) -> None:
     whose type isn't known has no fix: a fifth of those guesses were wrong, on the packages measured.
     Nor has one bound again to an empty display of another class (`flag = any(xs)`, then `flag = {}`),
     or a loop's target bound again past the loop to a value whose type isn't known: another use of
-    the name, which the loop's values say nothing of.
+    the name, which the loop's values say nothing of. Nor one bound again to such a value and read
+    as a container after (`build = resp.data`, then `build["state"]`), the fix's class none.
     """
     index: int
     o: Offence
     plan: ImportPlan | None = scope.settings.known.names.plan
     self_type: str | None = None if plan is None else spelled_self(plan)
+    seeded: Seeded | None = scope.settings.parameters
+    classes: Mapping[str, Members] = Empty() if seeded is None else seeded.reads
     for index, o in enumerate(scope.offences):
         lifetime: Lifetime | None = scope.flow.get(o.name)
         fix: Fix | None = o.edit
@@ -189,6 +194,7 @@ def rebinds(scope: Scope) -> None:
                 or emptied(function).get(binding.at) not in {None, *heads(fix.annotation)}
                 or apart(function, first.at, binding.at)
                 or binding.at[0] > looped(function).get(first.at, binding.at[0])
+                or misread(function, o.name, binding.at, (fix.annotation, classes))
             )
             for binding in rest
         ):
@@ -197,7 +203,8 @@ def rebinds(scope: Scope) -> None:
             # `other` is one). A text or a container stays one by `+=`. Or to an empty display, whose
             # class the fix doesn't name: a checker holds it to the fix's. Or bound in one arm of an
             # `if` to a known type, in another to one that isn't: a checker that knows the other's
-            # holds it to the first. Or a loop's target, past the loop.
+            # holds it to the first. Or a loop's target, past the loop. Or read as a container after,
+            # which the fix's class isn't: a checker holds the value to the fix (`build = resp.data`).
             scope.offences[index] = replace(o, edit=None)
             continue
         found: Refit | Fix | None = refit(
