@@ -109,8 +109,9 @@ def _imports_read(modules: project.Index, path: Path, run: FileRun) -> bool:
 
     What's read of them had no type while the file didn't spell the class (`f: TextIO`, from the
     standard-library tables, then `f.encoding`, on a corpus that checks `typing.py`). Or a name only
-    the file's own stub imported, for type checking too: the stub's types naming it had none in the
-    file's own check till then (`crossed.binds_stubbed`).
+    the file's own stub imported: the stub's types naming it had none in the file's own check till
+    then (`crossed.binds_stubbed`). An import for type checking alone counts as any other does:
+    `items: DOMQuery[Widget]` spells the class `self.query(...).remove()` is read of.
 
     Returns:
       Whether it did.
@@ -119,15 +120,21 @@ def _imports_read(modules: project.Index, path: Path, run: FileRun) -> bool:
     return _changed(path, run) and any(
         isinstance(made.offence.edit, Fix)
         and (
-            crossed.reads_imported(modules, path, made.offence.edit.imports)
-            or crossed.binds_stubbed(
-                modules,
-                path,
-                (*made.offence.edit.imports, *made.offence.edit.guarded),
-            )
+            crossed.reads_imported(modules, path, _imported(made.offence.edit))
+            or crossed.binds_stubbed(modules, path, _imported(made.offence.edit))
         )
         for made in cast("CheckRun", run).made
     )
+
+
+def _imported(fix: Fix) -> tuple[str, ...]:
+    """List the imports a fix adds: the plain ones, and those under `if TYPE_CHECKING:`.
+
+    Returns:
+      The statements.
+
+    """
+    return (*fix.imports, *fix.guarded)
 
 
 def _reaching(path: Path, run: FileRun, *, onward: bool, signing: bool) -> bool:

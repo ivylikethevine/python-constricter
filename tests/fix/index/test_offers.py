@@ -329,6 +329,13 @@ if TYPE_CHECKING:
     from pkg import Image
 
 x = 1
+
+
+class Own:
+    pass
+
+
+Alias = Response
 """
 
 
@@ -387,6 +394,28 @@ def _bound(tmp_path: Path) -> list[Path]:
         ("Response", Offered("models.Response"), "Response"),  # through no module the file binds: unsaid
         ("Response", Offered("x.Response"), "Response"),  # through a name the file binds to a value
         ("Response", Offered("x[0].Response"), "Response"),  # through no name at all
+        # A builtin's name the file doesn't bind, another module's class by the edit (numpy's `bool`):
+        # placed in that module's stub, dropped; written through the module, taken as the edit has it.
+        ("bool", Offered("bool", ("from ext.events import bool",)), None),
+        ("bool", Offered("ext.events.bool"), "ext.events.bool"),
+        ("tuple[bool, bool]", Offered("tuple[bool, ext.events.bool]"), None),  # one of the two, bare still
+        ("bool", Offered("bool", ("from builtins import bool",)), "bool"),  # the builtin, said so
+        ("list[bool]", Offered("list[ext.events.Thing]", ("import ext.events",)), "list[bool]"),
+        # A name the file binds itself, by a class or an assignment, which the edit imports from
+        # another module (marshmallow's `URL`, `validate`'s where `fields.py` has `URL = Url`).
+        ("Alias", Offered("Alias", ("from pkg.other import Alias",)), None),
+        ("Own", Offered("Own", ("from pkg.other import Own",)), None),
+        ("Own", Offered("Own", ("from pkg.use import Own",)), "Own"),  # the file's own, by its module
+        ("x", Offered("x", ("from pkg.models import Response as x",)), None),
+        # A union naming one member twice is two classes (langchain's two `BaseModel`s): as the edit
+        # tells them apart, or not at all.
+        ("Response | None | Response", Offered("Response | None | Response"), None),
+        (
+            "type[Response] | type[Response]",
+            Offered("type[pkg.models.Response] | type[pkg.other.Response]"),
+            "type[pkg.models.Response] | type[pkg.other.Response]",
+        ),
+        ("Response |", Offered("Response |"), "Response |"),  # no expression: left to its judge
     ],
 )
 def test_a_hint_naming_another_thing_than_the_file_binds_is_dropped(

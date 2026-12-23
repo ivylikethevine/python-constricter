@@ -113,6 +113,8 @@ class Facts(NamedTuple):
     untyped: frozenset[str] = frozenset()
     # Its own top-level functions that declare no return (see `rules.widened.undeclared`).
     undeclared: frozenset[str] = frozenset()
+    # What each of its classes reads on `self` that declares no type (see `rules.widened.unseen_members`).
+    unseen: Mapping[str, frozenset[str]] = MappingProxyType({})
     # What its top level binds to a plain value, and by `class` or `def` (see `top_level`).
     valued: frozenset[str] = frozenset()
     defined: frozenset[str] = frozenset()

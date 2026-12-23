@@ -10,7 +10,7 @@ from constricter import Checks, Offence, check_source
 from constricter.fix.core import fixes
 from constricter.fix.core.known import Hints, Known, Offered, Outside
 from constricter.fix.values.hinted import type_alias
-from constricter.offences import FixPolicy
+from constricter.offences import UNSEEN, FixPolicy
 from tests.fix.values.hinting import AGREED_BY_THREE, CHECKER, DEFAULT, PYREFLY, TY, checked, hinted_fixes
 
 
@@ -445,6 +445,106 @@ def test_a_hint_resting_on_a_call_of_a_function_declaring_no_return_is_marked() 
         "typed": ["call"],  # `--fix`'s own, before any hint
         "loose": ["agreed", "checker"],
         "reread": ["agreed", "checker"],  # `twice` is bound twice: its value isn't followed
+    }
+
+
+_UNSEEN_MEMBERS: Final = """
+import other
+from functools import cached_property
+
+
+def make(q):
+    return q
+
+
+class Base:
+    @property
+    def repos(self):
+        return make(1)
+
+    @property
+    def typed(self) -> int:
+        return 1
+
+    @property
+    def hidden(self):
+        return 1
+
+    def method(self):
+        return 1
+
+
+class Mid(Base):
+    hidden: int = 1
+    declared: int
+
+    def __init__(self, q) -> None:
+        self.db = make(q)
+        self.declared = make(q)
+        self.plain = q
+
+
+class Side(other.Thing):
+    @property
+    def late(self):
+        return 1
+
+
+class Controller(Mid, Side, Missing):
+    @cached_property
+    def repo(self):
+        return self.repos.groups
+
+    def run(self, q) -> None:
+        a = self.repos.groups.get(q)
+        b = self.repo.get(q)
+        c = self.db.users.get(q)
+        d = self.late.get(q)
+        e = self.typed.get(q)
+        f = self.hidden.get(q)
+        g = self.declared.get(q)
+        h = self.plain.get(q)
+        i = self.method.get(q)
+        j = q.repos.get(q)
+
+
+class Loop(Loop):
+    def run(self, q) -> None:
+        k = self.repos.get(q)
+"""
+
+
+def test_a_hint_resting_on_a_property_declaring_no_return_is_marked() -> None:
+    """Read on `self`: the class's own or a base's in the module, and an attribute stored from such a call."""
+    names: str = "abcdefghijk"
+    lines: list[str] = textwrap.dedent(_UNSEEN_MEMBERS).splitlines()
+    ends: dict[str, tuple[int, int]] = {
+        name: (at, line.index(f" {name} = ") + 2)
+        for at, line in enumerate(lines, 1)
+        for name in names
+        if f" {name} = self." in line or f" {name} = q." in line
+    }
+    types: dict[tuple[int, int], str] = dict.fromkeys(ends.values(), "int")
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_UNSEEN_MEMBERS),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(TY, types), Hints(CHECKER, types))),
+    )
+    marked: dict[str, bool] = {
+        o.name: UNSEEN in o.edit.kinds for o in offences if o.edit is not None and o.name in ends
+    }
+    assert marked == {
+        "a": True,  # `Base`'s property, two classes up
+        "b": True,  # its own `cached_property`
+        "c": True,  # `Mid` stores `make(q)` in it
+        "d": True,  # `Side`'s, whose own base is out of the module
+        "e": False,  # declared
+        "f": False,  # `Mid` binds it before `Base`'s property
+        "g": False,  # declared in `Mid`'s body, whatever is stored
+        "h": False,
+        "i": False,  # a method, not a property
+        "j": False,  # not on `self`
+        "k": False,  # a class under itself has none
     }
 
 

@@ -996,7 +996,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
   a `Project | None`), none lost; readthedocs none, its environment having no django-stubs, so no
   `QuerySet[Model]` it can write, and its `create_key` and `invite` returning other things;
   inventree none, its 52 being Django's own managers' (`ContentType.objects.get_for_model`).
-- **A generic function matched by its arguments** (item 52; a mega run's sets still to read). A
+- **A generic function matched by its arguments** (item 52). A
   function of one signature returning a type variable a parameter binds is read as its overloads
   are (`declared._generic`): alone (`def unwrap(self, value: T) -> T`, pydantic's
   `smart_deepcopy(obj: Obj) -> Obj`), inside a parameter's generic class (`first(xs: list[T])`,
@@ -1009,12 +1009,19 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
 smart_deepcopy(list_schema)`); pandas 152, each `pd.read_excel(...)` a `DataFrame`, its other
   overload's `dict[IntStrT, DataFrame]` now read (4 `view(dtype)` fixes through a union member,
   right but refused); healthchecks' two `get_object_or_404(...)` a `Check` and a `Channel` (item
-  45), with 44 more `QuerySet[...]` fixes from the type-checking import of `QuerySet`.
-- **`echoed`'s overridden hooks** (item 47; a mega run's to read). A method a class under its own
+  45), with 44 more `QuerySet[...]` fixes from the type-checking import of `QuerySet`. On
+  `mega-12-22-2026-1225`'s union step the sets hold their bars: `call` 644 checked, none blamed,
+  97.9% of 435 told held; `call+classed` 705, none, all 571 held (`builtin+call+classed`, 62
+  checked, none blamed, holds 48 of 51, 94.1%). Measured before it (`scripts/scratch/fixes_gaps.py`,
+  by the callee's last name, an upper bound that `items` and `get` of other classes fill): 4,050
+  bindings with no fix calling such a function on the corpora with a checkout, 1,434 of them typed
+  by a checker's hint on the union step; on that run 4,032 and 1,433.
+- **`echoed`'s overridden hooks** (item 47). A method a class under its own
   in any checked file binds again isn't echoed (`fix/index/overridden.py`, `Known.overridden`):
   pandas's `npvalue` (`_validate_setitem_value`, overridden in other files) and `op: ast.cmpop`,
   both blamed on `mega-12-21-2026-1347`. Against HEAD in one process: pandas's 3 `echoed` guesses
-  withdrawn, the standard library and pydantic the same.
+  withdrawn, the standard library and pydantic the same. On `mega-12-22-2026-1225` none of the
+  union step's 9 `echoed` guesses is blamed, and `npvalue`'s error is gone from every step.
 - **An untyped package's alias of a function** (item 51). `G(Project)` after
   `from django_dynamic_fixture import G`: the package's `G = get` takes `get`'s signature as it is
   where it's assigned (`declared._function_alias`), so the call is `get`'s, a `Project`
@@ -1022,6 +1029,19 @@ smart_deepcopy(list_schema)`); pandas 152, each `pd.read_excel(...)` a `DataFram
   stand-in package's test holds it. Against HEAD in one process, with item 55's and the traced
   reading below: the standard library, pydantic and pandas the same (pandas's 152 more fixes in
   the same run are item 52's `read_excel`).
+- **A class imported for type checking, its members read in the same run** (item 60).
+  `mega-12-22-2026-1225` ended on one problem: textual's certain step left a second pass one fix,
+  `await_remove = self.query("ListView > ListItem").remove()` in `widgets/_list_view.py`. The
+  file's `items = self.query("ListItem")` is typed `DOMQuery[Widget]` first, importing `DOMQuery`
+  under `if TYPE_CHECKING:`, and a file takes a class's members only once it spells the class
+  (`crossed._take`). A round checks such a file again (`rounds._imports_read`), but asked
+  `crossed.reads_imported` about a fix's plain imports alone, and that counted a class's members by
+  the plain tables, which hold none of a decorated generic class's methods (`generic_members`). Now
+  the guarded imports are asked about too, and a generic class's own members counted. A second pass
+  over a fixed copy of textual leaves nothing (`scripts/scratch/probe_rounds.py` prints the rounds a
+  file is checked in); fixed as a run's step fixes them, one worker on 16CPU/60GB
+  (`second_pass_copy.py`), the standard library (37,451 certain fixes), pydantic (1,204, and 1,618
+  with guesses) and pandas (18,373) are as that run had them, a second pass leaving none.
 
 ## Command and output
 

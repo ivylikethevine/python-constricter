@@ -24,6 +24,9 @@ _NONE: Final = "None"
 _BOOL: Final = "bool"
 _SELF_WORD: Final = re.compile(r"\bSelf\b")  # `Self` in an annotation, `typing.Self` too
 _Values: TypeAlias = Mapping[str, ast.expr]  # a function's names bound once, each to its value
+# The functions declaring no return, as the module spells them, and such members of a method's class.
+_Untyped: TypeAlias = tuple[frozenset[str], frozenset[str]]
+_SELF: Final = "self"
 _LITERAL: Final = "Literal"
 
 
@@ -81,34 +84,42 @@ def _unseen(scope: Reading, value: ast.expr | None) -> bool:
 
     mealie's `repos.groups.get_by_slug_or_id(...)`, after `repos = get_repositories(session)`: mypy
     reads such a call as `Any`, and everything read from it, where the other checkers infer the
-    function's return; their hint is a type the project's own mypy never checked (`UNSEEN`). The
-    value's root is followed through the calls, attributes, subscripts and awaits it's read
-    through, and the function's names bound once, by a plain assignment, to their values.
+    function's return; their hint is a type the project's own mypy never checked (`UNSEEN`). So is
+    what a method reads on `self` of a property declaring no return, or of an attribute stored from
+    such a call (`self.repos.households.get_one(...)`: see `widened.unseen_members`). The value's
+    root is followed through the calls, attributes, subscripts and awaits it's read through, and
+    the function's names bound once, by a plain assignment, to their values.
 
     Returns:
       Whether it does.
 
     """
     facts: Facts = scope.settings.facts
-    untyped: frozenset[str] = facts.untyped | facts.undeclared
-    if value is None or not untyped:
+    owner: str = scope.settings.owners.get(id(scope.kind.function), "")
+    untyped: _Untyped = (facts.untyped | facts.undeclared, facts.unseen.get(owner, frozenset()))
+    if value is None or not any(untyped):
         return False
     return _rooted(value, untyped, _assigned_once(scope.kind.function), frozenset())
 
 
-def _rooted(node: ast.expr, untyped: frozenset[str], assigned: _Values, seen: frozenset[str]) -> bool:
+def _rooted(node: ast.expr, untyped: _Untyped, assigned: _Values, seen: frozenset[str]) -> bool:
     """Follow a value to its root, as `_unseen` does, a name not twice.
 
     Returns:
-      Whether it's a call of one of `untyped`.
+      Whether it's a call of one of `untyped`'s functions, or a read of one of its members on `self`.
 
     """
     spelled: str | None = dotted(node.func) if isinstance(node, ast.Call) else None
-    if spelled is not None and spelled in untyped and spelled.partition(".")[0] not in assigned:
+    if spelled is not None and spelled in untyped[0] and spelled.partition(".")[0] not in assigned:
         return True
     inner: ast.expr
     name: str
+    receiver: str
     match node:
+        case ast.Attribute(value=ast.Name(id=receiver), attr=name) if (
+            receiver == _SELF and name in untyped[1]
+        ):
+            return True
         case (
             ast.Call(func=inner)
             | ast.Attribute(value=inner)

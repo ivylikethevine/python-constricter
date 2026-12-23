@@ -6,6 +6,25 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix --infer-with` drops a checker's hint that names a class by another's name: a builtin's
+  name its edit places in another module (pyrefly's `bool` for numpy's, written `np.bool` where the
+  edit has it so), a name the file binds itself that the edit imports from elsewhere
+  (`validator: URL`, in a file ending with `URL = Url`), and a union showing one member twice
+  (`type[BaseModel] | type[BaseModel]`, pydantic's and pydantic.v1's).
+
+- `--fix --infer-with` marks a hint `unseen` where its value rests on a property declaring no return
+  read on `self`, or on an attribute a method stores a call of such a function in
+  (`self.repos.groups.get(...)`): a type the project's own mypy never checked, as a call of such a
+  function is.
+
+- `--fix` follows another checked file's class past its builtin base (`wide.far()`, under another
+  file's `class Table(dict, Far)`) for a name the builtin doesn't have, where that base ended the
+  search.
+
+- `--fix` checks a file again in the same run where a fix imports a class into it for type checking
+  alone and the file reads that class's members, a generic class's own among them
+  (`items: DOMQuery[Widget]`, then `self.query(...).remove()` above it), which a second run made.
+
 - `--jobs` gives a file to whichever worker is free the first time it's checked, the files most
   others wait on first, where each worker had its own share from the start and a file waited for
   its worker: a check of the standard library with 16 workers takes a fifth less (22.6s to 18.2s,
