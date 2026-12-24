@@ -6,12 +6,14 @@ ARGUMENTS is the file `reveal` writes: `--shadow-file`, a file and its shadow, f
 the files. In a shadow, a `reveal_type(name)` is answered by the comment ending the line before it:
 `# reveals: T` reveals `T`, `# reveals: T ;; U` first `T` then `U` (a function checked twice), and
 no such comment `Any`. An error is always printed too, and a type revealed in a file nobody asked
-about. With `FAKE_MYPY_LOG` set, its arguments (`argv`) and its working directory (`cwd`, a list of
-the one) are written there as JSON.
+about. With `FAKE_MYPY_LOG` set, its arguments (`argv`), its working directory (`cwd`, a list of
+the one), the files named to it (`sources`) and those whose shadow is empty (`empty`) are written
+there as JSON.
 
 Behaviours: `columns` (each note has its column, as `show_column_numbers` prints it), `fail` (it
-says why on standard error and exits 2), `block` (it prints an error and exits 2), `hang` (it
-never finishes).
+says why on standard error and exits 2), `block` (it prints an error and exits 2), `crash` (it
+reveals a type, prints a traceback, says it's an internal error on standard error and exits 2),
+`hang` (it never finishes).
 """
 
 import json
@@ -25,6 +27,7 @@ from typing import Final
 _COLUMNS: Final = "columns"
 _FAIL: Final = "fail"
 _BLOCK: Final = "block"
+_CRASH: Final = "crash"
 _HANG: Final = "hang"
 _LOG: Final = "FAKE_MYPY_LOG"
 _SHADOW: Final = "--shadow-file"
@@ -42,9 +45,20 @@ def main(argv: list[str]) -> int:
       mypy's exit status: 1 for a finished run (it always finds an error), 2 for one it couldn't.
 
     """
+    listed: str = next(each for each in argv if each.startswith("@"))[1:]
+    arguments: list[str] = Path(listed).read_text(encoding=_UTF8).split("\n")
+    shadows: list[int] = [place for place, each in enumerate(arguments) if each == _SHADOW]
     log: str | None
     if log := os.environ.get(_LOG):
-        _ = Path(log).write_text(json.dumps({"argv": argv, "cwd": [str(Path.cwd())]}), encoding=_UTF8)
+        logged: dict[str, list[str]] = {
+            "argv": argv,
+            "cwd": [str(Path.cwd())],
+            "sources": arguments[3 * len(shadows) :],
+            "empty": [
+                arguments[place + 1] for place in shadows if not Path(arguments[place + 2]).read_bytes()
+            ],
+        }
+        _ = Path(log).write_text(json.dumps(logged), encoding=_UTF8)
     if _HANG in argv:
         time.sleep(_FOREVER)
     if _FAIL in argv:
@@ -53,11 +67,14 @@ def main(argv: list[str]) -> int:
     if _BLOCK in argv:
         _ = sys.stdout.write("broken.py:1: error: invalid syntax  [syntax]\n")
         return _BLOCKED
-    listed: str = next(each for each in argv if each.startswith("@"))[1:]
-    arguments: list[str] = Path(listed).read_text(encoding=_UTF8).split("\n")
+    if _CRASH in argv:
+        _ = sys.stdout.write('user.py:2: note: Revealed type is "builtins.int"\n')
+        _ = sys.stdout.write("Traceback (most recent call last):\nAssertionError: no such node\n")
+        _ = sys.stderr.write("user.py:1: error: INTERNAL ERROR -- Please try using mypy master\n")
+        return _BLOCKED
     column: str = ":5" if _COLUMNS in argv else ""
     index: int
-    for index in [place for place, each in enumerate(arguments) if each == _SHADOW]:
+    for index in shadows:
         name: str = arguments[index + 1]
         lines: list[str] = Path(arguments[index + 2]).read_text(encoding=_UTF8).split("\n")
         number: int

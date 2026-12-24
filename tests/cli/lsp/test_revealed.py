@@ -79,6 +79,22 @@ def test_a_call_that_names_no_class_is_left_as_printed(text: str) -> None:
 
 @pytest.mark.parametrize(
     "text",
+    ["types.ModuleType", "types.UnionType[builtins.str, pathlib.PurePath]", "types.UnionType"],
+)
+def test_what_mypy_reveals_of_a_module_or_a_union_alias_is_no_hint(text: str) -> None:
+    """Annotated so, a module's members are hidden from mypy, and the alias is no longer a type."""
+    assert revealed.hint(text, _USER) is None
+
+
+def test_a_type_holding_modules_is_a_hint() -> None:
+    """Only the name bound to the module itself has none: a list of them is a variable's type."""
+    shown: str = "list[ModuleType]"
+    offered: Offered = Offered(shown, ("from types import ModuleType",))
+    assert revealed.hint("builtins.list[types.ModuleType]", _USER) == (shown, offered)
+
+
+@pytest.mark.parametrize(
+    "text",
     ["def (x: builtins.int) -> builtins.str", "<partial list[?]>", "T`-1", "a.Event | b.Event"],
 )
 def test_a_type_python_cant_parse_or_naming_two_classes_alike_is_no_hint(text: str) -> None:

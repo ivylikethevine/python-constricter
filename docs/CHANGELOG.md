@@ -14,8 +14,8 @@ Notable changes, newest first. Each release's full notes are generated from its 
   a round with its own settings and plugins, each file read through a copy with `reveal_type`
   written after each plain assignment to a name. What it reveals is a hint as the other checkers'
   are, a guess applied with `--unsafe-fixes`; with django-stubs's plugin it types a model's fields
-  and managers, which no other checker reads. `--max-fix` asks it only where `--infer-with` names
-  it.
+  and managers, which no other checker reads. A run mypy can't finish costs its hints alone, with a
+  warning saying what mypy said. `--max-fix` asks it only where `--infer-with` names it.
 
 - `--fix --infer-with` drops a checker's hint that names a class by another's name: a builtin's
   name its edit places in another module (pyrefly's `bool` for numpy's, written `np.bool` where the

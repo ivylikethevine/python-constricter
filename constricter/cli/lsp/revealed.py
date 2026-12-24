@@ -20,7 +20,10 @@ Read as text, by what mypy's versions print:
 
 Anything else is left as printed, which no file can hold: a function's signature (`def (x: int) ->
 str`, a class object's too), a partial type (`<partial list[?]>`), a type variable (``T`-1``). A
-type naming two classes by one name (`a.Event | b.Event`) is no hint at all.
+type naming two classes by one name (`a.Event | b.Event`) is no hint at all. Nor is what mypy
+reveals of a name that isn't a variable's: one bound to a module (`types.ModuleType`, an annotation
+that hides the module's members from mypy) and a union's alias (`types.UnionType[int, str]`, one
+that ends the alias).
 """
 
 import ast
@@ -42,6 +45,8 @@ _TYPED_DICT: Final = "TypedDict"
 _STRING: Final = "string"
 _UNSURE: Final = "?"
 _FALLBACK: Final = "fallback@"  # a named tuple's `fallback=`, as an operator Python parses
+# What mypy reveals of a module's name and of a union's alias (subscripted by its members).
+_NOT_VARIABLES: Final = frozenset({"types.ModuleType", "types.UnionType"})
 # A string, which is kept whole; a literal's `?`; a named tuple's `fallback=`.
 _TOKEN: Final = re.compile(r"""(?P<string>'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\?|\bfallback=""")
 # Each bare name a type takes from another module: the modules it's printed in (one, or it's two classes).
@@ -53,12 +58,14 @@ def hint(text: str, own: str) -> tuple[str, Offered | None] | None:
 
     Returns:
       The type by its classes' bare names, with the imports they take, if any; `None` for a type
-      Python can't parse, or one naming two classes by one name.
+      Python can't parse, a module's or a union alias's, or one naming two classes by one name.
 
     """
     try:
         root: ast.expr = ast.parse(_TOKEN.sub(_written, text), mode=EVAL).body
     except SyntaxError:
+        return None
+    if dotted(root.value if isinstance(root, ast.Subscript) else root) in _NOT_VARIABLES:
         return None
     origins: _Origins = {}
     shown: str = ast.unparse(_read(root, origins))

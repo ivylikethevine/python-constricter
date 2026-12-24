@@ -32,6 +32,12 @@ _WHICH: Final = "which"
 _INT: Final = "int"
 _ONE: Final = (1, 1)
 _HANG: Final = "hang"
+_BLOCK: Final = "block"
+_CRASH: Final = "crash"
+_COULDNT: Final = "mypy couldn't check the files (exit status 2)"
+_BLOCKED: Final = "\n  broken.py:1: error: invalid syntax  [syntax]"
+_INTERNAL: Final = "\n  user.py:1: error: INTERNAL ERROR -- Please try using mypy master"
+_ASSERTION: Final = "\n  AssertionError: no such node"
 _SHOWN: Final = "fix 'a': `Shape`, from mypy's inferred type [checker]"
 
 _Found: TypeAlias = dict[Path, tuple[Hints, ...]]
@@ -125,6 +131,7 @@ def test_what_mypy_reveals_is_each_names_hint(monkeypatch: pytest.MonkeyPatch, t
     assert Path(logged["cwd"][0]).resolve() == tmp_path.resolve()
     flags: list[str] = logged["argv"]
     assert {"--check-untyped-defs", "--no-incremental", f"--cache-dir={os.devnull}"} <= set(flags)
+    assert {"--no-install-types", "--interactive", "--show-traceback"} <= set(flags)
     assert flags[-1].startswith("@")
     assert sorted(each.name for each in tmp_path.iterdir()) == ["log.json", _USER]
 
@@ -133,8 +140,13 @@ def test_only_files_mypy_can_take_together_are_asked_about(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """Not a notebook, a file that doesn't parse or reveals nothing, nor a module name's second file."""
+    """Not a notebook, a file that doesn't parse or reveals nothing, nor a module name's second file.
+
+    One that doesn't parse is read as an empty file, where an import leads mypy to it.
+    """
     fake_mypy(monkeypatch, "columns")
+    log: Path = tmp_path / "log.json"
+    monkeypatch.setenv(_LOG, str(log))
     sources: dict[str, str] = {
         "a/conftest.py": _REVEALED_INT,
         "b/conftest.py": _REVEALED_INT,
@@ -150,14 +162,40 @@ def test_only_files_mypy_can_take_together_are_asked_about(
         "empty.py": {},
         "broken.py": {},
     }
+    logged: dict[str, list[str]] = cast("dict[str, list[str]]", json.loads(log.read_text(encoding=UTF8)))
+    root: Path = tmp_path.resolve()
+    assert logged["sources"] == [str(root / "a" / "conftest.py")]
+    assert logged["empty"] == [str(root / "broken.py")]
 
 
-def test_mypy_isnt_run_with_nothing_to_reveal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A round of files with no plain assignment starts nothing."""
+def test_a_file_that_doesnt_parse_is_hidden_in_the_rounds_after(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A later round asks about fewer files, which import it still: after a round read from the store too."""
     fake_mypy(monkeypatch)
     log: Path = tmp_path / "log.json"
     monkeypatch.setenv(_LOG, str(log))
-    assert _asked(tmp_path, {"empty.py": "import os\n"})[tmp_path / "empty.py"][0].types == {}
+    user: Path = tmp_path / _USER
+    broken: Path = tmp_path / "broken.py"
+    turn: int
+    for turn in range(2):
+        session: hints.Session
+        with hints.Session([MYPY], tmp_path) as session:
+            _ = session.hints({user: _REVEALED_INT, broken: "x = (\n"})
+            _ = session.hints({user: f"y = {turn}\n"})
+            assert session.reused == [(MYPY, 1, 2)][:turn]
+        logged: dict[str, list[str]] = cast("dict[str, list[str]]", json.loads(log.read_text(encoding=UTF8)))
+        assert logged["empty"] == [str(broken.resolve())]
+
+
+def test_mypy_isnt_run_with_nothing_to_reveal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A round of files with no plain assignment starts nothing, a file that doesn't parse among them."""
+    fake_mypy(monkeypatch)
+    log: Path = tmp_path / "log.json"
+    monkeypatch.setenv(_LOG, str(log))
+    sources: dict[str, str] = {"empty.py": "import os\n", "broken.py": "x = (\n"}
+    assert _asked(tmp_path, sources)[tmp_path / "empty.py"][0].types == {}
     assert not log.exists()
 
 
@@ -191,19 +229,69 @@ def test_mypy_is_asked_beside_the_servers(monkeypatch: pytest.MonkeyPatch, tmp_p
 
 @pytest.mark.parametrize(
     (_BEHAVIOUR, "why"),
-    [("fail", 'Error importing plugin "nowhere"'), ("block", "invalid syntax"), (_HANG, "didn't finish")],
+    [
+        ("fail", f'{_COULDNT}:\n  pyproject.toml: error: Error importing plugin "nowhere"'),
+        (_BLOCK, f"{_COULDNT}:{_BLOCKED}"),
+        (_CRASH, f"{_COULDNT}:{_INTERNAL}\n  Traceback (most recent call last):{_ASSERTION}"),
+        (_HANG, "mypy didn't finish within 1 seconds"),
+    ],
 )
-def test_a_run_mypy_cant_finish_stops_the_command(
+def test_a_run_mypy_cant_finish_costs_its_hints_alone(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     behaviour: str,
     why: str,
 ) -> None:
-    """Exit status 2, said as mypy said it (on standard error, or with its errors), or too long a run."""
+    """Exit status 2, or too long a run: the other checker's hints are used, and the session says why.
+
+    As mypy said it: on standard error, then what it printed that reveals no type. It isn't run
+    for the rounds after, and the round isn't kept.
+    """
     fake_mypy(monkeypatch, behaviour)
-    monkeypatch.setattr(reveal, _TIMEOUT_ATTRIBUTE, 0.5 if behaviour == _HANG else 60.0)
-    with pytest.raises(protocol.HintError, match=why):
-        _ = _asked(tmp_path, {_USER: _REVEALED_INT})
+    monkeypatch.setattr(reveal, _TIMEOUT_ATTRIBUTE, 0.6 if behaviour == _HANG else 60.0)
+    log: Path = tmp_path / "log.json"
+    monkeypatch.setenv(_LOG, str(log))
+    checker: str = "ty"
+    path: Path = tmp_path / _USER
+    source: str = "x = 1  # hint: int\n"
+    session: hints.Session
+    with hints.Session([checker, MYPY], tmp_path) as session:
+        first: tuple[Hints, ...] = session.hints({path: source})[path]
+        assert [(each.checker, each.types) for each in first] == [(checker, {_ONE: _INT}), (MYPY, {})]
+        log.unlink()
+        assert session.hints({path: "y = 2  # hint: int\n"})[path][1].types == {}
+        assert not log.exists()
+        assert session.unfinished == [(MYPY, why)]
+    with hints.Session([MYPY], tmp_path) as session:
+        _ = session.hints({path: source})
+        assert session.reused == []
+    assert log.exists()
+
+
+def test_an_error_keeps_the_last_lines_mypy_printed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """All it said on standard error, and the end of what it printed, where a traceback's cause is."""
+    fake_mypy(monkeypatch, _CRASH)
+    monkeypatch.setattr(reveal, "_SAID", 1)
+    raised: pytest.ExceptionInfo[protocol.UnfinishedError]
+    with pytest.raises(protocol.UnfinishedError) as raised:
+        _ = reveal.found(hints.command(MYPY), tmp_path, {tmp_path / _USER: _REVEALED_INT}, set())
+    assert str(raised.value) == f"{_COULDNT}:{_INTERNAL}{_ASSERTION}"
+
+
+def test_the_command_says_which_checker_gave_no_hints(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A warning, with what mypy said; the fixes that need no hint of its are made."""
+    fake_mypy(monkeypatch, _BLOCK)
+    monkeypatch.chdir(tmp_path)
+    user: Path = tmp_path / _USER
+    _ = user.write_text("def f(q) -> None:\n    a = q.shape\n    b = 1\n", encoding=UTF8)
+    options: list[str] = ["--infer-with", MYPY, "--unsafe-fixes", "--jobs=1", "--fix", "-q", "."]
+    assert cli.main(options) == cli.EXIT_FOUND
+    assert f"constricter: warning: mypy gave no hints: {_COULDNT}:{_BLOCKED}\n" in capsys.readouterr().err
+    assert user.read_text(encoding=UTF8).splitlines()[1:] == ["    a = q.shape", "    b: int = 1"]
 
 
 def test_a_mypy_that_cant_be_started_stops_the_command(
@@ -309,7 +397,7 @@ def test_a_mypy_from_elsewhere_reads_the_projects_environments_packages(
 
 
 def test_max_fix_asks_mypy_only_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every language server that runs; mypy where `--infer-with` names it, since its run can stop one."""
+    """Every language server that runs; mypy, the project's own run whole each round, where it's named."""
 
     def runs(_checker: str) -> bool:
         return True

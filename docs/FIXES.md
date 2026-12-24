@@ -988,16 +988,24 @@ told that environment's Python, for its packages (`--python-executable`). It run
 the working directory with the project's own settings, and so its plugins, each file read through
 a copy of it with `reveal_type(name)` written after each plain assignment to a name (`name =
 value`, with its lines to itself); what mypy reveals there is the name's hint. The file isn't
-changed, and nothing is written beside it, mypy's cache neither. A class mypy prints by its full
+changed, and nothing is written beside it, mypy's cache neither; nor is anything installed, a
+project's `install_types` turned off for the run. A class mypy prints by its full
 name (`shapes.models.Shape`) is the hint's `Shape`, imported from that module where the file
 doesn't bind it, as a server's hint says where its class is defined; a named tuple printed by its
-fields is its class, and a function's signature, a class object or a partial type no hint. The
+fields is its class, and a function's signature, a class object or a partial type no hint. Nor is
+what mypy reveals of a name bound to a module (`types.ModuleType`, an annotation that would hide
+the module's members) or to a union's alias (`types.UnionType[int, str]`, one that would end the
+alias). The
 bodies of unannotated functions are checked too (`--check-untyped-defs`), where every name would
 else be `Any`. Files are named to mypy themselves, whatever its `files` and `exclude` settings
 say: one that doesn't parse is left out, as is a second file of a module name it has (two
-`conftest.py`). A run mypy can't finish (a plugin it can't import, a file of the project it can't
-parse) stops the command, as a server's failure does; so `--max-fix`, which asks every installed
-checker's server, asks mypy only where `--infer-with` names it.
+`conftest.py`); where another file's import leads mypy to one that doesn't parse, it reads an
+empty file in its place. A run mypy can't
+finish (a plugin it can't import, a setting it can't read, an error of its own) costs its hints
+alone: the command warns, with what mypy said, doesn't run it again, and goes on with the other
+checkers' hints. A mypy that can't be started stops the command, as a server's failure does.
+`--max-fix`, which asks every installed checker's server, asks mypy only where `--infer-with`
+names it.
 
 A hint is used only as an annotation the file can hold:
 

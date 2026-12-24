@@ -402,6 +402,9 @@ def _check_rounds(options: Options) -> tuple[list[Path], list[FileRun]]:
         for checker, path in session.abandoned:
             name: Path = options.input.name(path)
             _ = sys.stderr.write(f"constricter: warning: {checker} hung on {name} twice: no hints for it\n")
+        why: str
+        for checker, why in session.unfinished:
+            _ = sys.stderr.write(f"constricter: warning: {checker} gave no hints: {why}\n")
         read: int
         rounds: int
         for checker, read, rounds in session.reused:

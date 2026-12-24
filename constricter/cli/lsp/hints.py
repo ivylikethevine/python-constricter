@@ -17,14 +17,16 @@ exits is taken for one past its cap, as one that hung. A round of files whose hi
 earlier run, nothing they rest on changed since, is read from the store instead (see `stored`).
 
 mypy has no server: it's run once a round over the round's files, and what its `reveal_type` says
-of each name is that name's hint (see `reveal`).
+of each name is that name's hint (see `reveal`). A run it can't finish costs its hints, the round's
+and every later one's (`Session.unfinished`, which the command reports), where a server's failure
+stops the run: the project's own settings and plugins, which no server reads, can end it.
 """
 
 import contextlib
 import itertools
 import os
 import queue
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -32,7 +34,14 @@ from typing import Final, NamedTuple, Self, TypeAlias
 
 from constricter.cli.lsp import protocol, remembered, reveal, stored
 from constricter.cli.lsp.connection import Connection, FileHints, Found, Sent
-from constricter.cli.lsp.protocol import SERVERS, ExitedError, HintError, HungError, Server
+from constricter.cli.lsp.protocol import (
+    SERVERS,
+    ExitedError,
+    HintError,
+    HungError,
+    Server,
+    UnfinishedError,
+)
 from constricter.fix.core.known import Hints
 from constricter.source.words import ASCII
 
@@ -121,7 +130,7 @@ class Session:
             read: tuple[Found, frozenset[Path]] | None
             if (read := stored.load(names[checker.name], checker.root, files)) is not None:
                 found[checker.name] = read[0]
-                checker.abandoned |= read[1]
+                checker.reused(read[1], files)
         asking: list[Checker] = [checker for checker in self.checkers if checker.name not in found]
         for checker in self.checkers:
             self.rounds[checker.name].append(checker.name in found)
@@ -136,17 +145,11 @@ class Session:
             for checker in turn if self.how.in_turn else ():
                 checker.stop()
         # An abandoned file has no hints: one abandoned before, or as it was asked (an earlier run's hang).
+        # Nor has any file of a checker whose run didn't finish, a round that isn't kept.
         for checker in asking:
-            found[checker.name] = {path: {} for path in checker.abandoned & files.keys()} | found[
-                checker.name
-            ]
+            found[checker.name] = {path: {} for path in checker.lost(files)} | found[checker.name]
         for checker in asking if self.how.kept else ():
-            stored.store(
-                names[checker.name],
-                checker.root,
-                found[checker.name],
-                frozenset(checker.abandoned & files.keys()),
-            )
+            checker.keep(names[checker.name], found[checker.name], files)
         return {
             path: tuple(_hints(checker.name, found[checker.name][path]) for checker in self.checkers)
             for path in files
@@ -161,6 +164,16 @@ class Session:
 
         """
         return [(checker.name, path) for checker in self.checkers for path in sorted(checker.abandoned)]
+
+    @property
+    def unfinished(self) -> list[tuple[str, str]]:
+        """List the checkers whose run didn't finish, which gave no hints from that round on.
+
+        Returns:
+          Each one's name and why, in the order the checkers were named.
+
+        """
+        return [(each.name, each.unfinished) for each in self.checkers if each.unfinished is not None]
 
     @property
     def reused(self) -> list[tuple[str, int, int]]:
@@ -261,6 +274,9 @@ class Checker:  # pylint: disable=too-many-instance-attributes
         self.servers: list[Connection] = []
         self.assigned: dict[Path, int] = {}  # each file's server, by its place in `servers`
         self.abandoned: set[Path] = set()  # the files a server hung on twice: never asked about again
+        self.unfinished: str | None = None  # why its run for a round didn't finish: it isn't run again
+        self.hidden: set[str] = set()  # the files that don't parse, which its run reads as empty (`reveal`)
+        self.unread: dict[Path, str] = {}  # the rounds' read from the store: which don't parse isn't known
         self.environment: dict[str, str] | None = None  # its servers', where their heap is capped (`share`)
 
     def share(self, servers: int, size: int) -> None:
@@ -295,14 +311,14 @@ class Checker:  # pylint: disable=too-many-instance-attributes
 
         A file abandoned (see `_alone`), in this run or an earlier one (see `remembered`), isn't
         asked about again. A checker with no server has one task: its run over them all (see
-        `reveal`).
+        `_revealed`), and none once a run of its didn't finish.
 
         Returns:
           A task per server, giving the hints of every file it was sent.
 
         """
         if self.server.reveals:
-            return [partial(reveal.found, self.command, self.root, dict(files))]
+            return [] if self.unfinished is not None else [partial(self._revealed, dict(files))]
         own: dict[int, dict[Path, str]] = {}
         path: Path
         for path in files.keys() & self.assigned.keys() - self.abandoned:
@@ -323,6 +339,51 @@ class Checker:  # pylint: disable=too-many-instance-attributes
             batch: list[Path] = fresh[start : start + _BATCH]
             batches.put({path: files[path] for path in batch})
         return [partial(self._work, index, own.get(index, {}), batches) for index in range(len(self.servers))]
+
+    def reused(self, hung: frozenset[Path], files: Mapping[Path, str]) -> None:
+        """Note a round of `files` read from the store: the files it `hung` on, abandoned as then.
+
+        With no server, the files too: which of them don't parse is read when it's next run.
+        """
+        self.abandoned |= hung
+        if self.server.reveals:
+            self.unread.update(files)
+
+    def keep(self, name: str, found: Found, files: Mapping[Path, str]) -> None:
+        """Keep a round's hints for `files` in the store as `name`, with the files it hung on.
+
+        Not a round its run didn't finish: the next command runs it again, and says so again.
+        """
+        if self.unfinished is None:
+            stored.store(name, self.root, found, frozenset(self.abandoned & files.keys()))
+
+    def lost(self, files: Mapping[Path, str]) -> Collection[Path]:
+        """Name the files of a round it has no hints for.
+
+        Returns:
+          Those its server hung on twice; all of them, once a run of its didn't finish.
+
+        """
+        return files.keys() if self.unfinished is not None else self.abandoned & files.keys()
+
+    def _revealed(self, files: Mapping[Path, str]) -> Found:
+        """Run the checker, which has no server, over `files` (see `reveal`).
+
+        A run that doesn't finish is noted (`unfinished`), with why: its hints are lost, not the
+        other checkers'. The files that don't parse are hidden from it, those of the rounds before
+        too, a round read from the store among them.
+
+        Returns:
+          Each file's hints; none where the run didn't finish.
+
+        """
+        self.hidden |= reveal.unparsed(self.root, self.unread)
+        self.unread.clear()
+        try:
+            return reveal.found(self.command, self.root, files, self.hidden)
+        except UnfinishedError as failure:
+            self.unfinished = str(failure)
+            return {}
 
     def _work(
         self,

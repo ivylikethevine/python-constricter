@@ -7,6 +7,11 @@ environment (`imported`). Fitted to the peaks of the 121 hinted steps two runs a
 step's, its constricter's too: each held a median 0.9 to 1.0 of its fit, at most 1.8 to 2.7
 (dask's, optuna's, pandas's). Each server's own measure (`protocol.SERVERS`), which caps a real
 server's heap, held a fifth to a tenth of the bytes for the corpus's own files.
+
+mypy's, one process holding the whole program, is fitted to the 40 steps of
+`super-mypy-12-24-2026-0833` that finished, asked afresh (`scripts/scratch/fit_hinted.py`; the two
+corpora of notebooks left out, which mypy isn't asked about): a median 1.14 of its fit, at most
+2.45 (ctfd's 0.73 GB, 0.50 of them its check's).
 """
 
 import contextlib
@@ -46,8 +51,7 @@ HINTED_SIZES: Final = {
     "basedpyright": Hinted(_GIB * 157 // 100, 225, 47),
     "ty": Hinted(_GIB * 63 // 100, 422, 23),
     "pyrefly": Hinted(_GIB * 39 // 100, 652, 23),
-    # No run has measured it: one process holding the whole program, taken for basedpyright's one server.
-    "mypy": Hinted(_GIB * 157 // 100, 225, 47),
+    "mypy": Hinted(_GIB * 11 // 100, 284, 34),
 }
 _IMPORT: Final = re.compile(r"^[ \t]*(?:from[ \t]+(\w+)|import[ \t]+(\w+))", re.MULTILINE)
 _SOURCE: Final = ".py"

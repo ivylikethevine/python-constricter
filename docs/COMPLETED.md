@@ -1061,6 +1061,66 @@ smart_deepcopy(list_schema)`); pandas 152, each `pd.read_excel(...)` a `DataFram
   project's own mypy finds the same 10 errors in the copy fixed with them as without. The
   corpus runner's copy holds a package without its project's settings, so mypy runs there with no
   plugin: 4,133 fixes from 4,089 (`second_pass_copy.py`), a second pass leaving none.
+
+  Its first corpus run, `super-mypy-12-24-2026-0833` (`tests/corpus/runs/super-mypy.toml`: the
+  `super` corpora, mypy 2.4.0 asked after the three servers, a fix's copy taking its project's
+  mypy settings; 77 minutes on 16CPU/60GB, 4 jobs, 7 steps at once):
+  - mypy's step finished on 44 of the 49 corpora: 150,972 fixes from `--unsafe-fixes`'s 138,767,
+    where basedpyright's has 154,913, ty's 154,083 and pyrefly's 159,444, in 2,024 seconds of
+    steps against 2,635, 1,406 and 1,341 (some rounds' hints read from the store). pandas is the
+    longest, 767 seconds holding 6.81 GB.
+  - It stopped on 5, each a mypy run that couldn't finish: the standard library (`A user-defined
+top-level module with name "abc" is not supported`), twisted (Python 2 source: one file's
+    syntax error ends mypy's run), strawberry-graphql (its `mypy.ini` sets `install_types`, which
+    mypy refuses beside `--no-incremental`), and an internal error of mypy's on streamlink
+    (`session/http.py:112`, a `match` on a starred subject) and on healthchecks (no line; the
+    command reports mypy's last line alone, which there names no cause). The union step asks mypy
+    too, so it stopped on the three of them that have one.
+  - The union's fixes on the 35 corpora where it ran in both runs: 120,497, from
+    `mega-12-23-2026-1948`'s 119,996 without mypy. Its sets on 33 packages: `agreed+checker` 5,556
+    checked, 7 blamed (0.13 per 100), 98.4% of 5,477 held; `checker` 2,588 checked, 31 blamed
+    (1.20), 95.4% held; `agreed+checker+unseen` 115 checked, 10 blamed, 80.5% held.
+  - New type errors in the union step against that mega run's: sqlalchemy 34 from 11, beets 8 from
+    4, requests 18 from 17, pydantic 1 from 0, the other corpora's unchanged. Two of mypy's
+    reveals are behind most of them: a name bound to a module, revealed `types.ModuleType` and so
+    annotated (sqlalchemy's `elements = util.preloaded.sql_elements`, 9 errors, the module's
+    members then `Any`), and a union alias, revealed `types.UnionType[...]` (beets's `SQLiteType`,
+    mealie's `IPAddress` and `IPNetwork`, langchain-core's `PathLike`: 21 errors in mypy's own
+    step, the alias no longer a type). The rest of mypy's step's blamed 43: langchain-core's
+    `Output | None` on a name later raised (4), mealie's and beets's 2 each, requests's 3,
+    pydantic's and sphinx's 1 each.
+
+  Built from that run, each checked on a copy of its corpus fixed as the run's step fixes it
+  (`scripts/scratch/second_pass_copy.py CORPUS --unsafe-fixes --infer-with=mypy`, one process on
+  16CPU/60GB):
+  - A reveal of `types.ModuleType` or of `types.UnionType[...]` is no hint: beets's `SQLiteType`
+    stays an alias, 155 of its fixes resting on mypy's hints.
+  - A file that doesn't parse is read by mypy as an empty one, in every round after the one that
+    had it (a round read from the hint store too): a later round asks about fewer files, and
+    twisted's stopped on `conch/ssh/session.py` while only its own round hid it. Twisted's step
+    finishes, 358 fixes resting on mypy's hints, a second pass leaving none.
+  - A run mypy can't finish costs its hints alone: the command warns with what mypy said, doesn't
+    run it again, and keeps none of that round in the hint store. A mypy that can't be started
+    still stops the command.
+  - A project's `install_types` is turned off for the run (`--no-install-types --interactive`),
+    in place of the cache folder proposed: with a cache mypy takes the setting, then installs the
+    stub packages it misses into the project's environment and checks again. strawberry-graphql's
+    step finishes, 124 fixes resting on mypy's hints.
+  - The error keeps all mypy wrote to standard error and the last 100 lines it printed that
+    reveal no type, its traceback among them (`--show-traceback`). Read with it, neither of the
+    two internal errors is constricter's: streamlink's is an assertion of mypy 2.3.1's (its
+    environment's own; the 2.4.0 in the run's `facts.toml` is the runner's) in
+    `_get_recursive_sub_patterns_map`, on `match sock.family, *option:`; healthchecks's is
+    django-stubs's plugin importing `hc/settings.py`, which opens `CHANGELOG.md` beside the
+    package, a file the runner's copy doesn't take. Both steps now warn and go on, 1,495 and 3,762
+    fixes without mypy's hints. The standard library's wasn't run again.
+  - `hinted_memory.HINTED_SIZES`'s mypy is fitted to the run's 40 steps that finished, asked
+    afresh, the two corpora of notebooks left out (`scripts/scratch/fit_hinted.py`, least squares
+    in bytes): 0.11 GB, 284 bytes for each byte of the corpus's Python and 34 for each of its
+    imports, from the guess's 1.57 GB, 225 and 47. The steps held a median 1.14 of the fit, at
+    most 2.45 (ctfd's 0.73 GB, 0.50 of them its check's); matplotlib 1.13, readthedocs 1.10,
+    polar 0.91.
+
 - **Checkers agreeing on a type the project's own checker doesn't see** (roadmap item 49).
   `agreed+checker` failed the blamed bar on the same 24 errors two mega runs running, of three
   causes, each read from the union step's new errors and the checkers' own hints

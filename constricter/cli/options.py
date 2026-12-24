@@ -311,7 +311,7 @@ def _maximal(args: argparse.Namespace) -> argparse.Namespace:
             *(
                 checker
                 for checker, server in SERVERS.items()
-                # mypy only by name: its run stops the command where it can't check the project.
+                # mypy only by name: no server's, but a whole run of the project's own each round.
                 if checker not in chosen and not server.reveals and runs(checker)
             ),
         ]

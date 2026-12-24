@@ -43,15 +43,16 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 ## Order of work
 
 - 59 first: `main`'s CI run again, its macOS 3.14 compiled leg lost to runner capacity.
-- `super-mypy.toml`'s first run, for 58g: mypy's hints held to the bars.
+- `super-mypy.toml` again, the five proposals of its first run built (58g): mypy's step is to
+  finish on twisted and strawberry-graphql, warn on the standard library, streamlink and
+  healthchecks, and blame none of its errors on a module's or a union alias's reveal.
 - The next mega run reads 2 and 10 again, a quarter hour each.
 - To decide: 44's two refusals, 48's exposure question, which 10's last 12 blamed wait on (it
   passes at 9), which 46's 16 errors turn out to be,
   closing 46 and 53, 57's `reads`, and whether a step whose hints were all read from the store
   counts as measured (Where it stands).
 - 58: to decide, what each subitem proposes (none of them anything to build), and what 58g's
-  `--infer-with mypy` leaves: the other bindings, `--max-fix`, and its first corpus run
-  (`super-mypy.toml`).
+  `--infer-with mypy` leaves beside those: the other bindings and `--max-fix`.
 - 56 waits on `filled` being worked on; 8, speed, last by this file's rule.
 
 ## Now
@@ -477,10 +478,19 @@ installed for its run.
   resting on mypy's hint. Left, each to decide:
   - the bindings it reveals: plain assignments alone, where the servers hint a loop's, a `with`'s
     and an unpacking's names too;
-  - `--max-fix`, which asks mypy only by name, a run it can't finish stopping the command;
-  - a corpus run: `tests/corpus/runs/super-mypy.toml` asks it after the three servers on the
-    `super` corpora, a fix's copy now taking its project's mypy settings; none has run, so its
-    hints are held to no bar yet.
+  - `--max-fix`, which asks mypy only by name: a run it can't finish costs its hints alone, and a
+    whole run of the project's mypy each round is what asking it still costs;
+  - what its first corpus run (`tests/corpus/runs/super-mypy.toml`, read in
+    [COMPLETED.md](COMPLETED.md#--fix)) leaves, its five proposals built:
+    - healthchecks: django-stubs's plugin imports `hc/settings.py`, which opens `CHANGELOG.md`
+      beside the package, a file the runner's copy doesn't take, so mypy's run ends there with a
+      warning. Proposed: a corpus's entry names the files its settings read, copied with them;
+    - the standard library (mypy refuses a file named as a standard module, `abc.py`) and
+      streamlink (an assertion of its own mypy 2.3.1's on a `match` with a starred subject): the
+      step warns, nothing proposed;
+    - the 13 errors blamed on mypy's hints that neither reveal explains (langchain-core's `Output
+| None` on a name later raised, 4; requests's 3; mealie's and beets's 2 each; pydantic's and
+      sphinx's 1 each): not read.
 - **58h. Plain Pyright**: 1.1.414 (2026-09-09) is the newest, and its source has inlay hints only
   in its test harness: still none in its server. Its hover, measured through basedpyright's, the
   same engine's (`scripts/scratch/hover_probe.py`, Pyright itself not installed): of pydantic's 888

@@ -188,6 +188,10 @@ class ExitedError(HintError):
     """The type checker's server exited while it was being asked: past its heap's cap, say."""
 
 
+class UnfinishedError(HintError):
+    """A checker's run (`Server.reveals`) didn't finish: it stopped on an error, or took too long."""
+
+
 def write(stream: IO[bytes], sent: Object) -> None:
     """Frame `sent` (see `message`), write it to `stream`, and flush it: the server reads it now."""
     body: bytes = json.dumps({"jsonrpc": _JSONRPC, **sent}).encode()
