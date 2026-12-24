@@ -1042,6 +1042,25 @@ smart_deepcopy(list_schema)`); pandas 152, each `pd.read_excel(...)` a `DataFram
   file is checked in); fixed as a run's step fixes them, one worker on 16CPU/60GB
   (`second_pass_copy.py`), the standard library (37,451 certain fixes), pydantic (1,204, and 1,618
   with guesses) and pandas (18,373) are as that run had them, a second pass leaving none.
+- **mypy as a hint source, with a project's own plugins** (roadmap items 58g and 58l).
+  `--infer-with mypy`: mypy has no server, and `dmypy inspect` answers one location at a time over
+  a socket, so the project's own mypy is run once a round over the round's files, each read
+  through a shadow (`--shadow-file`) with `reveal_type(name)` after each plain assignment to a
+  name; what it reveals is the name's hint, its classes' full names the imports it offers
+  (`constricter.cli.lsp.reveal`, `revealed`). The measure it rests on (`mypy_reveals.py`, since
+  deleted; one process on 16CPU/60GB): one whole run with the reveals takes 3 seconds on
+  healthchecks and 2 on mealie; of the 822 plain assignments `--fix --unsafe-fixes` leaves on
+  healthchecks after basedpyright's, ty's and pyrefly's hints, mypy types 344 with no `Any`, 113 of
+  them only with django-stubs's plugin (a model's fields and managers), where Django's own test
+  apps had shown the plugin adding nothing (2026-11-11); pydantic's plugin types none more on
+  mealie (283 of 989 with it and without); inventree's environment has no mypy. Built, on a whole
+  copy of healthchecks with its own `mypy.ini` (`scripts/scratch/mypy_hints.py`, one process on
+  16CPU/60GB): 4,201 fixes from 4,088 with the three servers' hints alone, in 33 seconds from 30,
+  none lost; 98 rest on mypy's hint (`dict[str, Collection[str]]` 36, `dict[str, str]` 9, the
+  plugin's `QuerySet[Flip, Flip]`, `QuerySet[Member, tuple[int]]`, `list[Check]`), and the
+  project's own mypy finds the same 10 errors in the copy fixed with them as without. The
+  corpus runner's copy holds a package without its project's settings, so mypy runs there with no
+  plugin: 4,133 fixes from 4,089 (`second_pass_copy.py`), a second pass leaving none.
 
 ## Command and output
 

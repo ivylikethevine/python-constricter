@@ -51,9 +51,8 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 - To decide: 44's two refusals, 48's exposure question, which 46's 16 errors turn out to be,
   closing 46 and 53, 57's `reads`, and whether a step whose hints were all read from the store
   counts as measured (Where it stands).
-- 58: five tools still to measure, each installed for a run from a shell (58a, 58b, 58d, 58j,
-  58k); to decide, what the seven read propose, mypy with a project's own plugins as a hint source
-  first among them (58g, 58l).
+- 58: to decide, what each subitem proposes (none of them anything to build), and what 58g's
+  `--infer-with mypy` leaves: the other bindings, `--max-fix`, a corpus step.
 - 56 waits on `filled` being worked on; 8, speed, last by this file's rule.
 
 ## Now
@@ -527,47 +526,66 @@ build item. A tool is a corpus step, a hint source, a `scripts/scratch/` compari
 extra: no runtime dependency the package needs (Decisions, 2026-12-21).
 
 Read 2026-12-22, each tool's newest release from PyPI and its repository. Those the development
-environment has are measured; the others are read and not measured, each needing its tool
-installed for a run (58a, 58b, 58d, 58j, 58k).
+environment has are measured there; the others by `scripts/scratch/measure_tools.sh`, each
+installed for its run.
 
 - **58a. RightTyper**: declined 2026-10-26 on Django (basedpyright 12,879 errors from 4,007, its
   sampled signatures narrower than the functions take). Again on pydantic and Django, its
   signatures taken as `--infer-from` takes the trace (the hint filter, the witness), not written
   whole. Read: 0.2.0 is out (2026-11-21, Python 3.12 to 3.14), the 0.1.0 measured patched three
-  ways by a script since deleted, whose patches name 0.1.0's own lines. Not measured.
+  ways by a script since deleted, whose patches name 0.1.0's own lines. Run as it comes
+  (`scripts/scratch/measure_tools.sh`, one process on 16CPU/60GB), it measures nothing: pydantic's
+  tests, 17s plain, were cut at 20 minutes at 19%, with its annotations ignored and without, nothing
+  written and its log 6,016 exceptions in its instrumentation (an assertion on an `Annotated`
+  argument among them); Django's suite stopped after 5 minutes and outlived TERM and INT, its
+  recorder of variables, new in 0.2.0, reading every attribute of `self` and so running lazy
+  properties (`OutputFieldIsNoneError` raised inside it, 14,634 of its log's lines). With
+  `--no-variables` pydantic's tests crawl the same, cut at 10 minutes at 19% and 20%, and Django's
+  suite stops at the same test, 5 minutes in, so the recorder of variables isn't what stops it.
+  Proposed: stays declined, 0.2.0 finishing neither suite where 0.1.0, patched, finished both.
 - **58b. MonkeyType and PyAnnotate**: weighed in `docs/research/type-sources.md`, never measured
   (MonkeyType slow, `sys.setprofile`, and needing libcst). Measure their returns on one suite beside
   the project's tracer's: what either types that the tracer doesn't, and at what run time. Read:
   neither has a release since it was weighed (MonkeyType 23.3.0 of 2023-03, PyAnnotate 1.2.0 of
-  2019-09). Not measured.
+  2019-09). MonkeyType on pydantic, Python 3.14 (`measure_tools.sh`): `tests/test_main.py` in 7s
+  against 1s, many traces not stored (`TypeError: 'member_descriptor' object is not iterable`), its
+  stubs 96 functions in 46 modules, none a function pydantic leaves without a return
+  (`scripts/scratch/stub_returns.py`); over the whole suite, 17s plain, it stopped at 31% after 5
+  minutes and was cut at 30, storing nothing. PyAnnotate, its import's `mypy_extensions` warning
+  ignored: the whole suite in 29s against 17s, one docs example failing under it, 730 of the
+  package's functions seen, each kept as at most eight signatures seen whole, in names no
+  annotation can hold (`function`, `method_descriptor`, `ellipsis`, `Tuple[]`). Neither held
+  against the tracer's returns: pydantic leaves too few functions without one. Proposed: both
+  stay out, MonkeyType not finishing the suite and PyAnnotate's types needing a translation the
+  tracer's don't.
 - **58c. beartype**: set aside 2026-12-19 for `--check` (one random element of a container, `1`
   refused as a `float`, raising on a protocol). Read: 0.23.1 (2026-10-11) is the newest, and its
   source still calls the strategy that checks every element of a container (`BeartypeStrategy.On`)
   "currently unimplemented"; `is_pep484_tower` takes an `int` as a `float`, the one of the three it
-  has a setting for. `holds_compare.py` has a column for both settings, not run. Proposed: stays set
-  aside, typeguard behind the `check` extra as now.
+  has a setting for. With both settings (`holds_compare.py`) it agrees with the witness on 23 of
+  36 cases, 22 as it comes, typeguard on 30. Proposed: stays set aside, typeguard behind the
+  `check` extra as now.
 - **58d. autotyping and infer-types**: only a parameter typed by its literal default taken
   (2026-12-19). Read: neither has a release since (autotyping 24.9.0, infer-types 1.0.0), so their
-  rules are the ones compared then. `compare_tools.sh` runs both on networkx and on seaborn now;
-  not run.
+  rules are the ones compared then. On seaborn too (`compare_tools.sh`), 831 functions: the
+  signature fixes add 49 returns and 15 parameters, autotyping 181 and 459, infer-types 394 and
+  none; no return two of them add is written differently by the fixes, and 143 of the 143 only
+  autotyping adds, 349 of the 354 only infer-types adds, are on a function with a parameter left
+  bare. Proposed: the decision stands on a second corpus.
 - **58e. Type4Py, TypeT5 and other model-based predictors**: declined 2026-12-19 as not
   deterministic and needing an outside resource. Read: neither is on PyPI, and neither repository
   has a commit since 2023 (Type4Py 2023-09, TypeT5 2023-07); each needs its model's weights or a
   service. Not measured: nothing to install. Proposed: the decision stands, with no number.
 - **58f. pytype**: confirmed discontinued. Its repository is archived (last commit 2026-03-16), its
   last release is 2024.10.11. Closed.
-- **58g. mypy as a hint source**: no server; `dmypy inspect` answers one location at a time, and
-  its daemon needs a socket. Measured instead with `reveal_type` written after each binding left
-  with no fix, one whole run (`scripts/scratch/mypy_reveals.py`, one process on 16CPU/60GB, each
-  corpus in its own environment with its own settings and unannotated bodies checked): 3 seconds
-  on healthchecks, 2 on mealie. healthchecks: of 1,065 plain assignments `--fix --unsafe-fixes`
-  leaves, mypy gives 559 a type with no `Any`; of the 822 left after basedpyright's, ty's and
-  pyrefly's hints, 344, and 231 naming nothing vague or private (`dict[str, Collection[str]]` 36,
-  `EmailMessage | EmailMultiAlternatives` 30, `str` 14, `dict[str, str]` 13). mealie, whose
-  settings skip every import: 283 of 989, hints not asked. How many pass the hint filter isn't
-  measured: there's no way to give `--fix` hints from a file. Proposed, to decide: a build item,
-  mypy's `reveal_type` over a copy as a fourth hint source where a project's checker is mypy, at
-  most those 231 of 822 on healthchecks.
+- **58g. mypy as a hint source**: built, `--infer-with mypy`
+  ([COMPLETED.md](COMPLETED.md#--fix)): 113 more fixes on healthchecks with its own settings, 98
+  resting on mypy's hint. Left, each to decide:
+  - the bindings it reveals: plain assignments alone, where the servers hint a loop's, a `with`'s
+    and an unpacking's names too;
+  - `--max-fix`, which asks mypy only by name, a run it can't finish stopping the command;
+  - a corpus step: the runner's copy has no project's mypy settings, so a run there measures mypy
+    without its plugins, and none has measured its hints against the blamed bar.
 - **58h. Plain Pyright**: 1.1.414 (2026-09-09) is the newest, and its source has inlay hints only
   in its test harness: still none in its server. Its hover, measured through basedpyright's, the
   same engine's (`scripts/scratch/hover_probe.py`, Pyright itself not installed): of pydantic's 888
@@ -581,25 +599,30 @@ installed for a run (58a, 58b, 58d, 58j, 58k).
 - **58j. pyrefly's `stubgen`**: measured and set aside 2026-11-04 on pyrefly 1.3.2
   ([COMPLETED.md](COMPLETED.md#corpus)), which the development environment still has; 1.5.3
   (2026-12-08) is the newest. Again on it, on dask's and xarray's environments (item 54's 660),
-  against the `declared` guesses built since. Not measured.
+  against the `declared` guesses built since. 1.5.3 matches no file of a package under
+  `site-packages`, where 1.3.2 stubs it, so both stubbed a copy of each package of dask's
+  environment under one empty `pyrefly.toml` (`measure_tools.sh`, pandas in 12 seconds; counted by
+  `stub_returns.py`). The stubs are the same but for a handful: of the functions with no return
+  annotation, a return not vague for 19,868 of pandas's 21,924 by 1.5.3 and 19,867 by 1.3.2
+  (`None` 19,048 and 19,049), 2,871 and 2,868 of pyarrow's 3,546, 487 and 488 of fsspec's 1,074.
+  The fixes aren't compared again. Proposed: the decision of 2026-11-04 stands.
 - **58k. numpydoc Returns sections** (docstub, docs2stubs): under 1,000 usable by the research's
   count, as guesses; measure on networkx, pandas, dask and xarray what types and what errs. Read:
   docstub 0.7.0 (2026-11-08, Python 3.12 and later) writes stubs from docstrings; docs2stubs isn't
-  on PyPI, its repository's last commit 2024-03. Not measured.
-- **58l. The django-stubs and pydantic mypy plugins**: measured 2026-11-11 on Django's own test
-  apps, where the plugin added nothing a fix could write ([COMPLETED.md](COMPLETED.md#corpus)). On
-  an application it does (`mypy_reveals.py`, mypy with the plugin against the same settings
-  without): on healthchecks, django-stubs 6.1.3, 122 of the 1,065 bindings `--fix` leaves are
-  typed only with the plugin, 113 of the 822 left after the three checkers' hints, a model's
-  fields and managers (`str` 14, `dict[str, object]` 13, `dict[str, str]` 9, `type[Channel]` 8,
-  `QuerySet[Flip, Flip]`), which no other checker reads. pydantic's plugin types none more on
-  mealie (283 with it and without). inventree's environment has the stubs and no mypy: not
-  measured. Proposed: with 58g's build item, the plugin's types come with a project's own mypy
-  settings; nothing for pydantic's.
+  on PyPI, its repository's last commit 2024-03. docstub over the four (`measure_tools.sh`, 26 to
+  111 seconds each; counted by `stub_returns.py`) writes `-> None` wherever a docstring has no
+  Returns section (6,090 of networkx's 7,052 functions), so its `None` says nothing; of the
+  functions with no return annotation it gives another, not vague, to 602 on networkx, 269 on
+  pandas, 63 on dask and 43 on xarray, 977 in all, many no type at all (`dictionary` 59,
+  `iterator` 32, `graph` 17 on networkx), and reports 3,261, 1,932, 773 and 710 docstrings it
+  can't read. Proposed: nothing to build, the research's count holding.
+- **58l. The django-stubs and pydantic mypy plugins**: closed with 58g, a project's plugins coming
+  with its own mypy settings ([COMPLETED.md](COMPLETED.md#--fix)); nothing for pydantic's, which
+  types none more on mealie.
 
-Left: 58a, 58b, 58d's second corpus, 58j and 58k, each needing its tool installed from a shell,
-and the decisions proposed above. Done when each subitem has its decision or its build item. About
-2 to 4 hours a subitem; coverage up by what any of them types.
+Left: the decisions proposed above; every subitem is read or measured. Done when each subitem has
+its decision or its build item. About 2 to 4 hours a subitem; coverage up by what any of them
+types.
 
 #### 10. Two checkers' agreement, read again
 

@@ -7,8 +7,9 @@ from typing import Final
 import pytest
 
 from constricter.cli.lsp import connection, guard, hints
-from tests.cli.sources import FAKE_SERVER
+from tests.cli.sources import FAKE_MYPY, FAKE_SERVER
 
+MYPY: Final = "mypy"
 _COMMAND: Final = "command"
 _TIMEOUT_ATTRIBUTE: Final = "_TIMEOUT"
 _GRACE_ATTRIBUTE: Final = "GRACE"
@@ -27,6 +28,17 @@ def command_running(*argv: str) -> Callable[[str], list[str]]:
         return list(argv)
 
     return command
+
+
+def fake_mypy(monkeypatch: pytest.MonkeyPatch, *behaviours: str) -> None:
+    """Make mypy the fake one, behaving as `behaviours` say, and every other checker the fake server."""
+    fake(monkeypatch)
+
+    def command(checker: str) -> list[str]:
+        script: str = str(FAKE_MYPY if checker == MYPY else FAKE_SERVER)
+        return [sys.executable, script, *(behaviours if checker == MYPY else ())]
+
+    monkeypatch.setattr(hints, _COMMAND, command)
 
 
 def fake(monkeypatch: pytest.MonkeyPatch, *behaviours: str) -> None:

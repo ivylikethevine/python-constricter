@@ -74,7 +74,7 @@ FIX_KINDS: dict[str, str] = {
     "alias": "a module's type alias, a subscript or a union of types: `TypeAlias`",
     "callable": "a function or a bound method bound to a name, by what its call gives",
     "final": "LVA012's `Final`: around its annotation, or with LVA001's type (`Final[int]`)",
-    "checker": "a type checker's inferred type, from its inlay hints (`--infer-with`; a guess)",
+    "checker": "a type checker's inferred type, as it hints or reveals it (`--infer-with`; a guess)",
     "traced": "what a traced run bound the name to (`--infer-from`; a guess)",
     "agreed": "with `checker`: a later type checker's hint gives the same type (a guess)",
     "unseen": "with `checker`: the value rests on a call of a checked function declaring no return (a guess)",

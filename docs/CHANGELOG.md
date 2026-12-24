@@ -6,6 +6,13 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--infer-with mypy` asks mypy too, which has no language server: the project's own mypy, run once
+  a round with its own settings and plugins, each file read through a copy with `reveal_type`
+  written after each plain assignment to a name. What it reveals is a hint as the other checkers'
+  are, a guess applied with `--unsafe-fixes`; with django-stubs's plugin it types a model's fields
+  and managers, which no other checker reads. `--max-fix` asks it only where `--infer-with` names
+  it.
+
 - `--fix --infer-with` drops a checker's hint that names a class by another's name: a builtin's
   name its edit places in another module (pyrefly's `bool` for numpy's, written `np.bool` where the
   edit has it so), a name the file binds itself that the edit imports from elsewhere

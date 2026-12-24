@@ -15,6 +15,9 @@ restarted and asked about each of its unanswered files alone; a file it hangs on
 `_MOST_ABANDONED` files stops the run. A Node server whose heap is capped (`Checker.share`) and
 exits is taken for one past its cap, as one that hung. A round of files whose hints are kept from an
 earlier run, nothing they rest on changed since, is read from the store instead (see `stored`).
+
+mypy has no server: it's run once a round over the round's files, and what its `reveal_type` says
+of each name is that name's hint (see `reveal`).
 """
 
 import contextlib
@@ -27,7 +30,7 @@ from functools import partial
 from pathlib import Path
 from typing import Final, NamedTuple, Self, TypeAlias
 
-from constricter.cli.lsp import protocol, remembered, stored
+from constricter.cli.lsp import protocol, remembered, reveal, stored
 from constricter.cli.lsp.connection import Connection, FileHints, Found, Sent
 from constricter.cli.lsp.protocol import SERVERS, ExitedError, HintError, HungError, Server
 from constricter.fix.core.known import Hints
@@ -281,6 +284,8 @@ class Checker:  # pylint: disable=too-many-instance-attributes
           It.
 
         """
+        if self.server.reveals:  # no server: it's run for the round (see `tasks`)
+            return 0
         size: int = sum(len(text) for text in files.values())
         fit: int = max(1, self.server.fitting(self.memory, size))
         return max(len(self.servers), min(self.most, -(-len(files) // _FILES_PER_SERVER), fit))
@@ -289,12 +294,15 @@ class Checker:  # pylint: disable=too-many-instance-attributes
         """Make each server's work on `files`: its own files first, then new ones as it's free for them.
 
         A file abandoned (see `_alone`), in this run or an earlier one (see `remembered`), isn't
-        asked about again.
+        asked about again. A checker with no server has one task: its run over them all (see
+        `reveal`).
 
         Returns:
           A task per server, giving the hints of every file it was sent.
 
         """
+        if self.server.reveals:
+            return [partial(reveal.found, self.command, self.root, dict(files))]
         own: dict[int, dict[Path, str]] = {}
         path: Path
         for path in files.keys() & self.assigned.keys() - self.abandoned:

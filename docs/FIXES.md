@@ -963,11 +963,12 @@ than the fix says, the fix is changed, made a guess, or not offered:
 
 ## A type checker's types (`--infer-with`)
 
-`--infer-with basedpyright` (or `ty`, or `pyrefly`, or several: `basedpyright,ty,pyrefly`) asks that
-type checker what it infers, for the bindings `--fix` can't type itself. It starts the checker's
-language server (`basedpyright-langserver`, `ty server` or `pyrefly lsp`, on `PATH` or beside the
-Python running constricter), asks it for the inlay hints over each file, and turns a variable's hint
-into a fix. Every such fix is a guess (fix kind `checker`), applied with `--unsafe-fixes`: a hint is
+`--infer-with basedpyright` (or `ty`, `pyrefly`, `mypy`, or several: `basedpyright,ty,pyrefly`) asks
+that type checker what it infers, for the bindings `--fix` can't type itself. It starts the
+checker's language server (`basedpyright-langserver`, `ty server` or `pyrefly lsp`, on `PATH` or
+beside the Python running constricter), asks it for the inlay hints over each file, and turns a
+variable's hint into a fix; mypy, which has no server, is run instead (below). Every such fix is a
+guess (fix kind `checker`), applied with `--unsafe-fixes`: a hint is
 the type of the value where the name is bound, which a later binding can widen, and the checker can
 be wrong about what the code means. Its guesses feed the rest of the scope as `--fix`'s own do (a
 copy of a hinted local is typed too, as a guess). With several checkers, the first named whose hint the file can use
@@ -978,8 +979,24 @@ alone, and a guess as that is: it fails the blamed bar (see [LIKELY.md](LIKELY.m
 A checker reads the packages of the environment it finds, their stub packages too: ty and pyrefly
 `VIRTUAL_ENV`'s, basedpyright those of the `python` first on `PATH`. With a framework's stubs
 installed there (`django-stubs`), a hint types what the framework makes at run time
-(`Article.objects.filter(...)`, a `QuerySet[Article, Article]`); its mypy plugin adds nothing a fix
-could write.
+(`Article.objects.filter(...)`, a `QuerySet[Article, Article]`); what only its mypy plugin types (a
+model's fields and managers) is mypy's to hint.
+
+`--infer-with mypy` runs the project's own mypy once a round: the one in `VIRTUAL_ENV`, else in the
+working directory's `.venv`, else on `PATH` or beside the Python running constricter. It runs in
+the working directory with the project's own settings, and so its plugins, each file read through
+a copy of it with `reveal_type(name)` written after each plain assignment to a name (`name =
+value`, with its lines to itself); what mypy reveals there is the name's hint. The file isn't
+changed, and nothing is written beside it, mypy's cache neither. A class mypy prints by its full
+name (`shapes.models.Shape`) is the hint's `Shape`, imported from that module where the file
+doesn't bind it, as a server's hint says where its class is defined; a named tuple printed by its
+fields is its class, and a function's signature, a class object or a partial type no hint. The
+bodies of unannotated functions are checked too (`--check-untyped-defs`), where every name would
+else be `Any`. Files are named to mypy themselves, whatever its `files` and `exclude` settings
+say: one that doesn't parse is left out, as is a second file of a module name it has (two
+`conftest.py`). A run mypy can't finish (a plugin it can't import, a file of the project it can't
+parse) stops the command, as a server's failure does; so `--max-fix`, which asks every installed
+checker's server, asks mypy only where `--infer-with` names it.
 
 A hint is used only as an annotation the file can hold:
 
@@ -1340,7 +1357,7 @@ and `--format=json`'s `fix` object has them as `kinds`.
 | `text`          | a function overloaded on `str` against `bytes` alone: its `str` signature's (a guess)           |
 | `operand`       | a `str`'s or `bytes`'s `+` or `*` with a value of no known type: the text's (a guess)           |
 | `final`         | LVA012's `Final`: around its annotation, or with LVA001's type (`Final[int]`)                   |
-| `checker`       | a type checker's inferred type, from its inlay hints (`--infer-with`; a guess)                  |
+| `checker`       | a type checker's inferred type, as it hints or reveals it (`--infer-with`; a guess)             |
 | `traced`        | what a traced run bound the name to (`--infer-from`; a guess)                                   |
 | `agreed`        | with `checker`: a later type checker's hint gives the same type (a guess)                       |
 | `unseen`        | with `checker`: the value rests on a checked function or property declaring no return (a guess) |

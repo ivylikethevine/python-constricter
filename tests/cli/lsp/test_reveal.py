@@ -1,0 +1,325 @@
+"""`--infer-with=mypy`: its types asked for with `reveal_type`, through each file's shadow."""
+
+import json
+import os
+import shutil
+import subprocess  # stood in for, where a test says which mypy runs
+import sys
+import textwrap
+from pathlib import Path
+from typing import Final, TypeAlias, cast
+
+import pytest
+
+from constricter.cli import command as cli
+from constricter.cli.lsp import hints, protocol, reveal
+from constricter.cli.options import Options
+from constricter.fix.core.known import Hints, Offered
+from constricter.source.words import UTF8
+from tests.cli.lsp.fakes import MYPY, fake_mypy
+
+_BEHAVIOUR: Final = "behaviour"
+_COMMAND: Final = "command"
+_LOG: Final = "FAKE_MYPY_LOG"
+_NOT_INSTALLED: Final = "mypy isn't installed beside this Python"
+_REVEALED_INT: Final = "x = 1  # reveals: builtins.int\n"
+_RUN: Final = "run"
+_RUNS_TARGET: Final = "constricter.cli.options.runs"
+_TIMEOUT_ATTRIBUTE: Final = "_TIMEOUT"
+_USER: Final = "user.py"
+_VIRTUAL_ENV: Final = "VIRTUAL_ENV"
+_WHICH: Final = "which"
+_INT: Final = "int"
+_ONE: Final = (1, 1)
+_HANG: Final = "hang"
+_SHOWN: Final = "fix 'a': `Shape`, from mypy's inferred type [checker]"
+
+_Found: TypeAlias = dict[Path, tuple[Hints, ...]]
+
+
+def _asked(tmp_path: Path, sources: dict[str, str], *checkers: str) -> _Found:
+    """Ask a session of `checkers` (mypy alone, by default) about `sources`, each written under `tmp_path`.
+
+    Returns:
+      Each file's hints, by its name there.
+
+    """
+    files: dict[Path, str] = {}
+    name: str
+    source: str
+    for name, source in sources.items():
+        path: Path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        files[path] = textwrap.dedent(source)
+        _ = path.write_text(files[path], encoding=UTF8)
+    session: hints.Session
+    with hints.Session(list(checkers) or [MYPY], tmp_path) as session:
+        return session.hints(files)
+
+
+def test_a_reveal_follows_each_plain_assignment_with_its_lines_to_itself() -> None:
+    """After its last line, indented as it is: not one sharing a line, nor any other kind of binding."""
+    source: str = (
+        "x = 1\n"
+        "def f(q):\n"
+        "    é = q.make(\n"
+        "        1,\n"
+        "    )  # made\n"
+        "    a = 1; b = 2\n"
+        "    if q: c = 3\n"
+        "    d, e = q\n"
+        "    g: int = 4\n"
+        "    q.h = 5\n"
+        "    i = j = 6\n"
+        "    return é\n"
+    )
+    shadow: reveal.Shadow | None = reveal.shadowed(source)
+    assert shadow is not None
+    lines: list[str] = [*source.split("\n")]
+    lines.insert(5, "    reveal_type(é)")
+    lines.insert(1, "reveal_type(x)")
+    assert shadow.text.decode(UTF8).split("\n") == lines
+    assert shadow.places == {2: _ONE, 7: (3, 4 + len("é".encode(UTF8)))}
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["def f(:\n", "import os\n", "# -*- coding: ascii -*-\nx = 'é'\n", "# coding: nothing\nx = 1\n"],
+)
+def test_a_file_mypy_couldnt_read_or_with_nothing_to_reveal_has_no_shadow(source: str) -> None:
+    """One that doesn't parse, binds no name plainly, or can't be written in the encoding it declares."""
+    assert reveal.shadowed(source) is None
+
+
+def test_a_shadow_is_written_in_the_encoding_the_file_declares() -> None:
+    """A shadow is read by its declaration, as the file would be."""
+    latin: str = "latin-1"
+    shadow: reveal.Shadow | None = reveal.shadowed("# -*- coding: latin-1 -*-\nx = 'é'\n")
+    assert shadow is not None
+    assert shadow.text == "# -*- coding: latin-1 -*-\nx = 'é'\nreveal_type(x)\n".encode(latin)
+
+
+def test_what_mypy_reveals_is_each_names_hint(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keyed by where the name ends, its class's module offered; run in the workspace, writing nothing.
+
+    A name revealed as two types has no hint, nor one whose type isn't an annotation; a
+    `reveal_type` of the file's own is nobody's.
+    """
+    fake_mypy(monkeypatch)
+    log: Path = tmp_path / "log.json"
+    monkeypatch.setenv(_LOG, str(log))
+    source: str = """\
+    x = make()  # reveals: shapes.models.Shape
+    def f(q):
+        y = q.n  # reveals: builtins.int
+        z = q.m
+        reveal_type(z)
+        w = q.k  # reveals: T`-1 ;; builtins.str
+        v = q.j  # reveals: builtins.int ;; builtins.str ;; builtins.int
+    """
+    found: Hints = _asked(tmp_path, {_USER: source})[tmp_path / _USER][0]
+    assert found.checker == MYPY
+    assert found.types == {_ONE: "Shape", (3, 5): _INT, (4, 5): "Any"}
+    assert found.offered == {_ONE: Offered("Shape", ("from shapes.models import Shape",))}
+    logged: dict[str, list[str]] = cast("dict[str, list[str]]", json.loads(log.read_text(encoding=UTF8)))
+    assert Path(logged["cwd"][0]).resolve() == tmp_path.resolve()
+    flags: list[str] = logged["argv"]
+    assert {"--check-untyped-defs", "--no-incremental", f"--cache-dir={os.devnull}"} <= set(flags)
+    assert flags[-1].startswith("@")
+    assert sorted(each.name for each in tmp_path.iterdir()) == ["log.json", _USER]
+
+
+def test_only_files_mypy_can_take_together_are_asked_about(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Not a notebook, a file that doesn't parse or reveals nothing, nor a module name's second file."""
+    fake_mypy(monkeypatch, "columns")
+    sources: dict[str, str] = {
+        "a/conftest.py": _REVEALED_INT,
+        "b/conftest.py": _REVEALED_INT,
+        "notes.ipynb": _REVEALED_INT,
+        "empty.py": "import os\n",
+        "broken.py": "x = (\n",
+    }
+    found: _Found = _asked(tmp_path, sources)
+    assert {str(path.relative_to(tmp_path)): each[0].types for path, each in found.items()} == {
+        "a/conftest.py": {_ONE: _INT},
+        "b/conftest.py": {},
+        "notes.ipynb": {},
+        "empty.py": {},
+        "broken.py": {},
+    }
+
+
+def test_mypy_isnt_run_with_nothing_to_reveal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A round of files with no plain assignment starts nothing."""
+    fake_mypy(monkeypatch)
+    log: Path = tmp_path / "log.json"
+    monkeypatch.setenv(_LOG, str(log))
+    assert _asked(tmp_path, {"empty.py": "import os\n"})[tmp_path / "empty.py"][0].types == {}
+    assert not log.exists()
+
+
+def test_a_round_mypy_was_asked_before_is_read_from_the_store(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Its hints are kept as any checker's: the same files and settings don't run it again."""
+    fake_mypy(monkeypatch)
+    log: Path = tmp_path / "log.json"
+    monkeypatch.setenv(_LOG, str(log))
+    path: Path = tmp_path / _USER
+    session: hints.Session
+    with hints.Session([MYPY], tmp_path) as session:
+        first: Hints = session.hints({path: _REVEALED_INT})[path][0]
+    log.unlink()
+    with hints.Session([MYPY], tmp_path) as session:
+        assert session.hints({path: _REVEALED_INT})[path][0] == first
+        assert session.reused == [(MYPY, 1, 1)]
+    assert not log.exists()
+
+
+def test_mypy_is_asked_beside_the_servers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Named with a language server's checker, each gives its hints, in the order named."""
+    fake_mypy(monkeypatch)
+    checker: str = "ty"
+    source: str = "x = 1  # reveals: builtins.bool  # hint: int\n"
+    found: tuple[Hints, ...] = _asked(tmp_path, {_USER: source}, checker, MYPY)[tmp_path / _USER]
+    assert [(each.checker, each.types) for each in found] == [(checker, {_ONE: _INT}), (MYPY, {_ONE: "bool"})]
+
+
+@pytest.mark.parametrize(
+    (_BEHAVIOUR, "why"),
+    [("fail", 'Error importing plugin "nowhere"'), ("block", "invalid syntax"), (_HANG, "didn't finish")],
+)
+def test_a_run_mypy_cant_finish_stops_the_command(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    behaviour: str,
+    why: str,
+) -> None:
+    """Exit status 2, said as mypy said it (on standard error, or with its errors), or too long a run."""
+    fake_mypy(monkeypatch, behaviour)
+    monkeypatch.setattr(reveal, _TIMEOUT_ATTRIBUTE, 0.5 if behaviour == _HANG else 60.0)
+    with pytest.raises(protocol.HintError, match=why):
+        _ = _asked(tmp_path, {_USER: _REVEALED_INT})
+
+
+def test_a_mypy_that_cant_be_started_stops_the_command(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """An executable that isn't there when it's run."""
+    missing: str = str(tmp_path / "missing")
+
+    def command(_checker: str) -> list[str]:
+        return [missing]
+
+    monkeypatch.setattr(hints, _COMMAND, command)
+    with pytest.raises(protocol.HintError, match="couldn't be started"):
+        _ = _asked(tmp_path, {_USER: _REVEALED_INT})
+
+
+def test_a_class_mypy_names_in_full_is_imported_for_type_checking(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The fix is a guess, by mypy's inferred type, its import the module mypy printed the class in."""
+    fake_mypy(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    shapes: str = "class Shape: ...\n"
+    _ = (tmp_path / "shapes.py").write_text(shapes, encoding=UTF8)
+    user: Path = tmp_path / _USER
+    source: str = "import os\n\ndef f(q) -> None:\n    a = q.shape  # reveals: shapes.Shape\n"
+    _ = user.write_text(source, encoding=UTF8)
+    options: list[str] = ["--infer-with", MYPY, "--unsafe-fixes", "--jobs=1"]
+    assert cli.main([*options, "--show-fixes", "."]) == cli.EXIT_FOUND
+    assert _SHOWN in capsys.readouterr().out
+    assert cli.main([*options, "--fix", "-q", "."]) == cli.EXIT_CLEAN
+    fixed: list[str] = [
+        "import os",
+        "from typing import TYPE_CHECKING",
+        "if TYPE_CHECKING:",
+        "    from shapes import Shape",
+        "",
+        "def f(q) -> None:",
+        "    a: Shape = q.shape  # reveals: shapes.Shape",
+    ]
+    assert user.read_text(encoding=UTF8).splitlines() == fixed
+
+
+def test_mypy_is_looked_for_in_the_projects_environment_first(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Its plugins are that environment's: `VIRTUAL_ENV`'s, then the working directory's `.venv`."""
+    seen: list[str | None] = []
+
+    def which(name: str, path: str | None = None) -> str | None:
+        seen.append(path)
+        return None if path is None else f"{path}/{name}"
+
+    def ran(argv: list[str], **_options: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(shutil, _WHICH, which)
+    monkeypatch.setattr(subprocess, _RUN, ran)
+    monkeypatch.chdir(tmp_path)
+    active: Path = tmp_path / "active"
+    monkeypatch.setenv(_VIRTUAL_ENV, str(active))
+    local: Path = Path.cwd() / ".venv"
+    own: list[Path] = [active / "bin", active / "Scripts", local / "bin", local / "Scripts"]
+    assert hints.command(MYPY) == [f"{os.pathsep.join(str(each) for each in own)}/{MYPY}"]
+    beside: str = str(Path(sys.executable).parent)
+    assert seen == [os.pathsep.join(str(each) for each in own), None, beside]
+    monkeypatch.delenv(_VIRTUAL_ENV)
+    seen.clear()
+    _ = hints.command(MYPY)
+    assert seen == [os.pathsep.join(str(each) for each in own[2:]), None, beside]
+
+
+def test_max_fix_asks_mypy_only_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every language server that runs; mypy where `--infer-with` names it, since its run can stop one."""
+
+    def runs(_checker: str) -> bool:
+        return True
+
+    monkeypatch.setattr(_RUNS_TARGET, runs)
+    servers: tuple[str, ...] = ("basedpyright", "ty", "pyrefly")
+    assert Options.parse(["--max-fix", "x.py"]).infer_with == servers
+    assert Options.parse(["--max-fix", "--infer-with=mypy", "x.py"]).infer_with == (MYPY, *servers)
+
+
+@pytest.mark.skipif(shutil.which(MYPY, path=str(Path(sys.executable).parent)) is None, reason=_NOT_INSTALLED)
+def test_mypy_types_what_constricter_cant(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real thing: an enum's member is its class, and a named tuple made by a call its own."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv(_VIRTUAL_ENV, raising=False)
+    source: str = """\
+    from collections import namedtuple
+    from enum import Enum
+
+
+    class Color(Enum):
+        RED = 1
+
+
+    Point = namedtuple("Point", "x y")
+
+
+    def f() -> None:
+        c = Color.RED
+        w = Point(1, 2)
+    """
+    path: Path = tmp_path / "module.py"
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8)
+    assert cli.main(["--infer-with", MYPY, "--fix", "--unsafe-fixes", "-q", str(path)]) == cli.EXIT_CLEAN
+    assert not capsys.readouterr().out
+    fixed: list[str] = ["    c: Color = Color.RED", "    w: Point = Point(1, 2)"]
+    assert path.read_text(encoding=UTF8).splitlines()[-2:] == fixed

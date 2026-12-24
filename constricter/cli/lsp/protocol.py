@@ -5,6 +5,7 @@ type is its label after its `:`; basedpyright is asked for variable types only.
 """
 
 import json
+import os
 import shutil
 import subprocess  # asks a checker whether it runs
 import sys
@@ -53,6 +54,8 @@ class Server(NamedTuple):
     whole: bool = False
     node: bool = False  # it runs on Node, whose heap its share of the memory caps (`--max-old-space-size`)
     stale: bool = False
+    # It has no server: it's run once a round, the project's own before any other (see `reveal`).
+    reveals: bool = False
 
     def fitting(self, budget: int, size: int) -> int:
         """Count the servers that fit in `budget` bytes, for files of `size` bytes together.
@@ -86,7 +89,12 @@ SERVERS: Final = {
     # the standard library's 39 MB, 4.3 GB with one and 5.6 with four. Stale (1.3.2): a server kept
     # from the round before gave pip 32 fewer fixes, which a second pass then made.
     "pyrefly": Server("pyrefly", ("lsp",), MAX_SERVERS, 480 << 20, 120, stale=True),
+    # No server, and so none of a server's memory: one run a round, with the project's own plugins.
+    "mypy": Server("mypy", (), 1, 0, 0, reveals=True),
 }
+_VIRTUAL_ENV: Final = "VIRTUAL_ENV"
+_LOCAL_ENVIRONMENT: Final = ".venv"
+_SCRIPTS: Final = ("bin", "Scripts")  # where an environment keeps its executables: Windows's last
 _PROBE: Final = "--version"  # quick for each; basedpyright-langserver's exits 1 all the same
 _PROBE_TIMEOUT: Final = 10.0  # seconds it may take
 _CANT_RUN: Final = frozenset({126, 127})  # the shell's "can't execute" and "not found": a broken shim's
@@ -118,16 +126,23 @@ def runs(checker: str) -> bool:
 def _found(checker: str) -> list[str]:
     """Find `checker`'s language servers: on `PATH`, then beside this Python.
 
+    One with no server (`Server.reveals`) is looked for in the project's environment first, whose
+    packages its plugins are among: `VIRTUAL_ENV`'s, then the working directory's `.venv`.
+
     Returns:
       Their paths, each once.
 
     """
     name: str = SERVERS[checker].executable
+    places: list[str | None] = [None, str(Path(sys.executable).parent)]
+    if SERVERS[checker].reveals:
+        active: str | None = os.environ.get(_VIRTUAL_ENV)
+        environments: list[Path] = [*([Path(active)] if active else []), Path.cwd() / _LOCAL_ENVIRONMENT]
+        own: list[str] = [str(each / scripts) for each in environments for scripts in _SCRIPTS]
+        places = [os.pathsep.join(own), *places]
     return list(
         dict.fromkeys(
-            path
-            for path in (shutil.which(name), shutil.which(name, path=str(Path(sys.executable).parent)))
-            if path is not None
+            path for path in (shutil.which(name, path=place) for place in places) if path is not None
         ),
     )
 

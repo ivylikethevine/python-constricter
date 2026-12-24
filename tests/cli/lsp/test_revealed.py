@@ -1,0 +1,86 @@
+"""`--infer-with=mypy`: a type as `reveal_type` prints it, read as a hint."""
+
+from typing import Final
+
+import pytest
+
+from constricter.cli.lsp import revealed
+from constricter.fix.core.known import Offered
+
+_USER: Final = "user"
+_SHAPE_IMPORT: Final = "from shapes.models import Shape"
+_MOVIE: Final = "Movie"
+_MOVIE_IMPORT: Final = "from films import Movie"
+_PARAMETERS: Final = ("text", "own", "shown", "imports")
+
+
+@pytest.mark.parametrize(
+    _PARAMETERS,
+    [
+        ("builtins.int", _USER, "int", ()),
+        ("int", _USER, "int", ()),
+        ("re.Match[builtins.str] | None", _USER, "Match[str] | None", ("from re import Match",)),
+        ("shapes.models.Shape", _USER, "Shape", (_SHAPE_IMPORT,)),
+        ("shapes.models.Shape", "shapes.models", "Shape", ()),
+        ("builtins.dict[builtins.str, shapes.models.Shape]", _USER, "dict[str, Shape]", (_SHAPE_IMPORT,)),
+        ("shapes.Box[builtins.int]", _USER, "Box[int]", ("from shapes import Box",)),
+        ("tuple[builtins.int, builtins.str]", _USER, "tuple[int, str]", ()),
+        ("tuple[()]", _USER, "tuple[()]", ()),
+    ],
+)
+def test_a_class_is_shown_bare_and_its_module_offered(
+    text: str,
+    own: str,
+    shown: str,
+    imports: tuple[str, ...],
+) -> None:
+    """A full name says where the class is defined: a builtin's and the file's own take no import."""
+    assert revealed.hint(text, own) == (shown, Offered(shown, imports) if imports else None)
+
+
+@pytest.mark.parametrize(
+    _PARAMETERS,
+    [
+        ("Union[builtins.int, builtins.str]", _USER, "int | str", ()),
+        ("Optional[shapes.models.Shape]", _USER, "Shape | None", (_SHAPE_IMPORT,)),
+        ("Literal['a?']?", _USER, "Literal['a?']", ()),
+        ("Literal[1, 'fallback=']", _USER, "Literal[1, 'fallback=']", ()),
+        ("Literal[Color.RED]", _USER, "Literal[Color.RED]", ()),
+        ("Literal[colors.Color.RED]?", _USER, "Literal[Color.RED]", ("from colors import Color",)),
+        (
+            "tuple[builtins.str, builtins.int, fallback=urllib.parse.ParseResult]",
+            _USER,
+            "ParseResult",
+            ("from urllib.parse import ParseResult",),
+        ),
+        ("TypedDict(films.Movie, {'name': builtins.str})", _USER, _MOVIE, (_MOVIE_IMPORT,)),
+        ("TypedDict('films.Movie', {'name': builtins.str})", _USER, _MOVIE, (_MOVIE_IMPORT,)),
+        ("TypedDict(Movie, {})", _USER, _MOVIE, ()),
+    ],
+)
+def test_what_mypy_prints_its_own_way_is_written_as_an_annotation(
+    text: str,
+    own: str,
+    shown: str,
+    imports: tuple[str, ...],
+) -> None:
+    """A union by name, a literal with its `?`, a named tuple by its fields, a `TypedDict` by its keys."""
+    assert revealed.hint(text, own) == (shown, Offered(shown, imports) if imports else None)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["TypedDict({'name': builtins.str})", "TypedDict('not a name', {})", "Overload(shapes.make)"],
+)
+def test_a_call_that_names_no_class_is_left_as_printed(text: str) -> None:
+    """What isn't an annotation is `hinted`'s to drop: a `TypedDict` with no name, any other call."""
+    assert revealed.hint(text, _USER) == (text, None)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["def (x: builtins.int) -> builtins.str", "<partial list[?]>", "T`-1", "a.Event | b.Event"],
+)
+def test_a_type_python_cant_parse_or_naming_two_classes_alike_is_no_hint(text: str) -> None:
+    """A signature, a partial type and a type variable don't parse; two modules' `Event` are one name."""
+    assert revealed.hint(text, _USER) is None

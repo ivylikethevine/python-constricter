@@ -36,3 +36,5 @@ def written(path: Path, source: str) -> Path:
 
 # A language server, behaving as each test asks it to.
 FAKE_SERVER: Final = Path(__file__).with_name("fake_server.py")
+# A mypy, revealing what each test's source says.
+FAKE_MYPY: Final = Path(__file__).with_name("fake_mypy.py")
