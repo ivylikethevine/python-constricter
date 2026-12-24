@@ -1061,6 +1061,33 @@ smart_deepcopy(list_schema)`); pandas 152, each `pd.read_excel(...)` a `DataFram
   project's own mypy finds the same 10 errors in the copy fixed with them as without. The
   corpus runner's copy holds a package without its project's settings, so mypy runs there with no
   plugin: 4,133 fixes from 4,089 (`second_pass_copy.py`), a second pass leaving none.
+- **Checkers agreeing on a type the project's own checker doesn't see** (roadmap item 49).
+  `agreed+checker` failed the blamed bar on the same 24 errors two mega runs running, of three
+  causes, each read from the union step's new errors and the checkers' own hints
+  (`scripts/scratch/raw_hints.py`):
+  - A hint naming a class by another's name (hypercorn's `list[Event]`, h2's where the file's
+    `Event` is its own; urllib3's `HTTPResponse`; marshmallow's `URL`, bound in the file by
+    `URL = Url`; langchain's `type[BaseModel] | type[BaseModel]`, pydantic's and pydantic.v1's).
+    `offers` now reads which class a checker means from its edit's dotted text and its label's
+    locations (`_dotted`, `_meant`), takes a name the file binds itself for the file's
+    (`_own_named`), and drops a union showing one member twice (`_repeats`).
+  - A numpy value hinted `bool` (optuna's `maybe_prune`, nibabel's `mask_arr`, pandas's `clean`):
+    pyrefly labels numpy's `bool` as `bool`, so a builtin's name the edit places in another
+    module is that module's class (`offers._misbound`), written `np.bool` where the edit has it.
+  - A right type mypy never checked (mealie's 10: each value through `get_repositories(session)`,
+    a checked function declaring no return, which mypy reads as `Any`): not refused, but marked
+    `unseen`, a set of its own (`rules.hints._unseen`), where the value rests on such a call, on a
+    property declaring no return read on `self`, or on an attribute stored from such a call, the
+    class's own or a base's in the module or another checked file
+    (`rules.widened.unseen_members`, `index.beyond.unseen`).
+
+  On `mega-12-23-2026-1948`'s union step, against `mega-12-22-2026-1225`: the run's new type errors
+  are 945 from 968 (marshmallow 0 from 4, langchain 14 from 21, optuna 12 from 16, nibabel 11 from
+  15); mealie's 7 left in `agreed+checker` are in `agreed+checker+unseen` (155 checked, 10 blamed,
+  6.45 per 100, 82.7% held), and `checker+unseen` has none blamed of 102 checked. `agreed+checker`
+  itself has 12 blamed of 9,703 checked (0.12 per 100, from 19 of 9,788), each an exposure the
+  roadmap's items 10 and 48 hold: pandas 4, litestar 2, and one each on sqlalchemy, strawberry,
+  sphinx, altair, nibabel (`mode`) and narwhals (`_how`).
 
 ## Command and output
 

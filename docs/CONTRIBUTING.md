@@ -158,7 +158,10 @@ the tests as released are the latest earlier run's at the suite's tag on the sam
 tests' outcome equals that record's (`from`, `confirmed` in it). A record is taken only with the
 same tag, checkout environment and parser version, which it and `facts.toml` keep. `errors.toml`
 asks only what the type-error goals are judged by: each fix's errors by the suite's own checks, on
-the seven corpora those goals name.
+the seven corpora those goals name. `super-mypy.toml` measures the `super` corpora with mypy asked
+for hints after the three servers, unpublished: a fix's copy takes its project's mypy settings
+(`mypy.ini`, `.mypy.ini`, `setup.cfg`) with the rest, so mypy runs with the project's plugins, and
+reads the suite's environment's packages.
 
 Which run is the one: `pydantic.toml` for a change to what `--fix` infers, before and after;
 `direction.toml` for which way and how far it moves the counts (every fast corpus, pydantic and

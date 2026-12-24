@@ -46,6 +46,8 @@ HINTED_SIZES: Final = {
     "basedpyright": Hinted(_GIB * 157 // 100, 225, 47),
     "ty": Hinted(_GIB * 63 // 100, 422, 23),
     "pyrefly": Hinted(_GIB * 39 // 100, 652, 23),
+    # No run has measured it: one process holding the whole program, taken for basedpyright's one server.
+    "mypy": Hinted(_GIB * 157 // 100, 225, 47),
 }
 _IMPORT: Final = re.compile(r"^[ \t]*(?:from[ \t]+(\w+)|import[ \t]+(\w+))", re.MULTILINE)
 _SOURCE: Final = ".py"

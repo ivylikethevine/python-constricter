@@ -100,6 +100,19 @@ _PROBE_TIMEOUT: Final = 10.0  # seconds it may take
 _CANT_RUN: Final = frozenset({126, 127})  # the shell's "can't execute" and "not found": a broken shim's
 
 
+def scripts() -> list[Path]:
+    """List where the project's environments keep their executables, the first to look in first.
+
+    Returns:
+      `VIRTUAL_ENV`'s folders, then those of the working directory's `.venv`: each one's `bin`, then
+      its `Scripts`.
+
+    """
+    active: str | None = os.environ.get(_VIRTUAL_ENV)
+    environments: list[Path] = [*([Path(active)] if active else []), Path.cwd() / _LOCAL_ENVIRONMENT]
+    return [each / folder for each in environments for folder in _SCRIPTS]
+
+
 def executable(checker: str) -> str | None:
     """Find `checker`'s language server: on `PATH`, or beside this Python (an unactivated venv).
 
@@ -136,10 +149,7 @@ def _found(checker: str) -> list[str]:
     name: str = SERVERS[checker].executable
     places: list[str | None] = [None, str(Path(sys.executable).parent)]
     if SERVERS[checker].reveals:
-        active: str | None = os.environ.get(_VIRTUAL_ENV)
-        environments: list[Path] = [*([Path(active)] if active else []), Path.cwd() / _LOCAL_ENVIRONMENT]
-        own: list[str] = [str(each / scripts) for each in environments for scripts in _SCRIPTS]
-        places = [os.pathsep.join(own), *places]
+        places = [os.pathsep.join(str(each) for each in scripts()), *places]
     return list(
         dict.fromkeys(
             path for path in (shutil.which(name, path=place) for place in places) if path is not None

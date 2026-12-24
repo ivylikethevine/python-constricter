@@ -983,7 +983,8 @@ installed there (`django-stubs`), a hint types what the framework makes at run t
 model's fields and managers) is mypy's to hint.
 
 `--infer-with mypy` runs the project's own mypy once a round: the one in `VIRTUAL_ENV`, else in the
-working directory's `.venv`, else on `PATH` or beside the Python running constricter. It runs in
+working directory's `.venv`, else on `PATH` or beside the Python running constricter, which is then
+told that environment's Python, for its packages (`--python-executable`). It runs in
 the working directory with the project's own settings, and so its plugins, each file read through
 a copy of it with `reveal_type(name)` written after each plain assignment to a name (`name =
 value`, with its lines to itself); what mypy reveals there is the name's hint. The file isn't

@@ -1,0 +1,24 @@
+# The `super` corpora as `super.toml` measures them, with mypy asked for hints after the three
+# servers (`infer-mypy`, and in `infer-union`): what its `reveal_type` adds, and whether the guesses
+# resting on it hold the bars. Each fix's copy takes its project's mypy settings, so its plugins.
+# Not published. A stopped run carries on with `--resume FOLDER`.
+
+[run]
+label = "super-mypy"
+versions = ["dev"]
+jobs = 4
+at-once = 7
+
+[corpora]
+include = ["super"]
+
+[steps]
+check = true
+fix = ["certain", "likely", "unsafe"]
+infer-with = ["basedpyright", "ty", "pyrefly", "mypy"]
+census = true
+coverage = true
+timing = 0
+tests = true
+types = true
+traced = true

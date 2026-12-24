@@ -43,15 +43,15 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 ## Order of work
 
 - 59 first: `main`'s CI run again, its macOS 3.14 compiled leg lost to runner capacity.
-- The next mega run reads 2 and 10 again, a quarter hour each, and what's built since
-  `mega-12-22-2026-1225`: 49's hints naming a class by another's name (numpy's `bool`, a name the
-  file binds itself, a union's member shown twice), 49b's properties, a base's in another checked
-  file among them, and 57's lookups past another file's builtin base.
-- To decide: 44's two refusals, 48's exposure question, which 46's 16 errors turn out to be,
+- `super-mypy.toml`'s first run, for 58g: mypy's hints held to the bars.
+- The next mega run reads 2 and 10 again, a quarter hour each.
+- To decide: 44's two refusals, 48's exposure question, which 10's last 12 blamed wait on (it
+  passes at 9), which 46's 16 errors turn out to be,
   closing 46 and 53, 57's `reads`, and whether a step whose hints were all read from the store
   counts as measured (Where it stands).
 - 58: to decide, what each subitem proposes (none of them anything to build), and what 58g's
-  `--infer-with mypy` leaves: the other bindings, `--max-fix`, a corpus step.
+  `--infer-with mypy` leaves: the other bindings, `--max-fix`, and its first corpus run
+  (`super-mypy.toml`).
 - 56 waits on `filled` being worked on; 8, speed, last by this file's rule.
 
 ## Now
@@ -75,7 +75,7 @@ by dialect 'sqlite' on behalf of `Insert`"), where in one process the suite's pl
 with the registry their order clears, by the names the runs record them under (a test holds to
 `mega-11-16-2026-1443`'s record), the union's own failures named as the other steps' are (a test
 with a failure no other run has). Done when a mega run where they fail lists them apart, not as
-new; they passed on the eleven mega and super runs since the catalog entry (`mega-12-22-2026-1225`:
+new; they passed on the twelve mega and super runs since the catalog entry (`mega-12-23-2026-1948`:
 29,521 passed after the union's step, none failed). A quarter hour to read
 the run that shows it; coverage unchanged.
 
@@ -318,114 +318,6 @@ instance or an alias (uvicorn's `instance`, requests' `basestring`, pandas's `_p
 Left: exposure, item 48's decision (the blamed bar counts both now). Done when the decision is
 taken. Coverage of `--likely` up by what passes.
 
-#### 49. Checkers agreeing on a type the project's own checker doesn't see
-
-Item 10's `agreed+checker` fails the blamed bar on the same 24 errors two runs running; mealie's 10
-are three patterns: a checker's `X | None` mypy then reports at each use, a generic pinned narrower
-than a declared return (`PaginationBase[HouseholdOut]` for `PaginationBase[HouseholdSummary]`), a
-model passed where a sibling is declared (`RecipeOut` for `RecipeDraft`). basedpyright, ty and
-pyrefly agree on a precise type where mypy, mealie's checker, has `Any` (pydantic and FastAPI
-generics). Found since, a second pattern: a numpy comparison hinted `bool`, which mypy sees as
-`numpy.bool` (optuna's `maybe_prune = np.nanmin(a) + d < np.nanmin(b)` 2 errors, nibabel's
-`mask_arr`, pandas's `clean`); `--fix`'s own `compare` kind takes only builtin operands, and a hint
-isn't held to that. Built: a `bool` hint for a comparison of a value known to be no builtin's is
-dropped (`inference.foreign_compared`, `hints._foreign_bool`), measured only on a mega run, whose
-union step asks the checkers. Causes, read from the union step's new errors: mealie's 10 are one,
-each value coming through `get_repositories(session)`, a checked function declaring no return,
-which mypy reads as `Any` and basedpyright, ty and pyrefly infer from its body (`AllRepositories`):
-the agreed type is one mealie's mypy never checked, and each error a mismatch it hid (a
-`GroupPreferencesOut | None` read unguarded; `page_all(..., override=...)`, whose declared
-`PaginationBase[Schema]` the override changes, as its docstring warns). hypercorn's 2 and
-urllib3's 3 are one wrong type: the checker's hint names a class bare (`list[Event]`, h2's;
-`HTTPResponse`, `http.client`'s) that the file binds to another class of that name
-(`from ..events import Event`), and the fix writes the file's. The other 9: the numpy comparisons
-(built) and exposure (litestar 2, pandas 4, sphinx, sqlalchemy, strawberry). The two fixes:
-
-- **49a. A hint's class, as the checker's own edits say which it is** (hypercorn's and urllib3's 5,
-  and 3 of the single hints item 48 found: marshmallow's `URL`, strawberry's `ExecutionResult`; a
-  wrong type, so no decision needed). Probed (`scripts/scratch/raw_hints.py`, each server on the
-  binding in its corpus's environment): every checker says which class it means, and `--fix` reads
-  past it. basedpyright labels `: list[Event]` bare and edits in `from h2.events import Event`
-  (urllib3's: `from http.client import HTTPResponse`); ty and pyrefly label `list[Event]` with
-  each part's `location` (h2's `events.py`) and edit in `: list[h2.events.Event]`, through the
-  module the file imports. `offers._misbound` (built for sphinx's `img: Image` and httpx's
-  `resp: Response`) already drops a hint whose edits import another class than the file's name
-  is, and takes the edit's text where only the label is wrong; it misses these two ways.
-  `_meant` reads which class a name is from the edits' imports alone, so ty's and pyrefly's,
-  which write the class dotted (`h2.events.Event`) and import nothing, say nothing to it; and
-  `_differs` tells an imported class from the file's only where the index has it (h2's isn't
-  indexed) or it's the standard library's, so basedpyright's `from h2.events import Event` isn't
-  another class to it. The fix, in `offers`: `_meant` also reads a bare name of the label that the
-  edit's text writes dotted (`Event` as `h2.events.Event`), and a label part's location
-  (`edits._defined_in`, kept on `Offered` for hints with edits too); `_differs` counts a class from
-  a module no checked file is (an installed package's, indexed or not) as another class than a
-  checked file's own, which no installed module defines. Then `_kept` takes the edit's text
-  (`list[h2.events.Event]`, which the file can write through `import h2.events`) or drops the
-  hint, as it does now. Tests in `tests/fix/index/test_offers.py`: a file binding `Event` from its
-  own package, hinted in each checker's shape, h2 not indexed.
-  Measured on a mega run's union step: the 8 gone, and what's rewritten or withdrawn elsewhere,
-  read one by one. About 2 hours.
-- **49b. An agreed hint resting on a call mypy reads as `Any`, as a set of its own** (mealie's 10:
-  right types exposing mismatches mypy never checked). Not a refusal, which would withdraw right
-  annotations: the hint is still offered under `--unsafe-fixes`, but marked with a kind of its own
-  (`untyped`, the reason naming the call) where its value is rooted, through the function's
-  locals bound once (`repos = get_repositories(session)`, then `repos.groups.get_by_slug_or_id(...)`),
-  at a call of a checked file's function declaring no return, the test `rules.widened.called` makes
-  for `untyped-calls` (a top-level function by its name, a method on `self` or `cls`, another
-  checked file's). `guess_report.py` then reads `agreed+checker` and `agreed+checker+untyped`
-  apart: the first may pass the bars and go back into `offences.LIKELY` (item 10), the second stays
-  a guess, as item 48's exposure question would have it either way. Tests: a module calling its
-  own unannotated `make()` and reading a member of what it gives, hinted alike by two fake
-  checkers, marked; one calling a declared function, not. Measured on the next mega run's union
-  step. About 3 hours; coverage of `--likely` up by `agreed+checker`'s 15,000 if the unmarked set
-  passes.
-
-Both built: 49a in `offers` (`_dotted` reads an edit's dotted class, `_checked` tells a class of a
-module no checked file is from a checked file's own), 49b in `rules.hints` (`_unseen`, the kind
-`unseen`; `rules.widened.undeclared` names the module's own such functions). On
-`mega-12-22-2026-1225`'s union step:
-
-- 49a: hypercorn's 2 and urllib3's 3 are gone. Still blamed, 7 errors: marshmallow's `URL` for
-  `validator` (2; the file binds `URL` by an assignment, `URL = Url`, not an import), strawberry's
-  `ExecutionResult` (1) and langchain's `BaseModel` (4: pydantic's and pydantic.v1's joined to one).
-- 49b: `agreed+checker+unseen` holds 3 of mealie's 10 (74 checked, 4.05 blamed per 100); the other 7
-  stay in `agreed+checker` (9,788 checked, 19 blamed, 0.19), which passes at 9 or fewer. Which call
-  each of the 7 rests on isn't read (`household`, `item`, two `response`, `prefs`, `recipe`,
-  `new_user`).
-- The numpy `bool` hints: none of the 5 errors gone. optuna's 2 are comparisons whose operands
-  (`np.nanmin(...)`) `--fix` has no type for, where `foreign_compared` wants one known; nibabel's
-  `mask_arr = np.bool_(...)` and pandas's `clean`, unpacked from `mask.all()`, are no comparison.
-
-Built since, each from what the checkers' own hints say (`scripts/scratch/raw_hints.py`), none
-measured but on a copy fixed as a run's step fixes it (`second_pass_copy.py`, one worker on
-16CPU/60GB):
-
-- 49a, in `offers`. A name the file binds itself, by a `class` or an assignment, is its own
-  whatever the edit imports for it (`_own_named`: basedpyright's `from marshmallow.validate import
-URL`; marshmallow's `validator` has no fix now). A union showing one member twice is two classes
-  by one name (`_repeats`: pyrefly's `type[BaseModel] | type[BaseModel]`; langchain's 3 such have no
-  fix now, strawberry's `result` none by basedpyright and both classes named apart by pyrefly,
-  `ExecutionResult | StrawberryExecutionResult | ...`). langchain's fourth, `pydantic_objects:
-list[BaseModel]`, is no name clash: a list one class's by its first value, appended the other's.
-- The numpy `bool` hints, in `offers._misbound`: pyrefly labels numpy's `bool` as `bool`, placing
-  it in numpy's stub or writing `np.bool` in its edit, so a builtin's name the file doesn't bind is
-  another module's class where the edit says so. optuna's `maybe_prune` is `np.bool` now, as the
-  edit writes it; one placed with no such edit (pandas's `clean`) is dropped. `foreign_compared`
-  stays for a comparison of a value `--fix` knows.
-- 49b, in `rules.widened.unseen_members`: what a method reads on `self` of a property (or a
-  `cached_property`) declaring no return, or of an attribute a method stores such a call in, is
-  unseen as the call is, the class's own and its bases' in the module. Of mealie's 7: 5 rest on
-  such a member in the file (`self.repos`, `self.repo`, `self.households`, `self.labels`, and
-  `self.db = get_repositories(...)`), 2 on a base's in another file (`self.repos` under
-  `BaseUserController`, `self.mixins`). Those are read too now: the index keeps each class's such
-  members (`Module.unseen`), and a class takes those of its bases in other checked files, in its
-  order, that no class before binds (`index.beyond.unseen`). On mealie with the three checkers'
-  hints (`scripts/scratch/fix_diff.py`, one worker on 16CPU/60GB): 2,952 fixes either way, 18 of
-  them marked `unseen` that weren't, each a controller's read of `self.repos` and its like.
-
-Left: a mega run's union step to measure all of it. Done when one reads
-`agreed+checker` and `agreed+checker+unseen` apart again and 11 of the 12 errors above gone.
-
 Gaps `FIXES.md` states, against what the tool does elsewhere:
 
 #### 53. An argument of a class under an installed typed class, in overload matching
@@ -586,8 +478,9 @@ installed for its run.
   - the bindings it reveals: plain assignments alone, where the servers hint a loop's, a `with`'s
     and an unpacking's names too;
   - `--max-fix`, which asks mypy only by name, a run it can't finish stopping the command;
-  - a corpus step: the runner's copy has no project's mypy settings, so a run there measures mypy
-    without its plugins, and none has measured its hints against the blamed bar.
+  - a corpus run: `tests/corpus/runs/super-mypy.toml` asks it after the three servers on the
+    `super` corpora, a fix's copy now taking its project's mypy settings; none has run, so its
+    hints are held to no bar yet.
 - **58h. Plain Pyright**: 1.1.414 (2026-09-09) is the newest, and its source has inlay hints only
   in its test harness: still none in its server. Its hover, measured through basedpyright's, the
   same engine's (`scripts/scratch/hover_probe.py`, Pyright itself not installed): of pydantic's 888
@@ -651,6 +544,7 @@ with `scripts/guess_report.py --from FOLDER --step infer-union`:
 | `mega-12-19-2026-1958` |  10,307 |             24 |           0.23 |  8,853 |     98.1 |
 | `mega-12-21-2026-1347` |  10,174 |             24 |           0.24 |  8,806 |     98.0 |
 | `mega-12-22-2026-1225` |   9,788 |             19 |           0.19 |  8,860 |     98.1 |
+| `mega-12-23-2026-1948` |   9,703 |             12 |           0.12 |  8,777 |     98.4 |
 
 The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass at
 about 12,400 checked, 9 at the 9,580 of `mega-12-19-2026-0325`, whose step checked about 2,800
@@ -660,7 +554,12 @@ on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two
 `year: int`), litestar 2, and one each on sqlalchemy, hypercorn, urllib3, strawberry-graphql,
 sphinx, altair, nibabel (`mode`) and narwhals (`_how`). The last two are a checker's `str` hint where
 the value is one of some string `Literal`s; refusing that kind was measured and not built
-(2026-11-18: it withdraws 65 to 183 fixes for those 2 errors). How: agreement read again on each
+(2026-11-18: it withdraws 65 to 183 fixes for those 2 errors). On `mega-12-23-2026-1948`, the name
+clashes and numpy's `bool` gone and mealie's unchecked ones marked `unseen`
+([COMPLETED.md](COMPLETED.md#--fix)), the 12 left are on 9 corpora: pandas 4 (`creso_infer` twice,
+`year`, a test's `expected: DataFrame`), litestar 2, and one each on sqlalchemy, strawberry-graphql,
+sphinx, altair, nibabel (`mode`) and narwhals (`_how`), each an exposure (item 48) or one of those
+two `str` hints; 9 would pass at its 9,703 checked. How: agreement read again on each
 mega run (`mega-fixes.toml` asks no checker, so only a mega run reads it); the other 11 read for a
 cause no fix of its own, as narwhals' five were. Done when a mega run passes all three bars, and
 `agreed+checker` goes back into `offences.LIKELY`. A quarter hour a run; coverage unchanged.

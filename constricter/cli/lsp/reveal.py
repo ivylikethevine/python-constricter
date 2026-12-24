@@ -2,11 +2,13 @@
 
 One run a round, in the workspace, by the project's own mypy (see `protocol.executable`) with its
 own settings, and so its plugins: django-stubs's types a model's fields and managers, which no
-other checker reads. Each file asked about is read through a shadow of it (`--shadow-file`): its
-text, with `reveal_type(name)` written after each plain assignment to a name that has its lines to
-itself. What mypy then says of each (`path:line: note: Revealed type is "..."`) is the hint for
-that name (see `revealed`), keyed as a language server's are; a name revealed as two types (in a
-function checked once for each of a type variable's values) has none.
+other checker reads. A mypy that isn't the project's environment's is told that environment's
+Python, whose packages it then reads (`--python-executable`). Each file asked about is read
+through a shadow of it (`--shadow-file`): its text, with `reveal_type(name)` written after each
+plain assignment to a name that has its lines to itself. What mypy then says of each
+(`path:line: note: Revealed type is "..."`) is the hint for that name (see `revealed`), keyed as a
+language server's are; a name revealed as two types (in a function checked once for each of a type
+variable's values) has none.
 
 Unannotated functions are checked too (`--check-untyped-defs`), or every name in one is `Any`; the
 errors mypy finds are not read. Nothing is written in the workspace: no cache, and the shadows are
@@ -30,7 +32,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple, TypeAlias
 
-from constricter.cli.lsp import revealed
+from constricter.cli.lsp import protocol, revealed
 from constricter.cli.lsp.protocol import HintError
 from constricter.fix.index.modules import SUFFIX, module_name
 from constricter.source import parsed
@@ -51,6 +53,7 @@ _FLAGS: Final = (
     "--show-absolute-path",
 )
 _SHADOW: Final = "--shadow-file"
+_PYTHONS: Final = ("python", "python.exe")  # an environment's Python, by its name: Windows's last
 _TIMEOUT: Final = 1800.0  # seconds a run may take
 _FINISHED: Final = frozenset({0, 1})  # mypy's exit statuses for a run it finished: no errors, or some
 _REVEALED: Final = re.compile(
@@ -199,7 +202,7 @@ def _run(command: Sequence[str], root: Path, folder: Path, asked: Mapping[str, _
     output: Path = folder / "output"
     errors: Path = folder / "errors"
     try:
-        status: int = _status([*command, *_FLAGS, f"@{listed}"], root, output, errors)
+        status: int = _status([*command, *_FLAGS, *_packages(command), f"@{listed}"], root, output, errors)
     except OSError as error:
         message: str = f"mypy couldn't be started: {error}"
         raise HintError(message) from error
@@ -211,6 +214,24 @@ def _run(command: Sequence[str], root: Path, folder: Path, asked: Mapping[str, _
         message = f"mypy couldn't check the files (exit status {status}): {why}"
         raise HintError(message)
     return output
+
+
+def _packages(command: Sequence[str]) -> list[str]:
+    """Say whose installed packages mypy reads, where the one run isn't the project's environment's own.
+
+    A mypy found on `PATH` reads its own Python's packages: given the Python of the project's
+    environment (the first `protocol.scripts` has one in), it reads that one's instead.
+
+    Returns:
+      The option naming that Python; none where the mypy run is beside it, or no environment has one.
+
+    """
+    folder: Path
+    for folder in protocol.scripts():
+        python: Path | None = next((folder / name for name in _PYTHONS if (folder / name).is_file()), None)
+        if python is not None:
+            return [] if Path(command[0]).parent == folder else [f"--python-executable={python}"]
+    return []
 
 
 def _status(argv: Sequence[str], root: Path, output: Path, errors: Path) -> int:

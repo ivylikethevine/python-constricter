@@ -96,8 +96,8 @@ def test_a_run_file_is_read_with_defaults_for_what_it_leaves_out() -> None:
     assert run.recorded(f"{_BASE}=local/base/bin/python") == _BASE
     with pytest.raises(ValueError, match=r"\[steps\] lint"):
         _ = parse({"steps": {"lint": True}})
-    with pytest.raises(ValueError, match="checker 'mypy'"):
-        _ = parse({"steps": {"infer-with": ["mypy"]}})
+    with pytest.raises(ValueError, match="checker 'pytype'"):
+        _ = parse({"steps": {"infer-with": ["pytype"]}})
     with pytest.raises(ValueError, match=r"\[publish\] where"):
         _ = parse({"publish": {"where": "x"}})
     with pytest.raises(ValueError, match="format 'html'"):

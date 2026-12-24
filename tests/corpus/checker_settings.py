@@ -3,7 +3,8 @@
 A checker or pytest with no settings in its workspace reads the nearest above it, and a suite's
 checkout and a fix's copy lie under this project, whose settings name its own source, environment
 and Python, and hold pytest to this project's tests (`testpaths`, `--strict-config`, warnings as
-errors).
+errors). mypy, which `--infer-with` runs, reads its own settings in the copy the same way: the
+project's plugins are named there.
 """
 
 import tomllib
@@ -36,15 +37,24 @@ _PYTEST_FILES: Final = (
     ("tox.ini", "[pytest]"),
     ("setup.cfg", "[tool:pytest]"),
 )
+# The other files mypy reads its settings from in a folder, in its order, and the section that makes
+# one its (none: the file is). It reads the first, so a folder with none is given `_MYPY_INI`: an
+# empty one is no settings, where a file with no `[mypy]` section is a warning.
+_MYPY_TOOL: Final = "mypy"
+_MYPY_INI: Final = "mypy.ini"
+_MYPY_EMPTY: Final = "[mypy]\n"
+_MYPY_SECTION: Final = "[mypy]"
+_MYPY_FILES: Final = ((_MYPY_INI, ""), (".mypy.ini", ""), ("setup.cfg", _MYPY_SECTION))
 # The settings a copy of a checkout takes with its files (`launch.copied`).
-FILES: Final = (_PROJECT, *(name for name, _, _ in _CHECKERS))
+FILES: Final = (_PROJECT, *(name for name, _, _ in _CHECKERS), *(name for name, _ in _MYPY_FILES))
 
 
 def own(root: Path) -> list[str]:
     """Keep each checker to `root`'s settings: an empty file of its own, where it has none there.
 
     A `pyproject.toml` is a checker's only where it holds that checker's table: pyrefly and ty pass
-    over one with mypy's or Pyright's alone.
+    over one with mypy's or Pyright's alone. mypy's are any of its files (`_MYPY_FILES`) too, a
+    `setup.cfg` where it has mypy's section.
 
     Returns:
       The names of the files written.
@@ -59,6 +69,12 @@ def own(root: Path) -> list[str]:
         if not (root / name).exists() and not tools.intersection(tables):
             _ = (root / name).write_text(empty, encoding=UTF8)
             written.append(name)
+    if _MYPY_TOOL not in tools and not any(
+        (root / each).is_file() and (not section or _has_section(root / each, section))
+        for each, section in _MYPY_FILES
+    ):
+        _ = (root / _MYPY_INI).write_text(_MYPY_EMPTY, encoding=UTF8)
+        written.append(_MYPY_INI)
     return written
 
 

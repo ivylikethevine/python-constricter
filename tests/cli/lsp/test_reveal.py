@@ -280,6 +280,34 @@ def test_mypy_is_looked_for_in_the_projects_environment_first(
     assert seen == [os.pathsep.join(str(each) for each in own[2:]), None, beside]
 
 
+def test_a_mypy_from_elsewhere_reads_the_projects_environments_packages(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Told its Python; not where the mypy run is beside that Python, or no environment has one."""
+    fake_mypy(monkeypatch)
+    log: Path = tmp_path / "log.json"
+    monkeypatch.setenv(_LOG, str(log))
+    monkeypatch.chdir(tmp_path)
+    option: str = "--python-executable"
+
+    def told(environment: Path | None, source: str) -> list[str]:
+        if environment is None:
+            monkeypatch.delenv(_VIRTUAL_ENV, raising=False)
+        else:
+            monkeypatch.setenv(_VIRTUAL_ENV, str(environment))
+        _ = _asked(tmp_path, {_USER: source})
+        argv: list[str] = cast("dict[str, list[str]]", json.loads(log.read_text(encoding=UTF8)))["argv"]
+        return [each for each in argv if each.startswith(option)]
+
+    elsewhere: Path = tmp_path / "elsewhere" / "bin" / "python"
+    elsewhere.parent.mkdir(parents=True)
+    _ = elsewhere.write_text("", encoding=UTF8)
+    assert told(elsewhere.parent.parent, "x = 1\n") == [f"{option}={elsewhere}"]
+    assert told(Path(sys.executable).parent.parent, "x = 2\n") == []  # the fake runs beside this Python
+    assert told(None, "x = 3\n") == []
+
+
 def test_max_fix_asks_mypy_only_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every language server that runs; mypy where `--infer-with` names it, since its run can stop one."""
 
