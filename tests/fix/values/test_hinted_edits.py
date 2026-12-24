@@ -548,6 +548,41 @@ def test_a_hint_resting_on_a_property_declaring_no_return_is_marked() -> None:
     }
 
 
+_UNSEEN_ABOVE: Final = """
+import other
+
+
+class Controller(other.Base):
+    def run(self, q) -> None:
+        a = self.repos.get(q)
+        b = self.plain.get(q)
+"""
+
+
+def test_a_hint_resting_on_another_files_bases_property_is_marked() -> None:
+    """What the index says a class reads on `self` of a base in another checked file, and nothing else."""
+    lines: list[str] = textwrap.dedent(_UNSEEN_ABOVE).splitlines()
+    ends: dict[str, tuple[int, int]] = {
+        name: (at, line.index(f" {name} = ") + 2)
+        for at, line in enumerate(lines, 1)
+        for name in "ab"
+        if f" {name} = self." in line
+    }
+    types: dict[tuple[int, int], str] = dict.fromkeys(ends.values(), "int")
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_UNSEEN_ABOVE),
+        checks=Checks(all_scopes=True),
+        outside=Outside(
+            hints=(Hints(TY, types), Hints(CHECKER, types)),
+            unseen={"Controller": frozenset({"repos"}), "Gone": frozenset({"plain"})},
+        ),
+    )
+    marked: dict[str, bool] = {
+        o.name: UNSEEN in o.edit.kinds for o in offences if o.edit is not None and o.name in ends
+    }
+    assert marked == {"a": True, "b": False}
+
+
 _MISBINDS: Final = """
 from typing import TYPE_CHECKING
 

@@ -178,7 +178,7 @@ def module_settings(
         )._replace(
             untyped=seen.untyped,
             undeclared=widened.undeclared(tree),
-            unseen=widened.unseen_members(tree, seen.untyped | widened.undeclared(tree)),
+            unseen=widened.unseen_members(tree, seen.untyped | widened.undeclared(tree), seen.unseen),
             installed_generics=seen.installed_generics,
             publics=seen.publics,
             attributed=frozenset(

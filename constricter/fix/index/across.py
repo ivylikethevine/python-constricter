@@ -125,6 +125,7 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         awaits=awaits.calls(modules, path, guarded),
         values=linked.values(modules, path),
         untyped=linked.untyped(modules, path),
+        unseen=beyond.unseen(modules, path),
         unions=tuples.unions(modules, path, guarded),
         managers=managed.calls(modules, path, guarded),
         vouched=decorated.vouched(modules, path),

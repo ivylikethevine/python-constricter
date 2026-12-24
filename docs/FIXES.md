@@ -1064,7 +1064,7 @@ A hint is used only as an annotation the file can hold:
   by mypy never saw. So is one resting on what a method reads on `self` of a property (or a
   `cached_property`) declaring no return, or of an attribute a method stores such a call in
   (`self.repos.groups.get(...)`, `self.db = get_repositories(session)`): the class's own, or a
-  base's in the module that no class before it binds;
+  base's, in the module or another checked file, that no class before it binds;
 - a hint naming what the module's top level binds to a plain value (a literal or a display:
   urllib3's `SSLContext = None` before a `try:` imports the class) is no fix, the name a variable
   to a type checker; nor is one for a module-level name a `class` or a `def` declares in another

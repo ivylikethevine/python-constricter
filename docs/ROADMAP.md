@@ -45,9 +45,8 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 - 59 first: `main`'s CI run again, its macOS 3.14 compiled leg lost to runner capacity.
 - The next mega run reads 2 and 10 again, a quarter hour each, and what's built since
   `mega-12-22-2026-1225`: 49's hints naming a class by another's name (numpy's `bool`, a name the
-  file binds itself, a union's member shown twice), 49b's properties, and 57's lookups past another
-  file's builtin base.
-- To build: 49b's properties of a base in another checked file (2 of mealie's 10).
+  file binds itself, a union's member shown twice), 49b's properties, a base's in another checked
+  file among them, and 57's lookups past another file's builtin base.
 - To decide: 44's two refusals, 48's exposure question, which 46's 16 errors turn out to be,
   closing 46 and 53, 57's `reads`, and whether a step whose hints were all read from the store
   counts as measured (Where it stands).
@@ -418,10 +417,13 @@ list[BaseModel]`, is no name clash: a list one class's by its first value, appen
   unseen as the call is, the class's own and its bases' in the module. Of mealie's 7: 5 rest on
   such a member in the file (`self.repos`, `self.repo`, `self.households`, `self.labels`, and
   `self.db = get_repositories(...)`), 2 on a base's in another file (`self.repos` under
-  `BaseUserController`, `self.mixins`), which aren't read.
+  `BaseUserController`, `self.mixins`). Those are read too now: the index keeps each class's such
+  members (`Module.unseen`), and a class takes those of its bases in other checked files, in its
+  order, that no class before binds (`index.beyond.unseen`). On mealie with the three checkers'
+  hints (`scripts/scratch/fix_diff.py`, one worker on 16CPU/60GB): 2,952 fixes either way, 18 of
+  them marked `unseen` that weren't, each a controller's read of `self.repos` and its like.
 
-Left: 49b's properties of a base in another checked file, which need each class's such members in
-the index (about 3 hours); a mega run's union step to measure all of it. Done when one reads
+Left: a mega run's union step to measure all of it. Done when one reads
 `agreed+checker` and `agreed+checker+unseen` apart again and 11 of the 12 errors above gone.
 
 Gaps `FIXES.md` states, against what the tool does elsewhere:

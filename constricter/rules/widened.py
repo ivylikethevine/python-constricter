@@ -13,6 +13,7 @@ from typing import Final, NamedTuple
 
 from constricter.fix.core.known import ImportPlan, Inference
 from constricter.fix.values import fills
+from constricter.fix.values.unseen_members import own_members, read_class
 from constricter.offences import (
     EMPTY_CONTAINERS,
     MARK,
@@ -31,7 +32,6 @@ _SET: Final = "set"
 ANY: Final = "typing.Any"
 _SELF: Final = "self"
 _RECEIVERS: Final = frozenset({_SELF, "cls"})
-_PROPERTIES: Final = frozenset({"property", "cached_property"})  # what makes a method an attribute's read
 # The decorators that leave a method's call its own `return`s.
 _BINDERS: Final = frozenset({"staticmethod", "classmethod"})
 # The mark, ending its line, with the space before it: what a replaced widening's fix deletes.
@@ -215,19 +215,27 @@ def undeclared(tree: ast.Module) -> frozenset[str]:
     )
 
 
-def unseen_members(tree: ast.Module, untyped: Collection[str]) -> dict[str, frozenset[str]]:
+def unseen_members(
+    tree: ast.Module,
+    untyped: Collection[str],
+    above: Mapping[str, frozenset[str]],
+) -> dict[str, frozenset[str]]:
     """Name what each class reads on `self` that a checker reading no body takes for anything.
 
     A property (or a `cached_property`) declaring no return, and an attribute a method stores a call
     of a function declaring no return in (`untyped`, as the module spells them): the class's own,
-    and those of its bases in the module that no class before them binds.
+    those of its bases in the module that no class before them binds, and those `above` has of its
+    bases in other checked files (see `constricter.fix.index.beyond.unseen`).
 
     Returns:
       Them, by class.
 
     """
     found: Own = own(tree)
-    return {name: _members(found, name, untyped, frozenset())[0] for name in found.classes}
+    return {
+        name: _members(found, name, untyped, frozenset())[0] | above.get(name, frozenset())
+        for name in found.classes.keys() | above.keys()
+    }
 
 
 def _members(
@@ -253,13 +261,7 @@ def _members(
         for each in walk(stmt)
         if isinstance(each, ast.Name) and isinstance(each.ctx, ast.Store)
     }
-    unseen: set[str] = {
-        method.name
-        for method in methods
-        if method.returns is None
-        and not method.type_comment
-        and any(node_name(decorator) in _PROPERTIES for decorator in method.decorator_list)
-    } | (_stored(methods, untyped) - bound)
+    unseen: set[str] = own_members(read_class(node), bound, untyped)
     base: ast.expr
     for base in node.bases:
         above: tuple[frozenset[str], frozenset[str]] = (
@@ -270,32 +272,6 @@ def _members(
         unseen |= above[0] - bound
         bound |= above[1]
     return frozenset(unseen), frozenset(bound | unseen)
-
-
-def _stored(methods: Sequence[FunctionDef], untyped: Collection[str]) -> set[str]:
-    """Name the attributes a class's methods store a call of one of `untyped` in, on `self`.
-
-    Returns:
-      Them (`db`, for `self.db = get_repositories(session)`).
-
-    """
-    found: set[str] = set()
-    receiver: str
-    name: str
-    func: ast.expr
-    method: FunctionDef
-    for method in methods:
-        node: ast.AST
-        for node in walk(method):
-            match node:
-                case ast.Assign(
-                    targets=[ast.Attribute(value=ast.Name(id=receiver), attr=name)],
-                    value=ast.Call(func=func),
-                ) if receiver == _SELF and dotted(func) in untyped:
-                    found.add(name)
-                case _:
-                    pass
-    return found
 
 
 def _method(found: Own, owner: str, name: str) -> FunctionDef | None:

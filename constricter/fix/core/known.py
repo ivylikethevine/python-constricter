@@ -751,6 +751,8 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     values: frozenset[str] = frozenset()
     unions: Mapping[str, str] = field(default_factory=dict[str, str])
     untyped: frozenset[str] = frozenset()
+    # What its classes read on `self` of a base of theirs that no checker types (see `beyond.unseen`).
+    unseen: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     # The attributes its classes take bound to an empty container from their bases (see `beyond.emptied`).
     emptied: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     # Their functions it calls that declare a parameter a builtin container (see `Indirect.takers`).

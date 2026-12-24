@@ -7,6 +7,9 @@ and the installed packages, to the standard-library class its lines of bases end
 library class's, as `constricter.fix.core.inherited.Lineage.definer` then says. A package that
 declares no types is read for its classes' bases alone (`installed.unseen`). Two lines each ending
 at a library class give both, in order, where they share no ancestor.
+
+And what a file's classes take from another file's that its own tables can't show: the attributes
+bound to an empty container there (`emptied`), and those no checker types (`unseen`).
 """
 
 from collections.abc import Mapping, Sequence
@@ -14,15 +17,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from constricter.fix.core.inherited import SEVERAL, Beyond
-from constricter.fix.index import plain
+from constricter.fix.index import crossed, linked, plain
 from constricter.fix.index.modules import Index, Module, module_at, takes
 from constricter.fix.index.project import DEPTH
 from constricter.fix.index.stubs import installed
 from constricter.fix.libraries import stdlib
 from constricter.fix.values import classvars
+from constricter.fix.values.unseen_members import own_members
 
 if TYPE_CHECKING:
     from constricter.fix.index.stubs.declared import Class
+    from constricter.fix.values.unseen_members import Unseen
 
 _DOT: Final = "."
 _OBJECT: Final = "object"
@@ -145,4 +150,56 @@ def emptied(catalog: Index, path: Path) -> dict[str, Mapping[str, str]]:
                 kinds.update(module.emptied.get(defined.rpartition(_DOT)[2], {}))
         if kinds:
             found[name] = kinds
+    return found
+
+
+def unseen(catalog: Index, path: Path) -> dict[str, frozenset[str]]:
+    """Find what the file at `path`'s classes read on `self` of another file's that no checker types.
+
+    A base another checked file defines, anywhere in the class's order (see `crossed.above`), with
+    a property declaring no return, or an attribute its methods store a call of a function declaring
+    no return in (see `Module.unseen`): mealie's `self.repos`, under another file's
+    `BaseUserController`. Not one a class before it binds, the file's own classes among them.
+
+    Returns:
+      Each such class's, by its name; none for a file `catalog` doesn't have.
+
+    """
+    target: Module | None
+    if (target := module_at(catalog, path)) is None:
+        return {}
+    found: dict[str, frozenset[str]] = {}
+    name: str
+    for name in target.bases:
+        hidden: set[str] = _bound(target, name, frozenset())
+        members: set[str] = set()
+        module: Module
+        base: str
+        for module, base in crossed.above(catalog, (target, name)):
+            read: Unseen | None = module.unseen.get(base)
+            own: frozenset[str] = module.bound.get(base, frozenset())
+            if read is not None:
+                untyped: frozenset[str] = (
+                    linked.untyped_by(catalog, module) | module.unannotated if read.stores else frozenset()
+                )
+                members |= own_members(read, own, untyped) - hidden
+            hidden |= own
+        if members:
+            found[name] = frozenset(members)
+    return found
+
+
+def _bound(module: Module, name: str, seen: frozenset[str]) -> set[str]:
+    """Name what a class of `module`'s and its bases there bind in their bodies.
+
+    Returns:
+      The names; none for a class `seen` already (bases that cycle), or one that isn't the module's.
+
+    """
+    if name in seen or name not in module.bound:
+        return set()
+    found: set[str] = set(module.bound[name])
+    base: str
+    for base in module.bases.get(name, ()):
+        found |= _bound(module, base, seen | {name})
     return found

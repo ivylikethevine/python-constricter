@@ -6,6 +6,10 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix --infer-with` marks a hint `unseen` where its value rests on such a member of a base in
+  another checked file too: a property declaring no return, or an attribute stored from a call of
+  a function declaring none (`self.repos`, under another file's controller class).
+
 - `--infer-with mypy` asks mypy too, which has no language server: the project's own mypy, run once
   a round with its own settings and plugins, each file read through a copy with `reveal_type`
   written after each plain assignment to a name. What it reveals is a hint as the other checkers'
