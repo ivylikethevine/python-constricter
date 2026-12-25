@@ -1121,6 +1121,33 @@ top-level module with name "abc" is not supported`), twisted (Python 2 source: o
     most 2.45 (ctfd's 0.73 GB, 0.50 of them its check's); matplotlib 1.13, readthedocs 1.10,
     polar 0.91.
 
+  The run again with them, `super-mypy-12-24-2026-1225` (`c36f923`, no changes; 126 minutes on
+  16CPU/60GB, 4 jobs, 7 steps at once, the 49 minutes more inventree's tests: its released tests
+  failed 11 where the union's failed 10, so each step's fixes were tested, 8 minutes to 19 each,
+  where the first run implied them from the union's):
+  - mypy's step finished on all 49 corpora: 216,572 fixes from `--unsafe-fixes`'s 203,938, where
+    basedpyright's has 229,633, ty's 226,004 and pyrefly's 234,526, in 2,534 seconds of steps
+    against 3,901, 1,733 and 1,647. On the first run's 44, 150,856 from its 150,972, the two
+    reveals no longer hints. Twisted's has 7,673 fixes and strawberry-graphql's 1,041.
+  - It warned on three, as built, each step going on without mypy's hints: the standard library
+    (51,745 fixes), streamlink (1,495) and healthchecks (3,762). The union step finished on all 38
+    corpora that have one, those three's with the warning.
+  - The union's fixes on the 35 corpora of the comparison: 120,392, from the first run's 120,497
+    and the mega run's 119,996. Its sets on 36 packages: `agreed+checker` 6,083 checked, 8 blamed
+    (0.13 per 100), 98.4% of 5,830 held; `checker` 2,785 checked, 24 blamed (0.86, from 1.20),
+    95.4% held; `agreed+checker+unseen` 115 checked, 10 blamed, 80.7% held.
+  - No type error is blamed on a `ModuleType` or `UnionType[...]` annotation. The union step's new
+    errors are back at the mega run's on sqlalchemy (11) and beets (4), requests's 18 and
+    pydantic's 1 as in the first run. mypy's own step: 13 errors blamed on its hints, from 43, the
+    13 the reveals didn't explain; its new errors are `--unsafe-fixes`'s on sqlalchemy (1), mealie
+    (9) and beets (14). No step's tests differ from the released ones.
+  - Memory: every mypy step was sized from the first run's record, none from the new estimate,
+    and 37 of the 49 held more than given: by up to 1.3 GB (polar's 2.21 of 0.91, readthedocs's
+    3.43 of 2.14), and 4.6 on the standard library, sized from the step that had stopped. A step
+    that wants two CPUs and starts with one is given half its memory (`Slots.share`), a server's
+    share where each CPU has one, and half of what mypy's one process holds. This run's own fit
+    (`fit_hinted.py`, 44 steps): 0.09 GB, 271 and 34, the steps a median 1.15 of it.
+
 - **Checkers agreeing on a type the project's own checker doesn't see** (roadmap item 49).
   `agreed+checker` failed the blamed bar on the same 24 errors two mega runs running, of three
   causes, each read from the union step's new errors and the checkers' own hints
