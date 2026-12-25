@@ -23,7 +23,9 @@ str`, a class object's too), a partial type (`<partial list[?]>`), a type variab
 type naming two classes by one name (`a.Event | b.Event`) is no hint at all. Nor is what mypy
 reveals of a name that isn't a variable's: one bound to a module (`types.ModuleType`, an annotation
 that hides the module's members from mypy) and a union's alias (`types.UnionType[int, str]`, one
-that ends the alias).
+that ends the alias). Nor two or more literals alone (`Literal['left'] | Literal['right']`): mypy
+reveals an alias of literals as its members, a closed set the hint would widen to a type (`str`)
+that passes nowhere the alias is asked for.
 """
 
 import ast
@@ -39,7 +41,8 @@ _BUILTINS: Final = "builtins"
 _DOT: Final = "."
 _LITERAL: Final = "Literal"
 _OPTIONAL: Final = "Optional"
-_UNIONS: Final = frozenset({"Union", _OPTIONAL})
+_UNION: Final = "Union"
+_UNIONS: Final = frozenset({_UNION, _OPTIONAL})
 _TUPLE: Final = "tuple"
 _TYPED_DICT: Final = "TypedDict"
 _STRING: Final = "string"
@@ -58,7 +61,8 @@ def hint(text: str, own: str) -> tuple[str, Offered | None] | None:
 
     Returns:
       The type by its classes' bare names, with the imports they take, if any; `None` for a type
-      Python can't parse, a module's or a union alias's, or one naming two classes by one name.
+      Python can't parse, a module's or a union alias's, two or more literals alone, or one naming
+      two classes by one name.
 
     """
     try:
@@ -66,6 +70,8 @@ def hint(text: str, own: str) -> tuple[str, Offered | None] | None:
     except SyntaxError:
         return None
     if dotted(root.value if isinstance(root, ast.Subscript) else root) in _NOT_VARIABLES:
+        return None
+    if sum(_literals(root) or [0]) > 1:
         return None
     origins: _Origins = {}
     shown: str = ast.unparse(_read(root, origins))
@@ -78,6 +84,31 @@ def hint(text: str, own: str) -> tuple[str, Offered | None] | None:
         if module != own
     )
     return shown, (Offered(shown, imports) if imports else None)
+
+
+def _literals(node: ast.expr) -> list[int] | None:
+    """Count the values of each literal a revealed type is a union of, as mypy's versions print one.
+
+    `Literal['a'] | Literal['b']`, `Union[Literal['a'], Literal['b']]`, `Literal['a', 'b']`.
+
+    Returns:
+      Each literal's count; `None` where a member isn't a literal.
+
+    """
+    form: str | None = None
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name):
+        form = node.value.id
+    inner: list[ast.expr]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        inner = [node.left, node.right]
+    elif isinstance(node, ast.Subscript) and form == _UNION:
+        inner = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
+    elif isinstance(node, ast.Subscript) and form == _LITERAL:
+        return [len(node.slice.elts) if isinstance(node.slice, ast.Tuple) else 1]
+    else:
+        return None
+    counted: list[list[int] | None] = [_literals(each) for each in inner]
+    return None if None in counted else [count for each in counted if each is not None for count in each]
 
 
 def _written(found: re.Match[str]) -> str:

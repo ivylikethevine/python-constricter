@@ -15,7 +15,15 @@ Notable changes, newest first. Each release's full notes are generated from its 
   written after each plain assignment to a name. What it reveals is a hint as the other checkers'
   are, a guess applied with `--unsafe-fixes`; with django-stubs's plugin it types a model's fields
   and managers, which no other checker reads. A run mypy can't finish costs its hints alone, with a
-  warning saying what mypy said. `--max-fix` asks it only where `--infer-with` names it.
+  warning saying what mypy said. `--max-fix` asks it too, where it's installed and runs. What mypy
+  reads its own way is no hint: a module's name or a union's alias, an alias of literals revealed
+  as its members, and a name it reports an error on where its scope assigns it again (mypy types
+  a name by its first assignment).
+
+- `--fix --infer-with` takes no hint naming a type variable for a name its function raises, and
+  marks a hint `unseen` where its value is read through a name an earlier round of the same run
+  annotated by a guess from a function declaring no return (`repos: Repos = make(session)`, then
+  `repos.groups.get(...)`).
 
 - `--fix --infer-with` drops a checker's hint that names a class by another's name: a builtin's
   name its edit places in another module (pyrefly's `bool` for numpy's, written `np.bool` where the

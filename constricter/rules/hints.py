@@ -6,13 +6,13 @@ from collections.abc import Mapping
 from types import EllipsisType, NoneType
 from typing import TYPE_CHECKING, Final, TypeAlias
 
-from constricter.fix.core.known import Hints, Inference
+from constricter.fix.core.known import Guessed, Hints, Inference
 from constricter.fix.values import hinted
 from constricter.fix.values.doubts import Facts, bare, narrowing, none_tested, says_self, undeclared
 from constricter.fix.values.inference import foreign_compared
 from constricter.offences import UNSEEN
 from constricter.rules.scoped import Reading
-from constricter.source.annotations import dotted, is_composite, node_name
+from constricter.source.annotations import dotted, is_composite, node_name, words
 from constricter.source.flow import members
 from constricter.source.walked import walk
 from constricter.source.words import EVAL
@@ -88,7 +88,10 @@ def _unseen(scope: Reading, value: ast.expr | None) -> bool:
     what a method reads on `self` of a property declaring no return, or of an attribute stored from
     such a call (`self.repos.households.get_one(...)`: see `widened.unseen_members`). The value's
     root is followed through the calls, attributes, subscripts and awaits it's read through, and
-    the function's names bound once, by a plain assignment, to their values.
+    the function's names bound once, by a plain assignment, to their values. One of those names
+    an earlier round of this run annotated by a guess (`Hints.guessed`) is followed too: mypy,
+    which reads the call as `Any`, hints what's read from `repos` only once it's
+    `repos: AllRepositories`, and that annotation is no more checked than the call was.
 
     Returns:
       Whether it does.
@@ -99,7 +102,8 @@ def _unseen(scope: Reading, value: ast.expr | None) -> bool:
     untyped: _Untyped = (facts.untyped | facts.undeclared, facts.unseen.get(owner, frozenset()))
     if value is None or not any(untyped):
         return False
-    return _rooted(value, untyped, _assigned_once(scope.kind.function), frozenset())
+    guessed: Guessed = frozenset[tuple[int, str]]().union(*(found.guessed for found in scope.settings.hints))
+    return _rooted(value, untyped, _assigned_once(scope.kind.function, guessed), frozenset())
 
 
 def _rooted(node: ast.expr, untyped: _Untyped, assigned: _Values, seen: frozenset[str]) -> bool:
@@ -133,8 +137,11 @@ def _rooted(node: ast.expr, untyped: _Untyped, assigned: _Values, seen: frozense
             return False
 
 
-def _assigned_once(function: "FunctionDef | None") -> dict[str, ast.expr]:
+def _assigned_once(function: "FunctionDef | None", guessed: Guessed) -> dict[str, ast.expr]:
     """Find what a function's names bound once, by a plain assignment and nothing else, are bound to.
+
+    `guessed`: the names an earlier round annotated by a guess, by line: each one's assignment is
+    as plain as it was (see `_unseen`).
 
     Returns:
       Each such name's value; none at a module's level.
@@ -150,6 +157,13 @@ def _assigned_once(function: "FunctionDef | None") -> dict[str, ast.expr]:
             counts[node.id] = counts.get(node.id, 0) + 1
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             values[node.targets[0].id] = node.value
+        if (
+            isinstance(node, ast.AnnAssign)
+            and node.value is not None
+            and isinstance(node.target, ast.Name)
+            and (node.target.lineno, node.target.id) in guessed
+        ):
+            values[node.target.id] = node.value
     return {name: value for name, value in values.items() if counts.get(name) == 1}
 
 
@@ -282,7 +296,8 @@ def _misread(scope: Reading, name: str, annotation: str) -> bool:
     (`if opt is None`), a checker narrows it. And any hint for a name it returns where its
     signature says `Self`: the checker hints the class, which isn't `Self`. And a hint naming
     `Self` where its signature doesn't: pyrefly takes `self` for `Self` everywhere
-    (`type(self)(...)`, `self[mask]`), mypy only there, and for its class elsewhere.
+    (`type(self)(...)`, `self[mask]`), mypy only there, and for its class elsewhere. And one
+    naming a type variable for a name it raises (`_raised_variable`).
 
     Returns:
       Whether it is.
@@ -293,12 +308,35 @@ def _misread(scope: Reading, name: str, annotation: str) -> bool:
         return False
     if _SELF_WORD.search(annotation) is not None and not says_self(function):
         return True
+    if _raised_variable(scope, function, name, annotation):
+        return True
     if len(scope.inferred.members(annotation)) > 1:  # an alias of a union is one
         return name not in narrowing(function)
     return says_self(function) and any(
         isinstance(node.value, ast.Name) and node.value.id == name
         for node in ast.walk(function)
         if isinstance(node, ast.Return)
+    )
+
+
+def _raised_variable(scope: Reading, function: "FunctionDef", name: str, annotation: str) -> bool:
+    """Check whether a hint naming a type variable is for a name this scope's `function` raises.
+
+    langchain-core's `first_exception = r`, under `if isinstance(r, Exception):`, where `r` is an
+    `Output`: mypy prints a type variable narrowed by `isinstance` as the variable, so the hint is
+    `Output | None`, and `raise first_exception` then raises what's no exception.
+
+    Returns:
+      Whether it is.
+
+    """
+    if not scope.settings.facts.type_vars.intersection(words(annotation)):
+        return False
+    return any(
+        isinstance(raised, ast.Name) and raised.id == name
+        for node in walk(function)
+        if isinstance(node, ast.Raise)
+        for raised in (node.exc, node.cause)
     )
 
 

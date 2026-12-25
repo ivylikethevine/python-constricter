@@ -44,7 +44,7 @@ def test_a_class_is_shown_bare_and_its_module_offered(
         ("Union[builtins.int, builtins.str]", _USER, "int | str", ()),
         ("Optional[shapes.models.Shape]", _USER, "Shape | None", (_SHAPE_IMPORT,)),
         ("Literal['a?']?", _USER, "Literal['a?']", ()),
-        ("Literal[1, 'fallback=']", _USER, "Literal[1, 'fallback=']", ()),
+        ("Literal['fallback=']", _USER, "Literal['fallback=']", ()),
         ("Literal[Color.RED]", _USER, "Literal[Color.RED]", ()),
         ("Literal[colors.Color.RED]?", _USER, "Literal[Color.RED]", ("from colors import Color",)),
         (
@@ -84,6 +84,34 @@ def test_a_call_that_names_no_class_is_left_as_printed(text: str) -> None:
 def test_what_mypy_reveals_of_a_module_or_a_union_alias_is_no_hint(text: str) -> None:
     """Annotated so, a module's members are hidden from mypy, and the alias is no longer a type."""
     assert revealed.hint(text, _USER) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Literal['left'] | Literal['right']",
+        "Union[Literal['left'], Literal['right']]",
+        "Literal['left', 'right']",
+        "Literal[1]? | Union[Literal[2], Literal[colors.Color.RED]]",
+    ],
+)
+def test_two_or_more_literals_alone_are_no_hint(text: str) -> None:
+    """An alias of literals, revealed as its members: widened, it passes nowhere the alias is asked for."""
+    assert revealed.hint(text, _USER) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Literal['left']?", "Literal['left']"),
+        ("Literal['left'] | Literal['right'] | None", "Literal['left'] | Literal['right'] | None"),
+        ("Union[Literal['left'], builtins.int]", "Literal['left'] | int"),
+        ("builtins.list[Literal['left', 'right']]", "list[Literal['left', 'right']]"),
+    ],
+)
+def test_one_literal_or_literals_beside_another_type_are_a_hint(text: str, shown: str) -> None:
+    """Only a type that is literals and nothing else has none."""
+    assert revealed.hint(text, _USER) == (shown, None)
 
 
 def test_a_type_holding_modules_is_a_hint() -> None:

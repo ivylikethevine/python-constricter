@@ -86,6 +86,45 @@ def test_a_reveal_follows_each_plain_assignment_with_its_lines_to_itself() -> No
     lines.insert(1, "reveal_type(x)")
     assert shadow.text.decode(UTF8).split("\n") == lines
     assert shadow.places == {2: _ONE, 7: (3, 4 + len("é".encode(UTF8)))}
+    assert shadow.again == {}
+
+
+def test_a_name_with_an_error_where_its_assigned_again_has_no_hint(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A name is typed by its scope's first assignment: an error on any line of another leaves it none.
+
+    Not an error on the first, nor one on another scope's assignment to a name spelled the same.
+    """
+    fake_mypy(monkeypatch)
+    source: str = """\
+    a = {}  # reveals: builtins.dict[builtins.str, None]
+    if a:
+        a = {
+            "b": 1,  # errors
+        }  # reveals: builtins.dict[builtins.str, None]
+    c = 1  # errors  # reveals: builtins.int
+    c = 2  # reveals: builtins.int
+    def f(q):
+        a = q.a  # reveals: builtins.int
+        d = 1  # reveals: builtins.int
+        d = ""; e = 2  # errors
+    def g(q):
+        d = q.d  # reveals: builtins.str
+    """
+    shadow: reveal.Shadow | None = reveal.shadowed(textwrap.dedent(source))
+    assert shadow is not None
+    both: frozenset[tuple[int, int]] = frozenset({_ONE, (3, 5)})
+    assert shadow.again == {
+        4: both,
+        5: both,
+        6: both,
+        10: frozenset({(6, 1), (7, 1)}),
+        17: frozenset({(10, 5), (11, 5)}),
+    }
+    found: Hints = _asked(tmp_path, {_USER: source})[tmp_path / _USER][0]
+    assert found.types == {(6, 1): _INT, (7, 1): _INT, (9, 5): _INT, (13, 5): "str"}
 
 
 @pytest.mark.parametrize(
@@ -396,16 +435,19 @@ def test_a_mypy_from_elsewhere_reads_the_projects_environments_packages(
     assert told(None, "x = 3\n") == []
 
 
-def test_max_fix_asks_mypy_only_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every language server that runs; mypy, the project's own run whole each round, where it's named."""
+def test_max_fix_asks_mypy_where_it_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As a language server that runs: after them, or where it's named."""
+    found: set[str] = {"basedpyright", "ty", "pyrefly", MYPY}
 
-    def runs(_checker: str) -> bool:
-        return True
+    def runs(checker: str) -> bool:
+        return checker in found
 
     monkeypatch.setattr(_RUNS_TARGET, runs)
     servers: tuple[str, ...] = ("basedpyright", "ty", "pyrefly")
-    assert Options.parse(["--max-fix", "x.py"]).infer_with == servers
+    assert Options.parse(["--max-fix", "x.py"]).infer_with == (*servers, MYPY)
     assert Options.parse(["--max-fix", "--infer-with=mypy", "x.py"]).infer_with == (MYPY, *servers)
+    found.discard(MYPY)
+    assert Options.parse(["--max-fix", "x.py"]).infer_with == servers
 
 
 @pytest.mark.skipif(shutil.which(MYPY, path=str(Path(sys.executable).parent)) is None, reason=_NOT_INSTALLED)
@@ -439,3 +481,81 @@ def test_mypy_types_what_constricter_cant(
     assert not capsys.readouterr().out
     fixed: list[str] = ["    c: Color = Color.RED", "    w: Point = Point(1, 2)"]
     assert path.read_text(encoding=UTF8).splitlines()[-2:] == fixed
+
+
+@pytest.mark.skipif(shutil.which(MYPY, path=str(Path(sys.executable).parent)) is None, reason=_NOT_INSTALLED)
+def test_what_mypy_reads_its_own_way_is_no_hint_or_a_marked_one(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real thing, over its rounds.
+
+    A hint read through a name the round before guessed is `unseen`. None for an alias of
+    literals, for a name mypy has an error on where it's assigned again, nor for a raised name
+    whose type variable it narrowed to an exception.
+    """
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv(_VIRTUAL_ENV, raising=False)
+    source: str = """\
+    from typing import Generic, Literal, TypeAlias, TypeVar, overload
+
+    T = TypeVar("T")
+    Side: TypeAlias = Literal["left", "right"]
+
+
+    class Box(Generic[T]):
+        @overload
+        def pick(self, key: int) -> T: ...
+        @overload
+        def pick(self, key: str) -> str: ...
+        def pick(self, key):
+            return key
+
+        def batch(self) -> list[T]:
+            return []
+
+        def retried(self) -> None:
+            first = None
+            r: T
+            for r in self.batch():
+                if isinstance(r, Exception):
+                    first = first or r
+            if first:
+                raise first
+
+
+    class Repos:
+        @property
+        def boxes(self) -> Box[int]:
+            return Box()
+
+        @property
+        def sides(self) -> Box[Side]:
+            return Box()
+
+
+    def make():
+        return Repos()
+
+
+    def f(q) -> None:
+        repos = make()
+        picked = repos.boxes.pick(1)
+        chosen = repos.sides.pick(1)
+        info = {"version": None}
+        if q:
+            info = {"version": "1"}
+    """
+    path: Path = tmp_path / "module.py"
+    _ = path.write_text(textwrap.dedent(source), encoding=UTF8)
+    options: list[str] = ["--infer-with", MYPY, "--fix", "--unsafe-fixes", "--show-fixes", "--all-scopes"]
+    assert cli.main([*options, str(path)]) == cli.EXIT_FOUND
+    said: list[str] = [line.partition(": ")[2] for line in capsys.readouterr().out.splitlines()]
+    assert said[:-1] == [
+        "error: LVA001 local variable 'first' is not annotated where it's first bound",
+        "error: LVA001 local variable 'chosen' is not annotated where it's first bound",
+        "error: LVA001 local variable 'info' is not annotated where it's first bound",
+        "fixed 'repos': `Repos`, from `make`'s `return`s [constructor, returned]",
+        "fixed 'picked': `int`, from mypy's inferred type [checker, unseen]",
+    ]

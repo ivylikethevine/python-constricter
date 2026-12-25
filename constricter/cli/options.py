@@ -308,12 +308,7 @@ def _maximal(args: argparse.Namespace) -> argparse.Namespace:
         chosen: list[str] = cast("list[str]", args.infer_with)
         args.infer_with = [
             *chosen,
-            *(
-                checker
-                for checker, server in SERVERS.items()
-                # mypy only by name: no server's, but a whole run of the project's own each round.
-                if checker not in chosen and not server.reveals and runs(checker)
-            ),
+            *(checker for checker in SERVERS if checker not in chosen and runs(checker)),
         ]
     if cast("bool", args.max):
         args.level = Level.SUFFOCATE.name.lower()

@@ -5,8 +5,8 @@ from dataclasses import dataclass, field, replace
 from typing import TypeAlias, cast
 
 from constricter.cli.report import Result
-from constricter.fix.core.known import Hints, Observed, Returns
-from constricter.offences import Offence
+from constricter.fix.core.known import Guessed, Hints, Observed, Returns
+from constricter.offences import Edit, Offence
 from constricter.rules.checker import Coverage
 
 # The lines one round of `--fix` added to a file: for each, its cell (`None` outside a notebook)
@@ -89,6 +89,26 @@ def shifted(hints: Hints, rounds: Sequence[Added]) -> Hints:
         types={_shifted(where, rounds): text for where, text in hints.types.items()},
         offered={_shifted(where, rounds): offered for where, offered in hints.offered.items()},
         returns={_shifted(where, rounds): offered for where, offered in hints.returns.items()},
+        guessed=frozenset((_shifted((line, 0), rounds)[0], name) for line, name in hints.guessed),
+    )
+
+
+def guessed(run: FileRun) -> Guessed:
+    """Find the names a file's rounds of `--fix` annotated by a guess (not a notebook's).
+
+    Returns:
+      Each one's line in the text as the rounds left it, and itself (see `Hints.guessed`).
+
+    """
+    if not isinstance(run, CheckRun):
+        return frozenset()
+    return frozenset(
+        (_shifted((result.offence.line, 0), run.rounds)[0], result.offence.name)
+        for result in run.made
+        if result.offence.cell is None
+        and result.offence.edit is not None
+        and result.offence.edit.unsafe
+        and result.offence.edit.edit is Edit.ANNOTATE
     )
 
 

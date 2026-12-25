@@ -448,6 +448,72 @@ def test_a_hint_resting_on_a_call_of_a_function_declaring_no_return_is_marked() 
     }
 
 
+_GUESSED: Final = """
+def make(q):
+    return q
+
+
+def f(q) -> None:
+    repos: Repos = make(q)
+    group = repos.groups.get(q)
+    own: Repos = make(q)
+    other = own.groups.get(q)
+"""
+
+
+def test_a_hint_read_through_a_name_an_earlier_round_guessed_is_marked() -> None:
+    """A checker reads through the annotation as a declaration; one the file had is its author's."""
+    ends: dict[str, tuple[int, int]] = {"group": (8, 9), "other": (10, 9)}
+    types: dict[tuple[int, int], str] = dict.fromkeys(ends.values(), "int")
+    guessed: frozenset[tuple[int, str]] = frozenset({(7, "repos")})
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_GUESSED),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(CHECKER, types, guessed=guessed),)),
+    )
+    marked: dict[str, bool] = {
+        o.name: UNSEEN in o.edit.kinds for o in offences if o.edit is not None and o.name in ends
+    }
+    assert marked == {"group": True, "other": False}
+
+
+_RAISED: Final = """
+from typing import Generic, TypeVar
+
+Output = TypeVar("Output")
+
+
+class Runs(Generic[Output]):
+    def retried(self, q) -> None:
+        first = q.first()
+        cause = q.first()
+        kept = q.first()
+        plain = q.first()
+        if q:
+            raise first
+        if kept:
+            raise ValueError from cause
+        raise plain
+"""
+
+
+def test_a_hint_naming_a_type_variable_for_a_name_the_function_raises_is_no_fix() -> None:
+    """A type variable narrowed to an exception is printed as the variable; raised, or as the cause."""
+    ends: dict[str, tuple[int, int]] = {"first": (9, 13), "cause": (10, 13), "kept": (11, 12)}
+    types: dict[tuple[int, int], str] = {**dict.fromkeys(ends.values(), "Output"), (12, 13): "ValueError"}
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_RAISED),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(CHECKER, types),)),
+    )
+    assert {o.name: o.fix for o in offences if o.name in {*ends, "plain"}} == {
+        "first": None,
+        "cause": None,
+        "kept": "Output",
+        "plain": "ValueError",
+    }
+
+
 _UNSEEN_MEMBERS: Final = """
 import other
 from functools import cached_property

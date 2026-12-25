@@ -576,6 +576,10 @@ class Offered(NamedTuple):
     imports: tuple[str, ...] = ()
 
 
+# Names of a file, each by its line (from 1) and itself (see `Hints.guessed`).
+Guessed: TypeAlias = frozenset[tuple[int, str]]
+
+
 class Hints(NamedTuple):
     """A type checker's inlay hints for one file (`--infer-with`): which checker, and each type.
 
@@ -593,6 +597,9 @@ class Hints(NamedTuple):
     kind: str = "checker"
     # A traced run's: what each function returned, by where its `def` starts (see `traced.hints`).
     returns: Mapping[tuple[int, int], Offered] = Empty()
+    # The names the run's earlier rounds of `--fix` annotated by a guess: a checker reads through
+    # one as if the file's author had declared it.
+    guessed: Guessed = frozenset()
 
 
 # An argument's type, and what it rests on if it's a guess (`FIX_KINDS`; none: it's certain).

@@ -33,7 +33,8 @@ that share of `hints.MEMORY`,
 rounded up to whole servers of its largest checker, one a CPU held, and never under what the step
 held in its last run (`--infer-memory`, `Wanted.hinted`); with all it wants, the default. Only one
 whose last run took `_BRIEF` seconds at most starts short: it keeps what it started with, so a long
-one on one CPU would hold the run's end (stripe's basedpyright, 36 minutes). The timed steps
+one on one CPU would hold the run's end (stripe's basedpyright, 36 minutes). And not one asking
+only a checker with no server (mypy), whose one run holds its memory on any CPUs. The timed steps
 (`timing`, `profile`) want every CPU, so nothing runs beside the check timed: the run starts them
 last, one at a time.
 
@@ -603,14 +604,17 @@ class Plan(NamedTuple):
 
         As few as hold, by their share of `hints.MEMORY`, one server of each of its checkers for
         the tree's files (`Server.fitting`): fewer, and a server's heap would be capped under what
-        it holds.
+        it holds. A checker with no server (`Server.reveals`, mypy) has no share to start on: its
+        one run holds what it holds whatever the step's CPUs, so a step asking it alone starts
+        with all it wants.
 
         Returns:
-          Them, and the bytes of one of its largest checker's servers; 0 and 0 for one asking none.
+          Them, and the bytes of one of its largest checker's servers; 0 and 0 for one asking none
+          that has a server.
 
         """
         named: list[Server]
-        if not (named := self._named(step)):
+        if not (named := [server for server in self._named(step) if not server.reveals]):
             return 0, 0
         size: int = _size(tree.root)
         one: int = max(server.memory + server.per_byte * size for server in named)

@@ -5,10 +5,10 @@
 ARGUMENTS is the file `reveal` writes: `--shadow-file`, a file and its shadow, for each file, then
 the files. In a shadow, a `reveal_type(name)` is answered by the comment ending the line before it:
 `# reveals: T` reveals `T`, `# reveals: T ;; U` first `T` then `U` (a function checked twice), and
-no such comment `Any`. An error is always printed too, and a type revealed in a file nobody asked
-about. With `FAKE_MYPY_LOG` set, its arguments (`argv`), its working directory (`cwd`, a list of
-the one), the files named to it (`sources`) and those whose shadow is empty (`empty`) are written
-there as JSON.
+no such comment `Any`. A line with `# errors` has an error. One is always printed for line 1 too,
+and a type revealed in a file nobody asked about. With `FAKE_MYPY_LOG` set, its arguments (`argv`),
+its working directory (`cwd`, a list of the one), the files named to it (`sources`) and those whose
+shadow is empty (`empty`) are written there as JSON.
 
 Behaviours: `columns` (each note has its column, as `show_column_numbers` prints it), `fail` (it
 says why on standard error and exits 2), `block` (it prints an error and exits 2), `crash` (it
@@ -34,6 +34,7 @@ _SHADOW: Final = "--shadow-file"
 _UTF8: Final = "utf-8"
 _REVEAL: Final = re.compile(r"\s*reveal_type\((\w+)\)")
 _REVEALS: Final = re.compile(r"#\s*reveals:\s*(.+?)(?:\s+#.*)?$")  # up to any comment after it
+_ERRORS: Final = "# errors"
 _BLOCKED: Final = 2  # mypy's exit status for a run it couldn't finish
 _FOREVER: Final = 60.0
 
@@ -72,23 +73,28 @@ def main(argv: list[str]) -> int:
         _ = sys.stdout.write("Traceback (most recent call last):\nAssertionError: no such node\n")
         _ = sys.stderr.write("user.py:1: error: INTERNAL ERROR -- Please try using mypy master\n")
         return _BLOCKED
-    column: str = ":5" if _COLUMNS in argv else ""
     index: int
     for index in shadows:
-        name: str = arguments[index + 1]
-        lines: list[str] = Path(arguments[index + 2]).read_text(encoding=_UTF8).split("\n")
-        number: int
-        line: str
-        for number, line in enumerate(lines, 1):
-            if _REVEAL.fullmatch(line) is None:
-                continue
-            said: re.Match[str] | None = _REVEALS.search(lines[number - 2])
-            kind: str
-            for kind in (said[1] if said is not None else "Any").split(" ;; "):
-                _ = sys.stdout.write(f'{name}:{number}{column}: note: Revealed type is "{kind.strip()}"\n')
-        _ = sys.stdout.write(f'{name}:1: error: Name "nothing" is not defined  [name-defined]\n')
+        _answer(arguments[index + 1], Path(arguments[index + 2]), ":5" if _COLUMNS in argv else "")
     _ = sys.stdout.write('elsewhere.py:1: note: Revealed type is "int"\n')
     return 1
+
+
+def _answer(name: str, shadow: Path, column: str) -> None:
+    """Print what a file's `shadow` says of it: its errors and its revealed types, then one more error."""
+    lines: list[str] = shadow.read_text(encoding=_UTF8).split("\n")
+    number: int
+    line: str
+    for number, line in enumerate(lines, 1):
+        if _ERRORS in line:
+            _ = sys.stdout.write(f"{name}:{number}{column}: error: Incompatible types  [assignment]\n")
+        if _REVEAL.fullmatch(line) is None:
+            continue
+        said: re.Match[str] | None = _REVEALS.search(lines[number - 2])
+        kind: str
+        for kind in (said[1] if said is not None else "Any").split(" ;; "):
+            _ = sys.stdout.write(f'{name}:{number}{column}: note: Revealed type is "{kind.strip()}"\n')
+    _ = sys.stdout.write(f'{name}:1: error: Name "nothing" is not defined  [name-defined]\n')
 
 
 if __name__ == "__main__":

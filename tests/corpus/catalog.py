@@ -61,6 +61,9 @@ class Suite(NamedTuple):
     # How many of its fixed test runs go side by side, each on a checkout of its own: for tests in
     # one process that mostly wait (`suite_steps.tests`). Not a suite whose tests bind a port.
     at_once: int = 1
+    # Files of its checkout a fix's copy takes with its settings (`launch.copied`), relative to it:
+    # what its settings read as a type checker's plugin loads them (healthchecks's changelog).
+    copied: tuple[str, ...] = ()
 
 
 class Entry(NamedTuple):
@@ -122,6 +125,7 @@ def _suite(pinned: _Table) -> Suite:
         tuple(cast("dict[str, str]", pinned.get("differs", {})).items()),
         parts,
         cast("int", pinned.get("at-once", 1)),
+        tuple(cast("list[str]", pinned.get("copied", []))),
     )
 
 

@@ -26,6 +26,8 @@
 #                       as many at once as it has workers, their outcomes added up. `at-once`: how
 #                       many of its fixed runs go side by side, each on a checkout of its own (1),
 #                       for tests in one process that mostly wait; not where they bind a port.
+#                       `copied`: files of its checkout a fix's copy takes with its settings, which
+#                       read them as a type checker's plugin loads them.
 #
 # [sets]                each set's corpora, or other sets, which stand for theirs.
 #
@@ -1154,6 +1156,7 @@ requires = ["matplotlib==3.11.2"]
 # writes an empty `hc/local_settings.py` before mypy, which reports the import of the missing file
 # here: one error, the same after every fix. `pycurl` builds from source, on libcurl's headers.
 # `manage.py test` is its `script` too: a traced run runs it, where it would trace nothing else.
+# `hc/settings.py` reads its version from `CHANGELOG.md`, and mypy's django-stubs plugin imports it.
 [corpus.healthchecks]
 why = "an application: Django models, views and forms of its own"
 version = "5.1"
@@ -1167,6 +1170,7 @@ install = ["pip -r requirements.txt -r requirements-dev.txt"]
 tests = "!python manage.py test"
 script = "manage.py test"
 checks = ["mypy --strict --show-traceback hc"]
+copied = ["CHANGELOG.md"]
 
 # An application (AGPL-3.0, measured here, not shipped): FastAPI on SQLAlchemy 2's `Mapped` columns
 # and Pydantic schemas, Python 3.14 alone. Its CI's `pytest -n auto --dist loadfile` on SQLite, its

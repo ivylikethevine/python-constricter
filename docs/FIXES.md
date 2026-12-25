@@ -995,7 +995,11 @@ doesn't bind it, as a server's hint says where its class is defined; a named tup
 fields is its class, and a function's signature, a class object or a partial type no hint. Nor is
 what mypy reveals of a name bound to a module (`types.ModuleType`, an annotation that would hide
 the module's members) or to a union's alias (`types.UnionType[int, str]`, one that would end the
-alias). The
+alias). Nor two or more literals alone (`Literal['left'] | Literal['right']`): mypy reveals an
+alias of literals as its members, which the hint would widen to a `str` that passes nowhere the
+alias is asked for. Nor any type for a name mypy reports an error on where its scope assigns it
+again: mypy types a name by its first assignment (`info = {"version": None}`, a
+`dict[str, None]`) and rejects the others, where another checker joins them. The
 bodies of unannotated functions are checked too (`--check-untyped-defs`), where every name would
 else be `Any`. Files are named to mypy themselves, whatever its `files` and `exclude` settings
 say: one that doesn't parse is left out, as is a second file of a module name it has (two
@@ -1004,8 +1008,7 @@ empty file in its place. A run mypy can't
 finish (a plugin it can't import, a setting it can't read, an error of its own) costs its hints
 alone: the command warns, with what mypy said, doesn't run it again, and goes on with the other
 checkers' hints. A mypy that can't be started stops the command, as a server's failure does.
-`--max-fix`, which asks every installed checker's server, asks mypy only where `--infer-with`
-names it.
+`--max-fix` asks mypy too, where one is found and runs.
 
 A hint is used only as an annotation the file can hold:
 
@@ -1030,7 +1033,9 @@ A hint is used only as an annotation the file can hold:
   `tuple[str, ...]` and rejects the precise type declared, the elements beside the unpacked part
   widen to it (`tuple[str, ...]`), or the hint is dropped where one is of another type;
 - a type variable of the module's is a fix only where the function's signature, or its class's
-  bases, name it: anywhere else it's unbound;
+  bases, name it: anywhere else it's unbound. And never for a name the function raises
+  (`raise first`, or `from first`): mypy prints a type variable narrowed to an exception by
+  `isinstance` as the variable;
 - anything vague (`Any`, `list[Unknown]`), not an annotation (`Module("os")`, a signature), as deep
   as LVA006 reports or as long a tuple as LVA011 does, a bare `None`, or one with `Never` or
   `NoReturn` in it (an empty display's `list[Never]`), is dropped;
@@ -1070,7 +1075,10 @@ A hint is used only as an annotation the file can hold:
   own, or another checked file's), read through attributes, calls, subscripts and the function's
   names bound once (`repos = get_repositories(session)`, then `repos.groups.get(...)`), is marked
   `unseen`, a set of its own: mypy reads such a call as `Any`, so the type is one a project checked
-  by mypy never saw. So is one resting on what a method reads on `self` of a property (or a
+  by mypy never saw. One of those names an earlier round of the same run annotated by a guess
+  (`repos: AllRepositories = get_repositories(session)`) is followed as it was before: mypy hints
+  what's read from it only then, through an annotation no more checked than the call. So is one
+  resting on what a method reads on `self` of a property (or a
   `cached_property`) declaring no return, or of an attribute a method stores such a call in
   (`self.repos.groups.get(...)`, `self.db = get_repositories(session)`): the class's own, or a
   base's, in the module or another checked file, that no class before it binds;

@@ -21,6 +21,7 @@ _BIG: Final = "big"
 _CELERY: Final = "celery"
 _DASK: Final = "dask"
 _INFER_BASEDPYRIGHT: Final = "infer-basedpyright"
+_INFER_MYPY: Final = "infer-mypy"
 _INFER_TY: Final = "infer-ty"
 _PATIENCE: Final = "_PATIENCE"
 _TESTS_INFER_UNION: Final = "tests-infer-union"
@@ -364,3 +365,11 @@ def test_a_hinted_step_starts_with_as_few_cpus_as_hold_one_server_of_each_checke
     )
     waits: sizing.Wanted = long.wanted(tree, _INFER_BASEDPYRIGHT)
     assert (waits.cpus, waits.least, waits.servers, waits.hinted(1)) == (4, 0, 0, 0)
+    # mypy has no server: its one run holds its memory on any CPUs, so its step starts with all of it.
+    alone: sizing.Plan = plan._replace(
+        run=parse({"steps": {"infer-with": ["basedpyright", "mypy"]}}),
+        before={**before, ("dask", _INFER_MYPY): sizing.Before(1.2, 60.0, 2 * sizing.GIB)},
+    )
+    whole: sizing.Wanted = alone.wanted(tree, _INFER_MYPY)
+    assert (whole.cpus, whole.least, whole.servers, whole.memory) == (2, 0, 0, int(2 * sizing.GIB * 1.25))
+    assert alone.wanted(tree, INFER_UNION).least == hinted.least  # the union's by its servers, as before

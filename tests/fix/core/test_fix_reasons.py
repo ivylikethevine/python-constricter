@@ -8,11 +8,13 @@ import pytest
 
 from constricter import check_source
 from constricter.cli import command as cli
+from constricter.cli import runs
 from constricter.cli.config import FIX_GUESSES
 from constricter.cli.options import Guesses
 from constricter.cli.report import Result
-from constricter.cli.runs import CheckRun, merged
-from constricter.offences import Level, Offence
+from constricter.cli.runs import Added, CheckRun, CoverageRun, merged, shifted
+from constricter.fix.core.known import Hints
+from constricter.offences import Edit, Fix, Level, Offence
 from constricter.source.words import UTF8
 
 _LITERAL: Final = {"kinds": ["literal"], "imports": list[str]()}  # a literal's fix: no import
@@ -191,6 +193,27 @@ def test_a_later_rounds_fixes_are_placed_where_they_were_before_the_first() -> N
     cells: CheckRun = CheckRun(rounds=(((1, 2),),))
     in_cells: CheckRun = cast("CheckRun", merged(cells, CheckRun(made=[_made(3, 1), _made(3, 2)])))
     assert [made.offence.line for made in in_cells.made] == [2, 3]
+
+
+def test_the_names_a_files_rounds_guessed_are_where_its_text_has_them_now() -> None:
+    """Past the lines the rounds added: a guess written after its name, not in a notebook's cell."""
+    guess: Fix = Fix("int", unsafe=True)
+    edits: list[tuple[int, str, Fix, int | None]] = [
+        (3, "a", guess, None),
+        (5, "b", Fix("int"), None),  # certain
+        (6, "c", guess._replace(edit=Edit.DECLARE), None),  # on a line of its own
+        (7, "d", guess, 1),
+    ]
+    made: list[Result] = [
+        Result(Path("demo.py"), Offence(line, 4, name, edit=edit, cell=cell), Level.STRICT, fixed=True)
+        for line, name, edit, cell in edits
+    ]
+    added: tuple[Added, ...] = (((None, 1), (None, 4)),)
+    assert runs.guessed(CheckRun(made=made, rounds=added)) == {(4, "a")}
+    assert runs.guessed(CoverageRun()) == frozenset()
+    # A cycle's file, checked again within a round: its hints' guessed names move with them.
+    hints: Hints = Hints("mypy", {(3, 5): "int"}, guessed=frozenset({(3, "a"), (9, "z")}))
+    assert shifted(hints, added).guessed == {(4, "a"), (11, "z")}
 
 
 _GUESSED: Final = """\

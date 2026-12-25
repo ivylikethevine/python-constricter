@@ -179,6 +179,20 @@ def test_a_copy_keeps_its_checkouts_settings_and_is_given_the_rest(tmp_path: Pat
     where = launch.copied(Tree(_PKG, "1", checkout / "pkg"), tmp_path / "sdist")[0]
     assert sorted(path.name for path in where.cwd.iterdir()) == sorted(["pkg", *_EVERY])
     assert (where.cwd / _PYRIGHT).read_text(encoding=UTF8) == _EMPTY
+    # And the files its suite names, which its settings read: one it has, under its folder.
+    (checkout / "docs").mkdir()
+    _ = (checkout / "docs" / "VERSION").write_text(_OWN, encoding=UTF8)
+    suite: catalog.Suite = catalog.Suite("", "1", "pkg", (), (), copied=("docs/VERSION", "none.md"))
+    where = launch.copied(Tree(_PKG, "1", checkout / "pkg", checkout, suite=suite), tmp_path / "named")[0]
+    assert sorted(path.name for path in where.cwd.iterdir()) == [
+        "docs",
+        "pkg",
+        _PROJECT,
+        _PYREFLY,
+        _SETUP,
+        _TY,
+    ]
+    assert (where.cwd / "docs" / "VERSION").read_text(encoding=UTF8) == _OWN
 
 
 def test_a_runs_path_starts_with_its_environments_python_alone(tmp_path: Path) -> None:

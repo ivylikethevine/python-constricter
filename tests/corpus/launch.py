@@ -70,9 +70,10 @@ def copied(tree: Tree, to: Path) -> tuple[Place, list[Path]]:
 
     With its stubs (`_stubs`), which a check reads for a module beside its source or, for a compiled
     one, alone, and the checkout's settings (`pyproject.toml`, and the type checkers' own files,
-    which `--infer-with` starts them under), so the copy is checked as the tree is. A checker the
-    copy has no settings for is given empty ones, an sdist's copy too (`checker_settings.own`):
-    its root is then the copy, not this project above it.
+    which `--infer-with` starts them under), so the copy is checked as the tree is; and the files
+    its suite names (`Suite.copied`), which those settings read. A checker the copy has no settings
+    for is given empty ones, an sdist's copy too (`checker_settings.own`): its root is then the
+    copy, not this project above it.
 
     Returns:
       The copy's place, and each copied file that compiles.
@@ -93,9 +94,11 @@ def copied(tree: Tree, to: Path) -> tuple[Place, list[Path]]:
         copy.parent.mkdir(parents=True, exist_ok=True)
         _ = shutil.copyfile(source, copy)
     to.mkdir(parents=True, exist_ok=True)
+    named: tuple[str, ...] = tree.suite.copied if tree.suite is not None else ()
     name: str
-    for name in checker_settings.FILES if tree.base else ():
+    for name in (*checker_settings.FILES, *named) if tree.base else ():
         if (cast("Path", tree.base) / name).is_file():
+            (to / name).parent.mkdir(parents=True, exist_ok=True)
             _ = shutil.copyfile(cast("Path", tree.base) / name, to / name)
     _ = checker_settings.own(to)
     return Place(to, target, tree.environment), valid

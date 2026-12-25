@@ -1148,6 +1148,50 @@ top-level module with name "abc" is not supported`), twisted (Python 2 source: o
     share where each CPU has one, and half of what mypy's one process holds. This run's own fit
     (`fit_hinted.py`, 44 steps): 0.09 GB, 271 and 34, the steps a median 1.15 of it.
 
+  Built from that run:
+  - A step asking only a checker with no server starts with all it wants (`Plan._hinted`): mypy's
+    one run holds its memory on any CPUs, so there's no server's share to start short on. Not run
+    since: the next run's mypy steps show what they're given.
+  - A corpus's suite names the files of its checkout a fix's copy takes with its settings
+    (`copied`, `launch.copied`): healthchecks's `CHANGELOG.md`. With it mypy's run finishes there:
+    4,117 fixes from the 3,762 without its hints, no warning (`second_pass_copy.py`, 27 seconds in
+    one process on 16CPU/60GB).
+  - `--max-fix` asks mypy too, where one is found and runs: a run it can't finish no longer stops
+    the command.
+
+  The 13 errors blamed on mypy's hints, read in each corpus's source, with mypy on the shapes:
+  - requests's 3 and pydantic's 1: mypy types a name by its first assignment and reports the
+    others as errors of its own, where pyright, both projects' checker, joins them
+    (`charset_normalizer_info = {"version": None}`, then a `str`'s; `chunks`, bytes then decoded;
+    `netrc_locations`, a tuple or a generator; `rebuilt_extra_info`, optional in its other branch).
+  - langchain-core's 4: `Runnable.batch` declares `list[Output]` whatever `return_exceptions`, and
+    mypy reveals a type variable narrowed by `isinstance(r, Exception)` as the variable, so the
+    name later raised is `Output | None`.
+  - mealie's 2: `prefs` and `group` rest on `repos`, a local an earlier round typed by a guess
+    (`get_repositories` declares no return), which mypy then reads through: code mealie's own mypy
+    never checked.
+  - beets's 2: `dist_color = match.distance.color`, a property declaring `ColorName`, an alias of
+    14 string literals; mypy reveals the literals, the hint widens them to `str`, and `colorize`
+    takes the alias.
+  - sphinx's 1: `ast.parse(..., mode='func_type')` is an `ast.FunctionType`, as typeshed has it;
+    sphinx's `signature_from_ast` declares that parameter an `ast.FunctionDef`.
+
+  Built from them, each cause but sphinx's, and checked on a copy of its corpus
+  (`second_pass_copy.py CORPUS --unsafe-fixes --infer-with=mypy`, one process on 16CPU/60GB,
+  against the run's step; of the five corpora's 8,140 fixes 14 are gone, 9 of them the names
+  read):
+  - A name mypy reports an error on, on a line where its scope assigns it again, has no hint from
+    it (`reveal.Shadow.again`). requests's three names and pydantic's one are left unfixed: 218
+    fixes from 222, and 1,764 from 1,769.
+  - A hint naming a type variable is no fix for a name its function raises, or raises from
+    (`rules.hints`, any checker's). langchain-core's four are left unfixed: 2,247 from 2,251.
+  - A hint read through a name an earlier round of the run annotated by a guess is `unseen`, the
+    names told to the next round with its hints (`Hints.guessed`, `runs.guessed`): the annotation
+    is followed to the call it's bound to, as the plain assignment was. mealie's `prefs` and both
+    its `group`s are `checker+unseen`, its 2,651 fixes the same.
+  - Two or more literals alone, as mypy reveals an alias of them, are no hint (`revealed.hint`).
+    beets's `dist_color` is left unfixed: 1,246 from 1,247.
+
 - **Checkers agreeing on a type the project's own checker doesn't see** (roadmap item 49).
   `agreed+checker` failed the blamed bar on the same 24 errors two mega runs running, of three
   causes, each read from the union step's new errors and the checkers' own hints

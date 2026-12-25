@@ -133,6 +133,7 @@ def test_a_django_suite_run_by_manage_py_is_traced_by_its_script() -> None:
     suite: catalog.Suite = cast("catalog.Suite", catalog.load().entries[_HEALTHCHECKS].suite)
     assert suite.script == ("manage.py", "test")
     assert corpus_suite.traceable(suite)
+    assert suite.copied == ("CHANGELOG.md",)  # what its settings read: a fix's copy takes it too
 
 
 def test_an_installed_corpus_is_the_version_the_corpus_group_pins() -> None:

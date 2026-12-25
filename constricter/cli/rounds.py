@@ -14,10 +14,10 @@ from constricter.cli import collecting, schedule
 from constricter.cli.options import Guesses, Mode, Options
 from constricter.cli.paths import STDIN
 from constricter.cli.reading import READ_ERRORS, read_text
-from constricter.cli.runs import CheckRun, FileRun, merged
+from constricter.cli.runs import CheckRun, FileRun, guessed, merged
 from constricter.cli.workers import Workers, running, started
 from constricter.empty import Empty
-from constricter.fix.core.known import Callee, Hints, Outside
+from constricter.fix.core.known import Callee, Guessed, Hints, Outside
 from constricter.fix.index import callers, crossed, decorated, loose, plain, project
 from constricter.fix.index.stubs import installed
 from constricter.offences import UNANNOTATED_ATTRIBUTE, UNANNOTATED_PARAMETER, Edit, Fix
@@ -194,7 +194,11 @@ def _round(
         how.check,
         how.options,
         how.session,
-        _Known(modules, {at: held[i] for at, i in enumerate(which) if i in held}),
+        _Known(
+            modules,
+            {at: held[i] for at, i in enumerate(which) if i in held},
+            {paths[i]: guessed(runs[i]) for i in which},
+        ),
     )
     fresh: list[tuple[int, FileRun]] = [
         (index, run) for index, run in zip(which, redone, strict=True) if run is not held.get(index)
@@ -319,7 +323,7 @@ def _checked_more(
         how.check,
         how.options,
         how.session,
-        _Known(modules),
+        _Known(modules, guessed={paths[at]: guessed(runs[at]) for at in which}),
     )
     at: int
     run: FileRun
@@ -350,11 +354,13 @@ def _calling(
 class _Known(NamedTuple):
     """What a round of checks knows of the files: the index (`None`: index them), and their kept runs.
 
-    `kept`: see `schedule.Rounds`, by the index of each file in the round's.
+    `kept`: see `schedule.Rounds`, by the index of each file in the round's. `guessed`: the names
+    the earlier rounds annotated by a guess in each file (see `runs.guessed`), which its hints say.
     """
 
     modules: project.Index | None = None
     kept: Mapping[int, FileRun] = Empty()
+    guessed: Mapping[Path, Guessed] = Empty()
 
 
 _FIRST: Final = _Known()  # a run's first round: the files indexed, none kept
@@ -375,6 +381,12 @@ def checked_all(
     """
     # Before a worker starts: one forked while the servers' threads run could wait on a lock one holds.
     hinted: _Hinted = {} if session is None else session.hints(_texts(paths))
+    hinted = {
+        path: tuple(found._replace(guessed=known.guessed[path]) for found in each)
+        if known.guessed.get(path)
+        else each
+        for path, each in hinted.items()
+    }
     if options.input.trace is not None:
         hinted = traced.merged(hinted, traced.load(options.input.trace), paths)
     coverage: bool = options.mode is Mode.COVERAGE  # needs nothing from the other files
