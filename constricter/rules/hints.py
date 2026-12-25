@@ -229,11 +229,27 @@ def _usable(scope: Reading, target: ast.Name, value: ast.expr | None, found: Hin
         or _misread(scope, target.id, typed)
         or _foreign_bool(scope, value, typed)
         | _misbinds(scope, target.id, typed)
-        # Each of those reads the hint alone, so all three are asked.
+        # Each of those reads the hint alone, so all four are asked.
         | _holds_its_type(value, typed)
+        | _aliased_class(scope, value, typed)
     ):
         return None
     return typed
+
+
+def _aliased_class(scope: Reading, value: ast.expr | None, annotation: str) -> bool:
+    """Check whether a hint for a call's result names an alias of a class's type.
+
+    uvicorn's `instance = self.app(scope)`, `app` an `ASGI2Application` (`type[ASGI2Protocol]`):
+    basedpyright prints the instance by the alias its class was read through, which as an
+    annotation names the class itself.
+
+    Returns:
+      Whether it does, whole or as a member of its union.
+
+    """
+    named: frozenset[str] = members(annotation) or frozenset({annotation})
+    return isinstance(value, ast.Call) and bool(named & scope.settings.facts.class_aliases)
 
 
 def _holds_its_type(value: ast.expr | None, annotation: str) -> bool:

@@ -104,6 +104,7 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         hints=hints,
         type_vars=project.type_vars(modules, path),
         defaulted=project.defaulted(modules, path),
+        class_aliases=project.class_aliases(modules, path),
         returned=_returned(modules, path, imported.returned, side),
         guarded=guarded,
         generics=imported.generics | own.generics,

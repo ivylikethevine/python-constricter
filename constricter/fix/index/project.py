@@ -62,6 +62,7 @@ CLASS: Final = "class"
 INERT: Final = "inert"  # a decorator or metaclass that leaves a class plain (see `source.inert`)
 ALIAS: Final = "alias"  # a type alias (see `modules.Module.aliases`)
 _TYPE_VAR: Final = "type variable"
+_CLASS_ALIAS: Final = "class alias"  # an alias of a class's type (see `modules.Module.class_aliases`)
 RETURNED: Final = "returned"  # an unannotated function its `return`s type
 UNANNOTATED: Final = "unannotated"  # an unannotated function, typed or not
 PARTIAL: Final = "partial"  # a function whose declared return only an unpacking can use
@@ -267,6 +268,7 @@ _KINDS: Final[Mapping[str, _Defined]] = {
     INERT: lambda module: module.inert,
     SIGNATURES: lambda module: module.signatures,
     _TYPE_VAR: lambda module: module.type_vars,
+    _CLASS_ALIAS: lambda module: module.class_aliases,
 }
 
 
@@ -285,6 +287,27 @@ def type_vars(catalog: Index, path: Path) -> frozenset[str]:
         return frozenset()
     return frozenset(
         local for local in {*target.names, *target.guarded} if is_type_var(catalog.modules, target, local)
+    )
+
+
+def class_aliases(catalog: Index, path: Path) -> frozenset[str]:
+    """Find the names the file at `path` imports that alias a class's type where they're defined.
+
+    `ASGI2Application`, a `type[ASGI2Protocol]` in another checked file: followed through
+    re-exports, and through what the file imports for type checking alone.
+
+    Returns:
+      Them, as the file binds them; none for a file `catalog` doesn't have.
+
+    """
+    target: Module | None
+    if (target := module_at(catalog, path)) is None:
+        return frozenset()
+    origins: dict[str, Origin] = {**target.guarded, **target.names}
+    return frozenset(
+        local
+        for local, origin in origins.items()
+        if origin[0] != target.name and definition(catalog.modules, origin, _CLASS_ALIAS) is not None
     )
 
 

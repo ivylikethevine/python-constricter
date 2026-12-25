@@ -727,6 +727,35 @@ def test_a_hint_naming_what_its_display_holds_as_a_type_is_no_fix() -> None:
     }
 
 
+_ALIASED: Final = """
+class Runs:
+    pass
+
+
+Application = type[Runs]
+
+
+def f(app: Application, pick) -> None:
+    instance = app()
+    maybe = app()
+    count = pick()
+"""
+
+
+def test_a_hint_naming_an_alias_of_a_class_type_for_a_calls_result_is_no_fix() -> None:
+    """A call's result printed by the alias its class was read through names the class, not the instance."""
+    types: dict[tuple[int, int], str] = {
+        (10, 12): "Application",
+        (11, 9): "Application | None",
+        (12, 9): "int",
+    }
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_ALIASED),
+        outside=Outside(hints=(Hints(TY, types),)),
+    )
+    assert {o.name: o.fix for o in offences} == {"instance": None, "maybe": None, "count": "int"}
+
+
 _LATER: Final = """
 def f(pairs, again, unknown) -> None:
     item = "a"

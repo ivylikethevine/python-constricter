@@ -23,7 +23,7 @@ from constricter.fix.index import annotated, bindings, own_stubs, used
 from constricter.fix.index.origins import guarded_origins, inner_origins, origins_of, skipped, starred
 from constricter.fix.index.params import Param, open_functions
 from constricter.fix.index.stubs.declared import Declarations, Signature, declarations, kinds, overloads
-from constricter.fix.values import classvars, fills, query_methods, unseen_members
+from constricter.fix.values import classvars, doubts, fills, query_methods, unseen_members
 from constricter.fix.values.returned import held_back, unannotated
 from constricter.fix.values.stored import untouched
 from constricter.fix.values.tables import Tables, module_tables
@@ -126,6 +126,8 @@ class Module:  # pylint: disable=too-many-instance-attributes
     vouched: frozenset[str] = frozenset()  # those of `held` they vouched for, now among `returns`
     # Its type aliases, and whether each takes type arguments (see `bindings.aliases`)
     aliases: Mapping[str, bool] = field(default_factory=dict[str, bool])
+    # Those of them that name a class's type (`App = type[Runs]`, see `doubts.class_aliases`).
+    class_aliases: frozenset[str] = frozenset()
     # The names its top level assigns twice or more (see `bindings.assigned`): variables, to a type
     # checker.
     rebound: frozenset[str] = frozenset()
@@ -591,6 +593,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
         held=own.held,
         passes=own.passes,
         aliases={alias: generic for alias, generic in aliases.items() if alias not in rebound},
+        class_aliases=doubts.class_aliases(tree) - rebound,
         rebound=rebound,
         inner={} if installed else inner_origins(tree, named, is_package=path.stem == PACKAGE),
         # A frozenset: `- keys()` is a `set`.

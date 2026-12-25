@@ -1093,6 +1093,10 @@ A hint is used only as an annotation the file can hold:
   (`parsers = [_parser]`, hinted `list[_parser]`, where `_parser = Parser`): a checker printed the
   class object by the name it's read through. One with a `type[...]` says which are classes
   (`tuple[type[int], int]`), and is kept, as another checker's is (`list[type[Parser]]`);
+- a hint for a call's result that names an alias of a class's type is no fix
+  (`instance = self.app(scope)`, hinted `Application`, where `Application = type[Runs]` in the
+  module or in a checked file it imports the name from): the alias names the class, and the call
+  made an instance of it;
 - `TypeAlias`, which a checker hints an alias's assignment as, declares a module body's alias
   written as a subscript or a union (`Json: TypeAlias = dict[str, "Json"] | str`): named as the
   module's imports can (`typing`'s or `typing_extensions`'s), else imported from `typing` unless

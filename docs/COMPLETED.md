@@ -1354,11 +1354,19 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
 
   On `mega-12-22-2026-1225` the first four's errors are gone (beets' 24, pydantic's, urllib3's,
   nibabel's, pandas's): the run's new type errors 1,033 to 968, the union step's 238 to 218. Not
-  built: a call's result hinted by an alias of its class's type (uvicorn's
-  `instance = self.app(scope)`, hinted `ASGI2Application`, a `type[ASGI2Protocol]`, 4 errors),
-  which needs the alias's value from another checked file; `returned`'s
-  `session.http.get(..., schema=...)` on streamlink, a declared return its arguments override
-  (declined). Exposure is counted apart (the roadmap's Decisions, 2026-12-25):
+  built: `returned`'s `session.http.get(..., schema=...)` on streamlink, a declared return its
+  arguments override (declined). Built after it (roadmap item 63), the other shape of
+  basedpyright's printing: no hint for a call's result naming, whole or as its union's member, an
+  alias of a class's type (`hints._aliased_class`). uvicorn's `instance = self.app(scope)`, `app`
+  an `ASGI2Application` (`type[ASGI2Protocol]`, an alias another file defines), was hinted
+  `ASGI2Application`, the alias its class was read through, where it's an `ASGI2Protocol`: 4
+  errors on `mega-12-23-2026-1948`'s union step, every traced value differing. A module's own
+  such aliases are read from its top level (`doubts.class_aliases`: `Application = type[Runs]`,
+  annotated or not, under an `if` or a `try` too), those it imports from where the index finds
+  them defined (`Module.class_aliases`, `project.class_aliases`, through re-exports and imports
+  for type checking alone). With every checker's hints (`scripts/scratch/fix_diff.py
+--option=--infer-with=basedpyright,pyrefly,ty`, one worker on 16CPU/60GB): uvicorn 376 fixes to
+  375, `instance` alone withdrawn; pydantic 1,916, unchanged. Exposure is counted apart (the roadmap's Decisions, 2026-12-25):
   `scripts/guess_report.py` has an `Exposed` column, a guess with an error whose every traced
   value held to the annotation, left out of the blamed errors, the guesses blamed and the bar;
   `--exposed KIND` lists them, and a guess no test told of stays blamed. On
@@ -1367,6 +1375,40 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   `joined` 0.14 and 3, `comprehension` 0.73 and 0, `optional` 0.35 and 3, `text` 1.27 and 0,
   `reads` 0 and 0; the likely tier 0.05 and 12, the others 0.19 and 33, the certain fixes 0.03
   and 6.
+
+- **An untyped package's function returning the class it's passed** (roadmap item 44).
+  `django_dynamic_fixture.get(Model, ...)` was the top unfixed imported call on
+  `mega-12-19-2026-1958` (readthedocs' 973, and `new` 9): the package has no `py.typed`, and
+  declares `get(model: Type[INSTANCE_TYPE], ...) -> INSTANCE_TYPE`, which a typed package's call
+  binds (`get(Project)` a `Project`). A function of one signature returning the class a `type[T]`
+  parameter takes keeps its signature and its module's type variables
+  (`installed.as_untyped`, `ReadSignature.guessed`), and a call matched by it is a guess
+  (`declared`). readthedocs' sdist `requires` its pinned test requirements (`corpora.toml`), so
+  the package is installed where it's checked: on `alt-12-21-2026-1812` 891 of its
+  `get(Model, ...)` calls are fixed, one left, and on `mega-12-22-2026-1225` its unsafe step makes
+  1,032 `declared` fixes (3,475 fixes to 4,606). It has no suite (its tests run past a run's 900
+  seconds on 2 workers), so no run type-checks or traces it and no guess of its is held to a bar;
+  the other 198 `declared` guesses on `mega-12-21-2026-1347`'s union step (xarray 119, dask 70)
+  had no error blamed, 7 checked, 15 told, all held. Checked once instead
+  (`scripts/scratch/declared_errors.py`: basedpyright, standard mode, in its environment, a copy
+  fixed with `--unsafe-fixes` without `declared` against one with it): 28 new errors, none gone.
+  21 were one pattern in `rtd_tests/tests/test_api.py`, `build = get(Build, ...)`, then
+  `build = resp.data` and `build["state"]`: `rebound.misread` asked only a class whose every base
+  was in sight, and a model's ends at Django's `Model`. `crossed.whole` now reads an untyped
+  installed class's body and each body above it (`plain.untyped_bodies`, by the bases its module
+  declares, a metaclass passed over), as a type checker reading the package's code does, so
+  `Build` has no `__getitem__`: 28 new errors to 7 for the 4 `build` fixes withdrawn (4,605 fixes
+  to 4,601, `scripts/scratch/fix_diff.py`); pydantic (1,151) and pandas (48,067) unchanged, one
+  worker on 16CPU/60GB. Tried for the 7 left, and reverted: a `declared` guess of a name bound
+  once refused where the function takes an attribute the bodies above its class don't bind. It
+  withdrew 216 of the 1,032 and none of the 7: a model's reverse relation and `id`
+  (`project.versions`, 103 of them) are bound by no body yet bring no new error, and a class under
+  an installed one has few bodies in the index (`User`: one name). The 7 are left as they are (the
+  roadmap's Decisions, 2026-12-25): a reverse relation read through an attribute
+  (`self.socialaccount.remote_repository_relations`, 2), a `ForeignKey`'s attribute
+  (`organization.slug`, 1), and a form made by its class's `__new__` (`TranslationForm`, 4); refusing
+  every `declared` guess of a class under an untyped package's would have withdrawn about all of
+  the 1,032 for them.
 
 - **An argument of a class under an installed typed class, in overload matching** (roadmap item
   53): counted, and not built. An argument whose class is under "a base that can't be followed
@@ -2912,3 +2954,91 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   replaces, and the older folders stay on disk and in git's history. Later runs read every folder on
   disk (`suite_steps.earlier`, the released tests' samples), so a fresh clone has fewer samples of a
   suite's flaky tests than a machine that kept them, until its own runs add some.
+
+- **Typing tools declined or never evaluated, looked at again** (roadmap item 58). Each was set
+  aside on what the tool and the project were then, and both had moved since (the index reads
+  installed packages, hints pass a filter, the witness and `--check` hold a type to a run). Read
+  2026-12-22, each tool's newest release from PyPI and its repository; those the development
+  environment has measured there, the others by `scripts/scratch/measure_tools.sh`, each installed
+  for its run. What each proposes below was taken (the roadmap's Decisions, 2026-12-25): every one
+  stays as it was, nothing built. mypy as a hint source (58g) is apart, built as
+  `--infer-with mypy`.
+
+- **58a. RightTyper**: declined 2026-10-26 on Django (basedpyright 12,879 errors from 4,007, its
+  sampled signatures narrower than the functions take). Again on pydantic and Django, its
+  signatures taken as `--infer-from` takes the trace (the hint filter, the witness), not written
+  whole. Read: 0.2.0 is out (2026-11-21, Python 3.12 to 3.14), the 0.1.0 measured patched three
+  ways by a script since deleted, whose patches name 0.1.0's own lines. Run as it comes
+  (`scripts/scratch/measure_tools.sh`, one process on 16CPU/60GB), it measures nothing: pydantic's
+  tests, 17s plain, were cut at 20 minutes at 19%, with its annotations ignored and without, nothing
+  written and its log 6,016 exceptions in its instrumentation (an assertion on an `Annotated`
+  argument among them); Django's suite stopped after 5 minutes and outlived TERM and INT, its
+  recorder of variables, new in 0.2.0, reading every attribute of `self` and so running lazy
+  properties (`OutputFieldIsNoneError` raised inside it, 14,634 of its log's lines). With
+  `--no-variables` pydantic's tests crawl the same, cut at 10 minutes at 19% and 20%, and Django's
+  suite stops at the same test, 5 minutes in, so the recorder of variables isn't what stops it.
+  Proposed: stays declined, 0.2.0 finishing neither suite where 0.1.0, patched, finished both.
+- **58b. MonkeyType and PyAnnotate**: weighed in `docs/research/type-sources.md`, never measured
+  (MonkeyType slow, `sys.setprofile`, and needing libcst). Measure their returns on one suite beside
+  the project's tracer's: what either types that the tracer doesn't, and at what run time. Read:
+  neither has a release since it was weighed (MonkeyType 23.3.0 of 2023-03, PyAnnotate 1.2.0 of
+  2019-09). MonkeyType on pydantic, Python 3.14 (`measure_tools.sh`): `tests/test_main.py` in 7s
+  against 1s, many traces not stored (`TypeError: 'member_descriptor' object is not iterable`), its
+  stubs 96 functions in 46 modules, none a function pydantic leaves without a return
+  (`scripts/scratch/stub_returns.py`); over the whole suite, 17s plain, it stopped at 31% after 5
+  minutes and was cut at 30, storing nothing. PyAnnotate, its import's `mypy_extensions` warning
+  ignored: the whole suite in 29s against 17s, one docs example failing under it, 730 of the
+  package's functions seen, each kept as at most eight signatures seen whole, in names no
+  annotation can hold (`function`, `method_descriptor`, `ellipsis`, `Tuple[]`). Neither held
+  against the tracer's returns: pydantic leaves too few functions without one. Proposed: both
+  stay out, MonkeyType not finishing the suite and PyAnnotate's types needing a translation the
+  tracer's don't.
+- **58c. beartype**: set aside 2026-12-19 for `--check` (one random element of a container, `1`
+  refused as a `float`, raising on a protocol). Read: 0.23.1 (2026-10-11) is the newest, and its
+  source still calls the strategy that checks every element of a container (`BeartypeStrategy.On`)
+  "currently unimplemented"; `is_pep484_tower` takes an `int` as a `float`, the one of the three it
+  has a setting for. With both settings (`holds_compare.py`) it agrees with the witness on 23 of
+  36 cases, 22 as it comes, typeguard on 30. Proposed: stays set aside, typeguard behind the
+  `check` extra as now.
+- **58d. autotyping and infer-types**: only a parameter typed by its literal default taken
+  (2026-12-19). Read: neither has a release since (autotyping 24.9.0, infer-types 1.0.0), so their
+  rules are the ones compared then. On seaborn too (`compare_tools.sh`), 831 functions: the
+  signature fixes add 49 returns and 15 parameters, autotyping 181 and 459, infer-types 394 and
+  none; no return two of them add is written differently by the fixes, and 143 of the 143 only
+  autotyping adds, 349 of the 354 only infer-types adds, are on a function with a parameter left
+  bare. Proposed: the decision stands on a second corpus.
+- **58e. Type4Py, TypeT5 and other model-based predictors**: declined 2026-12-19 as not
+  deterministic and needing an outside resource. Read: neither is on PyPI, and neither repository
+  has a commit since 2023 (Type4Py 2023-09, TypeT5 2023-07); each needs its model's weights or a
+  service. Not measured: nothing to install. Proposed: the decision stands, with no number.
+
+- **58h. Plain Pyright**: 1.1.414 (2026-09-09) is the newest, and its source has inlay hints only
+  in its test harness: still none in its server. Its hover, measured through basedpyright's, the
+  same engine's (`scripts/scratch/hover_probe.py`, Pyright itself not installed): of pydantic's 888
+  bindings with no fix after basedpyright's hints, hover gives 255 a type with no `Unknown` or
+  `Any`, 201 where an inlay hint was shown and refused and 54 where none was (`float` 8, `None` 7,
+  `CoreSchema | None` 6). Proposed: nothing to build, 54 of 888 and each a request of its own.
+- **58i. LibCST**: left out of the edits as a native parser. Read: 1.10.0 (2026-12-18) ships wheels
+  for CPython 3.14 and its free-threaded build and none for PyPy, where it builds from source with
+  a Rust toolchain. On `mega-12-22-2026-1225` no fix step of its 455 left a file that doesn't
+  parse. Proposed: stays out, there being no edit it would make that the text edits get wrong.
+- **58j. pyrefly's `stubgen`**: measured and set aside 2026-11-04 on pyrefly 1.3.2
+  ([COMPLETED.md](COMPLETED.md#corpus)), which the development environment still has; 1.5.3
+  (2026-12-08) is the newest. Again on it, on dask's and xarray's environments (item 54's 660),
+  against the `declared` guesses built since. 1.5.3 matches no file of a package under
+  `site-packages`, where 1.3.2 stubs it, so both stubbed a copy of each package of dask's
+  environment under one empty `pyrefly.toml` (`measure_tools.sh`, pandas in 12 seconds; counted by
+  `stub_returns.py`). The stubs are the same but for a handful: of the functions with no return
+  annotation, a return not vague for 19,868 of pandas's 21,924 by 1.5.3 and 19,867 by 1.3.2
+  (`None` 19,048 and 19,049), 2,871 and 2,868 of pyarrow's 3,546, 487 and 488 of fsspec's 1,074.
+  The fixes aren't compared again. Proposed: the decision of 2026-11-04 stands.
+- **58k. numpydoc Returns sections** (docstub, docs2stubs): under 1,000 usable by the research's
+  count, as guesses; measure on networkx, pandas, dask and xarray what types and what errs. Read:
+  docstub 0.7.0 (2026-11-08, Python 3.12 and later) writes stubs from docstrings; docs2stubs isn't
+  on PyPI, its repository's last commit 2024-03. docstub over the four (`measure_tools.sh`, 26 to
+  111 seconds each; counted by `stub_returns.py`) writes `-> None` wherever a docstring has no
+  Returns section (6,090 of networkx's 7,052 functions), so its `None` says nothing; of the
+  functions with no return annotation it gives another, not vague, to 602 on networkx, 269 on
+  pandas, 63 on dask and 43 on xarray, 977 in all, many no type at all (`dictionary` 59,
+  `iterator` 32, `graph` 17 on networkx), and reports 3,261, 1,932, 773 and 710 docstrings it
+  can't read. Proposed: nothing to build, the research's count holding.

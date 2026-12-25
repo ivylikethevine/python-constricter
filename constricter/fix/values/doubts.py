@@ -56,6 +56,7 @@ _PLAIN: Final = (
     ast.Tuple,
 )  # a value no type checker takes for a type
 _COMPREHENSION: Final = "comprehension"
+_CLASS_TYPES: Final = frozenset({"type", "Type", "typing.Type"})  # what a class object's type is written with
 _LITERAL: Final = "literal"
 _NONE: Final = "None"
 _OPTIONAL: Final = "Optional"
@@ -131,6 +132,8 @@ class Facts(NamedTuple):
     excused: tuple[int, ...] = ()  # the lines (from 0) a type-ignore comment is on, sorted (`late.excusing`)
     enums: frozenset[str] = frozenset()  # the enums its body defines (see `enums`)
     once: frozenset[str] = frozenset()  # what its own scope binds once (see `bound_once`)
+    # Its aliases of a class's type (see `class_aliases`), and those it imports from checked files.
+    class_aliases: frozenset[str] = frozenset()
 
 
 def facts(
@@ -206,6 +209,35 @@ def top_level(tree: ast.Module) -> tuple[frozenset[str], frozenset[str]]:
             case _:
                 pass
     return frozenset(valued), frozenset(defined)
+
+
+def class_aliases(tree: ast.Module) -> frozenset[str]:
+    """Name a module's aliases of a class's type: `Application = type[Runs]`, a class object's.
+
+    Bound at its top level (its `if` and `try` arms too), annotated or not. As an annotation one
+    names the class, not an instance of it.
+
+    Returns:
+      Them.
+
+    """
+    found: set[str] = set()
+    waiting: list[ast.stmt | None] = [None, *reversed(tree.body)]  # `None` ends it
+    stmt: ast.stmt
+    for stmt in iter(waiting.pop, None):
+        name: str
+        head: ast.expr
+        match stmt:
+            case (
+                ast.Assign(targets=[ast.Name(id=name)], value=ast.Subscript(value=head))
+                | ast.AnnAssign(target=ast.Name(id=name), value=ast.Subscript(value=head))
+            ) if node_name(head) in _CLASS_TYPES:
+                found.add(name)
+            case ast.If() | ast.Try() | ast.TryStar():
+                waiting.extend(reversed(list(child_statements(stmt))))
+            case _:
+                pass
+    return frozenset(found)
 
 
 def enums(tree: ast.Module) -> frozenset[str]:

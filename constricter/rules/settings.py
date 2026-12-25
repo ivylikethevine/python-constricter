@@ -24,7 +24,7 @@ from constricter.fix.core.known import (
 )
 from constricter.fix.libraries import stdlib
 from constricter.fix.values import callables, classvars, entered, fills, reads, stored
-from constricter.fix.values.doubts import facts, says_self
+from constricter.fix.values.doubts import class_aliases, facts, says_self
 from constricter.fix.values.tables import Tables
 from constricter.offences import (
     STARRED_SUBSCRIPTS,
@@ -188,6 +188,7 @@ def module_settings(
             ),
             positional=callables.signatures(tree),
             excused=late.excusing(lines),
+            class_aliases=seen.class_aliases | class_aliases(tree),
         ),
         Seeded(
             keyed(tree, seen.parameters),

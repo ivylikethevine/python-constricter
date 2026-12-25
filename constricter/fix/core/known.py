@@ -683,6 +683,8 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     hints: tuple[Hints, ...] = ()  # each checker's, in the order they were named
     type_vars: frozenset[str] = frozenset()
     defaulted: frozenset[str] = frozenset()  # those of them with a default (see `project.defaulted`)
+    # The names it imports that alias a class's type where they're defined (see `project.class_aliases`).
+    class_aliases: frozenset[str] = frozenset()
     returned: Returns = field(default_factory=Returns)
     guarded: Mapping[str, Guarded] = field(default_factory=dict[str, Guarded])
     generics: frozenset[str] = frozenset()  # other checked files' generic classes, as it spells them
