@@ -39,6 +39,7 @@ _BLOCKED: Final = "\n  broken.py:1: error: invalid syntax  [syntax]"
 _INTERNAL: Final = "\n  user.py:1: error: INTERNAL ERROR -- Please try using mypy master"
 _ASSERTION: Final = "\n  AssertionError: no such node"
 _SHOWN: Final = "fix 'a': `Shape`, from mypy's inferred type [checker]"
+_SHOWN_SET: Final = "fix 'a': `set[str]`, from mypy's inferred type [checker]"
 
 _Found: TypeAlias = dict[Path, tuple[Hints, ...]]
 
@@ -375,6 +376,23 @@ def test_a_class_mypy_names_in_full_is_imported_for_type_checking(
         "    a: Shape = q.shape  # reveals: shapes.Shape",
     ]
     assert user.read_text(encoding=UTF8).splitlines() == fixed
+
+
+def test_a_union_of_hundreds_mypy_reveals_is_a_hint_like_another(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A set of 400 literals, as mypy prints matplotlib's `rcParams` keys, is a set of their type."""
+    fake_mypy(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    keys: str = " | ".join(f"Literal['{number}']" for number in range(400))
+    user: Path = tmp_path / _USER
+    source: str = f"def f(q) -> None:\n    a = q.keys  # reveals: builtins.set[{keys}]\n"
+    _ = user.write_text(source, encoding=UTF8)
+    options: list[str] = ["--infer-with", MYPY, "--unsafe-fixes", "--jobs=1", "--show-fixes", "."]
+    assert cli.main(options) == cli.EXIT_FOUND
+    assert _SHOWN_SET in capsys.readouterr().out
 
 
 def test_mypy_is_looked_for_in_the_projects_environment_first(

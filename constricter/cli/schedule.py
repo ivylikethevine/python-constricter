@@ -19,7 +19,7 @@ from typing import Final, NamedTuple, cast
 from constricter.cli import collecting
 from constricter.cli.reading import READ_ERRORS, read_text
 from constricter.cli.runs import CheckRun, CoverageRun, FileRun, shifted
-from constricter.cli.workers import Again, Answering, Asked, File, Told, Workers, first_done
+from constricter.cli.workers import Again, Answering, Asked, File, Telling, Told, Workers, first_done
 from constricter.empty import Empty
 from constricter.fix.core.known import Hints, Observed, Outside, Returns
 from constricter.fix.index import (
@@ -28,7 +28,7 @@ from constricter.fix.index import (
     order,
     project,
 )
-from constricter.fix.index.across import outside
+from constricter.fix.index.across import outside, whole
 from constricter.fix.index.modules import Memo
 from constricter.rules import checker
 from constricter.source import parsed
@@ -274,6 +274,8 @@ def checked(
       What each file found, and the index, with what their functions return.
 
     """
+    # Before the order is planned: the workers take the index while this process plans.
+    telling: Telling = [] if pool is None else pool.telling(know, sent(known[0]))
     planned: _Planned = _Planned(paths, known[0], known[1], rounds)
     if pool is None:
         component: int
@@ -283,7 +285,7 @@ def checked(
             for at in planned.forgotten(component):
                 forget_kept(planned.paths[at])
     else:
-        _Pooled(planned, check, pool).run()
+        _Pooled(planned, check, pool).run(telling)
     runs: list[FileRun] = [planned.runs.get(at) or planned.earlier.kept[at] for at in range(len(paths))]
     return runs, planned.modules
 
@@ -370,8 +372,32 @@ def sent(modules: project.Index) -> bytes:
 
 
 def know(index: Told) -> None:
-    """Take the index (see `sent`), in a worker process: what it works its files' `Outside` out from."""
+    """Take the index (see `sent`), in a worker process: what it works its files' `Outside` out from.
+
+    And work out what every file asks of it whole (`across.whole`): the worker's first check would,
+    a third of a second on the standard library that everything after its file in the order waited
+    on, where being told takes none of the round (see `checked`).
+    """
     _WORKER.modules = cast("project.Index", pickle.loads(index))._replace(memo=Memo())
+    whole(_WORKER.modules)
+
+
+def rechecking(names: frozenset[str]) -> bytes:
+    """Pickle the modules a check may check again (see `order.Plan.rechecked`), for the workers.
+
+    Returns:
+      Them, as `recheck` takes them.
+
+    """
+    return pickle.dumps(names, pickle.HIGHEST_PROTOCOL)
+
+
+def recheck(names: Told) -> None:
+    """Take the modules a check may check again (see `rechecking`), in a worker process.
+
+    The index it was told (`know`) is the one before the order was planned.
+    """
+    _WORKER.modules = _WORKER.modules._replace(rechecked=cast("frozenset[str]", pickle.loads(names)))
 
 
 def forget() -> None:
@@ -454,9 +480,14 @@ class _Pooled:  # pylint: disable=too-many-instance-attributes
                 default=0,
             )
 
-    def run(self) -> None:
-        """Check every file: start what waits for nothing, then whatever each answer lets start."""
-        self.pool.tell(know, sent(self.planned.modules))
+    def run(self, telling: Telling) -> None:
+        """Check every file: start what waits for nothing, then whatever each answer lets start.
+
+        `telling`: the workers taking the index as it was before the order was planned (see `know`),
+        which they're told the rest of here (`recheck`).
+        """
+        self.pool.wait(telling)
+        self.pool.tell(recheck, rechecking(self.planned.modules.rechecked))
         self.submit(
             [
                 at

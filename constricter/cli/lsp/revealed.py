@@ -31,10 +31,11 @@ that passes nowhere the alias is asked for.
 import ast
 import functools
 import re
-from typing import Final, TypeAlias
+from typing import Final, TypeAlias, cast
 
 from constricter.fix.core.known import Offered
 from constricter.source.annotations import dotted
+from constricter.source.walked import children
 from constricter.source.words import EVAL
 
 _BUILTINS: Final = "builtins"
@@ -52,6 +53,10 @@ _FALLBACK: Final = "fallback@"  # a named tuple's `fallback=`, as an operator Py
 _NOT_VARIABLES: Final = frozenset({"types.ModuleType", "types.UnionType"})
 # A string, which is kept whole; a literal's `?`; a named tuple's `fallback=`.
 _TOKEN: Final = re.compile(r"""(?P<string>'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\?|\bfallback=""")
+# A union's stand-in (see `_shown`): a name of the union's number, between marks no type's text
+# has, in a union with itself.
+_MARK: Final = "\0"
+_PART: Final = re.compile(rf"{_MARK}(\d+){_MARK} \| {_MARK}\1{_MARK}")
 # Each bare name a type takes from another module: the modules it's printed in (one, or it's two classes).
 _Origins: TypeAlias = dict[str, set[str]]
 
@@ -74,7 +79,7 @@ def hint(text: str, own: str) -> tuple[str, Offered | None] | None:
     if sum(_literals(root) or [0]) > 1:
         return None
     origins: _Origins = {}
-    shown: str = ast.unparse(_read(root, origins))
+    shown: str = _shown(_read(root, origins))
     if any(len(modules) > 1 for modules in origins.values()):
         return None
     imports: tuple[str, ...] = tuple(
@@ -98,17 +103,78 @@ def _literals(node: ast.expr) -> list[int] | None:
     form: str | None = None
     if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name):
         form = node.value.id
-    inner: list[ast.expr]
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
-        inner = [node.left, node.right]
-    elif isinstance(node, ast.Subscript) and form == _UNION:
+    inner: list[ast.expr] | None = _members(node)
+    if inner is None and isinstance(node, ast.Subscript) and form == _UNION:
         inner = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-    elif isinstance(node, ast.Subscript) and form == _LITERAL:
+    if inner is None and isinstance(node, ast.Subscript) and form == _LITERAL:
         return [len(node.slice.elts) if isinstance(node.slice, ast.Tuple) else 1]
-    else:
+    if inner is None:
         return None
     counted: list[list[int] | None] = [_literals(each) for each in inner]
     return None if None in counted else [count for each in counted if each is not None for count in each]
+
+
+def _members(node: ast.expr) -> list[ast.expr] | None:
+    """Flatten a union written with `|`, which Python parses as a union of two, each one too.
+
+    Without a call for each member: mypy prints matplotlib's `rcParams` keys as a union of 330
+    literals, and one of some hundreds has more members than Python has frames to nest.
+
+    Returns:
+      Its members, in its order; `None` where `node` isn't one.
+
+    """
+    if not isinstance(node, ast.BinOp) or not isinstance(node.op, ast.BitOr):
+        return None
+    members: list[ast.expr] = []
+    waiting: list[ast.expr | None] = [None, node]  # `None` at its bottom ends it
+    each: ast.expr
+    for each in iter(waiting.pop, None):
+        if isinstance(each, ast.BinOp) and isinstance(each.op, ast.BitOr):
+            waiting += [each.right, each.left]
+        else:
+            members.append(each)
+    return members
+
+
+def _shown(node: ast.expr) -> str:
+    """Write an annotation's expression as text, a union's members one after another (see `_members`).
+
+    `ast.unparse` nests a call for each member, so it writes the rest, each union in it a union
+    of one name with itself that stands for the union's text: in brackets where the union is.
+
+    Returns:
+      It, as `ast.unparse` writes it whole.
+
+    """
+    unions: list[str] = []
+    whole: ast.Expression = ast.Expression(node)
+    waiting: list[ast.AST | None] = [None, whole]  # `None` at its bottom ends it
+    parent: ast.AST
+    for parent in iter(waiting.pop, None):
+        field: str
+        for field in parent._fields:
+            setattr(parent, field, _stood(cast("object", getattr(parent, field, None)), unions))
+        waiting += children(parent)
+    return _PART.sub(lambda found: unions[int(found[1])], ast.unparse(whole.body))
+
+
+def _stood(value: object, unions: list[str]) -> object:
+    """Stand a union in a node's field, or each one in its list, by a stand-in (see `_shown`).
+
+    Returns:
+      The field's value with them: each union's text is added to `unions`, its stand-in named by
+      its place there.
+
+    """
+    if isinstance(value, list):
+        return [_stood(each, unions) for each in cast("list[object]", value)]
+    members: list[ast.expr] | None
+    if (members := _members(value) if isinstance(value, ast.expr) else None) is None:
+        return value
+    unions.append(" | ".join(_shown(each) for each in members))
+    name: ast.Name = ast.Name(f"{_MARK}{len(unions) - 1}{_MARK}", ast.Load())
+    return ast.BinOp(name, ast.BitOr(), name)
 
 
 def _written(found: re.Match[str]) -> str:
@@ -135,6 +201,9 @@ def _read(node: ast.expr, origins: _Origins) -> ast.expr:
         return _named(spelled, origins)
     if isinstance(node, ast.Subscript):
         return _subscript(node, origins)
+    members: list[ast.expr] | None
+    if (members := _members(node)) is not None:
+        return functools.reduce(_either, [_read(each, origins) for each in members])
     if isinstance(node, ast.BinOp):
         return ast.BinOp(_read(node.left, origins), node.op, _read(node.right, origins))
     if isinstance(node, ast.Call):

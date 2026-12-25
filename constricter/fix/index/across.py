@@ -53,6 +53,18 @@ _QUERY_SET_MODULE: Final = "django.db.models.query"  # where django-stubs declar
 _QUERY_SET_PUBLIC: Final = "django.db.models"  # and the module that re-exports it, as Django's docs import it
 
 
+def whole(modules: project.Index) -> None:
+    """Work out what every file's `outside` asks of the index as a whole, ahead of the first.
+
+    The modules calling each one's open functions, the names the files annotate alike, and what
+    each class's subclasses bind (see `Memo`): a tenth of a second each on the standard library,
+    which a worker's first file would wait on, and those that follow it in the order with it.
+    """
+    _ = callers.calling(modules)
+    _ = consistent.agreed(modules)
+    _ = overridden.under(modules)
+
+
 def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hints, ...]]) -> Outside:
     """Find what's known of a file from outside it: what it imports from the others, and its hints.
 

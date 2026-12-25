@@ -50,6 +50,7 @@ _FORKSERVER: Final = "forkserver"  # Python 3.14's start method on Linux
 _PRELOADED: Final = ["constricter.cli.command"]  # what a fork server imports before forking a worker
 _TOLD: Final = "told.pickle"  # in the workers' directory: what they're all told, once (see `Workers.tell`)
 Told: TypeAlias = bytes | mmap.mmap  # what `Workers.tell` gives each worker: a file's contents, mapped
+Telling: TypeAlias = "list[Future[None]]"  # the workers being told (see `Workers.telling`), one each
 
 
 class Workers:
@@ -141,13 +142,25 @@ class Workers:
         return [found[at] for at in range(len(self.paths))]
 
     def tell(self, function: Callable[[Told], None], told: bytes) -> None:
-        """Run `function(told)` in every worker, and wait for them all: what each is to know from then on.
+        """Run `function(told)` in every worker, and wait for them all: what each is to know from then on."""
+        self.wait(self.telling(function, told))
+
+    def telling(self, function: Callable[[Told], None], told: bytes) -> Telling:
+        """Start `function(told)` in every worker, which `wait` waits for: this process goes on meanwhile.
 
         `told` is written once, to a file each worker maps (`_mapped`): a pool would pickle it again
-        on its way down each worker's pipe, every copy held at once.
+        on its way down each worker's pipe, every copy held at once. So one telling at a time.
+
+        Returns:
+          What each worker is doing.
+
         """
         _ = self.told.write_bytes(told)
-        telling: list[Future[None]] = [pool.submit(_mapped, function, self.told) for pool in self.pools]
+        return [pool.submit(_mapped, function, self.told) for pool in self.pools]
+
+    @staticmethod
+    def wait(telling: Telling) -> None:
+        """Wait for every worker to have run what `telling` started."""
         each: Future[None]
         for each in telling:
             each.result()
@@ -274,11 +287,17 @@ def _preload() -> None:
 
 
 def _mapped(function: Callable[[Told], None], told: Path) -> None:
-    """Run `function` on the contents of the file `told`, mapped, in a worker (see `Workers.tell`)."""
+    """Run `function` on the contents of the file `told`, mapped, in a worker (see `Workers.tell`).
+
+    What it's told is then frozen, as what it indexed is (`collecting.indexed`): the collection
+    after its next file looked through all of it, an eighth of a second for the standard
+    library's index, before that file's answer.
+    """
     file: BinaryIO
     mapped: mmap.mmap
     with told.open(_BINARY) as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
         function(mapped)
+    collecting.indexed()
 
 
 def _started(processes: int) -> None:

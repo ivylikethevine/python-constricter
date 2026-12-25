@@ -1200,9 +1200,46 @@ top-level module with name "abc" is not supported`), twisted (Python 2 source: o
     `checker+unseen`: 73 errors in the step's changed code from 83, healthchecks's 6 the ones it
     has without the hints. No step's tests differ from the released ones.
   - The step has 95 fewer fixes on 21 corpora: the five corpora's 14 as on their copies, and
-    81 on 17 more, not read, so the four rules' by the commit alone (matplotlib 21; django and pip
-    9 each; twisted and textual 8; pandas, inventree and yt-dlp 5; polar 3; attrs, click, fastapi,
-    pytest, botocore, pygments, sphinx and ctfd 1). None of the 81 had an error blamed on it.
+    81 on 17 more (matplotlib 21; django and pip 9 each; twisted and textual 8; pandas, inventree
+    and yt-dlp 5; polar 3; attrs, click, fastapi, pytest, botocore, pygments, sphinx and ctfd 1).
+    Those 17 by fix (`scripts/scratch/step_fixes_diff.py`; each lost one read in its source, and
+    mypy's own output on 30 of them, `scripts/scratch/reveal_probe.py`): 86 lost, 5 gained, 2 with
+    another annotation.
+    - 67 by the error where a name is assigned again:
+      - 55 wrong. 39 had an annotation a later value of the name doesn't fit (ctfd's
+        `challenge_id_filter: tuple[()]`, then a one-tuple; django's `rhs: OrderedSet`, then a
+        list; pip's `reason: str`, then an `Any | None`), and 16 followed from such a name: 11
+        unpackings of matplotlib's `get_xdata`, which returns arrays or lists, a loop over its
+        `mappings`, twisted's loop over `b` and its `label`, and botocore's `create_serializer`.
+        One of the 39 only in the second round (`reveal_rounds.py`): django's `form_template:
+str`, whose first arm mypy takes for unreachable till the first round has written
+        `add_form_template: str | None`, and whose other arm then assigns `None`.
+      - 10 right, taken by an error on the line that isn't about the name, mypy revealing the
+        annotation: `[arg-type]` 7 (matplotlib's `targetbb` twice, `total_frames` and `colls`,
+        inventree's `datamatrix` and `token`, pip's `p`), `[attr-defined]` 2 (pip's
+        `all_candidates`, twisted's `epage`) and `[operator]` 1 (django's `n_prec`).
+      - 2 right, by an `[assignment]` error all the same: attrs's `converter: Converter | None` and
+        matplotlib's `name: str | None`, each a join of what mypy reveals with the value it then
+        refuses.
+      - The error's code doesn't part them: of the 17 wrong ones probed 16 are `[assignment]`, and
+        django's `kwargs: dict[str, bool]`, then a dict of other values, is a `[dict-item]`.
+    - 19 by the literals: a name of one binding, or sphinx's of two, typed `str` or `int` where
+      its value is an alias of literals (click's `rv = shell_complete(...)`, a `Literal[0, 1]`;
+      pandas's `kind = dtype.kind`).
+    - None by a raised name's type variable, and `unseen` takes no fix.
+    - The 5 gained are guesses of the fixes' own where the hint went (`rebound`).
+    - Of the 2 with another annotation, pip's `pat` is `re.Pattern[str]` where it's first bound to
+      a pattern of bytes, `re.Pattern[bytes]` before. By rounds, on a copy of pip
+      (`scripts/scratch/reveal_rounds.py`): in the first, mypy reports the second assignment, the
+      rule leaves no hint, and `_CLEAN_HEADER_REGEX_BYTE: re.Pattern[bytes]` is written. The module
+      imports `bytes` and `str` from requests's `compat`, which binds `bytes = str` first, in its
+      Python 2 arm, so to mypy the constant is then a `Pattern[str]`: in the second round it
+      reveals `re.Pattern[str]` at both assignments with no error, and that hint is written.
+      Before the rule the first round's `re.Pattern[bytes]` was written at once, the second
+      assignment not fitting it.
+    - Of the 17 only click, pandas and sphinx are type-checked after the step, and their 8 lost
+      fixes, all the literals', had no error blamed on them in the run before. No error could be
+      blamed on the other 78.
   - The union on its 36 packages (`guess_report.py`): 120,206 fixes from 120,103. `agreed+checker`
     6,094 checked, 7 blamed (0.11 per 100), 98.4% of 5,844 held; `checker` 2,868 checked, 24
     blamed (0.84), 95.5% held; `agreed+checker+unseen` 115 checked, 10 blamed, 81.0% held. Its new
@@ -1210,6 +1247,13 @@ top-level module with name "abc" is not supported`), twisted (Python 2 source: o
   - Memory: one mypy step of the 49 held more than it was given, from 37, healthchecks's 1.28 GB
     of 1.19, sized from its step without hints. The standard library's was given 6.46 GB and held
     5.18, polar's 2.76 and 2.22, readthedocs's 4.29 and 3.42.
+
+  Found probing those fixes (`reveal_probe.py` on matplotlib's `tests/test_typing.py`, checked from
+  its `lib` folder): mypy reveals `runtime_rc_keys` as a `set` of its `rcParams` keys' 330
+  literals, and `revealed.hint` ran out of frames unparsing the union, a `RecursionError` nothing
+  caught, where a corpus run's copy reveals `set[Any]` there. A union's members are now read and
+  written one after another (`revealed._members`, `_shown`), `ast.unparse` writing the rest: the
+  hint is `set[str]`, its literals widened as any hint's are.
 
 - **Checkers agreeing on a type the project's own checker doesn't see** (roadmap item 49).
   `agreed+checker` failed the blamed bar on the same 24 errors two mega runs running, of three
@@ -1238,6 +1282,65 @@ top-level module with name "abc" is not supported`), twisted (Python 2 source: o
   itself has 12 blamed of 9,703 checked (0.12 per 100, from 19 of 9,788), each an exposure the
   roadmap's items 10 and 48 hold: pandas 4, litestar 2, and one each on sqlalchemy, strawberry,
   sphinx, altair, nibabel (`mode`) and narwhals (`_how`).
+
+- **A name bound again to a value of no known type, its later uses unchecked** (roadmap item 46).
+  A first binding's fix is a guess (`rebound`) where a later binding's type isn't known, and a
+  checker holds every later use to the annotation. `late.rebinds` refuses it by pattern: a call on
+  the name itself, an operator, an empty display, another arm, a loop's target past the loop, and
+  a subscript the fix's class can't take (`rebound.misread`: readthedocs' 21 errors); an attribute
+  the class lacks (`build = resp.data`, then `build.items()`), a call or an iteration still pass.
+  The subscript check refuses only where the class's members are known and lack `__getitem__` (a
+  first one, by a list of builtin names, withdrew 156 right guesses on pandas, `DataFrame` 66
+  among them): readthedocs' `declared` errors 28 to 7, 4 fixes withdrawn. A subscript in the
+  binding's own value reads the value before (`obj = obj["A"]`), and isn't counted. The two right
+  guesses it still withdrew (`test_enum.py`'s `enumdict = EnumDict()`, pandas's
+  `tests/indexes/datetimes/test_indexing.py`'s `index = date_range(...)`), a `__getitem__` from
+  `dict` or from `Index` in another file not being among a class's known members, came back with
+  a class's members through every base (roadmap item 57).
+
+  Of `mega-12-21-2026-1347`'s 197 blamed errors 38 are `[assignment]`, and 17 on the union step
+  were counted as a later binding of another type the hints alone could have said
+  (`types-infer-union.json`, an `[assignment]` error after the fix's line: httpx's `item`, rich's
+  `renderable`, `end_section`, `streams` and `compiled`, healthchecks' `v` twice, sqlalchemy's
+  `token` and `dialect_options`, websockets' `valid_credentials`, litestar 2, pandas's
+  `concatenated` and `key`, strawberry's `field_type`, mypy's `else_type`, urllib3's
+  `left_chunk`); the rest of the 38 are the `text` guesses, numpy's `bool` and the name clash
+  (roadmap items 48 and 49). basedpyright hints each binding apart (`scripts/scratch/raw_hints.py`
+  on a name bound to an `int` and then a `str`: `: int`, then `: str`), and a later binding of no
+  known type already took its checker's hint as its guess where the hint is a fix `--fix` would
+  write (`assign`'s `_unvalued`, a loop's or an unpacking's target); a hint it takes as no fix
+  (vague, too deep: httpx's tuple) left the binding unknown, and the first fix a `rebound` guess.
+  Built: such a later hint, whatever `--fix` makes of it, takes the first fix where it's another
+  type (`late._hinted_misfit`; `Unknown` and `Any` say nothing).
+
+  On `mega-12-22-2026-1225`, the first run with it, 16 of the 17 are still there (mypy's
+  `else_type` alone gone; the union step's `[assignment]` errors 41 to 37), and read from the
+  sources they were never later bindings: the count set a fix's line in the file before the fixes
+  against an error's line after them, which the imports and declarations written above move down.
+  Each of the 16 is one binding whose value mypy types wider than the fix: a checker's hint
+  (rich's `end_section = row and row.end_section`, hinted `bool | None`, a `Row | bool | None` to
+  mypy; its `streams`, one platform's arm of a conditional; websockets'
+  `check_credentials(...)`, an `Awaitable[bool] | bool`; urllib3's `left_chunk`, sqlalchemy's
+  `token` and its `dialect_options`, a `dict[str, str]` filled with more, rich's `compiled`,
+  pandas's `concatenated`, litestar's 2, strawberry's `field_type`) or `--fix`'s own guess for a
+  loop's target (httpx's `item`, rich's `renderable`, healthchecks' `v` twice, pandas's `key`).
+  That is the guess kinds' exposure and the checkers' disagreement (roadmap items 48 and 10):
+  closed, the hinted check kept.
+
+- **An argument of a class under an installed typed class, in overload matching** (roadmap item
+  53): counted, and not built. An argument whose class is under "a base that can't be followed
+  (another package's) decides nothing" in a checked file's overloads (`FIXES.md`), so a project's
+  `MyFrame(pd.DataFrame)` passed where an overload takes `DataFrame` could match by that line.
+  6,140 checked classes have a base imported from an installed package, typed or not (Django's
+  models and forms, pydantic's `BaseModel` among them; inventree 1,282, mcp 374, healthchecks 349,
+  botocore 347). But the checked overloads' parameters naming another package's class
+  (`overload_installed_params.py`, since deleted; the 11 corpora with the most overloaded files,
+  each indexed alone) are 290, nearly all numpy's arrays and dtypes (pandas 55, xarray 36, zarr
+  40), pydantic-core's schema `TypedDict`s (pydantic 77) and framework requests and responses
+  (strawberry 28), none a class a project subclasses and passes. The ones that could: langchain's
+  `get_fields` and its siblings (`BaseModel` against pydantic.v1's, about 27 calls, their
+  arguments mostly `type[BaseModel]` values typed already) and mcp's `parse_*` (9 calls, taking
+  mappings of model classes).
 
 ## Command and output
 

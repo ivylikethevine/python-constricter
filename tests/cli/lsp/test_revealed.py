@@ -12,6 +12,7 @@ _SHAPE_IMPORT: Final = "from shapes.models import Shape"
 _MOVIE: Final = "Movie"
 _MOVIE_IMPORT: Final = "from films import Movie"
 _PARAMETERS: Final = ("text", "own", "shown", "imports")
+_MANY: Final = 400  # more members than `ast.unparse` nests calls for
 
 
 @pytest.mark.parametrize(
@@ -128,3 +129,29 @@ def test_a_type_holding_modules_is_a_hint() -> None:
 def test_a_type_python_cant_parse_or_naming_two_classes_alike_is_no_hint(text: str) -> None:
     """A signature, a partial type and a type variable don't parse; two modules' `Event` are one name."""
     assert revealed.hint(text, _USER) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("builtins.list[fallback=builtins.int | None]", "list[fallback @ int | None]"),
+        ("-(builtins.int | None)", "-(builtins.int | None)"),
+    ],
+)
+def test_a_union_under_another_operator_is_written_as_python_writes_it(text: str, shown: str) -> None:
+    """What no annotation holds is left as printed: a union in it keeps its brackets, or has none."""
+    assert revealed.hint(text, _USER) == (shown, None)
+
+
+def test_a_union_of_hundreds_is_read_as_one_of_two() -> None:
+    """Its members are read one after another: matplotlib's `rcParams` keys are 330 literals to mypy."""
+    keys: list[str] = [f"Literal['{number}']" for number in range(_MANY)]
+    shown: str = f"set[{' | '.join(keys)}]"
+    assert revealed.hint(f"builtins.{shown}", _USER) == (shown, None)
+    assert revealed.hint(" | ".join(keys), _USER) is None
+    classes: list[str] = [f"Shape{number}" for number in range(_MANY)]
+    printed: str = ", ".join(f"shapes.{name}" for name in classes)
+    read: tuple[str, Offered | None] | None = revealed.hint(f"Union[{printed}, None]", _USER)
+    assert read is not None
+    assert read[0] == " | ".join([*classes, "None"])
+    assert read[1] == Offered(read[0], tuple(f"from shapes import {name}" for name in classes))
