@@ -1327,6 +1327,47 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   That is the guess kinds' exposure and the checkers' disagreement (roadmap items 48 and 10):
   closed, the hinted check kept.
 
+- **The guess kinds far over the blamed bar, each one's cause** (roadmap item 48). On
+  `mega-12-21-2026-1347`'s union step, per 100 checked: `reads` 3.45, `text` 2.50, `returned` 1.45,
+  `optional` 1.38, `comprehension` 0.71, `unpack` 0.62, `loop` 0.55, `joined` 0.56, `checker` 0.45,
+  the bar under 0.1. Its 197 blamed errors read one by one (`[arg-type]` 47, `[assignment]` 38,
+  `[attr-defined]` 14, `[index]` 11, `[return-value]` 10), most are exposure: a right annotation
+  whose value now meets a signature the code broke under `Any` (healthchecks'
+  `delete_objs: list[DeleteObject]` passing a `str | None` where `str` is declared, mealie's
+  `UUID | None` as a dict's key, pandas's `frozenset[str]` for a `set[str]`). Built for the causes
+  that weren't:
+  - no `text` guess where another argument is typed by a type variable (beets' `path: AnyStr`,
+    its paths `bytes`; `overloads._variable`, `Known.type_vars`);
+  - no hint naming what the module's top level binds to a plain value (urllib3's
+    `SSLContext = None`), nor for a module-level name a `class` or `def` declares in another arm
+    (pydantic's `IPvAnyAddress`; `hints._misbinds`, `doubts.top_level`);
+  - `TypeAlias` only for a value with no call, number or `bytes` outside a `Literal` (nibabel's
+    `MAX_FLOAT`; `hints._type_expression`);
+  - no hint naming a type through a stub that imports it without re-exporting it (pandas's
+    `lib.ArrayLike`; `offers._unexported`);
+  - no hint for a display naming, as a type, a name the display holds, with no `type[...]` in it
+    (`hints._holds_its_type`): basedpyright prints a class object read through a name the module
+    binds to the class as that name, so pandas's `_py_parsers_only = [_pythonParser]` was hinted
+    `list[_pythonParser]` and requests' `basestring = (str, bytes)`, under `str = str`, a
+    `tuple[str, bytes]`; another checker's hint is then taken (pyrefly's
+    `list[type[PythonParser]]`).
+
+  On `mega-12-22-2026-1225` the first four's errors are gone (beets' 24, pydantic's, urllib3's,
+  nibabel's, pandas's): the run's new type errors 1,033 to 968, the union step's 238 to 218. Not
+  built: a call's result hinted by an alias of its class's type (uvicorn's
+  `instance = self.app(scope)`, hinted `ASGI2Application`, a `type[ASGI2Protocol]`, 4 errors),
+  which needs the alias's value from another checked file; `returned`'s
+  `session.http.get(..., schema=...)` on streamlink, a declared return its arguments override
+  (declined). Exposure is counted apart (the roadmap's Decisions, 2026-12-25):
+  `scripts/guess_report.py` has an `Exposed` column, a guess with an error whose every traced
+  value held to the annotation, left out of the blamed errors, the guesses blamed and the bar;
+  `--exposed KIND` lists them, and a guess no test told of stays blamed. On
+  `mega-12-23-2026-1948`'s union step, blamed per 100 checked and exposed: `checker` 0.20 and
+  26, `loop` 0.40 and 3, `returned` 1.12 and 3, `unpack` 0.50 and 1, `rebound` 0.11 and 2,
+  `joined` 0.14 and 3, `comprehension` 0.73 and 0, `optional` 0.35 and 3, `text` 1.27 and 0,
+  `reads` 0 and 0; the likely tier 0.05 and 12, the others 0.19 and 33, the certain fixes 0.03
+  and 6.
+
 - **An argument of a class under an installed typed class, in overload matching** (roadmap item
   53): counted, and not built. An argument whose class is under "a base that can't be followed
   (another package's) decides nothing" in a checked file's overloads (`FIXES.md`), so a project's
@@ -1371,6 +1412,38 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   built: the kept checks slimmed, their trees kept alone, 1.47 GiB (`--trees-only`). With workers,
   the whole process tree's peak is 2.08 GiB with 2, 2.72 with 4, 4.16 with 8 and 7.05 with 16
   (`scripts/scratch/parallel_timings.py`).
+- **A parallel check, past its longest chain** (8), closed short of its bar, the standard library
+  in under 9s with every CPU, its findings the same. With every CPU on 16CPU/60GB, the best of
+  three runs outside a sandbox (`scripts/scratch/parallel_timings.py --against`), the standard
+  library checks in 17.3s and pandas in 21.1s, the whole process tree peaking at 8.38 and 8.14 GiB;
+  in one process they take 68.7s and 81.8s. Built for it, each with outputs the same byte for byte
+  on the standard library, pydantic (with `--unsafe-fixes` too) and pandas
+  (`scripts/scratch/equivalence.py --fork`):
+  - a cycle's file checked again resumes its last check (`checker._resumed`) where only what other
+    files' functions return is new (`scripts/scratch/resumes.py`);
+  - a file's first check goes to whichever worker is free, alone, those the longest chain of
+    components waits on first (`schedule._Pooled.urgency`), and is that worker's from then on
+    (`Workers.owners`): the first round's workers busy 75% of it from 47%, the standard library
+    22.6s to 18.2s with 16 workers forked in a sandbox (`scripts/scratch/parallel_timeline.py
+--fork`);
+  - the workers take the index, work out of it what every file's check reads whole
+    (`across.whole`) and freeze it while the order is planned, and are told what the order adds
+    after (`schedule.know`, `recheck`): each worker's first batch 0.41 to 0.50s shorter, the
+    standard library 18.4s to 17.3s and pandas 21.7s to 21.1s outside a sandbox.
+
+  Tried and dropped (the roadmap's Decisions have each): a worker checking files ahead of their
+  turn (16.0s from 14.4s, most checked twice); the edges by a method's name alone dropped from the
+  order, with the files calling such a method checked again after, whole or resumed (the standard
+  library 21.4s against 18.7s and 18.5s against 19.0s, pandas 38.1s against 19.8s and 30.2s
+  against 19.9s); an edge kept only where the receiver's class is known, which can't keep the
+  output the same. Why the bar isn't an order's to meet on this machine: the first round's workers
+  are busy 73 to 75% of it, 112 to 114 of their seconds, so 7.1s on 16 workers however the files
+  are ordered, and no fewer on its 8 cores (eight workers take 19.0s to sixteen's 18.5); before it
+  come 3.2 to 3.4s (the workers' index 1.8 to 2.0, the main process 1.4) and after it two rounds,
+  3.7s. Of the first round's 9.5s, 2.9 are the 32 test files the method-name edges join
+  (`_test_multiprocessing.py` 1.46), which start once nearly all else has ended; without those
+  edges the round lays out at 2.9s on 16 workers from 9.7s, but 11 files' findings differ
+  (`critical_path.py`, `order_edges.py` and `first_check_profile.py`, since deleted).
 
 - **A walk that asks git**: a directory is walked once, entering no directory it skips (a project's
   `.venv` and `node_modules` aren't listed). In a git checkout only what git tracks there or would

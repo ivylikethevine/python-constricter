@@ -28,6 +28,7 @@ _Values: TypeAlias = Mapping[str, ast.expr]  # a function's names bound once, ea
 _Untyped: TypeAlias = tuple[frozenset[str], frozenset[str]]
 _SELF: Final = "self"
 _LITERAL: Final = "Literal"
+_CLASS_OF: Final = "type["  # how a hint writes a class object's type
 
 
 def hint(scope: Reading, target: ast.Name, value: ast.expr | None = None) -> Inference | None:
@@ -226,10 +227,34 @@ def _usable(scope: Reading, target: ast.Name, value: ast.expr | None, found: Hin
         or hinted.renames(target.id, typed, local=scope.kind.function is not None)
         or _undeclared(scope, typed)
         or _misread(scope, target.id, typed)
-        or _foreign_bool(scope, value, typed) | _misbinds(scope, target.id, typed)
+        or _foreign_bool(scope, value, typed)
+        | _misbinds(scope, target.id, typed)
+        # Each of those reads the hint alone, so all three are asked.
+        | _holds_its_type(value, typed)
     ):
         return None
     return typed
+
+
+def _holds_its_type(value: ast.expr | None, annotation: str) -> bool:
+    """Check whether a hint for a display names, as a type, a name the display holds.
+
+    `[_pythonParser]`, hinted `list[_pythonParser]`, and `(str, bytes)` under `str = str`, hinted
+    `tuple[str, bytes]`: basedpyright prints a class object read through a name the module binds
+    to the class as that name, not as `type[...]`, so the hint says each one is an instance of
+    itself.
+
+    Returns:
+      Whether it does, with no `type[...]` in it: one with any says which of them are classes.
+
+    """
+    held: list[ast.expr]
+    match value:
+        case ast.List(elts=held) | ast.Tuple(elts=held) | ast.Set(elts=held) | ast.Dict(values=held):
+            names: set[str] = {each.id for each in held if isinstance(each, ast.Name)}
+            return _CLASS_OF not in annotation and bool(names.intersection(words(annotation)))
+        case _:
+            return False
 
 
 def _misbinds(scope: Reading, name: str, annotation: str) -> bool:

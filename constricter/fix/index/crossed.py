@@ -224,12 +224,12 @@ def whole_members(catalog: Index, path: Path) -> dict[str, frozenset[str] | None
 def whole(modules: Mapping[str, Module], defined: tuple[Module, str]) -> frozenset[str] | None:
     """Name what a class's body and every class above it bind, through its method resolution order.
 
-    The checked files' classes, the first installed package's class that declares its types (its
-    tables hold its own file's bases'), and a builtin base's own (`dir(dict)`).
+    The checked files' classes, the first installed class that declares its types (its tables hold
+    its own file's bases'), a builtin's own (`dir(dict)`), and `plain.untyped_bodies`'s.
 
     Returns:
-      Them; `None` past any other base out of sight (a computed one, an untyped or generic
-      installed class, a standard-library class): it may have anything.
+      Them; `None` past any other base out of sight (a computed one, a generic installed class, a
+      standard-library class): it may have anything.
 
     """
     found: set[str] = set()
@@ -241,6 +241,7 @@ def whole(modules: Mapping[str, Module], defined: tuple[Module, str]) -> frozens
         name: str
         where, _, name = out.rpartition(_DOT)
         module: Module | None = modules.get(where)
+        beyond: frozenset[str] | None
         if each.startswith(_BUILTIN):
             found.update(classvars.BUILTIN_BASES[each.removeprefix(_BUILTIN)])
         elif each == out and module is not None:
@@ -248,6 +249,8 @@ def whole(modules: Mapping[str, Module], defined: tuple[Module, str]) -> frozens
             sighted.add(out)
         elif module is not None and module.installed and out in sighted:
             continue  # a typed installed class, whose tables hold what it takes
+        elif (beyond := plain.untyped_bodies(modules, out)) is not None:
+            found.update(beyond)
         else:
             return None
     return frozenset(found)

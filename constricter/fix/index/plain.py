@@ -24,6 +24,7 @@ _DOT: Final = "."
 _Members: TypeAlias = dict[str, Mapping[str, str]]  # a module's classes' variables' types, by class
 # The bases no class's binding of a name can hide: one a class above another binds is in sight.
 _ROOTS: Final = frozenset({classvars.OBJECT, *classvars.BUILTIN_BASES, *classvars.PASSED_OVER})
+_PASSED: Final = frozenset({classvars.OBJECT, *classvars.PASSED_OVER})  # bases that bind nothing
 
 
 def settled(catalog: Index, entries: Sequence[str] = ()) -> Index:
@@ -303,6 +304,61 @@ def resolved(modules: Mapping[str, Module], module: Module, base: str) -> str:
     where: Origin = (_DOT.join(path[:-1]), path[-1])
     defined: tuple[Module, str] | None = definition(modules, where, CLASS)
     return _DOT.join(path) if defined is None else f"{defined[0].name}.{defined[1]}"
+
+
+def untyped_bodies(modules: Mapping[str, Module], defined: str) -> frozenset[str] | None:
+    """Name what an untyped installed package's class's body binds, and each body above it.
+
+    What a type checker reading the package's code finds on the class, with no stubs: a Django
+    `Model`'s methods, not what its metaclass adds.
+
+    Returns:
+      Them (see `_bodies`); `None` for a class that isn't such a package's.
+
+    """
+    module: Module | None = modules.get(defined.rpartition(_DOT)[0])
+    if module is None or not module.installed or not module.untyped:
+        return None
+    return _bodies(modules, defined, set())
+
+
+def _bodies(modules: Mapping[str, Module], defined: str, seen: set[str]) -> frozenset[str] | None:
+    """Name what an installed class's body binds, and the body of every class above it.
+
+    By the bases its module declares: a metaclass and a keyword are passed over, binding nothing a
+    type checker reads; a builtin base gives its own (`dir(dict)`).
+
+    Returns:
+      Them; `None` where a body is out of sight: a class, or a base, no indexed module defines.
+
+    """
+    where: str
+    name: str
+    where, _, name = defined.rpartition(_DOT)
+    module: Module | None = modules.get(where)
+    if (
+        module is None
+        or module.declared is None
+        or name not in module.bound
+        or name not in module.declared.classes
+    ):
+        return None
+    seen.add(defined)
+    found: set[str] = set(module.bound[name])
+    each: str
+    for each in module.declared.classes[name].bases:
+        written: str = each.partition("[")[0]
+        base: str = f"{where}.{written}" if written in module.bound else resolved(modules, module, written)
+        over: frozenset[str] | None
+        if base in seen or base in _PASSED:
+            continue
+        if written == base and base in classvars.BUILTIN_BASES and base not in module.assigned:
+            found.update(classvars.BUILTIN_BASES[base])
+        elif (over := _bodies(modules, base, seen)) is None:
+            return None
+        else:
+            found.update(over)
+    return frozenset(found)
 
 
 def members(catalog: Index, path: Path) -> dict[str, Mapping[str, str]]:

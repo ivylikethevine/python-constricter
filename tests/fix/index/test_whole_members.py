@@ -90,6 +90,89 @@ def g(resp) -> None:
 """
 
 
+# Declares no types: a type checker reads its code, a metaclass adding nothing it finds.
+_UNTYPED_SITE: Final = {
+    "loosemodels/__init__.py": """
+        from loosemodels.base import Bag, Model
+    """,
+    "loosemodels/base.py": """
+        from collections import OrderedDict
+
+        class Saved(object):
+            def save(self):
+                return None
+
+        class Mixin(Saved):
+            pass
+
+        class Model(Mixin, Saved, metaclass=type):
+            pk = 0
+
+        class Bag(Saved):
+            def __getitem__(self, key):
+                return key
+
+        class Table(Saved, dict):
+            pass
+
+        class Far(OrderedDict):
+            pass
+    """,
+}
+_MODELS: Final = """
+from loosemodels.base import Bag, Far, Model, Table
+
+class Build(Model):
+    state = ""
+
+class Kept(Bag):
+    pass
+
+class Listed(Table):
+    pass
+
+class Lost(Far):
+    pass
+"""
+_READ: Final = """
+from pkg.models import Build, Kept, Listed, Lost
+
+def g(resp) -> None:
+    build = Build()
+    build = resp.data
+    print(build["state"])
+    kept = Kept()
+    kept = resp.kept
+    print(kept[0])
+    listed = Listed()
+    listed = resp.listed
+    print(listed["a"])
+    lost = Lost()
+    lost = resp.lost
+    print(lost["a"])
+"""
+
+
+def test_a_class_under_an_untyped_packages_class_takes_what_its_bodies_bind(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`Build` under an untyped package's `Model` has no `__getitem__`, as a type checker reads it.
+
+    `Kept` has `Bag`'s and `Listed` has `dict`'s, through the package's bodies; `Lost`'s line leaves
+    them for a standard-library class, which may have anything.
+    """
+    written.site(tmp_path, _UNTYPED_SITE, monkeypatch)
+    written.package(tmp_path, [("__init__", ""), ("models", _MODELS), ("use", _READ)])
+    assert written.fixes(tmp_path / "pkg", capsys) == {
+        "build": None,
+        "kept": "Kept",
+        "listed": "Listed",
+        "lost": "Lost",
+    }
+
+
 def test_a_class_under_another_files_base_takes_its_subscript(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

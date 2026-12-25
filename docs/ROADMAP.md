@@ -18,13 +18,14 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 105 minutes, the longest with every suite's released tests run again; `mega-fixes`
 (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
 run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt`
-run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 61.
+run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 62.
 
 ## Where it stands
 
 - Verified by CI on each pull request to `main`: the test matrix's Python 3.11 to 3.14, 3.14t and
-  PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows, the compiled builds on 3.11 and 3.14 on
-  each, and the corpus and profile jobs; CodeQL and Security beside it. What the corpus finds and
+  PyPy 3.11 on Linux, 3.11 and 3.14 on macOS and Windows, the compiled builds on 3.11 and 3.14 on
+  each, and the corpus jobs; CodeQL and Security beside it. The profile jobs run on a push to
+  `main`. What the corpus finds and
   fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
 - Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
   rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
@@ -42,16 +43,17 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 59 first: `main`'s CI run again, its macOS 3.14 compiled leg lost to runner capacity.
+- 59 first: `main`'s CI run again, its macOS 3.14 compiled leg lost to runner capacity; 61 is read
+  on the pull request runs that follow.
 - The next mega run reads 2 and 10 again, a quarter hour each, and 54's `declared` sets against
   their bars.
-- To decide: 44's two refusals; 48's exposure question, which 10's last 12 blamed wait on (it
-  passes at 9); 57's `reads`; and whether a step whose hints were all read from the store counts
-  as measured (Where it stands).
+- To decide: 44's last 7 errors, every `declared` guess under an untyped package's class refused
+  or none; 57's `reads`; and whether a step whose hints were all read from the store counts as
+  measured (Where it stands).
 - 58: to decide, what each subitem proposes (none of them anything to build), and what 58g's
   `--infer-with mypy` leaves beside those: the other bindings; of the fixes its hint rules took,
   the 12 right ones and the literals' 19; and a builtin's name a module imports from another.
-- 56 waits on `filled` being worked on; 8, speed, last by this file's rule, its bar to decide.
+- 56 waits on `filled` being worked on.
 
 ## Now
 
@@ -105,10 +107,24 @@ django-stubs: a model's reverse relation (`remote_repository_relations`), a `For
 attribute (`organization.slug`), a form's members, once the model or its argument is typed. Short
 of the bars (under 0.1 blamed per 100). On `mega-12-22-2026-1225`, the first mega run with its
 requirements installed, its unsafe step makes 1,032 `declared` fixes (3,475 fixes to 4,606), still
-held to no bar. Left, each a proposal: refuse a name the function binds again to a value of no
-known type and reads after (every kind; the cause and the hinted check of item 46, done), or a
-Django model's class from an untyped Django. A quarter hour to read once decided; coverage up by
-the 891.
+held to no bar. Built, the first of the two refusals proposed: a name the function binds again to a
+value of no known type and reads as a container after, where the fix's class is under an untyped
+package's class. `rebound.misread` asked only a class whose every base was in sight, and a model's
+ends at Django's `Model`; `crossed.whole` now reads an untyped installed class's body and each body
+above it (`_bodies`, by the bases its module declares, a metaclass passed over), as a type checker
+reading the package's code does, so `Build` has no `__getitem__`. The same check
+(`scripts/scratch/declared_errors.py`): 28 new errors to 7, the 21 of `test_api.py` gone, for the 4
+`build` fixes withdrawn (4,605 fixes to 4,601, `scripts/scratch/fix_diff.py`); pydantic (1,151) and
+pandas (48,067) unchanged, one worker on 16CPU/60GB. Tried for the second, and reverted: a `declared` guess of a name bound once refused where
+the function takes an attribute the bodies above its class don't bind. It withdrew 216 of the
+1,032 `declared` fixes and none of the 7 errors left: a model's reverse relation and `id`
+(`project.versions`, 103 of them) are bound by no body yet bring no new error, and a class
+under an installed one has few bodies in the index (`User`: one name). The 7 left: a reverse
+relation read through an attribute (`self.socialaccount.remote_repository_relations`, 2), a
+`ForeignKey`'s attribute (1), and a form made by its class's `__new__` (`TranslationForm`, 4). Left,
+to decide: every `declared` guess of a class under an untyped package's refused, which withdraws
+about all of the 1,032 for those 7; or the 7 left as they are. A quarter hour to read once decided;
+coverage up by the 887.
 
 #### 10. Two checkers' agreement, read again
 
@@ -149,11 +165,17 @@ the value is one of some string `Literal`s; refusing that kind was measured and 
 clashes and numpy's `bool` gone and mealie's unchecked ones marked `unseen`
 ([COMPLETED.md](COMPLETED.md#--fix)), the 12 left are on 9 corpora: pandas 4 (`creso_infer` twice,
 `year`, a test's `expected: DataFrame`), litestar 2, and one each on sqlalchemy, strawberry-graphql,
-sphinx, altair, nibabel (`mode`) and narwhals (`_how`), each an exposure (item 48) or one of those
-two `str` hints; 9 would pass at its 9,703 checked. How: agreement read again on each mega run
-(`mega-fixes.toml` asks no checker, so only a mega run reads it); the 12 left wait on item 48's
-decision. Done when a mega run passes all three bars, and `agreed+checker` goes back into
-`offences.LIKELY`. A quarter hour a run; coverage unchanged.
+sphinx, altair, nibabel (`mode`) and narwhals (`_how`), each an exposure or one of those two `str`
+hints; 9 would pass at its 9,703 checked. Exposure is counted apart since (Decisions, 2026-12-25:
+`scripts/guess_report.py`'s `Exposed`, a guess with an error whose every traced value held to the
+annotation, which the blamed bar leaves out). Read so, `mega-12-23-2026-1948` has 7 blamed of 9,703
+(0.07 per 100) and 5 exposed: sqlalchemy's `token`, litestar's 2, and the two `str` hints, whose
+values are `str`s. The 7 blamed: pandas's `year` and strawberry's `field_type`, whose values
+differed, and 5 no test told of (pandas's `creso_infer` twice and `expected`, sphinx's, altair's).
+That passes the three bars, on a run made before the count: a gate covers its own commit, so the
+next mega run decides. How: agreement read again on each mega run (`mega-fixes.toml` asks no
+checker, so only a mega run reads it). Done when a mega run passes all three bars, and
+`agreed+checker` goes back into `offences.LIKELY`. A quarter hour a run; coverage unchanged.
 
 #### 54. An untyped package's class attributes and classmethods, as guesses
 
@@ -178,6 +200,17 @@ and all held, but only 8 checked; its largest set, `declared+returned` (217), ha
 the 20 the bars ask. Left: a descriptor's `__get__` return, overloaded in pandas's `AxisProperty`,
 so out of reach until untyped packages' overloads are read.
 
+#### 61. The SARIF schema's fetch, refused by a busy host
+
+`test_sarif_links_rules_and_offers_certain_fixes` validates the SARIF log against SchemaStore's
+schema, fetched by each test leg into `local/` from a pinned URL. On two pull request runs in a row
+the fetch answered `HTTP Error 503: Backend.max_conn reached` on one test leg (Linux 3.14, then
+Windows 3.13), which failed that leg, `Build` and `Tested` skipped behind it. Built: the fetch is
+tried three times, 2 and 4 seconds apart, a refusal's response closed, before the last refusal is
+raised in CI or skips the test elsewhere (`tests/cli/test_output.py`'s `_fetched`, two tests with a
+host refusing twice and every time). Done when three pull request runs in a row lose no leg to it;
+if one does, the schema cached between the legs is next. Minutes to read a run; coverage unchanged.
+
 ### Small: under 4 hours
 
 #### 59. A macOS leg no runner took, cancelled at 20 minutes
@@ -190,184 +223,18 @@ that run's four macOS test legs waited 10 to 12 minutes for a runner, and the pu
 before it lost its macOS 3.12 test leg the same way. Nothing in the workflow cancels it (the run's
 concurrency group had no newer run); `Build` and `Tested` are skipped behind a cancelled leg, so
 the run fails. Lost again since, on a pull request's next two runs: its macOS 3.11, 3.12 and 3.13
-test legs, then its macOS 3.11 and 3.14 compiled legs and its 3.11 test leg, each with the same
-check run text: 8 legs on 4 runs. Left: each run's failed jobs run again. Done when the leg passes
-on `main` in the other legs' time; if legs are lost again, counted here before anything is built
-for it. Minutes; coverage unchanged.
-
-### Medium: 4 to 8 hours
-
-#### 8. A parallel check, past its longest chain
-
-With every CPU the standard library checks in 18.5s and in 68.7s in one process, 43.2s in two, 28.7s
-in four and 19.0s in eight; pandas in 17.5s and 81.8s, 48.1s, 30.3s and 20.0s (2026-12-17,
-16CPU/60GB, best of two, `scripts/scratch/parallel_timings.py`): 1.4 to 1.6 times its timings of
-2026-10-27, so about 15s of each doesn't shorten with more. Where the standard library's 18.4s go
-with every CPU (`scripts/scratch/parallel_timeline.py`): the index 1.4s, the main process between
-phases 0.8s, the first round 11.3s, the second 2.2s and the third 1.3s. In the first, the workers
-are busy 48% of the time, none more than 6.3s, and none at all for 0.7s: it waits on the order. Its
-longest chain is 8.2s, and laid out on 16 workers the round takes 9.7s
-(`scripts/scratch/critical_path.py`, each file's time in one process); 4.2s of the chain is one
-component of 32 test files (`_test_multiprocessing.py`, `test_bytes.py`) that the edges by a
-method's name join. Without those edges the chain is 1.1s and the round 2.9s on 16 workers, 40.0s
-in one process where it's 46.4s with them, but the findings differ (11 files' on 2026-10-27). So
-the order holds about 7s of the round now, where it held 2s then. What follows predates that,
-measured when about 10s didn't shorten (13.5s with every CPU, 47.6s in one process). It isn't the
-main process (indexing, ordering and telling the workers take 2 to 3s) but the order: a file waits
-for those whose unannotated functions it calls, 29 deep in the standard library, and pandas's 217
-files that call each other go round up to four times before the other 1,200 start. Most of those
-edges are by a method's name alone (`loose.needs`: 12,704 of the standard library's, to 3,400 by an
-imported function). Tried, and slower: a worker with nothing to do checking files ahead of their
-turn, each confirmed when its turn came (16.0s from 14.4s: most are checked twice, and 25 of
-pandas's findings then differed). Left to try: an edge only where the receiver's class is known to
-be the other module's; and a file checked again from where its first check ended when what it
-imports returns anew, as it is when its parameters are typed. Done when the standard library checks
-in under 9s with every CPU, its findings the same. Measured 2026-10-23
-(`scripts/scratch/order_edges.py`, the check order rebuilt as `order.plan` builds it): the
-method-name edges make every long chain, pandas's 224 files
-(39% of its bytes) and the standard library's 84, 6 and 14 without them; keeping one only where a
-class the file names has the method keeps 9,155 of pandas's 9,182 and 13,024 of the standard
-library's 13,091 (`import pkg` names every class of the package), and an edge by the receiver's
-class at check time can't keep the output the same. With the method-name edges dropped from the
-order the standard library checked in 11.4 and 11.6s on 2026-10-27, so the order holds 2s of the
-13.5, and the other 8.5 over the 3s of CPU time shared out are the main process (the index, 2 to
-3s), the workers' start and the largest files; the 9s bar isn't the order's to meet. Tried on
-2026-10-27, and no faster: those edges dropped with workers, and the files calling a method by its
-name checked again once the order was done, where what they import returned anew, then those reading
-what changed. The standard library's findings were the same as the ordered check's and one
-process's, but it took 13.3s against 13.4s with every CPU (16 workers, forked inside the sandbox, on
-16CPU/60GB), and 13.0s with every file's check kept for a resume: the late rounds offered 1,255
-files and checked 345 again, 2.4s, the order's 2s back, where 11 files' findings differ without the
-edges.
-
-The late order, tried twice more and dropped (8a): those edges dropped, each file calling a method
-by its name alone checked again once the order was done, where what it imports returns anew, then
-the files reading what that changed, up to three rounds. Rechecking only the files whose `member`
-call waited on a method now typed (`waited`) missed what such a method types without a call of its
-own (asyncio's `polling`, idlelib's `bracketing`). The first round laid out at 2.9s on 16 workers,
-from 9.7s, the late rounds not in it (`critical_path.py`); the outputs the standard library's and
-pydantic's the same, pandas's more fixes (376 at first, 144 with resumes), all guesses, where the
-order's cycles of its files stop after three rounds before they settle. With every CPU, best of two
-on 16CPU/60GB (`parallel_timings.py`): rechecking whole files, the standard library 21.4s against
-18.7s and pandas 38.1s against 19.8s (2026-12-19); resuming the rechecks, 18.5s against 19.0s and
-30.2s against 19.9s, peaks 0.8 to 1 GiB higher (2026-12-21). Kept from it: a cycle's file checked
-again resumes its last check (`checker._resumed`) where only what other files' functions return is
-new, its outputs the same as starting over, byte for byte, on the standard library and pandas
-(`scripts/scratch/resumes.py`), and with every CPU (`equivalence.py`).
-
-Built: a file's first check by whichever worker is free. Each file was shared out to a worker
-before the round, and a worker answered for a whole batch at once, so a file that could start
-waited for its own worker while others had nothing, and what waited on it for the batch's last
-file: in the first round no worker was busy more than 7.5s of 12.9. Now a file no worker has
-checked goes to the first free one, alone, those the longest chain of components waits on first (by
-bytes, `schedule._Pooled.urgency`); it's that worker's from then on (`Workers.owners`), which keeps
-its check for a resume. The standard library, 16 workers forked in a sandbox on 16CPU/60GB
-(`parallel_timeline.py --fork`, which reads slower than a fork server outside one): 22.6s to 18.2s
-and 18.3s, the first round 12.9s to 9.6s, its workers busy 75% of it from 47%; the outputs the
-same, byte for byte, on the standard library, pydantic (with `--unsafe-fixes` too) and pandas
-(`equivalence.py --fork`). Not timed outside a sandbox, nor on pandas: time both again first.
-Where the 18.2s go: the index 1.8s, the main process 1.2s before the index settles and 0.5s
-planning the order, the first round 9.1s, the two rounds after it 2.5s and 1.5s with the workers
-busy under 40% (every file asked again of its own worker, in the order), and 1.6s between and
-after them.
-
-Built: the workers told the index before the order is planned. Each round this process planned
-the order (half a second in the standard library's first), then told the workers the index (0.2s),
-and each worker's first file then waited on what the worker works out of the index whole (the
-modules calling each one's open functions, the names annotated alike, what each class's subclasses
-bind: 0.3s) and on a collection that looked through all of it (0.13s), and every file after it in
-the order with it: the 16 files that start the round, of a few lines each, took 0.43 to 0.58s
-(`scripts/scratch/first_check_profile.py`). Now the workers take the index, work that out
-(`across.whole`) and freeze it while the order is planned, and are told what the order adds, the
-modules a check may check again, after (`schedule.know`, `recheck`). Each worker's first batch,
-under the profiler: 0.54 to 0.89s before and 0.07 to 0.48s after, each 0.41 to 0.50s shorter. The
-standard library's whole check, 16 workers forked in a sandbox on 16CPU/60GB
-(`parallel_timeline.py --fork`): 19.1s twice before; after, 18.1s twice (the first round 10.0s to
-9.5 and 9.6, the second 2.6 and 2.7 to 2.3 and 2.4, the third 1.5 to 1.3 and 1.4) and 19.0s a
-third time, beside other work on the machine. Outside a sandbox, every CPU, three runs each on
-16CPU/60GB, the code as it was run before each run of the code as it is (`parallel_timings.py
---against`): the standard library 19.4, 18.4 and 18.4s to 18.0, 17.6 and 17.3s, the best 18.4s
-to 17.3s; pandas 23.4, 21.7 and 21.7s to 23.0, 21.1 and 21.1s, the best 21.7s to 21.1s; the
-peaks 8.41 and 8.06 GiB to 8.38 and 8.14. The outputs are the same, byte for byte, on the
-standard library, pydantic (with `--unsafe-fixes` too) and pandas (`equivalence.py --fork`).
-
-The bar isn't an order's to meet on this machine. The first round's workers are busy 73 to 75% of
-it, 112 to 114 of their seconds: 7.1s on 16 workers however the files are ordered, and no fewer
-on its 8 cores (eight workers take 19.0s to sixteen's 18.5). Before it come 3.2 to 3.4s (the
-workers' index 1.8 to 2.0, this process 1.4 till the round starts) and after it the two rounds,
-3.7s. Where the first round's 9.5s go (`parallel_timeline.py --batches`, `--ending`): 0.7 till
-the first file, 2.8 down the library's chains, 3.1 for the tests that wait on nothing more, then
-the 32 test files the method-name edges join, which start once nearly all else has ended, 2.9
-(`_test_multiprocessing.py` 1.46, again 0.96, again 0.22, and what follows it). Left, to decide:
-the bar, which 17.3s is nearly twice over, or the item. About 8 hours; coverage unchanged.
+test legs, then its macOS 3.11 and 3.14 compiled legs and its 3.11 test leg, then its macOS 3.14
+compiled leg and its 3.13 test leg, each with the same check run text: 10 legs on 5 runs. Built
+since: a run has four macOS legs, not six, its test legs on 3.11 and 3.14 alone as the compiled
+ones are (Windows the same), and 16 jobs fewer in all, the profile's seven on a push to `main`
+alone and a smaller corpus's check and fix in one job. Left: each run's failed jobs run again. Done
+when the leg passes on `main` in the other legs' time; if legs are lost again, counted here before
+anything more is built for it. Minutes; coverage unchanged.
 
 ### Measurement
 
 Root causes left behind a refusal or a guess kept out of `--likely`: each item finds the cause from
 the blamed errors and the code, then fixes it, or records why it can't be.
-
-#### 48. The guess kinds far over the blamed bar
-
-On `mega-12-21-2026-1347`'s union step, per 100 checked: `reads` 3.45, `text` 2.50, `returned`
-1.45, `optional` 1.38, `comprehension` 0.71, `unpack` 0.62, `loop` 0.55, `joined` 0.56, `checker`
-0.45; the bar is under 0.1. Each stays out of `--likely`, and no item reads why. Found since, of
-the 197 blamed errors (by rule: `[arg-type]` 47, `[assignment]` 38, `[attr-defined]` 14, `[index]`
-11, `[return-value]` 10): most are exposure, a right annotation whose value now meets a signature
-the code broke under `Any` (healthchecks' `delete_objs: list[DeleteObject]` passing a `str | None`
-where `str` is declared, mealie's `UUID | None` as a dict's key, pandas's `frozenset[str]` for a
-`set[str]`). Each kind's own: `returned` 5 of its 13 streamlink's `session.http.get(url, schema=...)`
-typed `Response`, which returns the schema's value with `schema=` (a return its arguments decide,
-the declined 27); `text` beets' `str` for a function taking `bytes` too; `reads` the one `echoed`
-has (47). Causes, each kind's union-step errors read one by one (`types-infer-union.json`'s `new`):
-
-- `text` (beets 5, and 1 in a `comprehension`): `cur = path` taken for a `str`, where beets' paths
-  are `bytes` (`bytestring_path`, `syspath`): the guess's premise fails in such a project. Fixable:
-  refuse `text` where the module calls the same function with an argument known to be `bytes`, or
-  the value comes from a function declared to return `bytes`.
-- `returned` (streamlink 7 of its 9, and 3 single hints on the same values):
-  `session.http.get(..., schema=...)` declared `Response`, returning the schema's value: a declared
-  return its arguments override (the declined 27); the other 2 exposure (mealie's `str | None`,
-  pandas's `NDFrameT`).
-- A later binding of another type (`loop` and `joined`, 8; item 46's cause, done): httpx's `item: str`
-  then a tuple, rich's `renderable: Table` then a `ConsoleRenderable`, healthchecks' `v` twice then
-  an `object`, strawberry's `list[str]` then an `Iterable`, websockets' `bool` then an `Awaitable`.
-- `optional`, `unpack`, `comprehension`'s other 2: exposure (pandas's `NDFrameT | Any` passed where
-  `DataFrame` is declared, urllib3's `str | Literal[False] | None`, websockets' `bytes | None` as a
-  key, healthchecks' `str | None` to `DeleteObject`).
-- `checker` alone (58 errors), past the numpy comparisons (5, built in 49), a later binding of
-  another type (about 8: rich 3, litestar 2, sqlalchemy, websockets, urllib3's `memoryview`) and
-  exposure (about 20):
-  a hint's bare class name the file binds to another class (marshmallow's `URL`, which the file
-  aliases to its own `Url` field; strawberry's `ExecutionResult`, graphql's; langchain's
-  `type[BaseModel] | type[BaseModel]`, pydantic's and pydantic.v1's, joined to one: 7, item 49a's
-  cause); a hint naming what the module binds as a variable (urllib3's `SSLContext = None` before
-  its `try:` import); a hint for a name another arm of `if TYPE_CHECKING:` binds by `class`
-  (pydantic's `IPvAnyAddress: str`, 3); a class value hinted as an instance or an alias
-  (`basestring = (str, bytes)` hinted `tuple[str, bytes]` in a module that rebinds `str`;
-  uvicorn's `self.app(scope)` hinted the class's alias, 4; pandas's list of parser classes hinted
-  a list of instances; nibabel's `MAX_FLOAT = sctypes[...][-1]`
-  declared `TypeAlias`, not a type expression); a dotted name through a module that doesn't export
-  it (pandas's `lib.ArrayLike`); streamlink's schema values (3, above).
-
-Built: no `text` guess where another argument is typed by a type variable (beets' `path: AnyStr`,
-which the guess ignored while it took the untyped `base` for a `str`; `overloads._variable`,
-`Known.type_vars`); the name clash (49a); no hint naming what the module's top level binds to a
-plain value, nor for a module-level name a `class` or `def` declares in another arm
-(`hints._misbinds`, `doubts.top_level`); `TypeAlias` only for a value with no call, number or
-`bytes` outside a `Literal` (`hints._type_expression`); no hint naming a type through a stub that
-imports it without re-exporting it (`offers._unexported`, by `Declarations.unexported`: pyrefly's
-`list[lib.ArrayLike]`, where pandas's `lib.pyi` has `from pandas._typing import ArrayLike`, 1
-error), a stub's imports re-exported only `as` themselves or in its `__all__`; a typed package's
-source modules are left, their imports re-exported to mypy unless it's told otherwise. On
-`mega-12-22-2026-1225` the built ones' errors are gone: beets' 24 `text` errors, pydantic's
-`IPvAnyAddress`, urllib3's `SSLContext`, nibabel's `MAX_FLOAT` and pandas's `lib.ArrayLike`; the
-run's new type errors 1,033 to 968, the union step's 238 to 218. Per 100 checked there: `reads` 0
-(28 checked), `text` 1.27 (1 of 79: beets' `new_paths: list[str]` from a comprehension, a
-`list[bytes]` by the run), `returned` 1.45, `optional` 1.38, `comprehension` 0.73, `unpack` 0.63,
-`loop` 0.55, `joined` 0.56, `checker` 0.41. Not built, and still there: a class value hinted as an
-instance or an alias (uvicorn's `instance`, requests' `basestring`, pandas's `_py_parsers_only`).
-Left: exposure, this item's decision (the blamed bar counts both now). Done when the decision is
-taken. Coverage of `--likely` up by what passes.
 
 #### 58. Typing tools declined or never evaluated, looked at again
 
@@ -715,7 +582,7 @@ an hour a pass.
   the method-name edges dropped with late rechecks (no faster), both 2026-10-27 (8).
 - 2026-12-19: the method-name edges dropped with rechecks where what a file knows changed, reverted:
   slower with every CPU (the standard library 21.4s against 18.7s, pandas 38.1s against 19.8s),
-  the measures kept in item 8 (8a).
+  the measures kept in [COMPLETED.md](COMPLETED.md#command-and-output) (8a).
 - 2026-12-21: the late order dropped again, with resumed rechecks: the standard library 18.5s
   against 19.0s, pandas 30.2s against 19.9s with every CPU; the resumes kept for a cycle's rounds
   (8a, done).
@@ -786,6 +653,17 @@ an hour a pass.
 - 2026-12-25: an argument of a class under an installed typed class isn't followed in overload
   matching: of the checked overloads' 290 parameters naming another package's class, none is one
   a project subclasses and passes, and about 36 calls could match at all (53, removed).
+- 2026-12-25: an error that typing a name surfaces in code that had it already is counted apart
+  from the blamed ones, and from every other count: a guess with an error whose every traced value
+  held to the annotation is exposed (`scripts/guess_report.py`), and the blamed bar counts none
+  of them; a guess no test told of stays blamed (48, done).
+- 2026-12-25: a first binding's fix is refused where the name is bound again to a value of no known
+  type and read as a container, its class under an untyped package's class (44). Refusing a
+  `declared` guess by the attributes its class's bodies bind, tried and reverted: 216 fixes
+  withdrawn on readthedocs, none of its 7 errors gone.
+- 2026-12-25: the parallel check closed short of its bar, the standard library in under 9s with
+  every CPU: it checks in 17.3s on 16CPU/60GB, and its first round alone needs 7.1s on 16 workers
+  however the files are ordered (8, done).
 
 ## Done
 

@@ -686,6 +686,47 @@ def test_a_hint_naming_a_variable_or_for_a_declared_name_is_no_fix() -> None:
     }
 
 
+_HELD: Final = """
+class Parser:
+    pass
+
+
+_parser = Parser
+only = [_parser]
+both = (str, bytes)
+table = {"a": _parser}
+kinds = (int, 3)
+count = 3
+"""
+
+
+def test_a_hint_naming_what_its_display_holds_as_a_type_is_no_fix() -> None:
+    """A class a display holds, printed by the name it's read through, isn't its elements' type.
+
+    Basedpyright prints so a class object read through a name the module binds to the class; a
+    hint with a `type[...]` says which elements are classes, and is kept.
+    """
+    types: dict[tuple[int, int], str] = {
+        (7, 4): "list[_parser]",
+        (8, 4): "tuple[str, bytes]",
+        (9, 5): "dict[str, _parser]",
+        (10, 5): "tuple[type[int], int]",
+        (11, 5): "int",
+    }
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_HELD),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(TY, types),)),
+    )
+    assert {o.name: o.fix for o in offences if o.name in {"only", "both", "table", "kinds", "count"}} == {
+        "only": None,
+        "both": None,
+        "table": None,
+        "kinds": "tuple[type[int], int]",
+        "count": "int",
+    }
+
+
 _LATER: Final = """
 def f(pairs, again, unknown) -> None:
     item = "a"

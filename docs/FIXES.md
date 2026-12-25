@@ -856,7 +856,10 @@ than the fix says, the fix is changed, made a guess, or not offered:
   the loop: another use of the name, which the loop's values say nothing of. Nor where it's read as
   a container after such a binding (`build = resp.data`, then `build["state"]`) and the fix's class
   has no `__getitem__` through any base it has: one under `dict`, under `Index` in another checked
-  file or under a base out of sight may take a subscript, and keeps the fix. A class or alias the file spells two ways is one type (`CoreSchema`
+  file or under a base out of sight may take a subscript, and keeps the fix. An installed
+  package's class that declares no types is in sight by its body and its bases' (a Django model
+  under `Model`, with no stubs), as a type checker reading the package's code has it, whatever its
+  metaclass adds. A class or alias the file spells two ways is one type (`CoreSchema`
   and `core_schema.CoreSchema`, after importing the name and its module; the CLI only, whose index
   says where each is defined);
 - after it's bound again, a name is what it was bound to: certain where that's a member of its
@@ -1086,6 +1089,10 @@ A hint is used only as an annotation the file can hold:
   urllib3's `SSLContext = None` before a `try:` imports the class) is no fix, the name a variable
   to a type checker; nor is one for a module-level name a `class` or a `def` declares in another
   arm (pydantic's `class IPvAnyAddress` beside `if TYPE_CHECKING:`'s `IPvAnyAddress = ...`);
+- a hint for a display that names, as a type, a name the display holds is no fix
+  (`parsers = [_parser]`, hinted `list[_parser]`, where `_parser = Parser`): a checker printed the
+  class object by the name it's read through. One with a `type[...]` says which are classes
+  (`tuple[type[int], int]`), and is kept, as another checker's is (`list[type[Parser]]`);
 - `TypeAlias`, which a checker hints an alias's assignment as, declares a module body's alias
   written as a subscript or a union (`Json: TypeAlias = dict[str, "Json"] | str`): named as the
   module's imports can (`typing`'s or `typing_extensions`'s), else imported from `typing` unless

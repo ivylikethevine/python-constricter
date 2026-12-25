@@ -45,6 +45,11 @@ A set of mechanisms is likely where all three hold:
 2. more than 95% of those held;
 3. fewer than 0.1 of each 100 of its guesses a type checker read were blamed for an error.
 
+An error isn't blamed on a guess whose every traced value held to the annotation: the annotation
+is what the value was, so the error was in the code before it, and typing the name surfaced it.
+Those are counted apart, as exposed (`scripts/guess_report.py`), and the tables below, read before
+that count, have them among the blamed.
+
 95% and not the certain fixes' own share, which is higher: another corpus brings classes and test
 doubles these packages don't have, and a set is to stay likely on it.
 
