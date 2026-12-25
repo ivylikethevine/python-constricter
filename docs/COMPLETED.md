@@ -1150,8 +1150,7 @@ top-level module with name "abc" is not supported`), twisted (Python 2 source: o
 
   Built from that run:
   - A step asking only a checker with no server starts with all it wants (`Plan._hinted`): mypy's
-    one run holds its memory on any CPUs, so there's no server's share to start short on. Not run
-    since: the next run's mypy steps show what they're given.
+    one run holds its memory on any CPUs, so there's no server's share to start short on.
   - A corpus's suite names the files of its checkout a fix's copy takes with its settings
     (`copied`, `launch.copied`): healthchecks's `CHANGELOG.md`. With it mypy's run finishes there:
     4,117 fixes from the 3,762 without its hints, no warning (`second_pass_copy.py`, 27 seconds in
@@ -1191,6 +1190,26 @@ top-level module with name "abc" is not supported`), twisted (Python 2 source: o
     its `group`s are `checker+unseen`, its 2,651 fixes the same.
   - Two or more literals alone, as mypy reveals an alias of them, are no hint (`revealed.hint`).
     beets's `dist_color` is left unfixed: 1,246 from 1,247.
+
+  The run with all of it, `super-mypy-12-24-2026-2236` (`4762304`, no changes; 82 minutes on
+  16CPU/60GB, 4 jobs, 7 steps at once), against the one before:
+  - mypy's step finished on all 49 corpora, 216,832 fixes from 216,572, in 3,355 seconds of steps
+    against basedpyright's 4,300, ty's 2,331 and pyrefly's 2,117. healthchecks's has 4,117 from
+    3,762 and no warning; the standard library and streamlink warn, alone.
+  - Of the 13 errors blamed on mypy's hints sphinx's is left, and mealie's 2 are under
+    `checker+unseen`: 73 errors in the step's changed code from 83, healthchecks's 6 the ones it
+    has without the hints. No step's tests differ from the released ones.
+  - The step has 95 fewer fixes on 21 corpora: the five corpora's 14 as on their copies, and
+    81 on 17 more, not read, so the four rules' by the commit alone (matplotlib 21; django and pip
+    9 each; twisted and textual 8; pandas, inventree and yt-dlp 5; polar 3; attrs, click, fastapi,
+    pytest, botocore, pygments, sphinx and ctfd 1). None of the 81 had an error blamed on it.
+  - The union on its 36 packages (`guess_report.py`): 120,206 fixes from 120,103. `agreed+checker`
+    6,094 checked, 7 blamed (0.11 per 100), 98.4% of 5,844 held; `checker` 2,868 checked, 24
+    blamed (0.84), 95.5% held; `agreed+checker+unseen` 115 checked, 10 blamed, 81.0% held. Its new
+    errors are the run before's but requests's 17 from 18 and pydantic's none from 1.
+  - Memory: one mypy step of the 49 held more than it was given, from 37, healthchecks's 1.28 GB
+    of 1.19, sized from its step without hints. The standard library's was given 6.46 GB and held
+    5.18, polar's 2.76 and 2.22, readthedocs's 4.29 and 3.42.
 
 - **Checkers agreeing on a type the project's own checker doesn't see** (roadmap item 49).
   `agreed+checker` failed the blamed bar on the same 24 errors two mega runs running, of three

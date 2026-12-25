@@ -43,8 +43,7 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 ## Order of work
 
 - 59 first: `main`'s CI run again, its macOS 3.14 compiled leg lost to runner capacity.
-- The next mega run reads 2 and 10 again, a quarter hour each; `super-mypy.toml` again shows what
-  58g built since its last.
+- The next mega run reads 2 and 10 again, a quarter hour each.
 - To decide: 44's two refusals, 48's exposure question, which 10's last 12 blamed wait on (it
   passes at 9), which 46's 16 errors turn out to be,
   closing 46 and 53, 57's `reads`, and whether a step whose hints were all read from the store
@@ -476,11 +475,13 @@ installed for its run.
   resting on mypy's hint. Left, each to decide:
   - the bindings it reveals: plain assignments alone, where the servers hint a loop's, a `with`'s
     and an unpacking's names too;
-  - what its two corpus runs (`tests/corpus/runs/super-mypy.toml`, read in
+  - what its corpus runs (`tests/corpus/runs/super-mypy.toml`, read in
     [COMPLETED.md](COMPLETED.md#--fix)) leave, what they proposed built:
-    - a run of `super-mypy.toml` to show mypy's steps given all their memory, healthchecks's with
-      no warning, and of the 13 errors blamed on mypy's hints sphinx's alone left (a hint right by
-      typeshed against the project's own declaration, nothing proposed);
+    - sphinx's one error blamed on a hint of mypy's, right by typeshed against the project's own
+      declaration: nothing proposed;
+    - the 81 fixes mypy's step lost on 17 corpora with the four rules on its hints, beside the
+      names they were built for and none with an error blamed on it: to read, which rule took each
+      and whether it was right to;
     - the standard library (mypy refuses a file named as a standard module, `abc.py`) and
       streamlink (an assertion of its own mypy 2.3.1's on a `match` with a starred subject): the
       step warns, nothing proposed.

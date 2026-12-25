@@ -2,7 +2,7 @@
 
   local/.venv/bin/python -u scripts/scratch/probe_module.py FILE NAME [FIELD ...]
 
-With FIELDs (`assigned`, `aliases`, `bases`, ...), prints each one's value. With none, prints every
+With each FIELD (`assigned`, `aliases`, `bases`, ...), prints its value. With none, prints every
 field of FILE's module that holds NAME (as a member of a set or a tuple, or a mapping's key), with
 that entry: for finding how the index knows a top-level name.
 """

@@ -194,7 +194,7 @@ def test_only_files_mypy_can_take_together_are_asked_about(
         "broken.py": "x = (\n",
     }
     found: _Found = _asked(tmp_path, sources)
-    assert {str(path.relative_to(tmp_path)): each[0].types for path, each in found.items()} == {
+    assert {path.relative_to(tmp_path).as_posix(): each[0].types for path, each in found.items()} == {
         "a/conftest.py": {_ONE: _INT},
         "b/conftest.py": {},
         "notes.ipynb": {},

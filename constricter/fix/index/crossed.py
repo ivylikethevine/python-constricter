@@ -174,10 +174,10 @@ def member_names(catalog: Index, path: Path) -> dict[str, frozenset[str]]:
       Each such class's members, by its spelling; nothing for a file `catalog` doesn't have.
 
     """
+    found: dict[str, frozenset[str]] = {}
     target: Module | None
     if (target := module_at(catalog, path)) is None:
-        return {}
-    found: dict[str, frozenset[str]] = {}
+        return found
     key: str
     defined: tuple[Module, str]
     for key, defined in spelled_classes(catalog, target, (target.names, target.attributes), set()):

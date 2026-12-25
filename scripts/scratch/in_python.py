@@ -3,7 +3,7 @@
   local/.venv/bin/python scripts/scratch/in_python.py ENVIRONMENT ARGUMENT...
 
 ENVIRONMENT: a virtual environment's folder (`local/.venv-3.11`, which `tests/ci_local.py
-interpreters` makes); the ARGUMENTs are its Python's (`-m pytest tests/cli -q`). Runs it in the
+interpreters` makes); each ARGUMENT is its Python's (`-m pytest tests/cli -q`). Runs it in the
 working directory and exits with its status: a change is checked on CI's oldest Python without a
 run of every interpreter. Writes nothing itself.
 """
