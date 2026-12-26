@@ -1,9 +1,11 @@
-"""Say whether the working tree is ready to commit and push, by CI's Lint and Docs jobs run whole.
+"""Say whether the working tree is ready to commit and push, by CI's lint jobs run whole.
 
   local/.venv/bin/python -u -m scripts.scratch.ready
 
-Every `run:` step of `ci.yml`'s Lint and Docs jobs, as `tests/ci_local.py` reads them from the
-workflow, at once; then, for what this machine alone fails and what the steps don't see:
+Every `run:` step of `ci.yml`'s Lint and Docs jobs and of `security.yml`'s Workflow audit, as
+`tests/ci_local.py` reads them from the workflows, at once (a step whose tool isn't installed here
+is a `skip`, and not verified); then, for what this machine alone fails and what the steps don't
+see:
 
 - a step that fails where worker processes can't start (a sandbox denying Python's fork server its
   socket) runs again in one process: flake8 with `-j 1`, `reuse lint` with `--no-multiprocessing`;
@@ -24,7 +26,7 @@ from typing import Final, NamedTuple
 
 from tests import ci_local
 
-_JOBS: Final = ("lint", "docs")
+_JOBS: Final = ("lint", "docs", "workflows")
 _TRACKED: Final = "git ls-files -z '*.md' | xargs -0 "
 _UNTRACKED: Final = "git ls-files -z --others --exclude-standard '*.md' | xargs -0 --no-run-if-empty "
 # A step's start, and what stands in its place where this machine fails it as written.
@@ -108,13 +110,17 @@ def main() -> int:
         if each.again is not None:
             print(f"----- as written (exit {each.written.status})\n{each.written.output}")
     again: int = sum(each.word == _AGAIN for each in checked)
+    skipped: int = sum(each.word == _SKIP for each in checked)
     print()
     if failed:
         print(f"NOT READY: {len(failed)} of {len(checked)} steps failed:")
         for each in failed:
             print(f"  {_label(each.written.step)}")
         return 1
-    print(f"READY: {len(checked)} steps, {again} of them passing only run again as bracketed.")
+    print(
+        f"READY: {len(checked)} steps, {again} of them passing only run again as bracketed, "
+        f"{skipped} skipped.",
+    )
     return 0
 
 

@@ -222,21 +222,37 @@ def _sarif_schema() -> bytes:
     Returns:
       Its bytes, their SHA-256 checked.
 
+    """
+    return _kept(SARIF_SCHEMA, SARIF_SCHEMA_SHA256)
+
+
+def _kept(kept: Path, sha256: str) -> bytes:
+    """Read the schema's file, fetching it where there's none yet.
+
+    Fetched beside the file and moved there once its SHA-256 holds: the file is kept between runs
+    (CI's cache too), and is never a download cut short.
+
+    Returns:
+      Its bytes, their SHA-256 checked.
+
     Raises:
       OSError: it can't be fetched, in CI.
 
     """
-    if not SARIF_SCHEMA.exists():
-        SARIF_SCHEMA.parent.mkdir(parents=True, exist_ok=True)
+    if not kept.exists():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        part: Path = kept.with_name(f"{kept.name}.part")
         try:
-            _fetched(SARIF_SCHEMA)
+            _fetched(part)
         except OSError as error:
             if os.environ.get(_CI):
                 raise
             _close(error)
             pytest.skip(f"can't fetch the SARIF schema: {error}")
-    schema: bytes = SARIF_SCHEMA.read_bytes()
-    assert hashlib.sha256(schema).hexdigest() == SARIF_SCHEMA_SHA256
+        assert hashlib.sha256(part.read_bytes()).hexdigest() == sha256
+        _ = part.replace(kept)
+    schema: bytes = kept.read_bytes()
+    assert hashlib.sha256(schema).hexdigest() == sha256
     return schema
 
 
@@ -289,6 +305,22 @@ def test_a_schema_refused_every_time_raises_the_last_refusal(
     refused.value.close()
     assert seen == [SARIF_SCHEMA_URL, 2.0, SARIF_SCHEMA_URL, 4.0, SARIF_SCHEMA_URL]
     assert not (tmp_path / "schema.json").exists()
+
+
+def test_a_fetched_schema_is_kept_only_once_its_hash_holds(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fetch is moved to the schema's file once it's what's pinned: a kept file is never another's."""
+    seen: list[float | str] = _refusing(monkeypatch, refusals=0)
+    kept: Path = tmp_path / "kept" / "schema.json"
+    with pytest.raises(AssertionError):
+        _ = _kept(kept, SARIF_SCHEMA_SHA256)  # the stand-in's bytes aren't the pinned schema's
+    assert not kept.exists()
+    assert _kept(kept, hashlib.sha256(_FETCHED).hexdigest()) == _FETCHED
+    assert [each.name for each in kept.parent.iterdir()] == [kept.name]
+    assert _kept(kept, hashlib.sha256(_FETCHED).hexdigest()) == _FETCHED  # read, not fetched again
+    assert seen == [SARIF_SCHEMA_URL, SARIF_SCHEMA_URL]
 
 
 def _replacement(result: dict[str, _Json]) -> tuple[_Json, _Json]:

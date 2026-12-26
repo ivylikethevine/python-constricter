@@ -62,8 +62,13 @@ the fetch answered `HTTP Error 503: Backend.max_conn reached` on one test leg (L
 Windows 3.13), which failed that leg, `Build` and `Tested` skipped behind it. Built: the fetch is
 tried three times, 2 and 4 seconds apart, a refusal's response closed, before the last refusal is
 raised in CI or skips the test elsewhere (`tests/cli/test_output.py`'s `_fetched`, two tests with a
-host refusing twice and every time). Done when three pull request runs in a row lose no leg to it;
-if one does, the schema cached between the legs is next. Minutes to read a run; coverage unchanged.
+host refusing twice and every time). Two runs lost no leg, the third its Linux 3.13 test leg, all
+three tries refused. Built since: the test and compiled legs keep the schema in the Actions cache
+under the SHA-256 the test pins (`.github/actions/sarif-schema`), so a leg asks the host only where
+no run before it on its branch or on `main` did; the test moves a fetch into place once its hash
+holds, so a download cut short is never cached. Not committed to the repository: the schema is
+OASIS's, under no SPDX licence. Done when three pull request runs in a row lose no leg to it, the
+first of them filling the cache. Minutes to read a run; coverage unchanged.
 
 #### 2. sqlalchemy's four `test_compare` failures after `infer-union`
 
