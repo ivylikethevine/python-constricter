@@ -23,36 +23,47 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 ## Where it stands
 
 - Verified by CI on each pull request to `main`: the test matrix's Python 3.11 to 3.14, 3.14t and
-  PyPy 3.11 on Linux, 3.11 and 3.14 on macOS and Windows, the compiled builds on 3.11 and 3.14 on
-  each, and the corpus jobs; CodeQL and Security beside it. The profile jobs run on a push to
-  `main`. What the corpus finds and
-  fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
-- Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
-  rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
-  hours), which the rerun of named mutants waits on (15, built). Locally, the unit suite on Python
-  3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and the 3.14t
-  and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and `tests/scripts` don't
-  import there; CI installs it.
-- Open questions: which bindings a second pass still fixes after one checker's hints (a few on the
-  standard library, pip, celery and yt-dlp; none after the union's), which needs a hinted step and
-  a second pass run again. The questions answered since are in the Decisions below and in
-  [COMPLETED.md](COMPLETED.md#corpus).
+  PyPy 3.11 on Linux, 3.11 and 3.14 on macOS and Windows, coverage held to 100 on 3.14; the
+  compiled builds on 3.11 and 3.14 on each; and the corpus jobs; CodeQL and Security beside it.
+  The profile jobs run on a push to `main`. What the corpus finds and fixes, by the mega runs,
+  read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
+- Not done or not run: a mega run with exposure counted apart, which decides 10; a run asking
+  mypy with 58g's three builds; the mutation run's triage (6, on hold: of 5,886 survivors 1,626
+  settled by a rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192
+  left, about 40 hours), which the rerun of named mutants waits on (15, built). Locally, the unit
+  suite on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that
+  venv, and the 3.14t and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and
+  `tests/scripts` don't import there; CI installs it.
+- Open questions: whether an annotation naming a builtin its module imports from another is
+  refused, 52 fixes withdrawn by its measure (58g); which bindings a second pass still fixes after
+  one checker's hints (a few on the standard library, pip, celery and yt-dlp; none after the
+  union's), which needs a hinted step and a second pass run again. The questions answered since
+  are in the Decisions below and in [COMPLETED.md](COMPLETED.md#corpus).
 
 ## Order of work
 
-- 59 is set aside for now (Decisions, 2026-12-25); 61 is read on the pull request runs that
-  follow.
-- The next mega run reads 2 and 10 again, a quarter hour each, and 54's `declared` sets against
-  their bars.
-- 58g: to decide again, an annotation naming a builtin a module imports from another, 52 fixes by
-  its measure. The next run asking mypy reads the three built: the names of loops, `with`s and
-  unpackings, a literal hint kept for a name passed nowhere, and an error that isn't the
-  assignment's leaving the hint.
-- 65, `reads` across files, after those.
+- 61 is read on the pull request runs that follow, minutes each.
+- The next mega run reads 2 and 10 again, a quarter hour each, 10 with exposure counted apart for
+  the first time, and 54's `declared` sets against their bars.
+- The next run asking mypy reads 58g's three builds; its one question is to decide again.
+- 65, `reads` across files, after those: about 4 hours.
+- 12 on its next pass.
+- On hold: 59, set aside (Decisions, 2026-12-25); 6, deferred, with 15 behind it.
 
 ## Now
 
 ### Built, waiting on a run
+
+#### 61. The SARIF schema's fetch, refused by a busy host
+
+`test_sarif_links_rules_and_offers_certain_fixes` validates the SARIF log against SchemaStore's
+schema, fetched by each test leg into `local/` from a pinned URL. On two pull request runs in a row
+the fetch answered `HTTP Error 503: Backend.max_conn reached` on one test leg (Linux 3.14, then
+Windows 3.13), which failed that leg, `Build` and `Tested` skipped behind it. Built: the fetch is
+tried three times, 2 and 4 seconds apart, a refusal's response closed, before the last refusal is
+raised in CI or skips the test elsewhere (`tests/cli/test_output.py`'s `_fetched`, two tests with a
+host refusing twice and every time). Done when three pull request runs in a row lose no leg to it;
+if one does, the schema cached between the legs is next. Minutes to read a run; coverage unchanged.
 
 #### 2. sqlalchemy's four `test_compare` failures after `infer-union`
 
@@ -72,8 +83,8 @@ with the registry their order clears, by the names the runs record them under (a
 `mega-11-16-2026-1443`'s record), the union's own failures named as the other steps' are (a test
 with a failure no other run has). Done when a mega run where they fail lists them apart, not as
 new; they passed on the twelve mega and super runs since the catalog entry (`mega-12-23-2026-1948`:
-29,521 passed after the union's step, none failed). A quarter hour to read
-the run that shows it; coverage unchanged.
+29,521 passed after the union's step, none failed). A quarter hour to read the run that shows it;
+coverage unchanged.
 
 #### 10. Two checkers' agreement, read again
 
@@ -149,110 +160,60 @@ and all held, but only 8 checked; its largest set, `declared+returned` (217), ha
 the 20 the bars ask. Left: a descriptor's `__get__` return, overloaded in pandas's `AxisProperty`,
 so out of reach until untyped packages' overloads are read.
 
-#### 61. The SARIF schema's fetch, refused by a busy host
-
-`test_sarif_links_rules_and_offers_certain_fixes` validates the SARIF log against SchemaStore's
-schema, fetched by each test leg into `local/` from a pinned URL. On two pull request runs in a row
-the fetch answered `HTTP Error 503: Backend.max_conn reached` on one test leg (Linux 3.14, then
-Windows 3.13), which failed that leg, `Build` and `Tested` skipped behind it. Built: the fetch is
-tried three times, 2 and 4 seconds apart, a refusal's response closed, before the last refusal is
-raised in CI or skips the test elsewhere (`tests/cli/test_output.py`'s `_fetched`, two tests with a
-host refusing twice and every time). Done when three pull request runs in a row lose no leg to it;
-if one does, the schema cached between the legs is next. Minutes to read a run; coverage unchanged.
-
-### Small: under 4 hours
-
-#### 59. A macOS leg no runner took, cancelled at 20 minutes
-
-On `main`, CI's macOS 3.14 compiled leg was cancelled 20 minutes after it was queued, where the
-other compiled legs take 4 to 7 minutes: no runner took it. It ran no step, so its 30-minute timeout
-never counted, and its check run says "The job was not acquired by Runner of type hosted even after
-multiple attempts", beside GitHub's notice of capacity constraints on macOS arm64 runners. Three of
-that run's four macOS test legs waited 10 to 12 minutes for a runner, and the pull request's run
-before it lost its macOS 3.12 test leg the same way. Nothing in the workflow cancels it (the run's
-concurrency group had no newer run); `Build` and `Tested` are skipped behind a cancelled leg, so
-the run fails. Lost again since, on a pull request's next two runs: its macOS 3.11, 3.12 and 3.13
-test legs, then its macOS 3.11 and 3.14 compiled legs and its 3.11 test leg, then its macOS 3.14
-compiled leg and its 3.13 test leg, each with the same check run text: 10 legs on 5 runs. Built
-since: a run has four macOS legs, not six, its test legs on 3.11 and 3.14 alone as the compiled
-ones are (Windows the same), and 16 jobs fewer in all, the profile's seven on a push to `main`
-alone and a smaller corpus's check and fix in one job. The first run so lost two of its four the
-same way, its macOS 3.11 test and compiled legs: 12 legs on 6 runs, and fewer legs didn't spare
-them. Set aside for now (Decisions, 2026-12-25): GitHub's runners, lost on other projects' runs
-too. Left: each run's failed jobs run again. Done
-when the leg passes on `main` in the other legs' time; if legs are lost again, counted here before
-anything more is built for it. Minutes; coverage unchanged.
-
-### Measurement
-
-Root causes left behind a refusal or a guess kept out of `--likely`: each item finds the cause from
-the blamed errors and the code, then fixes it, or records why it can't be.
-
 #### 58. Typing tools declined or never evaluated, looked at again
 
-Each was set aside on what the tool and the project were then; both have moved since (the index
-reads installed packages, hints pass a filter, the witness and `--check` hold a type to a run).
-Each subitem reads the tool's current release first, then measures it on the corpora it was
-declined on, against `--fix` as it is now, and ends in a decision recorded under Decisions or a
-build item. A tool is a corpus step, a hint source, a `scripts/scratch/` comparison, or an optional
-extra: no runtime dependency the package needs (Decisions, 2026-12-21).
+Nine of the ten are decided, each staying as it was with nothing built (Decisions, 2026-12-25; what
+each was read and measured at is in [COMPLETED.md](COMPLETED.md#project)). A tool is a corpus step,
+a hint source, a `scripts/scratch/` comparison, or an optional extra: no runtime dependency the
+package needs (Decisions, 2026-12-21). Left, **58g, mypy as a hint source**: built,
+`--infer-with mypy` ([COMPLETED.md](COMPLETED.md#--fix): 113 more fixes on healthchecks with its
+own settings, 98 resting on mypy's hint), with what its corpus runs
+(`tests/corpus/runs/super-mypy.toml`) left.
 
-Nine are decided, each staying as it was with nothing built (Decisions, 2026-12-25): RightTyper,
-MonkeyType and PyAnnotate, beartype, autotyping and infer-types, the model-based predictors, plain
-Pyright, LibCST, pyrefly's `stubgen` and numpydoc Returns sections, what each was read and measured
-at in [COMPLETED.md](COMPLETED.md#project). One is left:
+Built, each read on the next run asking mypy:
 
-- **58g. mypy as a hint source**: built, `--infer-with mypy`
-  ([COMPLETED.md](COMPLETED.md#--fix)): 113 more fixes on healthchecks with its own settings, 98
-  resting on mypy's hint. Left, each to decide:
-  - the bindings it reveals: plain assignments alone, where the servers hint a loop's, a `with`'s
-    and an unpacking's names too. Built 2026-12-25, uncounted: a reveal after an unpacking for
-    each name, and at the start of a loop's or a `with`'s body for the names its header binds
-    (`reveal._bindings`); on a file of loops over a generic function's and `itertools.groupby`'s
-    values, 4 names no other source types take mypy's. Left: read on the next run asking mypy;
-  - what its corpus runs (`tests/corpus/runs/super-mypy.toml`, read in
-    [COMPLETED.md](COMPLETED.md#--fix)) leave, what they proposed built:
-    - sphinx's one error blamed on a hint of mypy's, right by typeshed against the project's own
-      declaration: nothing proposed;
-    - the fixes the four rules on its hints took beside the names they were built for, 86 on 17
-      corpora, read with mypy's output: 55 were wrong annotations, and three things are left to
-      decide. The 12 right ones an error where the name is assigned again took, 10 by one that
-      isn't about the name (`[arg-type]`, `[attr-defined]`, `[operator]`) and 2 joins by an
-      `[assignment]` one: whether such an error should take the hint, the error's code not
-      parting them from the wrong ones (one of those is a `[dict-item]`). Decided 2026-12-25: only
-      an error about the assignment takes it, once mypy's error is read for the wrong ones not yet
-      probed and each is of such a code. Read for every fix the step lost between the two runs
-      (`scripts/scratch/again_codes.py`, 100 on 22 corpora): 52 have an error where the name is
-      assigned again, 41 an `[assignment]` or a `[dict-item]` one, the wrong ones read all among
-      them, and 11 only another's (`[arg-type]` 8, `[attr-defined]` 2, `[operator]` 1), where mypy
-      took the later value for the first one's type. Built: only an error that says the value
-      doesn't fit (`reveal._MISFITS`: `[assignment]`, `[dict-item]`, `[list-item]`), or one
-      printed with no code, takes the hint; those 11 come back, the 2 joins don't. Left: read on
-      the next run asking mypy. The literals' 19, 8 of
-      them on type-checked corpora with no error blamed: whether a name passed nowhere its alias
-      is asked for keeps the hint. Decided 2026-12-25: it keeps it. Built: a name the file only
-      compares, tests, formats or reads a member or an item of keeps two or more literals' hint
-      (`reveal._passed`, `revealed.hint`'s `passed`); with mypy itself, a name only compared takes
-      its alias's `str`, one printed none. Left: how many of the 19 come back, and with what
-      errors, read on the next run asking mypy, the records alone not saying which names are
-      passed. An annotation naming `bytes` or `str` in a module that imports
-      them from another, which mypy reads as that module's (pip's `pat`, through requests's
-      `compat`): what a fix or a hint writes there. Decided 2026-12-25: nothing, the fix refused,
-      where measuring it on the 17 corpora withdraws fewer than 50 fixes; at 50 or more, asked
-      again. Measured on `super-mypy-12-24-2026-2236`'s `fix-unsafe`, `infer-mypy` and
-      `infer-union` fixes (`scripts/scratch/imported_builtins.py`), not built: 52 name a `str`
-      or a `bytes` their module imports (pip's vendored requests 39, requests 13), 60 with
-      twisted's `set` and `frozenset`, 115 with any builtin class's name (django's `Warning`, its
-      own class, 37 with healthchecks'; the `exceptiongroup` backport's classes 18). To decide
-      again;
-    - the standard library (mypy refuses a file named as a standard module, `abc.py`) and
-      streamlink (an assertion of its own mypy 2.3.1's on a `match` with a starred subject): the
-      step warns, nothing proposed.
+- **The names of loops, `with`s and unpackings**: a reveal after an unpacking for each name, and
+  at the start of a loop's or a `with`'s body for the names its header binds (`reveal._bindings`),
+  where only plain assignments were asked. Uncounted: on a file of loops over a generic
+  function's and `itertools.groupby`'s values, 4 names no other source types take mypy's.
+- **Only an error about the assignment takes a hint**: of the 86 fixes the four rules on its
+  hints took beside the names they were built for (17 corpora, 55 of them wrong annotations), an
+  error where the name is assigned again took 12 right ones, 10 by one that isn't about the name
+  and 2 joins by an `[assignment]` one. Read for every fix the step lost between the two runs
+  (`scripts/scratch/again_codes.py`, 100 on 22 corpora): 52 have an error where the name is
+  assigned again, 41 an `[assignment]` or a `[dict-item]` one, the wrong ones read all among
+  them, and 11 only another's (`[arg-type]` 8, `[attr-defined]` 2, `[operator]` 1), where mypy
+  took the later value for the first one's type. So only an error that says the value doesn't fit
+  (`reveal._MISFITS`: `[assignment]`, `[dict-item]`, `[list-item]`), or one printed with no code,
+  takes the hint: those 11 come back, the 2 joins don't.
+- **A literal hint kept for a name passed nowhere**: the literals' rule took 19, 8 of them on
+  type-checked corpora with no error blamed. A name the file only compares, tests, formats or
+  reads a member or an item of keeps two or more literals' hint (`reveal._passed`,
+  `revealed.hint`'s `passed`); with mypy itself, a name only compared takes its alias's `str`, one
+  printed none. The run says how many of the 19 come back, and with what errors, the records
+  alone not saying which names are passed.
 
-Left: 58g's one question to decide again, and the next run's read of what was built. Done when
-each has its decision and its measure. Coverage up by what the run shows.
+To decide again:
 
-Gaps `FIXES.md` states, against what the tool does elsewhere:
+- **An annotation naming a builtin its module imports from another**: `bytes` or `str` in a
+  module that imports them from another, which mypy reads as that module's (pip's `pat`, through
+  requests's `compat`). Decided 2026-12-25: the fix refused where that withdraws fewer than 50
+  fixes on the 17 corpora; at 50 or more, asked again. Measured on `super-mypy-12-24-2026-2236`'s
+  `fix-unsafe`, `infer-mypy` and `infer-union` fixes (`scripts/scratch/imported_builtins.py`),
+  not built: 52 name a `str` or a `bytes` their module imports (pip's vendored requests 39,
+  requests 13), 60 with twisted's `set` and `frozenset`, 115 with any builtin class's name
+  (django's `Warning`, its own class, 37 with healthchecks'; the `exceptiongroup` backport's
+  classes 18).
+
+Nothing proposed for the rest: sphinx's one error blamed on a hint of mypy's, right by typeshed
+against the project's own declaration; the standard library (mypy refuses a file named as a
+standard module, `abc.py`) and streamlink (an assertion of its own mypy 2.3.1's on a `match` with a
+starred subject), where the step warns.
+
+Done when the question has its decision and the run its read. Minutes to read a run; coverage up by
+what the run shows.
+
+### To measure, then build
 
 #### 65. What a function reads of a parameter, across files, looked at again
 
@@ -276,85 +237,47 @@ hours; coverage up by part of the 26.
 
 ## On hold
 
-Item 6, deferred 2026-12-02 to a later date; item 15's rerun, built, waits on it.
+Item 59, set aside 2026-12-25 as GitHub's own; item 6, deferred 2026-12-02 to a later date; item
+15's rerun, built, waits on it.
+
+### Set aside
+
+#### 59. A macOS leg no runner took, cancelled at 20 minutes
+
+A macOS leg of CI is cancelled 20 minutes after it's queued, where the other compiled legs take 4
+to 7 minutes: no runner takes it. It runs no step, so its 30-minute timeout never counts, and its
+check run says "The job was not acquired by Runner of type hosted even after multiple attempts",
+beside GitHub's notice of capacity constraints on macOS arm64 runners. Nothing in the workflow
+cancels it; `Build` and `Tested` are skipped behind a cancelled leg, so the run fails. Lost so: 12
+legs on 6 runs, test and compiled legs alike, others waiting 10 to 12 minutes for a runner. Built
+after the first 10: a run has four macOS legs, not six, its test legs on 3.11 and 3.14 alone as the
+compiled ones are (Windows the same); the first run so lost two of its four, so fewer legs didn't
+spare them. Set aside (Decisions, 2026-12-25): GitHub's runners, lost on other projects' runs too;
+each run's lost legs are run again. Done when the legs pass on `main` in the other legs' time; if
+legs are still lost when it's taken up again, counted here before anything more is built for it.
+Minutes; coverage unchanged.
 
 ### Deferred
 
 #### 6. Mutation testing
 
 Line coverage is held at 100% (`fail_under`), so it no longer says which lines run without a test
-checking what they do; a mutant the suite survives does. How: `mutmut` over `constricter/`, its
-tests run without the corpus suites, in a `scripts/scratch/` script with its output under `local/`; triage
-the survivors and write tests for those worth killing. Done when a full run's survivors are each
-killed or recorded as equivalent. `scripts/mutation.py`: mutmut 3.8 on a worktree of HEAD
-under `local/mutation/`, the unit tests alone, `--only` for a first pass. Its
-copy takes `stdlib_tables/` (and the generated `partial.json`) and `.pre-commit-hooks.yaml`, which
-the tests read; its pytest arguments go one a line, as mutmut reads them; and it deselects the two
-tests that read the package's source as text, which mutmut rewrites; and it leaves unmutated a
-`case` pattern's negative number (`unchecked.py`'s `conversion=-1`), which mutmut 3.8 turns into an
-invalid `+1`. So all 160 files mutate to valid Python, 43,411 mutants. It leaves two modules
-unmutated: the language servers' guard, run on the interpreter a venv is made from, which has no
-mutmut; and `trace.py`, whose `sys.monitoring` callbacks read the frame one up, where mutmut's
-trampolines put theirs. It deselects the two trace tests whose subprocesses import `constricter`
-from a temporary directory, where mutmut finds no `setup.cfg`. It mutates every line but those
-`pragma: no cover` names, rather than only the covered ones: at 100% line coverage that's the same
-mutants, and the coverage run took `sys.monitoring` from the trace tests. A function run only as
-its module is imported (`classvars._builtin_bases`, the pylint plugin's `_option`) survives every
-mutant, since mutmut forks each test run from a process that imported it unmutated: those are
-recorded as such, not tested. With all of it, on a copy of `7867225` in the sandbox, every setup
-step passed (42,613 mutants). mutmut runs pytest twice in one
-process, so `test_trace.py`'s forked-child test now keeps `PYTEST_PLUGINS` it left set to itself. On
-a copy of `12215c4` with those, `hinted.py` alone, 2 workers in the sandbox (16CPU/60GB): 764
-mutants, 716 killed, 48 survived, 12 minutes in all. The whole run started 2026-11-29 11:54 on
-`7867225` with 14 workers (16CPU/60GB) and ended at 16:25, 4 hours 31 minutes in all, mutmut exiting
-0: of 42,613 mutants 36,691 killed (86.1%), 5,886 survived, 26 timed out and 10 had no test
-(`__main__`'s `run`). The most survivors by module, a class's methods counted: `cli.options` 498,
-`witness` 200, `cli.lsp.connection` 192, `fix.index.modules` 170, `fix.index.stubs.signatures` 151,
-`rules.binding` 119. The list, as `mutmut results` gave it, is
-[mutation-11-29-2026-1154.txt](runs/mutation-11-29-2026-1154.txt): each line a mutant's name
-(`module.x_function__mutmut_N`) and how it ended.
-
-The triage, begun 2026-12-02 on a tree kept at `1c1428c` (`mutation.py NAME --keep`), with two
-scripts. `scripts/mutants.py` reads each survivor's change from the tree's `mutants/` folder
-(seconds, no test run), names its kind and the call it's in, settles those a rule covers and writes
-the rest by module under `local/mutation/triage/`. `scripts/mutant_tests.py` runs tests
-against named mutants, each in a process of its own and the checkout's tests as they are, so a test
-counts before it's committed; a kill is believed only where the same tests pass with no mutant.
-
-- Settled by a rule, 1,626, none read one by one: 919 a `cast`'s type, which nothing reads at run
-  time; 114 `zip`'s `strict`, which raises only on lengths the caller rules out; 99 in four
-  functions run only as their module is imported, before mutmut forks a test run
-  (`plugins.pylint._option` 50, `classvars._builtin_bases` 27 and `_is_base` 7, `stdlib._table` 15);
-  57 a `match`'s last `case _: pass` left out; 30 an `encoding` that's the locale's (UTF-8 wherever
-  the tests run) or a codec's name in other case.
-- Wording, 407 of those 1,626, not equivalent: 273 a `--help` text (`help`, `metavar`,
-  `description`) and 134 a fix's reason as `--show-fixes` prints it (`Inference`'s second
-  argument), which no test holds word for word. Left so (Decisions, 2026-12-25): wording isn't
-  behaviour, and no snapshot test holds it.
-- Killed by the suite as it is, 44, in seven functions whose every mutant had survived
-  (`flow._unwrapped`, `_union` and `_head`, `overloads._parameter`, `strings._names_in`,
-  `walked._fields_of`, `stdlib.scalar_verdicts`): the tests mutmut mapped to them kill these in a
-  process of their own. mutmut forks each test run from the process that ran the whole suite, which
-  keeps what it cached, so a function behind a memo never ran mutated. Elsewhere its list is sound:
-  of 61 of the survivors left (every 70th) run again so, the 60 outside those functions survive (59)
-  or time out (1); 3 at once, 6 minutes on 16CPU/60GB, outside the sandbox. Inside it a `--jobs`
-  test fails with no mutant, and 26 read as killed: the script reports those as `unsound`.
-- Read one by one, 24 (`noqa`, `cli.baseline`, `source.quoted`, `cli.config`,
-  `cli.report._described`): 21 killed by 9 tests, 2 left (a `newline` that's LF on Linux either
-  way, which the same test tells apart on Windows), 1 equivalent. These and the 44 are in
-  [mutation-11-29-2026-1154-read.txt](runs/mutation-11-29-2026-1154-read.txt), a mutant a line.
-- Left to read, 4,192: 1,313 an operator (a condition forced true or false 467, `and` and `or`
-  swapped 328, a `not` added 85), 1,109 a value replaced by `None`, 811 an argument left out, 569 a
-  string, 298 a number, 92 other. The most by module: `fix.index.modules` 144,
-  `fix.index.stubs.signatures` 131, `cli.lsp.connection` 124, `witness` 114.
-
-At the 24's rate, about 100 an hour with their tests, the 4,192 are about 40 hours, not the 6 first
-written here. Deferred 2026-12-02, as not worth that time now: the scripts, the 9 tests and the
-record stay, and the kept tree is removed (`mutation.py NAME --keep` makes it again, 3 minutes with
-2 workers on 16CPU/60GB). Left: the modules in that order, each survivor killed, or recorded in
-that file as equivalent or left with its reason. Item 15 reruns under
-mutmut the survivors a test was written for; what mutmut can't reach is done
-([COMPLETED.md](COMPLETED.md#project)). About 40 hours; coverage unchanged.
+checking what they do; a mutant the suite survives does. `scripts/mutation.py` runs mutmut 3.8
+over `constricter/` on a worktree of HEAD, the unit tests alone; `scripts/mutants.py` names each
+survivor's change by kind and settles those a rule covers; `scripts/mutant_tests.py` runs tests
+against named mutants. The whole run and its triage are recorded in
+[runs/mutation.md](runs/mutation.md): of 42,613 mutants 36,691 were killed (86.1%) and 5,886
+survived, and of those 1,626 are settled by a rule (407 of them wording, left: Decisions,
+2026-12-25), 44 are killed by the suite in a process of their own, 24 were read one by one (21
+killed by 9 tests, 2 left, 1 equivalent) and 4,192 are left to read. Deferred 2026-12-02: at the
+24's rate, about 100 an hour with their tests, the 4,192 are about 40 hours, not worth that time
+now; the scripts, the 9 tests and the record stay. Left: the modules by their survivors
+(`fix.index.modules` 144, `fix.index.stubs.signatures` 131, `cli.lsp.connection` 124, `witness` 114
+first), each survivor killed, or recorded in
+[mutation-11-29-2026-1154-read.txt](runs/mutation-11-29-2026-1154-read.txt) as equivalent or left
+with its reason. Item 15 reruns under mutmut the survivors a test was written for; what mutmut
+can't reach is done ([COMPLETED.md](COMPLETED.md#project)). Done when a full run's survivors are
+each killed or recorded as equivalent. About 40 hours; coverage unchanged.
 
 ### Built, waiting on item 6
 
@@ -431,9 +354,10 @@ built for now, the first the one worth building:
 
 #### 12. Revisit the disabled rules
 
-The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-12-25,
-no release of theirs since 2026-12-21, when basedpyright's allowance of fastjsonschema as untyped was turned off, 2.22.3's `validate`
-annotated; none else to turn on: zizmor's `self-repository` still waits on actionlint, whose newest
+The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-12-25, no
+release of theirs since 2026-12-21, when basedpyright's allowance of fastjsonschema as untyped was
+turned off, 2.22.3's `validate` annotated; none else to turn on: zizmor's `self-repository` still
+waits on actionlint, whose newest
 is still 1.7.12, rejecting `$/`, and on Scorecard reading `$/` as a third-party action;
 scorecard-action v2.6.0 and zizmor 1.33.1, the repo's, are still the newest (`gh release list`);
 harden-runner's block policy is proven in `build.yml`'s wheels, and the weekly link check stays on
@@ -509,7 +433,7 @@ an hour a pass.
   characters; is satisfied by a `Final` constant, an enum member or a module constant, not a
   `Literal` parameter; and only reports (13).
 - 2026-12-02: the mutation run's triage deferred to a later date, not worth about 40 hours for its
-  4,192 survivors now; its wording survivors' snapshot tests left undecided with it (6).
+  4,192 survivors now; its wording survivors decided 2026-12-25, below (6).
 - 2026-12-18: the four likely sets short of a bar on `mega-12-16-2026-2258` leave `LIKELY` at once,
   not kept for a later run, two of them to come back once a run shows they pass (23 and 34, done:
   both came back on the next).

@@ -50,13 +50,15 @@ def whole_members(catalog: Index, path: Path) -> dict[str, frozenset[str] | None
       doesn't have.
 
     """
-    target: Module | None
-    if (target := module_at(catalog, path)) is None:
-        return {}
-    return {
-        key: whole(catalog.modules, defined)
-        for key, defined in spelled_classes(catalog, target, (target.names, target.attributes), set())
-    }
+    target: Module | None = module_at(catalog, path)
+    return (
+        {}
+        if target is None
+        else {
+            key: whole(catalog.modules, defined)
+            for key, defined in spelled_classes(catalog, target, (target.names, target.attributes), set())
+        }
+    )
 
 
 def whole(modules: Mapping[str, Module], defined: tuple[Module, str]) -> frozenset[str] | None:
