@@ -1506,6 +1506,20 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   on a fixture, which three likely sets hold), these three 101 (81 `reads`, 13 `named`, 7
   `callers`); pydantic none. The 58 fixes the rule above gains are all `--unsafe-fixes` so.
 
+  Both read on `mega-12-25-2026-2245` (`9290d6658526`, 130 minutes on 16CPU/60GB, no step failed
+  and no suite's tests differing from its released run), by `scripts/guess_report.py` on the
+  unsafe step. `reads` is in 516 guesses on 15 corpora, where the run before had 70 on 9: 355
+  told, 96.3% held, 1 blamed of 345 checked, the base rule's `values: ArrayLike` in pandas's
+  `reshape.py` (`obj` an `NDFrame`, its `_values` then subscripted as an array). `named` 134 (34
+  told, 97.1% held) and `callers` 71 (54 told, all held), none blamed. The likely tier is 47,778
+  guesses from 48,073, 0.04 blamed in each 100 and 99.5% held on both runs. By whole sets,
+  `method+reads` (98 guesses; 83 told, 97.6% held, none blamed of 86), `constructor+reads` (52; 34
+  told, all held), `reads+returned` (50; 48 told, 95.8%) and `documented+reads+returned` (25; 20
+  told, all held) pass the three bars for the first time, and `loop+method` (38; 19 of 20 told
+  held, 95.0%) and `attribute+unpack` (23; 17 told) fall short of one by the guesses that left
+  them. Decided 2026-12-26: the four join `LIKELY`, `loop+method` leaves, and `attribute+unpack`
+  stays, short of the count told alone ([LIKELY.md](LIKELY.md)).
+
 - **An argument of a class under an installed typed class, in overload matching** (roadmap item
   53): counted, and not built. An argument whose class is under "a base that can't be followed
   (another package's) decides nothing" in a checked file's overloads (`FIXES.md`), so a project's
@@ -2668,6 +2682,45 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
     on corpora no flag reaches (networkx, seaborn, pygments, sqlalchemy), not looked into; in its
     tests urllib3's one new error (its dummy server's `EADDRINUSE` retry) and nibabel's two;
     agreement 13 of 12,382 blamed, 0.105, one over the bar.
+
+- **Two checkers' agreement, back among the likely fixes** (roadmap item 10). `agreed+checker`
+  left `LIKELY` on 2026-11-17, to come back once a mega run passed [LIKELY.md](LIKELY.md)'s three
+  bars (20 told, over 95% held, under 0.1 blamed in each 100 checked). Read on each run's union
+  step (`scripts/guess_report.py --from FOLDER --step infer-union`):
+
+  | Run                    | Checked | Guesses blamed | Blamed per 100 |   Told | Held (%) |
+  | ---------------------- | ------: | -------------: | -------------: | -----: | -------: |
+  | `mega-11-06-2026-0441` |  10,081 |              8 |           0.08 |  9,149 |     97.9 |
+  | `mega-11-11-2026-1113` |  12,662 |             23 |           0.18 | 11,238 |     96.1 |
+  | `mega-11-16-2026-1443` |  12,659 |             17 |           0.13 | 11,226 |     96.1 |
+  | `mega-11-17-2026-1924` |  12,390 |             17 |           0.14 | 10,968 |     98.4 |
+  | `mega-11-20-2026-1208` |  12,389 |             13 |          0.105 | 10,983 |     98.4 |
+  | `mega-11-27-2026-1715` |  12,387 |             16 |           0.13 | 10,986 |     98.4 |
+  | `mega-11-28-2026-1105` |  12,382 |             13 |          0.105 | 10,986 |     98.3 |
+  | `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
+  | `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
+  | `mega-12-19-2026-0325` |   9,580 |             14 |           0.15 |  8,491 |     98.2 |
+  | `mega-12-19-2026-1958` |  10,307 |             24 |           0.23 |  8,853 |     98.1 |
+  | `mega-12-21-2026-1347` |  10,174 |             24 |           0.24 |  8,806 |     98.0 |
+  | `mega-12-22-2026-1225` |   9,788 |             19 |           0.19 |  8,860 |     98.1 |
+  | `mega-12-23-2026-1948` |   9,703 |             12 |           0.12 |  8,777 |     98.4 |
+  | `mega-12-25-2026-2245` |   9,702 |              7 |           0.07 |  8,793 |     98.4 |
+
+  The step checked about 2,800 fewer from `mega-12-19-2026-0325` on: hints are asked only for what
+  `--fix` leaves untyped, and the mechanisms built in between typed about 3,000 of pandas's and
+  600 of xarray's first. On `mega-12-23-2026-1948`, the name clashes and numpy's `bool` gone and
+  mealie's unchecked ones marked `unseen`, the 12 left were on 9 corpora: pandas 4 (`creso_infer`
+  twice, `year`, a test's `expected: DataFrame`), litestar 2, and one each on sqlalchemy,
+  strawberry-graphql, sphinx, altair, nibabel (`mode`) and narwhals (`_how`), the last two a
+  checker's `str` hint where the value is one of some string `Literal`s (refusing that kind,
+  measured 2026-11-18, withdraws 65 to 183 fixes for those 2 errors: not built). With exposure
+  counted apart (`scripts/guess_report.py`'s `Exposed`), 5 of them are the code's own errors
+  (sqlalchemy's `token`, litestar's 2, the two `str` hints, whose values are `str`s) and 7 are
+  blamed: pandas's `year` and strawberry's `field_type`, whose values differed, and 5 no test
+  told of. `mega-12-25-2026-2245`, the first run made with the count, has 7 blamed of 9,702
+  checked, 0.07 in each 100, 5 exposed, 8,793 told and 98.4% held. All three bars, and
+  `agreed+checker` is in `offences.LIKELY` again; `agreed+checker+unseen` isn't (348 guesses, 4
+  blamed of 155 checked, 82.8% held).
 
 - **A docstring's named return (`documented`) held to the bars.** Built for builtin scalars, it
   missed every bar on 2026-10-29 (`f7d53b2`: 27 guesses, 16 told, 62.5% held, numpy's `int32` and

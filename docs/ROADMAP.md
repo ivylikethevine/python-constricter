@@ -26,15 +26,14 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   PyPy 3.11 on Linux, 3.11 and 3.14 on macOS and Windows, coverage held to 100 on 3.14; the
   compiled builds on 3.11 and 3.14 on each; and the corpus jobs; CodeQL and Security beside it.
   The profile jobs run on a push to `main`. What the corpus finds and fixes, by the mega runs,
-  read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
-- Not done or not run: a mega run with exposure counted apart, which decides 10, and with `reads`
-  taking a base over the classes under it and the kinds a guess now carries from a parameter's; a
-  run asking mypy with 58g's three builds; the mutation run's triage (6, on hold: of 5,886 survivors 1,626
-  settled by a rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192
-  left, about 40 hours), which the rerun of named mutants waits on (15, built). Locally, the unit
-  suite on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that
-  venv, and the 3.14t and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and
-  `tests/scripts` don't import there; CI installs it.
+  read into item 2 and recorded in [RUNS.md](RUNS.md).
+- Not done or not run: a run asking mypy with 58g's three builds; a mega run with `agreed+checker`
+  and the four `reads` sets among the likely ones; the mutation run's triage (6, on hold: of 5,886
+  survivors 1,626 settled by a rule, 44 killed by the suite in fresh processes, 24 read with 21
+  killed, 4,192 left, about 40 hours), which the rerun of named mutants waits on (15, built).
+  Locally, the unit suite on Python 3.11 fails 8 `distutils` cases of
+  `test_every_table_function_exists` in that venv, and the 3.14t and PyPy venvs lack `filelock`
+  from the `test` group, so `tests/corpus` and `tests/scripts` don't import there; CI installs it.
 - Open questions: whether an annotation naming a builtin its module imports from another is
   refused, 52 fixes withdrawn by its measure (58g); which bindings a second pass still fixes after
   one checker's hints (a few on the standard library, pip, celery and yt-dlp; none after the
@@ -44,8 +43,7 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 ## Order of work
 
 - 61 is read on the pull request runs that follow, minutes each.
-- The next mega run reads 2 and 10 again, a quarter hour each, 10 with exposure counted apart for
-  the first time, and 54's `declared` sets against their bars.
+- The next mega run reads 2 again, and 54's `declared` sets against their bars.
 - The next run asking mypy reads 58g's three builds; its one question is to decide again.
 - 9's last refusal is to decide, or the item closed.
 - 12 on its next pass.
@@ -88,60 +86,9 @@ by dialect 'sqlite' on behalf of `Insert`"), where in one process the suite's pl
 with the registry their order clears, by the names the runs record them under (a test holds to
 `mega-11-16-2026-1443`'s record), the union's own failures named as the other steps' are (a test
 with a failure no other run has). Done when a mega run where they fail lists them apart, not as
-new; they passed on the twelve mega and super runs since the catalog entry (`mega-12-23-2026-1948`:
-29,521 passed after the union's step, none failed). A quarter hour to read the run that shows it;
+new; they passed on the thirteen mega and super runs since the catalog entry
+(`mega-12-25-2026-2245`: 29,521 passed after the union's step, none failed). A quarter hour to read the run that shows it;
 coverage unchanged.
-
-#### 10. Two checkers' agreement, read again
-
-A hint two checkers give alike (`agreed+checker`) passed [LIKELY.md](LIKELY.md)'s three bars on
-`mega-11-06-2026-0441`, then failed the blamed one once each checker read the corpus's own settings
-and environment; decided 2026-11-17, it left the likely fixes, to come back once a mega run passes
-all three. What was built against what it's blamed for, and measured on the way, is in
-[COMPLETED.md](COMPLETED.md#corpus): a hint of `NotImplementedType` alone refused, an enum sentinel
-declared `Final`, an error blamed on the argument it names, a flag's `Literal` not widened. Read
-with `scripts/guess_report.py --from FOLDER --step infer-union`:
-
-| Run                    | Checked | Guesses blamed | Blamed per 100 |   Told | Held (%) |
-| ---------------------- | ------: | -------------: | -------------: | -----: | -------: |
-| `mega-11-06-2026-0441` |  10,081 |              8 |           0.08 |  9,149 |     97.9 |
-| `mega-11-11-2026-1113` |  12,662 |             23 |           0.18 | 11,238 |     96.1 |
-| `mega-11-16-2026-1443` |  12,659 |             17 |           0.13 | 11,226 |     96.1 |
-| `mega-11-17-2026-1924` |  12,390 |             17 |           0.14 | 10,968 |     98.4 |
-| `mega-11-20-2026-1208` |  12,389 |             13 |          0.105 | 10,983 |     98.4 |
-| `mega-11-27-2026-1715` |  12,387 |             16 |           0.13 | 10,986 |     98.4 |
-| `mega-11-28-2026-1105` |  12,382 |             13 |          0.105 | 10,986 |     98.3 |
-| `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
-| `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
-| `mega-12-19-2026-0325` |   9,580 |             14 |           0.15 |  8,491 |     98.2 |
-| `mega-12-19-2026-1958` |  10,307 |             24 |           0.23 |  8,853 |     98.1 |
-| `mega-12-21-2026-1347` |  10,174 |             24 |           0.24 |  8,806 |     98.0 |
-| `mega-12-22-2026-1225` |   9,788 |             19 |           0.19 |  8,860 |     98.1 |
-| `mega-12-23-2026-1948` |   9,703 |             12 |           0.12 |  8,777 |     98.4 |
-
-The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass at
-about 12,400 checked, 9 at the 9,580 of `mega-12-19-2026-0325`, whose step checked about 2,800
-fewer than the runs before (read since: hints are asked only for what `--fix` leaves untyped, and
-the mechanisms built in between typed about 3,000 of pandas's and 600 of xarray's first). The 13
-on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two tests,
-`year: int`), litestar 2, and one each on sqlalchemy, hypercorn, urllib3, strawberry-graphql,
-sphinx, altair, nibabel (`mode`) and narwhals (`_how`). The last two are a checker's `str` hint where
-the value is one of some string `Literal`s; refusing that kind was measured and not built
-(2026-11-18: it withdraws 65 to 183 fixes for those 2 errors). On `mega-12-23-2026-1948`, the name
-clashes and numpy's `bool` gone and mealie's unchecked ones marked `unseen`
-([COMPLETED.md](COMPLETED.md#--fix)), the 12 left are on 9 corpora: pandas 4 (`creso_infer` twice,
-`year`, a test's `expected: DataFrame`), litestar 2, and one each on sqlalchemy, strawberry-graphql,
-sphinx, altair, nibabel (`mode`) and narwhals (`_how`), each an exposure or one of those two `str`
-hints; 9 would pass at its 9,703 checked. Exposure is counted apart since (Decisions, 2026-12-25:
-`scripts/guess_report.py`'s `Exposed`, a guess with an error whose every traced value held to the
-annotation, which the blamed bar leaves out). Read so, `mega-12-23-2026-1948` has 7 blamed of 9,703
-(0.07 per 100) and 5 exposed: sqlalchemy's `token`, litestar's 2, and the two `str` hints, whose
-values are `str`s. The 7 blamed: pandas's `year` and strawberry's `field_type`, whose values
-differed, and 5 no test told of (pandas's `creso_infer` twice and `expected`, sphinx's, altair's).
-That passes the three bars, on a run made before the count: a gate covers its own commit, so the
-next mega run decides. How: agreement read again on each mega run (`mega-fixes.toml` asks no
-checker, so only a mega run reads it). Done when a mega run passes all three bars, and
-`agreed+checker` goes back into `offences.LIKELY`. A quarter hour a run; coverage unchanged.
 
 #### 54. An untyped package's class attributes and classmethods, as guesses
 
@@ -163,7 +110,9 @@ lost, the 6 `pd.DataFrame.from_dict` (3), `from_records`, `pd.MultiIndex.from_pr
 `pd.Categorical.from_codes`. Done when a mega run's `declared` set holds its bars. On
 `mega-12-22-2026-1225`'s union step `declared` is in 300 guesses on 7 corpora, none blamed, 22 told
 and all held, but only 8 checked; its largest set, `declared+returned` (217), has 10 told, short of
-the 20 the bars ask. Left: a descriptor's `__get__` return, overloaded in pandas's `AxisProperty`,
+the 20 the bars ask. The same on `mega-12-25-2026-2245`'s unsafe step: 293 guesses on 7 corpora,
+none blamed of 8 checked, 21 told and all held, `declared+returned` 10 told. Left: a descriptor's
+`__get__` return, overloaded in pandas's `AxisProperty`,
 so out of reach until untyped packages' overloads are read.
 
 #### 58. Typing tools declined or never evaluated, looked at again
@@ -476,6 +425,12 @@ an hour a pass.
   holds. A fixture's isn't carried, nor any other guess a name rests on, the sets having been
   measured so: carrying every one would move 2,249 of pandas's 27,174 likely fixes out, every
   parameter's 896, these three 101 (65).
+- 2026-12-26: `agreed+checker` is back in the likely sets, having passed the three bars on
+  `mega-12-25-2026-2245` with exposure counted apart: 0.07 blamed in each 100 checked (10, done).
+- 2026-12-26: by the same run, `method+reads`, `constructor+reads`, `reads+returned` and
+  `documented+reads+returned` join the likely sets, each passing the three bars; `reads` alone,
+  the parameter's own annotation, stays out. `loop+method` (95.0% held of 20 told) leaves;
+  `attribute+unpack` (17 told, all held) stays, short of the count told alone.
 - 2026-12-25: CI's coverage gate is on Python 3.14 alone, on each OS; Linux 3.12 and 3.13 run the
   tests without it, differing from 3.14 in nothing it would tell, and 3.11 as before (62, done).
 - 2026-12-25: the nine typing tools looked at again stay as they were, nothing built: RightTyper

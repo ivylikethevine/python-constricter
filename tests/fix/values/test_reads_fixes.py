@@ -640,42 +640,56 @@ def test_the_cli_takes_the_class_every_other_with_what_is_read_is_under(tmp_path
 
 _DECLARED: Final = """
 class Shape:
+    width: int = 0
+
     def area(self) -> int:
         return 1
 
     def edges(self) -> int:
         return 2
 """
-_KEPT: Final = "fix 'kept'"  # how `--show-fixes` starts the fix of the name below
+_RESTING: Final = "fix '"  # how `--show-fixes` starts a fix's line, before its name
 _COPIED: Final = """
 from shapes import Shape
 
 
 def first(shape) -> None:
     kept = shape.area()
-    print(kept, shape.edges())
+    wide = shape.width
+    print(kept, wide, shape.edges())
+"""
+_LIKELY_ALONE: Final = """
+from shapes import Shape
+
+
+def first(shape) -> None:
+    kept: int = shape.area()
+    wide = shape.width
+    print(kept, wide, shape.edges())
 """
 
 
-def test_what_rests_on_a_read_parameter_is_no_likelier_than_it(
+def test_what_rests_on_a_read_parameter_lists_reads_among_its_kinds(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A method's return on a parameter typed by its reads lists `reads` too: `--likely` leaves it.
+    """What's computed from a parameter typed by its reads lists `reads` too: a set of its own.
 
-    `method` alone is a likely set; the parameter's own guess isn't, and what's computed from it
-    is written with every guess, not before.
+    `method` with `reads` is a likely set, `attribute` with it isn't, and the parameter's own
+    guess isn't: `--likely` writes the first and leaves the others.
     """
     _ = (tmp_path / "shapes.py").write_text(textwrap.dedent(_DECLARED), encoding=UTF8)
     app: Path = tmp_path / "app.py"
     _ = app.write_text(textwrap.dedent(_COPIED), encoding=UTF8)
-    _ = cli.main(["--fix", "--likely", "-q", "--extend-select=LVA015", str(tmp_path)])
-    assert app.read_text(encoding=UTF8) == textwrap.dedent(_COPIED)
-    _ = capsys.readouterr()
     _ = cli.main(["--show-fixes", "--unsafe-fixes", "--extend-select=LVA015", str(tmp_path)])
-    shown: list[str] = [line for line in capsys.readouterr().out.splitlines() if _KEPT in line]
-    assert len(shown) == 1
-    assert shown[0].endswith("[method, reads] (a guess: --unsafe-fixes)")
+    shown: list[str] = [line for line in capsys.readouterr().out.splitlines() if _RESTING in line]
+    assert [line.rpartition(" [")[2] for line in shown] == [
+        "reads] (a guess: --unsafe-fixes)",
+        "method, reads] (a guess: --likely)",
+        "attribute, reads] (a guess: --unsafe-fixes)",
+    ]
+    _ = cli.main(["--fix", "--likely", "-q", "--extend-select=LVA015", str(tmp_path)])
+    assert app.read_text(encoding=UTF8) == textwrap.dedent(_LIKELY_ALONE)
 
 
 def test_a_news_first_parameter_is_the_class_not_what_its_reads_say() -> None:

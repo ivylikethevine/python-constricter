@@ -985,7 +985,8 @@ be wrong about what the code means. Its guesses feed the rest of the scope as `-
 copy of a hinted local is typed too, as a guess). With several checkers, the first named whose hint the file can use
 types the name; where a later one's usable hint gives the same type, the fix rests on their
 agreement too (kind `agreed`, beside `checker`): a set of its own, measured apart from one checker's
-alone, and a guess as that is: it fails the blamed bar (see [LIKELY.md](LIKELY.md)).
+alone, and a guess as that is, a likely one where the two are all it rests on (see
+[LIKELY.md](LIKELY.md)).
 
 A checker reads the packages of the environment it finds, their stub packages too: ty and pyrefly
 `VIRTUAL_ENV`'s, basedpyright those of the `python` first on `PATH`. With a framework's stubs

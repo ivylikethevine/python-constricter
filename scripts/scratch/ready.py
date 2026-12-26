@@ -8,7 +8,10 @@ is a `skip`, and not verified); then, for what this machine alone fails and what
 see:
 
 - a step that fails where worker processes can't start (a sandbox denying Python's fork server its
-  socket) runs again in one process: flake8 with `-j 1`, `reuse lint` with `--no-multiprocessing`;
+  socket) runs again in one process: flake8 with `-j 1`, `reuse lint` with `--no-multiprocessing`,
+  and that over a copy of what git tracks or would add, as CI's checkout has it (in the tree
+  itself git names no ignored file inside a folder it doesn't track yet, so a run's new folder
+  under `corpus-runs/` would be linted whole, its ignored records' own licence tags with it);
 - `uv lock --check`, which a user's own uv settings can fail (`exclude-newer`), runs again with
   `--no-config`, reading neither those nor the project's `[tool.uv]`, which holds nothing a
   resolution reads (its cache folder is given on the command line instead);
@@ -20,19 +23,27 @@ step passed as written or run again so, else `NOT READY` (exit 1) naming the ste
 test: `scripts/scratch/forked_tests.py --cov` is the tests' gate. About a minute on 16CPU/60GB.
 """
 
+import shutil
+import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from fnmatch import fnmatch
+from pathlib import Path
 from typing import Final, NamedTuple
 
 from tests import ci_local
 
+ROOT: Final = Path(__file__).resolve().parents[2]
 _JOBS: Final = ("lint", "docs", "workflows")
 _TRACKED: Final = "git ls-files -z '*.md' | xargs -0 "
 _UNTRACKED: Final = "git ls-files -z --others --exclude-standard '*.md' | xargs -0 --no-run-if-empty "
+_REUSE: Final = "--reuse"  # this script's own mode: `reuse lint` over a copy of what git has
+_COPY: Final = "ready-reuse."  # the copy's folder under `local/`, and eight characters after it
 # A step's start, and what stands in its place where this machine fails it as written.
 _ALONE: Final = (
     ("flake8 ", "flake8 -j 1 "),
-    ("reuse lint", "reuse --no-multiprocessing lint"),
+    ("reuse lint", f"python -m scripts.scratch.ready {_REUSE}"),
     ("uv lock --check", "uv lock --check --no-config --cache-dir local/.uv-cache"),
 )
 _OK: Final = "ok"
@@ -84,13 +95,47 @@ def _check(step: ci_local.Step) -> Checked:
     return Checked(written, None)
 
 
+def reuse_lint() -> int:
+    """Run `reuse lint`, in one process, over a copy of the files git tracks or would add.
+
+    Returns:
+      Its exit status.
+
+    """
+    listed: bytes = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout
+    copy: Path = Path(tempfile.mkdtemp(prefix=_COPY, dir=ROOT / "local"))
+    try:
+        name: str
+        for name in listed.decode().split("\0"):
+            source: Path = ROOT / name
+            if name and source.is_file():  # one git has and the tree doesn't isn't copied
+                target: Path = copy / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _ = shutil.copy2(source, target)
+        return subprocess.run(
+            [sys.executable, "-m", "reuse", "--root", str(copy), "--no-multiprocessing", "lint"],
+            check=False,
+        ).returncode
+    finally:
+        # Only the folder made above, by its own name and place.
+        if copy.parent == ROOT / "local" and fnmatch(copy.name, f"{_COPY}????????"):
+            shutil.rmtree(copy)
+
+
 def main() -> int:
-    """Run the steps, print each one's line and the verdict.
+    """Run the steps, print each one's line and the verdict; or, asked `--reuse`, that one check.
 
     Returns:
       0 when the tree is ready, else 1.
 
     """
+    if sys.argv[1:] == [_REUSE]:
+        return reuse_lint()
     steps: list[ci_local.Step] = ci_local.steps(_JOBS)
     steps += [
         step._replace(command=_UNTRACKED + step.command[len(_TRACKED) :])
