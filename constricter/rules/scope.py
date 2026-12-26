@@ -7,9 +7,10 @@ from typing import Final
 
 from constricter.fix.core.imports import guarded_imports, imports_of, through, unwritable
 from constricter.fix.core.known import ImportPlan, Inference, Known, Public, Typed
+from constricter.fix.index import callers, consistent
 from constricter.fix.libraries import stdlib
 from constricter.fix.libraries.library import chains
-from constricter.fix.values import aliased, callables, fills, hinted, lineage
+from constricter.fix.values import aliased, callables, fills, hinted, lineage, reads
 from constricter.fix.values.doubts import (
     FINAL_KIND,
     TYPING_FINAL,
@@ -67,6 +68,9 @@ _NONE: Final = "None"
 _STATICMETHOD: Final = "staticmethod"
 _LITERAL_DOUBT: Final = frozenset({"literal"})  # a constant's literal, which `doubts` makes a guess
 _READS: Final = (ast.Name, ast.Attribute, ast.Subscript)  # a read of a value a type checker may narrow
+# The parameter guesses no set of `LIKELY` holds (see docs/LIKELY.md): a guess resting on a parameter
+# typed by one lists it among its own mechanisms, so it's no likelier than the parameter's.
+_CARRIED: Final = frozenset({callers.KIND, consistent.KIND, reads.KIND})
 
 
 class Scope:
@@ -469,6 +473,9 @@ class Scope:
     ) -> Fix | None:
         """Offer `fix` as the project's fix policy has it: selected, and a guess unless trusted.
 
+        A guess resting on a parameter typed by its callers, its reads or its name lists that among
+        its mechanisms (`_CARRIED`): `kept = shape.copy()` is `method` and `reads`.
+
         Returns:
           The fix, or `None` if a mechanism that decided it isn't selected, or is ignored, or it's
           vaguer than `vague` allows (it would be LVA005).
@@ -494,7 +501,7 @@ class Scope:
             not certain,
             edit,
             span,
-            fix.kinds,
+            fix.kinds | (origins & _CARRIED) if unsafe else fix.kinds,
             # With the import `TYPE_CHECKING` takes, for a new block.
             imports=imports_of(f"{fix.annotation} | {guard}" if guard else fix.annotation, plan),
             after=plan.after,

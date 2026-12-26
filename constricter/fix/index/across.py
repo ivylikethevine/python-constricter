@@ -152,7 +152,9 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
     # return, an awaited call's, an item's): read last, as each of them adds to `guarded`.
     found = replace(found, classes=crossed.guarded_classes(modules, path, imported, guarded, _spelled(found)))
     # The private classes those types name, each by its public base, whose import joins `guarded`.
-    return replace(found, publics=publics.publics(modules, path, guarded))
+    found = replace(found, publics=publics.publics(modules, path, guarded))
+    # Last, `guarded` whole: which of the classes it can name are under which.
+    return replace(found, class_under=classmembers.under(modules, path, guarded, _classes(found)))
 
 
 def _returned(modules: project.Index, path: Path, functions: Returns, side: _Sides) -> Returns:
@@ -173,6 +175,21 @@ def _returned(modules: project.Index, path: Path, functions: Returns, side: _Sid
         calls={**found.calls, **{call: side[0][call] for call in side[2]}},
         guesses={**found.guesses, **dict.fromkeys(side[2], DECLARED)},
     )
+
+
+def _classes(found: Outside) -> frozenset[str]:
+    """Name the classes found of a file from outside it that `fix.values.reads` matches a parameter to.
+
+    Returns:
+      Them, as the file spells each: those it takes a typed member of, and those it reads any of.
+
+    """
+    typed: frozenset[str] = (
+        frozenset()
+        if found.classes is None
+        else frozenset(found.classes.attributes) | frozenset(found.classes.methods)
+    )
+    return typed | frozenset(found.read_members)
 
 
 def _spelled(found: Outside) -> frozenset[str]:

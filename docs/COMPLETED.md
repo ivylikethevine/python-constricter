@@ -1463,6 +1463,49 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   `IntervalIndex.insert`'s declared return, and `expected`, bound again from `data.append`, takes
   `reads` among its kinds: a `--likely` guess before, an `--unsafe-fixes` one now.
 
+- **A parameter several classes fit: the one the others are under** (roadmap item 65). What would
+  part two classes that both have what a function reads of a parameter, counted on pandas
+  (`scripts/scratch/reads_census.py`, one worker on 16CPU/60GB; pydantic has no such parameter).
+  Of the 953 parameters `reads` is asked about, 381 are typed first by a fixture or a
+  parametrization, 122 by the tables as they were and 9 by the second look; 121 fit no class, 49
+  rest on the standard library's, and 271 fit two classes or more (248 by the tables, 23 through
+  their bases), 240 of them in the tests:
+
+  | How the classes that fit are related          | Parameters |
+  | --------------------------------------------- | ---------: |
+  | No one of them is above the others            |        188 |
+  | A base, and subclasses of it in the library   |         50 |
+  | A class, and only the tests' subclasses of it |         32 |
+  | One class, spelled two ways                   |          1 |
+
+  The class a caller passes parts none (20 of the 271 are called by a checked file with no
+  argument's type known, 1 with several); a test's fixture or parametrization none it doesn't type
+  already (what's left is a test parametrized over several classes, 17 over exactly a `Series` and
+  a `DataFrame`, or a fixture each test module makes its own, where no one class is right); a base
+  taken only where the file defines or subclasses it, 5. Their own inheritance parts 83, and is
+  what was built: `classmembers.under` names, of the classes a file can spell, those each is under
+  by its method resolution order across files, and `reads` takes the one every other with what's
+  read is under (`reads._root`), by the tables and in the second look alike. A class over the
+  tests' subclasses of it (`Styler` over a test's `CustomStyler`), and a base over the library's
+  (`Index` over `RangeIndex` and `IntervalIndex`), right by its type and at times wider than the
+  value. Measured with the signature code too (`scripts/scratch/fix_diff.py`): pydantic 1,617
+  fixes, no line changed; pandas 48,726 to 48,784, 58 gained and none lost, 11 of them written as
+  an abstract base (`NDFrame` 10, `DatetimeLikeArrayMixin` 1: `test_set_axis.py`'s 7 right, its
+  `obj` a `Series` or a `DataFrame` by the subclass's fixture; `test_categorical.py`'s `df3` and
+  `df4` wider than the `DataFrame` they hold). The 188 are left: no rule picks one class where
+  the value is several.
+
+- **A parameter's guess, among the kinds of what rests on it.** A fix's kinds were its own value's
+  mechanisms, and what a guessed name in it rests on joined them only for a name typed once its
+  scope is read whole (`late.py`): `kept = shape.copy()`, on a `shape` typed by its reads, was
+  `[method]`, a likely set, and `--likely` wrote it with `shape` left bare. A guess resting on a
+  parameter typed by its callers, its reads or its name lists that kind now
+  (`scope._CARRIED`, in `Scope.offer`): no likely set holds one. Measured on pandas, of
+  the 27,174 fixes `--likely` wrote: carrying every origin moves 2,249 out and 36 in
+  (`[classed, constructor]` 601, `[copy, fixture]` 223), every parameter's guess 896 (804 resting
+  on a fixture, which three likely sets hold), these three 101 (81 `reads`, 13 `named`, 7
+  `callers`); pydantic none. The 58 fixes the rule above gains are all `--unsafe-fixes` so.
+
 - **An argument of a class under an installed typed class, in overload matching** (roadmap item
   53): counted, and not built. An argument whose class is under "a base that can't be followed
   (another package's) decides nothing" in a checked file's overloads (`FIXES.md`), so a project's

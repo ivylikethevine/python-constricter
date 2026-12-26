@@ -425,13 +425,16 @@ the value decides it, for a plain `name = value` in a function or module body:
   reads (`p.x`, `p.run()`: two names or more, no dunder) are all members of one class the module
   defines once at its top level (what its body binds, what its methods set on `self`, and its bases'
   there) or imports from another checked file (its typed members; the CLI only), and not all of any
-  other such class's but those inheriting from it, nor of a builtin type's or a standard-library
-  class's: `def show(reader)` reading `reader.name` and `reader.chunk()` takes `Reader`'s. Where
-  no class has them all so, the one class alone that has them through every base, another checked
-  file's among them (the CLI only): a `Buffered(Stream)` whose `Stream` another file defines, not
-  where a second class has them too. A guess (`reads`), since another module's class may have
-  them too; never for a parameter the function probes (`isinstance`, `hasattr`, `getattr`,
-  `type`) or binds again, one its callers type, nor by a class a name of the function shadows;
+  other such class's but those inheriting from it, in whatever checked file (a `Shape`, where a
+  `Square(Shape)` another file defines binds them too: the base, which may be wider than the value
+  passed), nor of a builtin type's or a standard-library class's: `def show(reader)` reading
+  `reader.name` and `reader.chunk()` takes `Reader`'s. Where no class has them all so, the one
+  that has them through every base, another checked file's among them (the CLI only): a
+  `Buffered(Stream)` whose `Stream` another file defines, and the one above the others where its
+  subclasses have them too; not where two classes apart have them. A guess (`reads`), since another
+  module's class may have them too; never for a parameter the function probes (`isinstance`,
+  `hasattr`, `getattr`, `type`) or binds again, one its callers type, nor by a class a name of the
+  function shadows;
 - with `--unsafe-fixes`, what's computed from a parameter pytest gives a test (a function named
   `test...`) or a fixture. One named as a fixture: its module's own, else the one in the
   `conftest.py` of the nearest package above it, else in a `conftest.py` outside any package, the

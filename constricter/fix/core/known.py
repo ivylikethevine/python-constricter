@@ -731,6 +731,9 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     # Every member of each class other checked files define that it names, through its whole method
     # resolution order, `None` past a base out of sight (see `classmembers.whole_members`).
     whole_members: Mapping[str, frozenset[str] | None] = field(default_factory=dict[str, _Whole])
+    # The classes it names that each of them is under, through other checked files, as it spells
+    # them (see `classmembers.under`): `fix.values.reads` takes a base over those under it.
+    class_under: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     # See `LibraryNames.parameters`
     installed_parameters: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     # See `LibraryNames.lineage`

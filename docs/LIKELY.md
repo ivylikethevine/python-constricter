@@ -16,7 +16,12 @@ does. `--show-fixes` marks a likely guess `(a guess: --likely)`, `--format=json`
 
 A guess is likely by its mechanisms alone: the whole set `--show-fixes` lists in brackets
 (`[constructor, rebound]`) is one of the sets below, `constricter.offences.LIKELY`. Not by any one
-of them: `rebound` with `constructor` is likely, with `copy` it isn't.
+of them: `rebound` with `constructor` is likely, with `copy` it isn't. The set is the fix's own
+value's, and not what a guessed name in it rests on, but for a parameter typed by its callers, by
+what its function reads of it or by its name (`callers`, `reads`, `named`), which no set holds:
+`kept = shape.copy()` on a `shape` typed by its reads is `[method, reads]`, no likelier than
+`shape`'s own guess. A name typed only once its scope is read whole (a container filled later, a
+name bound again) lists all that its values rest on.
 
 What rests on a likely guess and on no other is certain once that guess is declared:
 `--fix --likely` checks a file again in the same run once it has written a guess there, and indexes

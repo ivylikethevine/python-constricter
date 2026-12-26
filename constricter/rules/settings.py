@@ -194,7 +194,13 @@ def module_settings(
             keyed(tree, seen.parameters),
             seen.fixtures,
             marked=marked(tree),
-            reads=reads.members(tree, imported, seen.same, seen.read_members, seen.whole_members),
+            reads=reads.members(
+                tree,
+                imported,
+                seen.same,
+                seen.read_members,
+                reads.Across(seen.whole_members, seen.class_under),
+            ),
             named=seen.named,
         ),
     )

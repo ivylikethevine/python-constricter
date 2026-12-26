@@ -27,8 +27,9 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   compiled builds on 3.11 and 3.14 on each; and the corpus jobs; CodeQL and Security beside it.
   The profile jobs run on a push to `main`. What the corpus finds and fixes, by the mega runs,
   read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
-- Not done or not run: a mega run with exposure counted apart, which decides 10; a run asking
-  mypy with 58g's three builds; the mutation run's triage (6, on hold: of 5,886 survivors 1,626
+- Not done or not run: a mega run with exposure counted apart, which decides 10, and with `reads`
+  taking a base over the classes under it and the kinds a guess now carries from a parameter's; a
+  run asking mypy with 58g's three builds; the mutation run's triage (6, on hold: of 5,886 survivors 1,626
   settled by a rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192
   left, about 40 hours), which the rerun of named mutants waits on (15, built). Locally, the unit
   suite on Python 3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that
@@ -46,7 +47,7 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 - The next mega run reads 2 and 10 again, a quarter hour each, 10 with exposure counted apart for
   the first time, and 54's `declared` sets against their bars.
 - The next run asking mypy reads 58g's three builds; its one question is to decide again.
-- 65, `reads` across files, after those: about 4 hours.
+- 9's last refusal is to decide, or the item closed.
 - 12 on its next pass.
 - On hold: 59, set aside (Decisions, 2026-12-25); 6, deferred, with 15 behind it.
 
@@ -218,28 +219,6 @@ starred subject), where the step warns.
 Done when the question has its decision and the run its read. Minutes to read a run; coverage up by
 what the run shows.
 
-### To measure, then build
-
-#### 65. What a function reads of a parameter, across files, looked at again
-
-`reads` types a parameter by the one class with every member the function reads of it, a class's
-members being what its body and its own module's bases bind, so a class in another file is short
-of its bases' there. Given every base's (roadmap item 57, done, in
-[COMPLETED.md](COMPLETED.md#--fix)) with a base taken over its subclasses across files, pandas
-gained 26 fixes and lost 7 right ones, 4 of the gained written as an abstract base where the value
-is its subclass (`pd.core.generic.NDFrame` for a `DataFrame`); left as it was. Built since: a
-second look only where no class matches by today's tables, taking the one class alone that has
-what's read through every base (`reads._through_bases`), which loses none: pydantic unchanged,
-pandas 2 fixes gained, 1 a `--likely` guess before and an `--unsafe-fixes` one now, resting on
-`reads`. Left, for the rest of the 26: what would part two classes that both have what's read (the
-class the caller passes, where the index knows the calls; the one the test's fixture or
-parametrization makes), and whether a base is taken only where the file itself defines or
-subclasses it. The change first tried is kept as a patch outside the tree; rebuilt from this item,
-not from it. Measured on pydantic and pandas with the signature code
-(`scripts/scratch/fix_diff.py --option=--extend-select=LVA015`). Done when a rule is found that
-parts them and loses none of pandas's right guesses, or the item is closed as it stands. About 4
-hours; coverage up by part of the 26.
-
 ## On hold
 
 Item 59, set aside 2026-12-25 as GitHub's own; item 6, deferred 2026-12-02 to a later date; item
@@ -302,7 +281,7 @@ a rerun of item 6's tested survivors gives each one killed. Minutes a rerun; cov
 
 ## Later
 
-### Large: more than 8 hours
+### To decide
 
 #### 9. Types observed at run time, past what a parameter gives
 
@@ -333,27 +312,34 @@ fixes fewer on nibabel, each in a `@classmethod` whose first parameter is `klass
 gone, none new: 5 of its 461 new type errors are a traced fix's (`fk`, `index`, pint's 2, nibabel's
 `value`); on `mega-11-05-2026-0219` the same 5 of 450. Read by position, a plain method's first
 parameter would withdraw 9 of pygments' too, but a lexer's `analyse_text(text)` is made static by
-its metaclass, so `text` is a value like any other's. About 10 hours; coverage down by the traced
-fixes withdrawn. What's left, each a proposal, since it withdraws fixes; decided 2026-11-06, none
-built for now, the first the one worth building:
+its metaclass, so `text` is a value like any other's.
 
-- **A union the function's tests exhaust**: nibabel's `value: ast.Constant | ast.UnaryOp`
-  (`ascconv._get_value`), which tests `isinstance` against each member and raises past them, so its
-  last test is always true to mypy (`redundant-expr`). Refuse a traced union where the function
-  tests the name against every member: of 36 traced unions without `None`, this one brought an
-  error.
-- **A class whose definition imports the fixed module**: pint's `quantity: Quantity`, imported for
-  type checking into `numpy_func.py`, which `Quantity`'s own definition depends on through the numpy
-  facet. Refuse an import added for a class whose module imports the fixed one; needs the index's
-  import graph, and such cycles are common and mostly harmless.
-- **A declared type the run contradicts**: sqlalchemy's `fk: ForeignKey`, right by the run, but
-  passed to `skip_fn`, declared `Callable[[ForeignKeyConstraint], bool]` where the docstring says
-  each `ForeignKey` is passed. Refusing it means checking a fix against the parameter it's passed
-  to, as LVA009 checks a value against its annotation.
-- `index: Index`, then `index.table`, a `Table | None` that `_verify_index_table` raises on, passed
-  where a `FromClause` is declared: typing the local exposes what a body checked against `Any` let
-  by, which no rule here avoids, as for a written return (the signature codes,
-  [COMPLETED.md](COMPLETED.md#corpus)).
+The four proposals decided 2026-11-06, read again on `mega-12-21-2026-1347`'s five traced errors
+([COMPLETED.md](COMPLETED.md#--fix), "Item 9's traced errors, read again"): one is built, and the
+other three stand with no refusal:
+
+- **A union the function's tests exhaust**, built: nibabel's `value`, an
+  `ast.Constant | ast.UnaryOp` that `ascconv._get_value` tests against each member (so mypy's last
+  test was always true, `redundant-expr`), is written as the nearest public ancestor the run's
+  standard-library classes share where the function tests the name's type (`traced._shared`):
+  `ast.expr`. Classes sharing none, or not all the standard library's, stay their union.
+- **A class whose definition imports the fixed module**, not built: pint's `quantity: Quantity`,
+  twice, is right by the run; mypy can't resolve `Quantity` through the cycle the added
+  type-checking import closes (the class is built through its numpy facet), a checker's limit.
+  Refusing an import added for a class whose module imports the fixed one needs the index's import
+  graph, and how many right fixes it would withdraw isn't measured: such cycles are common and
+  mostly harmless.
+- **A declared type the run contradicts**, exposure: sqlalchemy's `fk: ForeignKey`, right by the
+  run, passed to `skip_fn`, declared `Callable[[ForeignKeyConstraint], bool]` where the docstring
+  says each `ForeignKey` is passed.
+- **A local typed where its body was checked against `Any`**, exposure: sqlalchemy's
+  `index: Index`, then `index.table`, a `Table | None` that `_verify_index_table` raises on, passed
+  where a `FromClause` is declared.
+
+Exposure is counted apart from the blamed errors (Decisions, 2026-12-25), so neither of
+sqlalchemy's asks for a rule. Left: the import-cycle refusal, if it's wanted, about 3 to 4 hours
+after a count of what it withdraws; else the item closes. Done when that's decided. Coverage down
+by what a refusal withdraws.
 
 ### Ongoing
 
@@ -401,6 +387,8 @@ an hour a pass.
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).
 - 2026-11-06: none of 9's four refusals built for now; the exhausted union first if any is (9).
   2026-11-17: kept so, the item moved to Later: 5 new errors in about 3,200 traced fixes.
+  2026-12-21: the exhausted union built, as the nearest public ancestor its standard-library
+  classes share; pint's stands, a checker's limit, and sqlalchemy's two are exposure (9; 50, done).
 - 2026-12-19: declined for now, a callee's return read again with each call's arguments (27,
   removed): on `mega-12-19-2026-0325`, of the unfixed calls to a checked function, those whose
   `return`s rest on its parameters are 5 on pydantic and 770 on pandas, a checker's hint typing 3
@@ -479,6 +467,15 @@ an hour a pass.
 - 2026-12-25: `reads`' second look, the one class alone with what's read through every base, is
   kept for now, with the fix it moves from `--likely` to `--unsafe-fixes` on pandas (65, open for
   the rest).
+- 2026-12-25: where several classes have what's read of a parameter, `reads` takes the one every
+  other is under, across files: a class over the tests' subclasses of it, and a base over the
+  library's, which may be wider than the value; none where no one of them is above the rest,
+  which no rule parts (65, done).
+- 2026-12-25: a guess resting on a parameter typed by its callers, its reads or its name lists that
+  kind among its own, so `--likely` writes none of them: the parameter guesses no likely set
+  holds. A fixture's isn't carried, nor any other guess a name rests on, the sets having been
+  measured so: carrying every one would move 2,249 of pandas's 27,174 likely fixes out, every
+  parameter's 896, these three 101 (65).
 - 2026-12-25: CI's coverage gate is on Python 3.14 alone, on each OS; Linux 3.12 and 3.13 run the
   tests without it, differing from 3.14 in nothing it would tell, and 3.11 as before (62, done).
 - 2026-12-25: the nine typing tools looked at again stay as they were, nothing built: RightTyper

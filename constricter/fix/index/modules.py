@@ -284,6 +284,8 @@ class Memo:  # pylint: disable=too-many-instance-attributes
     # The classes other checked files define above a class, in its method resolution order (see
     # `crossed.above`), each by its module and name, by the class's module and name.
     above: dict[ClassKey, Above] = field(default_factory=dict)
+    # The classes a class is under, every one in sight (see `classmembers.under`), by its path.
+    ancestors: dict[str, frozenset[str]] = field(default_factory=dict)
     # The methods a module's classes overload, by class (see `own_methods`), by its name and folder.
     overloaded: dict[tuple[str, str], _ByClass] = field(default_factory=dict)
     # Each name the checked files annotate alike, with a module's annotation of it (see `consistent`).
