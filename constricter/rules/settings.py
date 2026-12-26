@@ -24,7 +24,7 @@ from constricter.fix.core.known import (
 )
 from constricter.fix.libraries import stdlib
 from constricter.fix.values import callables, classvars, entered, fills, reads, stored
-from constricter.fix.values.doubts import facts, says_self
+from constricter.fix.values.doubts import class_aliases, facts, says_self
 from constricter.fix.values.tables import Tables
 from constricter.offences import (
     STARRED_SUBSCRIPTS,
@@ -112,7 +112,6 @@ def module_settings(
                 free_of_all(own.sides, free),
                 inherited.lineage(
                     tree,
-                    selfish,
                     # A base whose line the index followed is in sight too, another package's included,
                     # and a generic class given its arguments (`Result[Row]`), whose members bind them.
                     frozenset(bases).union(
@@ -122,6 +121,7 @@ def module_settings(
                     ),
                     beyond,
                     library,
+                    imports.taken_names(tree)[0],
                 ),
                 classvars.variables(tree, classvars.imported(tree), outside, checks.plain_bases),
                 classvars.own_plain(tree, classvars.imported(tree), outside, checks.plain_bases),
@@ -178,6 +178,7 @@ def module_settings(
         )._replace(
             untyped=seen.untyped,
             undeclared=widened.undeclared(tree),
+            unseen=widened.unseen_members(tree, seen.untyped | widened.undeclared(tree), seen.unseen),
             installed_generics=seen.installed_generics,
             publics=seen.publics,
             attributed=frozenset(
@@ -187,12 +188,19 @@ def module_settings(
             ),
             positional=callables.signatures(tree),
             excused=late.excusing(lines),
+            class_aliases=seen.class_aliases | class_aliases(tree),
         ),
         Seeded(
             keyed(tree, seen.parameters),
             seen.fixtures,
             marked=marked(tree),
-            reads=reads.members(tree, imported, seen.same, seen.read_members, seen.whole_members),
+            reads=reads.members(
+                tree,
+                imported,
+                seen.same,
+                seen.read_members,
+                reads.Across(seen.whole_members, seen.class_under),
+            ),
             named=seen.named,
         ),
     )

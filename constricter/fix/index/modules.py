@@ -23,10 +23,11 @@ from constricter.fix.index import annotated, bindings, own_stubs, used
 from constricter.fix.index.origins import guarded_origins, inner_origins, origins_of, skipped, starred
 from constricter.fix.index.params import Param, open_functions
 from constricter.fix.index.stubs.declared import Declarations, Signature, declarations, kinds, overloads
-from constricter.fix.values import classvars, fills, query_methods
+from constricter.fix.values import classvars, doubts, fills, query_methods, unseen_members
 from constricter.fix.values.returned import held_back, unannotated
 from constricter.fix.values.stored import untouched
 from constricter.fix.values.tables import Tables, module_tables
+from constricter.fix.values.unseen_members import Unseen
 from constricter.overrides import override
 from constricter.source import parsed
 from constricter.source.annotations import dotted, roots
@@ -125,6 +126,8 @@ class Module:  # pylint: disable=too-many-instance-attributes
     vouched: frozenset[str] = frozenset()  # those of `held` they vouched for, now among `returns`
     # Its type aliases, and whether each takes type arguments (see `bindings.aliases`)
     aliases: Mapping[str, bool] = field(default_factory=dict[str, bool])
+    # Those of them that name a class's type (`App = type[Runs]`, see `doubts.class_aliases`).
+    class_aliases: frozenset[str] = frozenset()
     # The names its top level assigns twice or more (see `bindings.assigned`): variables, to a type
     # checker.
     rebound: frozenset[str] = frozenset()
@@ -202,6 +205,9 @@ class Module:  # pylint: disable=too-many-instance-attributes
     kinds: Declarations | None = None
     # The attributes its classes bind to an empty container and do no more with (see `stored.untouched`).
     emptied: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
+    # A checked file's classes' properties declaring no return, and what their methods store calls
+    # in (see `constricter.fix.values.unseen_members`).
+    unseen: Mapping[str, Unseen] = field(default_factory=dict[str, Unseen])
     # A checked file's functions' parameters annotated, each name's annotations as written, and
     # Those they leave bare (see `constricter.fix.index.consistent`).
     annotated: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
@@ -278,6 +284,8 @@ class Memo:  # pylint: disable=too-many-instance-attributes
     # The classes other checked files define above a class, in its method resolution order (see
     # `crossed.above`), each by its module and name, by the class's module and name.
     above: dict[ClassKey, Above] = field(default_factory=dict)
+    # The classes a class is under, every one in sight (see `classmembers.under`), by its path.
+    ancestors: dict[str, frozenset[str]] = field(default_factory=dict)
     # The methods a module's classes overload, by class (see `own_methods`), by its name and folder.
     overloaded: dict[tuple[str, str], _ByClass] = field(default_factory=dict)
     # Each name the checked files annotate alike, with a module's annotation of it (see `consistent`).
@@ -583,10 +591,11 @@ def read(path: Path, name: str | None = None) -> Module | None:
         attributes=frozenset() if installed else used.attributes(tree),
         installed=installed,
         open=open_functions(tree),
-        declared=declarations(tree) if installed else None,
+        declared=declarations(tree, stub=path.suffix == STUB) if installed else None,
         held=own.held,
         passes=own.passes,
         aliases={alias: generic for alias, generic in aliases.items() if alias not in rebound},
+        class_aliases=doubts.class_aliases(tree) - rebound,
         rebound=rebound,
         inner={} if installed else inner_origins(tree, named, is_package=path.stem == PACKAGE),
         # A frozenset: `- keys()` is a `set`.
@@ -616,6 +625,7 @@ def read(path: Path, name: str | None = None) -> Module | None:
         managed_by={} if installed else query_methods.managers(tree),
         takers={} if installed else fills.takers(tree),
         emptied={} if installed else untouched(tree),
+        unseen={} if installed else unseen_members.by_class(tree),
         annotated={} if installed else annotated.annotations(tree),
         bare=frozenset() if installed else annotated.bare(tree),
         kinds=None if installed else kinds(tree, aliases.keys() - rebound),

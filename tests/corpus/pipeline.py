@@ -79,7 +79,7 @@ _SECONDS: Final = "seconds"
 _SETS: Final = "sets"
 _SEVERITY: Final = "severity"
 _SHARED_CHECK: Final = "the check at suffocate"
-_STORED_2: Final = "stored"
+STORED: Final = "stored"  # in a hinted step's record: each checker's rounds read from the store, of all
 _SURROGATEESCAPE: Final = "surrogateescape"
 _TIERS: Final = "tiers"
 _TXT_SUFFIX: Final = ".txt"
@@ -512,7 +512,7 @@ def fix(job: Job, step: str, extra: Sequence[str]) -> Record:
     record[_SECONDS] = round(ran.seconds, 1)
     stored: dict[str, list[int]]
     if stored := _stored(ran.errors):
-        record[_STORED_2] = stored  # its seconds measure less of the checker
+        record[STORED] = stored  # its seconds measure less of the checker
     if fixed is not None:
         pool: ThreadPoolExecutor
         with ThreadPoolExecutor(2) as pool:  # both read the fixed copy

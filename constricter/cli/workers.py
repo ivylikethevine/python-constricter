@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, Final, Self, TypeAlias, cast
 
 from constricter.cli import collecting
-from constricter.cli.paths import shares
+from constricter.cli.paths import shares, size
 from constricter.cli.runs import FileRun
 from constricter.fix.core.known import Hints, Outside, Returns
 from constricter.fix.index import project
@@ -50,19 +50,22 @@ _FORKSERVER: Final = "forkserver"  # Python 3.14's start method on Linux
 _PRELOADED: Final = ["constricter.cli.command"]  # what a fork server imports before forking a worker
 _TOLD: Final = "told.pickle"  # in the workers' directory: what they're all told, once (see `Workers.tell`)
 Told: TypeAlias = bytes | mmap.mmap  # what `Workers.tell` gives each worker: a file's contents, mapped
+Telling: TypeAlias = "list[Future[None]]"  # the workers being told (see `Workers.telling`), one each
 
 
 class Workers:
-    """Worker processes, each with its own share of the files, which it indexes and then checks.
+    """Worker processes, each indexing its own share of the files, then checking those it's given.
 
-    The checks a worker keeps for a resume (`parsed.keep`), within its part of the budget, are its
-    files': sharing the files out anew for each round (a pool's way) would start them over.
+    A file's first check is any worker's (see `claim`), and every later one that worker's: the
+    checks it keeps for a resume (`parsed.keep`), within its part of the budget, are its files',
+    and sharing the files out anew for each round (a pool's way) would start them over.
     """
 
     def __init__(self, paths: Sequence[Path], jobs: int) -> None:
-        """Share `paths` out among up to `jobs` workers (see `paths.shares`)."""
+        """Share `paths` out among up to `jobs` workers (see `paths.shares`), to index."""
         self.paths: Sequence[Path] = paths
         self.shares: list[list[int]] = shares(paths, jobs)
+        self.owners: dict[Path, int] = {}  # the worker that checked each file, a run's rounds through
         self.stack: contextlib.ExitStack = contextlib.ExitStack()
         self.pools: list[ProcessPoolExecutor] = []  # started by `__enter__`
         self.told: Path = Path()  # in a directory of their own, made by `__enter__`
@@ -139,13 +142,25 @@ class Workers:
         return [found[at] for at in range(len(self.paths))]
 
     def tell(self, function: Callable[[Told], None], told: bytes) -> None:
-        """Run `function(told)` in every worker, and wait for them all: what each is to know from then on.
+        """Run `function(told)` in every worker, and wait for them all: what each is to know from then on."""
+        self.wait(self.telling(function, told))
+
+    def telling(self, function: Callable[[Told], None], told: bytes) -> Telling:
+        """Start `function(told)` in every worker, which `wait` waits for: this process goes on meanwhile.
 
         `told` is written once, to a file each worker maps (`_mapped`): a pool would pickle it again
-        on its way down each worker's pipe, every copy held at once.
+        on its way down each worker's pipe, every copy held at once. So one telling at a time.
+
+        Returns:
+          What each worker is doing.
+
         """
         _ = self.told.write_bytes(told)
-        telling: list[Future[None]] = [pool.submit(_mapped, function, self.told) for pool in self.pools]
+        return [pool.submit(_mapped, function, self.told) for pool in self.pools]
+
+    @staticmethod
+    def wait(telling: Telling) -> None:
+        """Wait for every worker to have run what `telling` started."""
         each: Future[None]
         for each in telling:
             each.result()
@@ -165,14 +180,27 @@ class Workers:
         """
         return self.pools[worker].submit(function, check, asked)
 
-    def worker(self, at: int) -> int:
-        """Find the worker whose share has the file at `at` (an index in the paths).
+    def owner(self, at: int) -> int | None:
+        """Find the worker that has checked the file at `at` (an index in the paths), in any round.
 
         Returns:
-          Its index.
+          Its index; `None` for a file none has checked yet, which any may.
 
         """
-        return next(worker for worker, share in enumerate(self.shares) if at in share)
+        return self.owners.get(self.paths[at])
+
+    def claim(self, at: int, worker: int) -> None:
+        """Make the file at `at` this worker's from now on: it's about to check it first."""
+        self.owners[self.paths[at]] = worker
+
+    def size(self, at: int) -> int:
+        """Size the file at `at`, as `paths.shares` does: what its check's time goes by.
+
+        Returns:
+          Its bytes.
+
+        """
+        return size(self.paths[at])
 
 
 @dataclass
@@ -259,11 +287,17 @@ def _preload() -> None:
 
 
 def _mapped(function: Callable[[Told], None], told: Path) -> None:
-    """Run `function` on the contents of the file `told`, mapped, in a worker (see `Workers.tell`)."""
+    """Run `function` on the contents of the file `told`, mapped, in a worker (see `Workers.tell`).
+
+    What it's told is then frozen, as what it indexed is (`collecting.indexed`): the collection
+    after its next file looked through all of it, an eighth of a second for the standard
+    library's index, before that file's answer.
+    """
     file: BinaryIO
     mapped: mmap.mmap
     with told.open(_BINARY) as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
         function(mapped)
+    collecting.indexed()
 
 
 def _started(processes: int) -> None:

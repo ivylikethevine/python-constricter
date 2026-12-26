@@ -18,43 +18,56 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 105 minutes, the longest with every suite's released tests run again; `mega-fixes`
 (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
 run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt`
-run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 59.
+run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 66.
 
 ## Where it stands
 
 - Verified by CI on each pull request to `main`: the test matrix's Python 3.11 to 3.14, 3.14t and
-  PyPy 3.11 on Linux, 3.11 to 3.14 on macOS and Windows, the compiled builds on 3.11 and 3.14 on
-  each, and the corpus and profile jobs; CodeQL and Security beside it. What the corpus finds and
-  fixes, by the mega runs, read into items 2 and 10 and recorded in [RUNS.md](RUNS.md).
-- Not done or not run: the mutation run's triage (6, on hold: of 5,886 survivors 1,626 settled by a
-  rule, 44 killed by the suite in fresh processes, 24 read with 21 killed, 4,192 left, about 40
-  hours), which the rerun of named mutants waits on (15, built). Locally, the unit suite on Python
-  3.11 fails 8 `distutils` cases of `test_every_table_function_exists` in that venv, and the 3.14t
-  and PyPy venvs lack `filelock` from the `test` group, so `tests/corpus` and `tests/scripts` don't
-  import there; CI installs it.
-- Open questions: which bindings a second pass still fixes after one checker's hints (a few on the
-  standard library, pip, celery and yt-dlp; none after the union's), which needs a hinted step and
-  a second pass run again; whether a step whose hints were all read from the store counts as
-  measured, such a step starting no server, so that its peak is the check's alone (proposed: kept
-  out of the fit); item 6's wording survivors (and the guard's and the trace's 16 `--help` texts),
-  a snapshot test of `--help` and of the reasons, or left (with item 6, deferred). The questions
-  answered since are in [COMPLETED.md](COMPLETED.md#corpus).
+  PyPy 3.11 on Linux, 3.11 and 3.14 on macOS and Windows, coverage held to 100 on 3.14; the
+  compiled builds on 3.11 and 3.14 on each; and the corpus jobs; CodeQL and Security beside it.
+  The profile jobs run on a push to `main`. What the corpus finds and fixes, by the mega runs,
+  read into item 2 and recorded in [RUNS.md](RUNS.md).
+- Not done or not run: a run asking mypy with 58g's three builds; a mega run with `agreed+checker`
+  and the four `reads` sets among the likely ones; the mutation run's triage (6, on hold: of 5,886
+  survivors 1,626 settled by a rule, 44 killed by the suite in fresh processes, 24 read with 21
+  killed, 4,192 left, about 40 hours), which the rerun of named mutants waits on (15, built).
+  Locally, the unit suite on Python 3.11 fails 8 `distutils` cases of
+  `test_every_table_function_exists` in that venv, and the 3.14t and PyPy venvs lack `filelock`
+  from the `test` group, so `tests/corpus` and `tests/scripts` don't import there; CI installs it.
+- Open questions: whether an annotation naming a builtin its module imports from another is
+  refused, 52 fixes withdrawn by its measure (58g); which bindings a second pass still fixes after
+  one checker's hints (a few on the standard library, pip, celery and yt-dlp; none after the
+  union's), which needs a hinted step and a second pass run again. The questions answered since
+  are in the Decisions below and in [COMPLETED.md](COMPLETED.md#corpus).
 
 ## Order of work
 
-- The next mega run reads 2, 10, 45, 47, 52 and 49's numpy comparisons, a quarter hour each, and
-  what's built since: 49a and 49b, 48's type-variable cause, 46's hinted check, 54 and 57's
-  `misread`.
-- To build, smallest first: 48's dotted-export rule, then 57's other consumers
-  (`reads`, the inherited lookups), each measured apart.
-- To decide: 44's two refusals, 48's exposure question, closing 53, and whether a step whose hints
-  were all read from the store counts as measured (Where it stands).
-- 58: the typing tools declined or never evaluated, each looked at again (58a to 58l).
-- 56 waits on `filled` being worked on; 8, speed, last by this file's rule.
+- 61 is read on the pull request runs that follow, minutes each.
+- The next mega run reads 2 again, and 54's `declared` sets against their bars.
+- The next run asking mypy reads 58g's three builds; its one question is to decide again.
+- 9's last refusal is to decide, or the item closed.
+- 12 on its next pass.
+- On hold: 59, set aside (Decisions, 2026-12-25); 6, deferred, with 15 behind it.
 
 ## Now
 
 ### Built, waiting on a run
+
+#### 61. The SARIF schema's fetch, refused by a busy host
+
+`test_sarif_links_rules_and_offers_certain_fixes` validates the SARIF log against SchemaStore's
+schema, fetched by each test leg into `local/` from a pinned URL. On two pull request runs in a row
+the fetch answered `HTTP Error 503: Backend.max_conn reached` on one test leg (Linux 3.14, then
+Windows 3.13), which failed that leg, `Build` and `Tested` skipped behind it. Built: the fetch is
+tried three times, 2 and 4 seconds apart, a refusal's response closed, before the last refusal is
+raised in CI or skips the test elsewhere (`tests/cli/test_output.py`'s `_fetched`, two tests with a
+host refusing twice and every time). Two runs lost no leg, the third its Linux 3.13 test leg, all
+three tries refused. Built since: the test and compiled legs keep the schema in the Actions cache
+under the SHA-256 the test pins (`.github/actions/sarif-schema`), so a leg asks the host only where
+no run before it on its branch or on `main` did; the test moves a fetch into place once its hash
+holds, so a download cut short is never cached. Not committed to the repository: the schema is
+OASIS's, under no SPDX licence. Done when three pull request runs in a row lose no leg to it, the
+first of them filling the cache. Minutes to read a run; coverage unchanged.
 
 #### 2. sqlalchemy's four `test_compare` failures after `infer-union`
 
@@ -73,315 +86,13 @@ by dialect 'sqlite' on behalf of `Insert`"), where in one process the suite's pl
 with the registry their order clears, by the names the runs record them under (a test holds to
 `mega-11-16-2026-1443`'s record), the union's own failures named as the other steps' are (a test
 with a failure no other run has). Done when a mega run where they fail lists them apart, not as
-new; they passed on the ten mega and super runs since the catalog entry. A quarter hour to read
-the run that shows it; coverage unchanged.
-
-#### 44. An untyped package's function returning the class it's passed
-
-`django_dynamic_fixture.get(Model, ...)` was the top unfixed imported call on
-`mega-12-19-2026-1958` (readthedocs' 973, and `new` 9). The package has no `py.typed`, and declares
-`get(model: Type[INSTANCE_TYPE], ...) -> INSTANCE_TYPE`, which a typed package's call binds
-(`get(Project)` a `Project`); an untyped package's signatures weren't read. Built
-(`installed.as_untyped`, `ReadSignature.guessed`): a function of one signature returning the class
-a `type[T]` parameter takes keeps its signature and its module's type variables, and a call
-matched by it is a guess (`declared`, as its other annotations are). readthedocs checked alone in
-one process with `--unsafe-fixes`: 980 such fixes (`get` 758, `fixture.get` 214, `new` 8), none
-calling for several instances (`n=`, where the package returns a list). On `mega-12-21-2026-1347`
-none of them: readthedocs has no suite there (`alone`), so it's checked without its environment and
-django-dynamic-fixture isn't installed; the other 198 `declared` guesses on the union step (xarray
-119, dask 70) had no error blamed, 7 checked, 15 told, all held. Its sdist now `requires` its pinned
-test requirements (`corpora.toml`): on `alt-12-21-2026-1812` 891 of its `get(Model, ...)` calls are
-fixed, one left. But readthedocs has no suite, so no run type-checks or traces it, and no guess of
-its is held to a bar; the bars need its checks and tests, which its suite gave (its tests past a
-run's 900 seconds on 2 workers). Checked once instead (`scripts/scratch/declared_errors.py`):
-basedpyright, standard mode, in its environment, on a copy fixed with `--unsafe-fixes` without
-`declared` and on one with it (1,032 `declared` fixes): 28 new errors, none gone. 21 are one
-pattern in `rtd_tests/tests/test_api.py`: `build = get(Build, ...)`, then `build = resp.data` and
-`build["state"]`, a name bound again to a value of no known type and read as another; every kind
-annotates so (a certain `call` fix too, probed), `declared` met it first. 7 are Django read without
-django-stubs: a model's reverse relation (`remote_repository_relations`), a `ForeignKey`'s
-attribute (`organization.slug`), a form's members, once the model or its argument is typed. Short
-of the bars (under 0.1 blamed per 100). Left, each a proposal: refuse a name the function binds
-again to a value of no known type and reads after (every kind; measured first: item 46's cause, its
-hinted check designed there), or a Django model's class from an untyped Django. A quarter hour to
-read once decided; coverage up by the 891.
-
-#### 45. A query set passed to `get_object_or_404`
-
-healthchecks' two `get_object_or_404(Check.objects.select_related(...))` calls, typed `Model` (the
-type variable's bound) until item 24 refused that, are a `Check` and a `Channel` since a parameter's
-`QuerySet[_T]` binds `_T` by the argument's type arguments (item 52) and a file naming a Django
-model is offered `QuerySet` for type checking where django-stubs make it generic (built: see
-[COMPLETED.md](COMPLETED.md)). Done when a mega run's `call` and `classed` sets hold their bars. A
-quarter hour to read.
-
-#### 47. `echoed`'s overridden hooks
-
-`echoed`'s two blamed guesses (pandas's `npvalue` from `_validate_setitem_value`, which other
-files' subclasses override, and `op: ast.cmpop`) are withdrawn since a method a class under its own
-in any checked file binds again isn't echoed (built: see [COMPLETED.md](COMPLETED.md)). Done when a
-mega run blames none. A quarter hour to read; coverage down by 3.
-
-#### 52. A checked file's generic function, matched by its arguments
-
-A type variable a parameter binds, alone, inside a generic class or `type[...]`, and a return of it
-alone or inside a class, now type a checked file's and an installed package's calls by their
-arguments (built: see [COMPLETED.md](COMPLETED.md)). Measured before it (`scripts/scratch/fixes_gaps.py`,
-by the callee's last name, an upper bound): 4,050 bindings with no fix call such a function on the
-55 corpora with a checkout, 1,434 typed by a checker's hint on the union step (xarray 463, mypy
-238, pandas 88). Done when a mega run measures how many of the 1,434 it reaches, its sets holding
-their bars. A quarter hour to read.
-
-### Medium: 4 to 8 hours
-
-#### 8. A parallel check, past its longest chain
-
-With every CPU the standard library checks in 18.5s and in 68.7s in one process, 43.2s in two, 28.7s
-in four and 19.0s in eight; pandas in 17.5s and 81.8s, 48.1s, 30.3s and 20.0s (2026-12-17,
-16CPU/60GB, best of two, `scripts/scratch/parallel_timings.py`): 1.4 to 1.6 times its timings of
-2026-10-27, so about 15s of each doesn't shorten with more. Where the standard library's 18.4s go
-with every CPU (`scripts/scratch/parallel_timeline.py`): the index 1.4s, the main process between
-phases 0.8s, the first round 11.3s, the second 2.2s and the third 1.3s. In the first, the workers
-are busy 48% of the time, none more than 6.3s, and none at all for 0.7s: it waits on the order. Its
-longest chain is 8.2s, and laid out on 16 workers the round takes 9.7s
-(`scripts/scratch/critical_path.py`, each file's time in one process); 4.2s of the chain is one
-component of 32 test files (`_test_multiprocessing.py`, `test_bytes.py`) that the edges by a
-method's name join. Without those edges the chain is 1.1s and the round 2.9s on 16 workers, 40.0s
-in one process where it's 46.4s with them, but the findings differ (11 files' on 2026-10-27). So
-the order holds about 7s of the round now, where it held 2s then. What follows predates that,
-measured when about 10s didn't shorten (13.5s with every CPU, 47.6s in one process). It isn't the main process
-(indexing, ordering and telling the workers take 2 to 3s) but the order: a file waits for those
-whose unannotated functions it calls, 29 deep in the standard library, and pandas's 217 files that
-call each other go round up to four times before the other 1,200 start. Most of those edges are by a
-method's name alone (`loose.needs`: 12,704 of the standard library's, to 3,400 by an imported
-function). Tried, and slower: a worker with nothing to do checking files ahead of their turn, each
-confirmed when its turn came (16.0s from 14.4s: most are checked twice, and 25 of pandas's findings
-then differed). Left to try: an edge only where the receiver's class is known to be the other
-module's; and a file checked again from where its first check ended when what it imports returns
-anew, as it is when its parameters are typed. Done when the standard library checks in under 9s with
-every CPU, its findings the same. Measured 2026-10-23 (`scripts/scratch/order_edges.py`, the check order
-rebuilt as `order.plan` builds it): the method-name edges make every long chain, pandas's 224 files
-(39% of its bytes) and the standard library's 84, 6 and 14 without them; keeping one only where a
-class the file names has the method keeps 9,155 of pandas's 9,182 and 13,024 of the standard
-library's 13,091 (`import pkg` names every class of the package), and an edge by the receiver's
-class at check time can't keep the output the same. With the method-name edges dropped from the
-order the standard library checked in 11.4 and 11.6s on 2026-10-27, so the order holds 2s of the
-13.5, and the other 8.5 over the 3s of CPU time shared out are the main process (the index, 2 to
-3s), the workers' start and the largest files; the 9s bar isn't the order's to meet. Tried on
-2026-10-27, and no faster: those edges dropped with workers, and the files calling a method by its
-name checked again once the order was done, where what they import returned anew, then those reading
-what changed. The standard library's findings were the same as the ordered check's and one
-process's, but it took 13.3s against 13.4s with every CPU (16 workers, forked inside the sandbox, on
-16CPU/60GB), and 13.0s with every file's check kept for a resume: the late rounds offered 1,255
-files and checked 345 again, 2.4s, the order's 2s back, where 11 files' findings differ without the
-edges.
-
-The late order, tried twice more and dropped (8a): those edges dropped, each file calling a method
-by its name alone checked again once the order was done, where what it imports returns anew, then
-the files reading what that changed, up to three rounds. Rechecking only the files whose `member`
-call waited on a method now typed (`waited`) missed what such a method types without a call of its
-own (asyncio's `polling`, idlelib's `bracketing`). The first round laid out at 2.9s on 16 workers,
-from 9.7s, the late rounds not in it (`critical_path.py`); the outputs the standard library's and
-pydantic's the same, pandas's more fixes (376 at first, 144 with resumes), all guesses, where the
-order's cycles of its files stop after three rounds before they settle. With every CPU, best of two
-on 16CPU/60GB (`parallel_timings.py`): rechecking whole files, the standard library 21.4s against
-18.7s and pandas 38.1s against 19.8s (2026-12-19); resuming the rechecks, 18.5s against 19.0s and
-30.2s against 19.9s, peaks 0.8 to 1 GiB higher (2026-12-21). Kept from it: a cycle's file checked
-again resumes its last check (`checker._resumed`) where only what other files' functions return is
-new, its outputs the same as starting over, byte for byte, on the standard library and pandas
-(`scripts/scratch/resumes.py`), and with every CPU (`equivalence.py`). Left: another way under the
-bar. About 8 hours; coverage unchanged.
-
-### Measurement
-
-Root causes left behind a refusal or a guess kept out of `--likely`: each item finds the cause from
-the blamed errors and the code, then fixes it, or records why it can't be.
-
-#### 46. A name bound again to a value of no known type, its later uses unchecked
-
-A first binding's fix is a guess (`rebound`) where a later binding's type isn't known, and a checker
-holds every later use to the annotation. `late.rebinds` refuses it by pattern: a call on the name
-itself, an operator, an empty display, another arm, a loop's target past the loop, and (2026-12-21)
-a subscript the fix's class can't take (`rebound.misread`: readthedocs' 21 errors). An attribute the
-class lacks (`build = resp.data`, then `build.items()`), a call or an iteration still pass. How:
-check each use after such a binding against the fix's members where the index knows them
-(`crossed.member_names`, the tables' classes), and refuse where one isn't; measure what that
-withdraws, and what `rebound`'s blamed guesses (4 on `mega-12-21-2026-1347`) were. The subscript
-check refuses only where the class's members are known and lack `__getitem__` (a first one, by a
-list of builtin names, withdrew 156 right guesses on pandas, `DataFrame` 66 among them); readthedocs'
-`declared` errors 28 to 7, 4 fixes withdrawn. A subscript in the binding's own value reads the
-value before (`obj = obj["A"]`), and isn't counted. Two right guesses withdrawn still, one each on
-the standard library and pandas against HEAD: `test_enum.py`'s `enumdict = EnumDict()` and
-`tests/indexes/datetimes/test_indexing.py`'s `index = date_range(...)`. A class's known members are
-what its body and its own module's bases bind (`crossed.member_names`), so a `__getitem__` from
-`dict` or from `Index` in another file isn't among them; the full check needs each class's members
-through every base it has, out of sight ones counted as having anything: built under item 57. Found since, on `mega-12-21-2026-1347`'s 197 blamed
-errors: 38 are `[assignment]`, most a later binding mypy types and `--fix` doesn't (beets' `cur:
-str` later a `bytes`, httpx's `item: str` later a tuple, rich's `Table` later a `ConsoleRenderable`):
-the cause is a later value's type `--fix` misses, of which a use after it is one symptom. Counted
-since (`types-infer-union.json`, an `[assignment]` error after the fix's line): 17 on the union step
-are a later binding of another type the hints alone could have said (httpx's `item`, rich's
-`renderable`, `end_section`, `streams` and `compiled`, healthchecks' `v` twice, sqlalchemy's
-`token` and `dialect_options`, websockets' `valid_credentials`, litestar 2, pandas's `concatenated`
-and `key`, strawberry's `field_type`, mypy's `else_type`, urllib3's `left_chunk`); the rest of the
-38 are item 48's `text`, numpy's `bool` and 49a's name clash. Probed (`scripts/scratch/raw_hints.py`
-on a name bound to an `int` and then a `str`): basedpyright hints each binding apart (`: int`, then
-`: str`), so where hints are asked, every later binding has its checker's type. Found reading the
-code: a later binding of no known type already takes its checker's hint as its guess, where the
-hint is a fix `--fix` would write (`assign`'s `_unvalued`, a loop's or an unpacking's target); a
-hint it takes as no fix (vague, too deep: httpx's tuple) left the binding unknown, and the first
-fix a `rebound` guess. Built: such a later hint, whatever `--fix` makes of it, takes the first
-fix where it's another type (`late._hinted_misfit`; `Unknown` and `Any` say nothing). Done when a
-mega run's union step shows the 17 gone and what's withdrawn read. A quarter hour to read; coverage
-down by the misfits.
-
-#### 48. The guess kinds far over the blamed bar
-
-On `mega-12-21-2026-1347`'s union step, per 100 checked: `reads` 3.45, `text` 2.50, `returned`
-1.45, `optional` 1.38, `comprehension` 0.71, `unpack` 0.62, `loop` 0.55, `joined` 0.56, `checker`
-0.45; the bar is under 0.1. Each stays out of `--likely`, and no item reads why. Found since, of
-the 197 blamed errors (by rule: `[arg-type]` 47, `[assignment]` 38, `[attr-defined]` 14, `[index]`
-11, `[return-value]` 10): most are exposure, a right annotation whose value now meets a signature
-the code broke under `Any` (healthchecks' `delete_objs: list[DeleteObject]` passing a `str | None`
-where `str` is declared, mealie's `UUID | None` as a dict's key, pandas's `frozenset[str]` for a
-`set[str]`). Each kind's own: `returned` 5 of its 13 streamlink's `session.http.get(url, schema=...)`
-typed `Response`, which returns the schema's value with `schema=` (a return its arguments decide,
-the declined 27); `text` beets' `str` for a function taking `bytes` too; `reads` the one `echoed`
-has (47). Causes, each kind's union-step errors read one by one (`types-infer-union.json`'s `new`):
-
-- `text` (beets 5, and 1 in a `comprehension`): `cur = path` taken for a `str`, where beets' paths
-  are `bytes` (`bytestring_path`, `syspath`): the guess's premise fails in such a project. Fixable:
-  refuse `text` where the module calls the same function with an argument known to be `bytes`, or
-  the value comes from a function declared to return `bytes`.
-- `returned` (streamlink 7 of its 9, and 3 single hints on the same values): `session.http.get(...,
-schema=...)` declared `Response`, returning the schema's value: a declared return its arguments
-  override (the declined 27); the other 2 exposure (mealie's `str | None`, pandas's `NDFrameT`).
-- A later binding of another type (`loop` and `joined`, 8; item 46's cause): httpx's `item: str`
-  then a tuple, rich's `renderable: Table` then a `ConsoleRenderable`, healthchecks' `v` twice then
-  an `object`, strawberry's `list[str]` then an `Iterable`, websockets' `bool` then an `Awaitable`.
-- `optional`, `unpack`, `comprehension`'s other 2: exposure (pandas's `NDFrameT | Any` passed where
-  `DataFrame` is declared, urllib3's `str | Literal[False] | None`, websockets' `bytes | None` as a
-  key, healthchecks' `str | None` to `DeleteObject`).
-- `checker` alone (58 errors), past the numpy comparisons (5, built in 49), a later binding of
-  another type (about 8: rich 3, litestar 2, sqlalchemy, websockets, urllib3's `memoryview`) and
-  exposure (about 20):
-  a hint's bare class name the file binds to another class (marshmallow's `URL`, which the file
-  aliases to its own `Url` field; strawberry's `ExecutionResult`, graphql's; langchain's
-  `type[BaseModel] | type[BaseModel]`, pydantic's and pydantic.v1's, joined to one: 7, item 49a's
-  cause); a hint naming what the module binds as a variable (urllib3's `SSLContext = None` before
-  its `try:` import); a hint for a name another arm of `if TYPE_CHECKING:` binds by `class`
-  (pydantic's `IPvAnyAddress: str`, 3); a class value hinted as an instance or an alias
-  (`basestring = (str, bytes)` hinted `tuple[str, bytes]` in a module that rebinds `str`;
-  uvicorn's `self.app(scope)` hinted the class's alias, 4; pandas's list of parser classes hinted
-  a list of instances; nibabel's `MAX_FLOAT = sctypes[...][-1]`
-  declared `TypeAlias`, not a type expression); a dotted name through a module that doesn't export
-  it (pandas's `lib.ArrayLike`); streamlink's schema values (3, above).
-
-Built: no `text` guess where another argument is typed by a type variable (beets' `path: AnyStr`,
-which the guess ignored while it took the untyped `base` for a `str`; `overloads._variable`,
-`Known.type_vars`); the name clash (49a); no hint naming what the module's top level binds to a
-plain value, nor for a module-level name a `class` or `def` declares in another arm
-(`hints._misbinds`, `doubts.top_level`); `TypeAlias` only for a value with no call, number or
-`bytes` outside a `Literal` (`hints._type_expression`). Measured only on a mega run. Left: a dotted
-name only through a module that exports it (pandas's `lib.ArrayLike`, 1 error), which needs a
-stub's export rules (an import re-exported only `as` itself or in `__all__`) the index doesn't
-read; and exposure, item 48's decision (the blamed bar counts both now). Done when a mega run reads
-the built ones' errors gone and the decision is taken. About 2 hours for the export rule; coverage
-of `--likely` up by what passes.
-
-#### 49. Checkers agreeing on a type the project's own checker doesn't see
-
-Item 10's `agreed+checker` fails the blamed bar on the same 24 errors two runs running; mealie's 10
-are three patterns: a checker's `X | None` mypy then reports at each use, a generic pinned narrower
-than a declared return (`PaginationBase[HouseholdOut]` for `PaginationBase[HouseholdSummary]`), a
-model passed where a sibling is declared (`RecipeOut` for `RecipeDraft`). basedpyright, ty and
-pyrefly agree on a precise type where mypy, mealie's checker, has `Any` (pydantic and FastAPI
-generics). Found since, a second pattern: a numpy comparison hinted `bool`, which mypy sees as
-`numpy.bool` (optuna's `maybe_prune = np.nanmin(a) + d < np.nanmin(b)` 2 errors, nibabel's
-`mask_arr`, pandas's `clean`); `--fix`'s own `compare` kind takes only builtin operands, and a hint
-isn't held to that. Built: a `bool` hint for a comparison of a value known to be no builtin's is
-dropped (`inference.foreign_compared`, `hints._foreign_bool`), measured only on a mega run, whose
-union step asks the checkers. Causes, read from the union step's new errors: mealie's 10 are one,
-each value coming through `get_repositories(session)`, a checked function declaring no return,
-which mypy reads as `Any` and basedpyright, ty and pyrefly infer from its body (`AllRepositories`):
-the agreed type is one mealie's mypy never checked, and each error a mismatch it hid (a
-`GroupPreferencesOut | None` read unguarded; `page_all(..., override=...)`, whose declared
-`PaginationBase[Schema]` the override changes, as its docstring warns). hypercorn's 2 and
-urllib3's 3 are one wrong type: the checker's hint names a class bare (`list[Event]`, h2's;
-`HTTPResponse`, `http.client`'s) that the file binds to another class of that name
-(`from ..events import Event`), and the fix writes the file's. The other 9: the numpy comparisons
-(built) and exposure (litestar 2, pandas 4, sphinx, sqlalchemy, strawberry). The two fixes:
-
-- **49a. A hint's class, as the checker's own edits say which it is** (hypercorn's and urllib3's 5,
-  and 3 of the single hints item 48 found: marshmallow's `URL`, strawberry's `ExecutionResult`; a
-  wrong type, so no decision needed). Probed (`scripts/scratch/raw_hints.py`, each server on the
-  binding in its corpus's environment): every checker says which class it means, and `--fix` reads
-  past it. basedpyright labels `: list[Event]` bare and edits in `from h2.events import Event`
-  (urllib3's: `from http.client import HTTPResponse`); ty and pyrefly label `list[Event]` with
-  each part's `location` (h2's `events.py`) and edit in `: list[h2.events.Event]`, through the
-  module the file imports. `offers._misbound` (built for sphinx's `img: Image` and httpx's
-  `resp: Response`) already drops a hint whose edits import another class than the file's name
-  is, and takes the edit's text where only the label is wrong; it misses these two ways.
-  `_meant` reads which class a name is from the edits' imports alone, so ty's and pyrefly's,
-  which write the class dotted (`h2.events.Event`) and import nothing, say nothing to it; and
-  `_differs` tells an imported class from the file's only where the index has it (h2's isn't
-  indexed) or it's the standard library's, so basedpyright's `from h2.events import Event` isn't
-  another class to it. The fix, in `offers`: `_meant` also reads a bare name of the label that the
-  edit's text writes dotted (`Event` as `h2.events.Event`), and a label part's location
-  (`edits._defined_in`, kept on `Offered` for hints with edits too); `_differs` counts a class from
-  a module no checked file is (an installed package's, indexed or not) as another class than a
-  checked file's own, which no installed module defines. Then `_kept` takes the edit's text
-  (`list[h2.events.Event]`, which the file can write through `import h2.events`) or drops the
-  hint, as it does now. Tests in `tests/fix/index/test_offers.py`: a file binding `Event` from its
-  own package, hinted in each checker's shape, h2 not indexed.
-  Measured on a mega run's union step: the 8 gone, and what's rewritten or withdrawn elsewhere,
-  read one by one. About 2 hours.
-- **49b. An agreed hint resting on a call mypy reads as `Any`, as a set of its own** (mealie's 10:
-  right types exposing mismatches mypy never checked). Not a refusal, which would withdraw right
-  annotations: the hint is still offered under `--unsafe-fixes`, but marked with a kind of its own
-  (`untyped`, the reason naming the call) where its value is rooted, through the function's
-  locals bound once (`repos = get_repositories(session)`, then `repos.groups.get_by_slug_or_id(...)`),
-  at a call of a checked file's function declaring no return, the test `rules.widened.called` makes
-  for `untyped-calls` (a top-level function by its name, a method on `self` or `cls`, another
-  checked file's). `guess_report.py` then reads `agreed+checker` and `agreed+checker+untyped`
-  apart: the first may pass the bars and go back into `offences.LIKELY` (item 10), the second stays
-  a guess, as item 48's exposure question would have it either way. Tests: a module calling its
-  own unannotated `make()` and reading a member of what it gives, hinted alike by two fake
-  checkers, marked; one calling a declared function, not. Measured on the next mega run's union
-  step. About 3 hours; coverage of `--likely` up by `agreed+checker`'s 15,000 if the unmarked set
-  passes.
-
-Both built: 49a in `offers` (`_dotted` reads an edit's dotted class, `_checked` tells a class of a
-module no checked file is from a checked file's own), 49b in `rules.hints` (`_unseen`, the kind
-`unseen`; `rules.widened.undeclared` names the module's own such functions). Not measured: only a
-mega run's union step asks the checkers. Done when one shows the 8 gone and reads
-`agreed+checker` and `agreed+checker+unseen` apart. A quarter hour to read.
-
-Gaps `FIXES.md` states, against what the tool does elsewhere:
-
-#### 53. An argument of a class under an installed typed class, in overload matching
-
-An argument whose class is under "a base that can't be followed (another package's) decides
-nothing" in a checked file's overloads (`FIXES.md`); item 40 follows a class through checked files
-to an installed typed base for its members alone. A project's `MyFrame(pd.DataFrame)` passed where
-an overload takes `DataFrame` could match by that line. Measured: 6,140 checked classes have a base
-imported from an installed package (Django's models and forms, pydantic's `BaseModel` among them;
-inventree 1,282, mcp 374, healthchecks 349, botocore 347), typed or not; how many reach a checked
-file's overload isn't counted, and is likely few (a checked file's overloads are pandas's, xarray's
-and the like, whose own classes they take). How: count the calls passing one to such an overload
-first; build on `crossed._order` if they're more than a handful. Counted
-(`scripts/scratch/overload_installed_params.py`, the 11 corpora with the most overloaded files, each
-indexed alone): the checked overloads' parameters naming another package's class are 290, nearly
-all numpy's arrays and dtypes (pandas 55, xarray 36, zarr 40), pydantic-core's schema `TypedDict`s
-(pydantic 77) and framework requests and responses (strawberry 28), none a class a project
-subclasses and passes. The ones that could: langchain's `get_fields` and its siblings (`BaseModel`
-against pydantic.v1's, about 27 calls, their arguments mostly `type[BaseModel]` values typed
-already) and mcp's `parse_*` (9 calls, taking mappings of model classes). Under a handful:
-proposed to close, to decide. Small.
+new; they passed on the thirteen mega and super runs since the catalog entry
+(`mega-12-25-2026-2245`: 29,521 passed after the union's step, none failed). A quarter hour to read the run that shows it;
+coverage unchanged.
 
 #### 54. An untyped package's class attributes and classmethods, as guesses
 
-`declared` reads an untyped package's function and method returns (and item 44 one `type[T]`
+`declared` reads an untyped package's function and method returns (and item 44, done, one `type[T]`
 signature); "its classes' attributes, its classmethods and its overloads aren't offered"
 (`FIXES.md`). Where a package is installed without stubs (pandas in dask's and xarray's
 environments, Django in readthedocs'), `df.columns` or `DataFrame.from_records(...)` stay untyped.
@@ -396,202 +107,110 @@ since: classmethods' and staticmethods' declared returns, called on the class (`
 keeps `sides`, `sides.calls` names the untyped package's calls, which join `returned` as `declared`
 guesses). On dask in its suite's environment (16CPU/60GB, one worker): 5,835 fixes to 5,841, none
 lost, the 6 `pd.DataFrame.from_dict` (3), `from_records`, `pd.MultiIndex.from_product` and
-`pd.Categorical.from_codes`. Done when a mega run's `declared` set holds its bars. Left: a
-descriptor's `__get__` return, overloaded in pandas's `AxisProperty`, so out of
-reach until untyped packages' overloads are read.
-
-#### 56. An empty `deque()` filled later
-
-`filled` types `[]`, `{}`, `set()`, `list()`, `dict()`, `Counter()` and `defaultdict(...)` by what
-the function adds; `collections.deque()` isn't (`FIXES.md`: "`collections.deque()` isn't typed").
-Measured: 10 bindings with no fix to an empty `deque()` on the 55 corpora (networkx 5). Too few to
-build for now: kept for when `filled` is next worked on. Small.
-
-#### 57. A class's members through every base
-
-Member lookups stop past a base out of sight ("Nothing for a name ... past a base out of sight",
-`FIXES.md`), and a class's known members are what its body and its own module's bases bind
-(`crossed.member_names`): item 46's two lost guesses (`EnumDict` under `dict`, `DatetimeIndex`
-under `Index` in another file) are this. How: gather members through every base, the checked files'
-lines, installed typed classes and builtins (`dir`), an out of sight base taken for having
-anything; then use it in `rebound.misread`, `reads` and the inherited lookups. Its consumers:
-`rebound.misread` (2 right guesses lost on the standard library and pandas), `reads` (which would
-then match fewer classes where a base adds members, and more where an unseen base may), and the
-inherited lookups' "nothing past a base out of sight". Each consumer's change is measured apart.
-About 6 hours; coverage up by the 2, more as the lookups reach past bases. Built for
-`rebound.misread`: `crossed.whole` (the checked files' line, a typed installed class's tables,
-`dir` of a builtin base, `None` past any other) and `Read.whole` for the module's own classes. On
-`enum.py` with `test_enum.py`, `enumdict` is a guess again; on pandas (16CPU/60GB, one worker)
-`test_indexing.py`'s `index` is too, 48,066 fixes to 48,067, none lost; pydantic unchanged. Left: `reads` and
-the inherited lookups, each measured apart.
+`pd.Categorical.from_codes`. Done when a mega run's `declared` set holds its bars. On
+`mega-12-22-2026-1225`'s union step `declared` is in 300 guesses on 7 corpora, none blamed, 22 told
+and all held, but only 8 checked; its largest set, `declared+returned` (217), has 10 told, short of
+the 20 the bars ask. The same on `mega-12-25-2026-2245`'s unsafe step: 293 guesses on 7 corpora,
+none blamed of 8 checked, 21 told and all held, `declared+returned` 10 told. Left: a descriptor's
+`__get__` return, overloaded in pandas's `AxisProperty`,
+so out of reach until untyped packages' overloads are read.
 
 #### 58. Typing tools declined or never evaluated, looked at again
 
-Each was set aside on what the tool and the project were then; both have moved since (the index
-reads installed packages, hints pass a filter, the witness and `--check` hold a type to a run).
-Each subitem reads the tool's current release first, then measures it on the corpora it was
-declined on, against `--fix` as it is now, and ends in a decision recorded under Decisions or a
-build item. A tool is a corpus step, a hint source, a `scripts/scratch/` comparison, or an optional
-extra: no runtime dependency the package needs (Decisions, 2026-12-21).
+Nine of the ten are decided, each staying as it was with nothing built (Decisions, 2026-12-25; what
+each was read and measured at is in [COMPLETED.md](COMPLETED.md#project)). A tool is a corpus step,
+a hint source, a `scripts/scratch/` comparison, or an optional extra: no runtime dependency the
+package needs (Decisions, 2026-12-21). Left, **58g, mypy as a hint source**: built,
+`--infer-with mypy` ([COMPLETED.md](COMPLETED.md#--fix): 113 more fixes on healthchecks with its
+own settings, 98 resting on mypy's hint), with what its corpus runs
+(`tests/corpus/runs/super-mypy.toml`) left.
 
-- **58a. RightTyper**: declined 2026-10-26 on Django (basedpyright 12,879 errors from 4,007, its
-  sampled signatures narrower than the functions take). Again on pydantic and Django, its
-  signatures taken as `--infer-from` takes the trace (the hint filter, the witness), not written
-  whole.
-- **58b. MonkeyType and PyAnnotate**: weighed in `docs/research/type-sources.md`, never measured
-  (MonkeyType slow, `sys.setprofile`, and needing libcst). Measure their returns on one suite beside
-  the project's tracer's: what either types that the tracer doesn't, and at what run time.
-- **58c. beartype**: set aside 2026-12-19 for `--check` (one random element of a container, `1`
-  refused as a `float`, raising on a protocol). Check whether a current release, or its
-  `is_bearable` with a full-check setting, closes those on the 36 cases
-  (`scripts/scratch/holds_compare.py`).
-- **58d. autotyping and infer-types**: only a parameter typed by its literal default taken
-  (2026-12-19). Run both again on networkx and one corpus more, and read whether any other rule
-  now fits a signature written whole.
-- **58e. Type4Py, TypeT5 and other model-based predictors**: declined 2026-12-19 as not
-  deterministic and needing an outside resource. Measure one as an external hints file through
-  the filter and the witness, on one corpus, to have a number beside the decision.
-- **58f. pytype**: called discontinued; confirm from its repository and releases, and close it or
-  measure it as a hint source.
-- **58g. mypy as a hint source**: no server; `dmypy inspect` answers one location at a time.
-  Measure what reading each unfixed binding through it costs and types, on one corpus, since mypy
-  is the checker most corpora use.
-- **58h. Plain Pyright**: no inlay hints. Check its current server, and whether its hover answers
-  the bindings basedpyright's hints don't.
-- **58i. LibCST**: left out of the edits as a native parser. Weigh it again for what the edits
-  don't do now, as an optional extra at most.
-- **58j. pyrefly's `stubgen`** (never evaluated): stubs for untyped installed packages, as
-  `declared`'s guesses are; measure on dask's and xarray's environments, where pandas has no stubs
-  (item 54's 660).
-- **58k. numpydoc Returns sections** (never evaluated; docstub, docs2stubs): under 1,000 usable
-  by the research's count, as guesses; measure on networkx, pandas, dask and xarray what types and
-  what errs.
-- **58l. The django-stubs and pydantic mypy plugins** (never evaluated): their types exist only
-  inside a mypy run; measure what a plugin-aware mypy types on healthchecks and inventree that
-  `--fix` doesn't, as hints.
+Built, each read on the next run asking mypy:
 
-Done when each subitem has its decision or its build item. About 2 to 4 hours a subitem; coverage
-up by what any of them types.
+- **The names of loops, `with`s and unpackings**: a reveal after an unpacking for each name, and
+  at the start of a loop's or a `with`'s body for the names its header binds (`reveal._bindings`),
+  where only plain assignments were asked. Uncounted: on a file of loops over a generic
+  function's and `itertools.groupby`'s values, 4 names no other source types take mypy's.
+- **Only an error about the assignment takes a hint**: of the 86 fixes the four rules on its
+  hints took beside the names they were built for (17 corpora, 55 of them wrong annotations), an
+  error where the name is assigned again took 12 right ones, 10 by one that isn't about the name
+  and 2 joins by an `[assignment]` one. Read for every fix the step lost between the two runs
+  (`scripts/scratch/again_codes.py`, 100 on 22 corpora): 52 have an error where the name is
+  assigned again, 41 an `[assignment]` or a `[dict-item]` one, the wrong ones read all among
+  them, and 11 only another's (`[arg-type]` 8, `[attr-defined]` 2, `[operator]` 1), where mypy
+  took the later value for the first one's type. So only an error that says the value doesn't fit
+  (`reveal._MISFITS`: `[assignment]`, `[dict-item]`, `[list-item]`), or one printed with no code,
+  takes the hint: those 11 come back, the 2 joins don't.
+- **A literal hint kept for a name passed nowhere**: the literals' rule took 19, 8 of them on
+  type-checked corpora with no error blamed. A name the file only compares, tests, formats or
+  reads a member or an item of keeps two or more literals' hint (`reveal._passed`,
+  `revealed.hint`'s `passed`); with mypy itself, a name only compared takes its alias's `str`, one
+  printed none. The run says how many of the 19 come back, and with what errors, the records
+  alone not saying which names are passed.
 
-#### 10. Two checkers' agreement, read again
+To decide again:
 
-A hint two checkers give alike (`agreed+checker`) passed [LIKELY.md](LIKELY.md)'s three bars on
-`mega-11-06-2026-0441`, then failed the blamed one once each checker read the corpus's own settings
-and environment; decided 2026-11-17, it left the likely fixes, to come back once a mega run passes
-all three. What was built against what it's blamed for, and measured on the way, is in
-[COMPLETED.md](COMPLETED.md#corpus): a hint of `NotImplementedType` alone refused, an enum sentinel
-declared `Final`, an error blamed on the argument it names, a flag's `Literal` not widened. Read
-with `scripts/guess_report.py --from FOLDER --step infer-union`:
+- **An annotation naming a builtin its module imports from another**: `bytes` or `str` in a
+  module that imports them from another, which mypy reads as that module's (pip's `pat`, through
+  requests's `compat`). Decided 2026-12-25: the fix refused where that withdraws fewer than 50
+  fixes on the 17 corpora; at 50 or more, asked again. Measured on `super-mypy-12-24-2026-2236`'s
+  `fix-unsafe`, `infer-mypy` and `infer-union` fixes (`scripts/scratch/imported_builtins.py`),
+  not built: 52 name a `str` or a `bytes` their module imports (pip's vendored requests 39,
+  requests 13), 60 with twisted's `set` and `frozenset`, 115 with any builtin class's name
+  (django's `Warning`, its own class, 37 with healthchecks'; the `exceptiongroup` backport's
+  classes 18).
 
-| Run                    | Checked | Guesses blamed | Blamed per 100 |   Told | Held (%) |
-| ---------------------- | ------: | -------------: | -------------: | -----: | -------: |
-| `mega-11-06-2026-0441` |  10,081 |              8 |           0.08 |  9,149 |     97.9 |
-| `mega-11-11-2026-1113` |  12,662 |             23 |           0.18 | 11,238 |     96.1 |
-| `mega-11-16-2026-1443` |  12,659 |             17 |           0.13 | 11,226 |     96.1 |
-| `mega-11-17-2026-1924` |  12,390 |             17 |           0.14 | 10,968 |     98.4 |
-| `mega-11-20-2026-1208` |  12,389 |             13 |          0.105 | 10,983 |     98.4 |
-| `mega-11-27-2026-1715` |  12,387 |             16 |           0.13 | 10,986 |     98.4 |
-| `mega-11-28-2026-1105` |  12,382 |             13 |          0.105 | 10,986 |     98.3 |
-| `mega-12-06-2026-1527` |  12,384 |             13 |          0.105 | 10,983 |     98.4 |
-| `mega-12-16-2026-2258` |  12,384 |             13 |          0.105 | 10,984 |     98.4 |
-| `mega-12-19-2026-0325` |   9,580 |             14 |           0.15 |  8,491 |     98.2 |
-| `mega-12-19-2026-1958` |  10,307 |             24 |           0.23 |  8,853 |     98.1 |
-| `mega-12-21-2026-1347` |  10,174 |             24 |           0.24 |  8,806 |     98.0 |
+Nothing proposed for the rest: sphinx's one error blamed on a hint of mypy's, right by typeshed
+against the project's own declaration; the standard library (mypy refuses a file named as a
+standard module, `abc.py`) and streamlink (an assertion of its own mypy 2.3.1's on a `match` with a
+starred subject), where the step warns.
 
-The bars are 20 told, over 95% held and under 0.1 blamed per 100 checked: 12 blamed would pass at
-about 12,400 checked, 9 at the 9,580 of `mega-12-19-2026-0325`, whose step checked about 2,800
-fewer than the runs before (read since: hints are asked only for what `--fix` leaves untyped, and
-the mechanisms built in between typed about 3,000 of pandas's and 600 of xarray's first). The 13
-on `mega-12-06-2026-1527` are on 10 corpora: pandas 3 (`creso_infer: int` in two tests,
-`year: int`), litestar 2, and one each on sqlalchemy, hypercorn, urllib3, strawberry-graphql,
-sphinx, altair, nibabel (`mode`) and narwhals (`_how`). The last two are a checker's `str` hint where
-the value is one of some string `Literal`s; refusing that kind was measured and not built
-(2026-11-18: it withdraws 65 to 183 fixes for those 2 errors). How: agreement read again on each
-mega run (`mega-fixes.toml` asks no checker, so only a mega run reads it); the other 11 read for a
-cause no fix of its own, as narwhals' five were. Done when a mega run passes all three bars, and
-`agreed+checker` goes back into `offences.LIKELY`. A quarter hour a run; coverage unchanged.
+Done when the question has its decision and the run its read. Minutes to read a run; coverage up by
+what the run shows.
 
 ## On hold
 
-Item 6, deferred 2026-12-02 to a later date; item 15's rerun, built, waits on it.
+Item 59, set aside 2026-12-25 as GitHub's own; item 6, deferred 2026-12-02 to a later date; item
+15's rerun, built, waits on it.
+
+### Set aside
+
+#### 59. A macOS leg no runner took, cancelled at 20 minutes
+
+A macOS leg of CI is cancelled 20 minutes after it's queued, where the other compiled legs take 4
+to 7 minutes: no runner takes it. It runs no step, so its 30-minute timeout never counts, and its
+check run says "The job was not acquired by Runner of type hosted even after multiple attempts",
+beside GitHub's notice of capacity constraints on macOS arm64 runners. Nothing in the workflow
+cancels it; `Build` and `Tested` are skipped behind a cancelled leg, so the run fails. Lost so: 12
+legs on 6 runs, test and compiled legs alike, others waiting 10 to 12 minutes for a runner. Built
+after the first 10: a run has four macOS legs, not six, its test legs on 3.11 and 3.14 alone as the
+compiled ones are (Windows the same); the first run so lost two of its four, so fewer legs didn't
+spare them. Set aside (Decisions, 2026-12-25): GitHub's runners, lost on other projects' runs too;
+each run's lost legs are run again. Done when the legs pass on `main` in the other legs' time; if
+legs are still lost when it's taken up again, counted here before anything more is built for it.
+Minutes; coverage unchanged.
 
 ### Deferred
 
 #### 6. Mutation testing
 
 Line coverage is held at 100% (`fail_under`), so it no longer says which lines run without a test
-checking what they do; a mutant the suite survives does. How: `mutmut` over `constricter/`, its
-tests run without the corpus suites, in a `scripts/scratch/` script with its output under `local/`; triage
-the survivors and write tests for those worth killing. Done when a full run's survivors are each
-killed or recorded as equivalent. `scripts/mutation.py`: mutmut 3.8 on a worktree of HEAD
-under `local/mutation/`, the unit tests alone, `--only` for a first pass. Its
-copy takes `stdlib_tables/` (and the generated `partial.json`) and `.pre-commit-hooks.yaml`, which
-the tests read; its pytest arguments go one a line, as mutmut reads them; and it deselects the two
-tests that read the package's source as text, which mutmut rewrites; and it leaves unmutated a
-`case` pattern's negative number (`unchecked.py`'s `conversion=-1`), which mutmut 3.8 turns into an
-invalid `+1`. So all 160 files mutate to valid Python, 43,411 mutants. It leaves two modules
-unmutated: the language servers' guard, run on the interpreter a venv is made from, which has no
-mutmut; and `trace.py`, whose `sys.monitoring` callbacks read the frame one up, where mutmut's
-trampolines put theirs. It deselects the two trace tests whose subprocesses import `constricter`
-from a temporary directory, where mutmut finds no `setup.cfg`. It mutates every line but those
-`pragma: no cover` names, rather than only the covered ones: at 100% line coverage that's the same
-mutants, and the coverage run took `sys.monitoring` from the trace tests. A function run only as
-its module is imported (`classvars._builtin_bases`, the pylint plugin's `_option`) survives every
-mutant, since mutmut forks each test run from a process that imported it unmutated: those are
-recorded as such, not tested. With all of it, on a copy of `7867225` in the sandbox, every setup
-step passed (42,613 mutants). mutmut runs pytest twice in one
-process, so `test_trace.py`'s forked-child test now keeps `PYTEST_PLUGINS` it left set to itself. On
-a copy of `12215c4` with those, `hinted.py` alone, 2 workers in the sandbox (16CPU/60GB): 764
-mutants, 716 killed, 48 survived, 12 minutes in all. The whole run started 2026-11-29 11:54 on
-`7867225` with 14 workers (16CPU/60GB) and ended at 16:25, 4 hours 31 minutes in all, mutmut exiting
-0: of 42,613 mutants 36,691 killed (86.1%), 5,886 survived, 26 timed out and 10 had no test
-(`__main__`'s `run`). The most survivors by module, a class's methods counted: `cli.options` 498,
-`witness` 200, `cli.lsp.connection` 192, `fix.index.modules` 170, `fix.index.stubs.signatures` 151,
-`rules.binding` 119. The list, as `mutmut results` gave it, is
-[mutation-11-29-2026-1154.txt](runs/mutation-11-29-2026-1154.txt): each line a mutant's name
-(`module.x_function__mutmut_N`) and how it ended.
-
-The triage, begun 2026-12-02 on a tree kept at `1c1428c` (`mutation.py NAME --keep`), with two
-scripts. `scripts/mutants.py` reads each survivor's change from the tree's `mutants/` folder
-(seconds, no test run), names its kind and the call it's in, settles those a rule covers and writes
-the rest by module under `local/mutation/triage/`. `scripts/mutant_tests.py` runs tests
-against named mutants, each in a process of its own and the checkout's tests as they are, so a test
-counts before it's committed; a kill is believed only where the same tests pass with no mutant.
-
-- Settled by a rule, 1,626, none read one by one: 919 a `cast`'s type, which nothing reads at run
-  time; 114 `zip`'s `strict`, which raises only on lengths the caller rules out; 99 in four
-  functions run only as their module is imported, before mutmut forks a test run
-  (`plugins.pylint._option` 50, `classvars._builtin_bases` 27 and `_is_base` 7, `stdlib._table` 15);
-  57 a `match`'s last `case _: pass` left out; 30 an `encoding` that's the locale's (UTF-8 wherever
-  the tests run) or a codec's name in other case.
-- Wording, 407 of those 1,626, not equivalent: 273 a `--help` text (`help`, `metavar`,
-  `description`) and 134 a fix's reason as `--show-fixes` prints it (`Inference`'s second
-  argument), which no test holds word for word. To decide: a snapshot test of `--help` and one of
-  the reasons, or left.
-- Killed by the suite as it is, 44, in seven functions whose every mutant had survived
-  (`flow._unwrapped`, `_union` and `_head`, `overloads._parameter`, `strings._names_in`,
-  `walked._fields_of`, `stdlib.scalar_verdicts`): the tests mutmut mapped to them kill these in a
-  process of their own. mutmut forks each test run from the process that ran the whole suite, which
-  keeps what it cached, so a function behind a memo never ran mutated. Elsewhere its list is sound:
-  of 61 of the survivors left (every 70th) run again so, the 60 outside those functions survive (59)
-  or time out (1); 3 at once, 6 minutes on 16CPU/60GB, outside the sandbox. Inside it a `--jobs`
-  test fails with no mutant, and 26 read as killed: the script reports those as `unsound`.
-- Read one by one, 24 (`noqa`, `cli.baseline`, `source.quoted`, `cli.config`,
-  `cli.report._described`): 21 killed by 9 tests, 2 left (a `newline` that's LF on Linux either
-  way, which the same test tells apart on Windows), 1 equivalent. These and the 44 are in
-  [mutation-11-29-2026-1154-read.txt](runs/mutation-11-29-2026-1154-read.txt), a mutant a line.
-- Left to read, 4,192: 1,313 an operator (a condition forced true or false 467, `and` and `or`
-  swapped 328, a `not` added 85), 1,109 a value replaced by `None`, 811 an argument left out, 569 a
-  string, 298 a number, 92 other. The most by module: `fix.index.modules` 144,
-  `fix.index.stubs.signatures` 131, `cli.lsp.connection` 124, `witness` 114.
-
-At the 24's rate, about 100 an hour with their tests, the 4,192 are about 40 hours, not the 6 first
-written here. Deferred 2026-12-02, as not worth that time now: the scripts, the 9 tests and the
-record stay, and the kept tree is removed (`mutation.py NAME --keep` makes it again, 3 minutes with
-2 workers on 16CPU/60GB). Left: the modules in that order, each survivor killed, or recorded in
-that file as equivalent or left with its reason; the wording's decision. Item 15 reruns under
-mutmut the survivors a test was written for; what mutmut can't reach is done
-([COMPLETED.md](COMPLETED.md#project)). About 40 hours; coverage unchanged.
+checking what they do; a mutant the suite survives does. `scripts/mutation.py` runs mutmut 3.8
+over `constricter/` on a worktree of HEAD, the unit tests alone; `scripts/mutants.py` names each
+survivor's change by kind and settles those a rule covers; `scripts/mutant_tests.py` runs tests
+against named mutants. The whole run and its triage are recorded in
+[runs/mutation.md](runs/mutation.md): of 42,613 mutants 36,691 were killed (86.1%) and 5,886
+survived, and of those 1,626 are settled by a rule (407 of them wording, left: Decisions,
+2026-12-25), 44 are killed by the suite in a process of their own, 24 were read one by one (21
+killed by 9 tests, 2 left, 1 equivalent) and 4,192 are left to read. Deferred 2026-12-02: at the
+24's rate, about 100 an hour with their tests, the 4,192 are about 40 hours, not worth that time
+now; the scripts, the 9 tests and the record stay. Left: the modules by their survivors
+(`fix.index.modules` 144, `fix.index.stubs.signatures` 131, `cli.lsp.connection` 124, `witness` 114
+first), each survivor killed, or recorded in
+[mutation-11-29-2026-1154-read.txt](runs/mutation-11-29-2026-1154-read.txt) as equivalent or left
+with its reason. Item 15 reruns under mutmut the survivors a test was written for; what mutmut
+can't reach is done ([COMPLETED.md](COMPLETED.md#project)). Done when a full run's survivors are
+each killed or recorded as equivalent. About 40 hours; coverage unchanged.
 
 ### Built, waiting on item 6
 
@@ -611,7 +230,7 @@ a rerun of item 6's tested survivors gives each one killed. Minutes a rerun; cov
 
 ## Later
 
-### Large: more than 8 hours
+### To decide
 
 #### 9. Types observed at run time, past what a parameter gives
 
@@ -642,41 +261,50 @@ fixes fewer on nibabel, each in a `@classmethod` whose first parameter is `klass
 gone, none new: 5 of its 461 new type errors are a traced fix's (`fk`, `index`, pint's 2, nibabel's
 `value`); on `mega-11-05-2026-0219` the same 5 of 450. Read by position, a plain method's first
 parameter would withdraw 9 of pygments' too, but a lexer's `analyse_text(text)` is made static by
-its metaclass, so `text` is a value like any other's. About 10 hours; coverage down by the traced
-fixes withdrawn. What's left, each a proposal, since it withdraws fixes; decided 2026-11-06, none
-built for now, the first the one worth building:
+its metaclass, so `text` is a value like any other's.
 
-- **A union the function's tests exhaust**: nibabel's `value: ast.Constant | ast.UnaryOp`
-  (`ascconv._get_value`), which tests `isinstance` against each member and raises past them, so its
-  last test is always true to mypy (`redundant-expr`). Refuse a traced union where the function
-  tests the name against every member: of 36 traced unions without `None`, this one brought an
-  error.
-- **A class whose definition imports the fixed module**: pint's `quantity: Quantity`, imported for
-  type checking into `numpy_func.py`, which `Quantity`'s own definition depends on through the numpy
-  facet. Refuse an import added for a class whose module imports the fixed one; needs the index's
-  import graph, and such cycles are common and mostly harmless.
-- **A declared type the run contradicts**: sqlalchemy's `fk: ForeignKey`, right by the run, but
-  passed to `skip_fn`, declared `Callable[[ForeignKeyConstraint], bool]` where the docstring says
-  each `ForeignKey` is passed. Refusing it means checking a fix against the parameter it's passed
-  to, as LVA009 checks a value against its annotation.
-- `index: Index`, then `index.table`, a `Table | None` that `_verify_index_table` raises on, passed
-  where a `FromClause` is declared: typing the local exposes what a body checked against `Any` let
-  by, which no rule here avoids, as for a written return (the signature codes,
-  [COMPLETED.md](COMPLETED.md#corpus)).
+The four proposals decided 2026-11-06, read again on `mega-12-21-2026-1347`'s five traced errors
+([COMPLETED.md](COMPLETED.md#--fix), "Item 9's traced errors, read again"): one is built, and the
+other three stand with no refusal:
+
+- **A union the function's tests exhaust**, built: nibabel's `value`, an
+  `ast.Constant | ast.UnaryOp` that `ascconv._get_value` tests against each member (so mypy's last
+  test was always true, `redundant-expr`), is written as the nearest public ancestor the run's
+  standard-library classes share where the function tests the name's type (`traced._shared`):
+  `ast.expr`. Classes sharing none, or not all the standard library's, stay their union.
+- **A class whose definition imports the fixed module**, not built: pint's `quantity: Quantity`,
+  twice, is right by the run; mypy can't resolve `Quantity` through the cycle the added
+  type-checking import closes (the class is built through its numpy facet), a checker's limit.
+  Refusing an import added for a class whose module imports the fixed one needs the index's import
+  graph, and how many right fixes it would withdraw isn't measured: such cycles are common and
+  mostly harmless.
+- **A declared type the run contradicts**, exposure: sqlalchemy's `fk: ForeignKey`, right by the
+  run, passed to `skip_fn`, declared `Callable[[ForeignKeyConstraint], bool]` where the docstring
+  says each `ForeignKey` is passed.
+- **A local typed where its body was checked against `Any`**, exposure: sqlalchemy's
+  `index: Index`, then `index.table`, a `Table | None` that `_verify_index_table` raises on, passed
+  where a `FromClause` is declared.
+
+Exposure is counted apart from the blamed errors (Decisions, 2026-12-25), so neither of
+sqlalchemy's asks for a rule. Left: the import-cycle refusal, if it's wanted, about 3 to 4 hours
+after a count of what it withdraws; else the item closes. Done when that's decided. Coverage down
+by what a refusal withdraws.
 
 ### Ongoing
 
 #### 12. Revisit the disabled rules
 
-The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-12-21,
-when basedpyright's allowance of fastjsonschema as untyped was turned off, 2.22.3's `validate`
-annotated; none else to turn on: zizmor's `self-repository` still waits on actionlint, whose newest is still
-1.7.12, rejecting `$/`, and on Scorecard reading `$/` as a third-party action; scorecard-action
-v2.6.0 and zizmor 1.33.1, the repo's, are still the newest (`gh release list`); harden-runner's
-block policy is proven in `build.yml`'s wheels, and the weekly link check stays on `audit`, its
-links going anywhere; astroid 4.4.2, the newest, ships no `py.typed` (none at its tag's
-`astroid/`, its notes naming no typing change), the repo locked to 4.3.4; the ruff pairs, `S101` in the tests, pylint's
-three records and the typos exclusions hold by their nature). About an hour a pass.
+The [disabled rules](CONTRIBUTING.md#disabled-rules), as tools change (last checked 2026-12-25, no
+release of theirs since 2026-12-21, when basedpyright's allowance of fastjsonschema as untyped was
+turned off, 2.22.3's `validate` annotated; none else to turn on: zizmor's `self-repository` still
+waits on actionlint, whose newest
+is still 1.7.12, rejecting `$/`, and on Scorecard reading `$/` as a third-party action;
+scorecard-action v2.6.0 and zizmor 1.33.1, the repo's, are still the newest (`gh release list`);
+harden-runner's block policy is proven in `build.yml`'s wheels, and the weekly link check stays on
+`audit`, its links going anywhere; astroid 4.4.2, the newest, ships no `py.typed` (none at its
+tag's `astroid/`, its notes naming no typing change), the repo locked to 4.3.4; the ruff pairs,
+`S101` in the tests, pylint's three records and the typos exclusions hold by their nature). About
+an hour a pass.
 
 ## Decisions
 
@@ -691,7 +319,7 @@ three records and the typos exclusions hold by their nature). About an hour a pa
   the method-name edges dropped with late rechecks (no faster), both 2026-10-27 (8).
 - 2026-12-19: the method-name edges dropped with rechecks where what a file knows changed, reverted:
   slower with every CPU (the standard library 21.4s against 18.7s, pandas 38.1s against 19.8s),
-  the measures kept in item 8 (8a).
+  the measures kept in [COMPLETED.md](COMPLETED.md#command-and-output) (8a).
 - 2026-12-21: the late order dropped again, with resumed rechecks: the standard library 18.5s
   against 19.0s, pandas 30.2s against 19.9s with every CPU; the resumes kept for a cycle's rounds
   (8a, done).
@@ -708,6 +336,8 @@ three records and the typos exclusions hold by their nature). About an hour a pa
 - Measured and not worth building: the traced parameters' types as `callers`' seeds (9).
 - 2026-11-06: none of 9's four refusals built for now; the exhausted union first if any is (9).
   2026-11-17: kept so, the item moved to Later: 5 new errors in about 3,200 traced fixes.
+  2026-12-21: the exhausted union built, as the nearest public ancestor its standard-library
+  classes share; pint's stands, a checker's limit, and sqlalchemy's two are exposure (9; 50, done).
 - 2026-12-19: declined for now, a callee's return read again with each call's arguments (27,
   removed): on `mega-12-19-2026-0325`, of the unfixed calls to a checked function, those whose
   `return`s rest on its parameters are 5 on pydantic and 770 on pandas, a checker's hint typing 3
@@ -715,6 +345,8 @@ three records and the typos exclusions hold by their nature). About an hour a pa
 - 2026-12-19: declined, types predicted by a model (Type4Py, TypeT5 and the like), the item
   removed: the project's types are deterministic and need no resource from outside it, and none of
   them is either (11).
+- 2026-12-22: pytype stays out, discontinued: its repository archived (last commit 2026-03-16), its
+  last release 2024.10.11 (58f, removed).
 - 2026-11-17: `agreed+checker` leaves the likely fixes, failing the blamed bar, until a run passes
   all three; a hint of `NotImplementedType` is refused (10).
 - 2026-11-17: a first run's unmeasured hinted step isn't sized by its environment's packages:
@@ -743,7 +375,7 @@ three records and the typos exclusions hold by their nature). About an hour a pa
   characters; is satisfied by a `Final` constant, an enum member or a module constant, not a
   `Literal` parameter; and only reports (13).
 - 2026-12-02: the mutation run's triage deferred to a later date, not worth about 40 hours for its
-  4,192 survivors now; its wording survivors' snapshot tests left undecided with it (6).
+  4,192 survivors now; its wording survivors decided 2026-12-25, below (6).
 - 2026-12-18: the four likely sets short of a bar on `mega-12-16-2026-2258` leave `LIKELY` at once,
   not kept for a later run, two of them to come back once a run shows they pass (23 and 34, done:
   both came back on the next).
@@ -755,6 +387,61 @@ three records and the typos exclusions hold by their nature). About an hour a pa
 - 2026-12-19: of autotyping's and infer-types' signature rules, only a parameter typed by its
   literal default is taken (38, done); a return on a function with bare parameters stays unwritten, a
   signature being written whole (37, done).
+- 2026-12-25: a name bound again to a value of no known type closed with its hinted check kept,
+  the 16 errors left being 48's exposure and 10's disagreement between checkers (46, done).
+- 2026-12-25: an argument of a class under an installed typed class isn't followed in overload
+  matching: of the checked overloads' 290 parameters naming another package's class, none is one
+  a project subclasses and passes, and about 36 calls could match at all (53, removed).
+- 2026-12-25: an error that typing a name surfaces in code that had it already is counted apart
+  from the blamed ones, and from every other count: a guess with an error whose every traced value
+  held to the annotation is exposed (`scripts/guess_report.py`), and the blamed bar counts none
+  of them; a guess no test told of stays blamed (48, done).
+- 2026-12-25: a first binding's fix is refused where the name is bound again to a value of no known
+  type and read as a container, its class under an untyped package's class (44). Refusing a
+  `declared` guess by the attributes its class's bodies bind, tried and reverted: 216 fixes
+  withdrawn on readthedocs, none of its 7 errors gone. Those 7 are left as they are, no `declared`
+  guess refused for a class under an untyped package's (44, done).
+- 2026-12-25: for `reads`, a class with a base out of sight keeps its known members, as now, and
+  is no rival for every read (57). `reads` itself is left as it is for now: given every base's
+  members with a base taken across files, pandas lost 7 right guesses and gained 4 abstract bases
+  among 26 (57, done; 65 looks at it again).
+- 2026-12-25: the mutation run's 407 wording survivors (273 `--help` texts, 134 fix reasons) are
+  left, with no snapshot test of either: wording isn't behaviour (6).
+- 2026-12-25: the macOS legs no runner takes are set aside for now, GitHub's own, seen on other
+  projects' runs too; a run's lost legs are run again (59).
+- 2026-12-25: a hinted step whose hints were all read from the store, starting no server, is kept
+  out of the fit that sizes hinted steps (64, done).
+- 2026-12-25: a local empty `collections.deque()` is typed by what's added at either end, a
+  `filled` guess as a list's; one given a `maxlen` or an iterable isn't (56, done).
+- 2026-12-25: `reads`' second look, the one class alone with what's read through every base, is
+  kept for now, with the fix it moves from `--likely` to `--unsafe-fixes` on pandas (65, open for
+  the rest).
+- 2026-12-25: where several classes have what's read of a parameter, `reads` takes the one every
+  other is under, across files: a class over the tests' subclasses of it, and a base over the
+  library's, which may be wider than the value; none where no one of them is above the rest,
+  which no rule parts (65, done).
+- 2026-12-25: a guess resting on a parameter typed by its callers, its reads or its name lists that
+  kind among its own, so `--likely` writes none of them: the parameter guesses no likely set
+  holds. A fixture's isn't carried, nor any other guess a name rests on, the sets having been
+  measured so: carrying every one would move 2,249 of pandas's 27,174 likely fixes out, every
+  parameter's 896, these three 101 (65).
+- 2026-12-26: `agreed+checker` is back in the likely sets, having passed the three bars on
+  `mega-12-25-2026-2245` with exposure counted apart: 0.07 blamed in each 100 checked (10, done).
+- 2026-12-26: by the same run, `method+reads`, `constructor+reads`, `reads+returned` and
+  `documented+reads+returned` join the likely sets, each passing the three bars; `reads` alone,
+  the parameter's own annotation, stays out. `loop+method` (95.0% held of 20 told) leaves;
+  `attribute+unpack` (17 told, all held) stays, short of the count told alone.
+- 2026-12-25: CI's coverage gate is on Python 3.14 alone, on each OS; Linux 3.12 and 3.13 run the
+  tests without it, differing from 3.14 in nothing it would tell, and 3.11 as before (62, done).
+- 2026-12-25: the nine typing tools looked at again stay as they were, nothing built: RightTyper
+  declined, 0.2.0 finishing neither suite (58a); MonkeyType and PyAnnotate out (58b); beartype set
+  aside, typeguard behind the `check` extra (58c); of autotyping's and infer-types' rules only a
+  parameter typed by its literal default (58d); model-based predictors declined (58e); nothing
+  built from plain Pyright's hover (58h); LibCST out of the edits (58i); pyrefly's `stubgen` as
+  set aside 2026-11-04 (58j); nothing built from numpydoc Returns sections (58k). All done.
+- 2026-12-25: the parallel check closed short of its bar, the standard library in under 9s with
+  every CPU: it checks in 17.3s on 16CPU/60GB, and its first round alone needs 7.1s on 16 workers
+  however the files are ordered (8, done).
 
 ## Done
 

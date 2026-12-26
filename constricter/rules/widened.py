@@ -13,6 +13,7 @@ from typing import Final, NamedTuple
 
 from constricter.fix.core.known import ImportPlan, Inference
 from constricter.fix.values import fills
+from constricter.fix.values.unseen_members import own_members, read_class
 from constricter.offences import (
     EMPTY_CONTAINERS,
     MARK,
@@ -29,7 +30,8 @@ from constricter.source.walked import children, classes, walk
 _LIST: Final = "list"
 _SET: Final = "set"
 ANY: Final = "typing.Any"
-_RECEIVERS: Final = frozenset({"self", "cls"})
+_SELF: Final = "self"
+_RECEIVERS: Final = frozenset({_SELF, "cls"})
 # The decorators that leave a method's call its own `return`s.
 _BINDERS: Final = frozenset({"staticmethod", "classmethod"})
 # The mark, ending its line, with the space before it: what a replaced widening's fix deletes.
@@ -211,6 +213,65 @@ def undeclared(tree: ast.Module) -> frozenset[str]:
     return frozenset(
         name for name, function in own(tree).functions.items() if _undeclared(function, awaited=False)
     )
+
+
+def unseen_members(
+    tree: ast.Module,
+    untyped: Collection[str],
+    above: Mapping[str, frozenset[str]],
+) -> dict[str, frozenset[str]]:
+    """Name what each class reads on `self` that a checker reading no body takes for anything.
+
+    A property (or a `cached_property`) declaring no return, and an attribute a method stores a call
+    of a function declaring no return in (`untyped`, as the module spells them): the class's own,
+    those of its bases in the module that no class before them binds, and those `above` has of its
+    bases in other checked files (see `constricter.fix.index.beyond.unseen`).
+
+    Returns:
+      Them, by class.
+
+    """
+    found: Own = own(tree)
+    return {
+        name: _members(found, name, untyped, frozenset())[0] | above.get(name, frozenset())
+        for name in found.classes.keys() | above.keys()
+    }
+
+
+def _members(
+    found: Own,
+    name: str,
+    untyped: Collection[str],
+    seen: frozenset[str],
+) -> tuple[frozenset[str], frozenset[str]]:
+    """Read a class's unseen members (see `unseen_members`), and every name it and its bases bind.
+
+    Returns:
+      Both; neither for a class that isn't the module's, or one `seen` already (bases that cycle).
+
+    """
+    node: ast.ClassDef | None = found.classes.get(name)
+    if node is None or name in seen:
+        return frozenset(), frozenset()
+    methods: list[FunctionDef] = [stmt for stmt in node.body if isinstance(stmt, FUNCTION_DEFS)]
+    bound: set[str] = {method.name for method in methods} | {
+        each.id
+        for stmt in node.body
+        if not isinstance(stmt, FUNCTION_DEFS)
+        for each in walk(stmt)
+        if isinstance(each, ast.Name) and isinstance(each.ctx, ast.Store)
+    }
+    unseen: set[str] = own_members(read_class(node), bound, untyped)
+    base: ast.expr
+    for base in node.bases:
+        above: tuple[frozenset[str], frozenset[str]] = (
+            _members(found, base.id, untyped, seen | {name})
+            if isinstance(base, ast.Name)
+            else (frozenset(), frozenset())
+        )
+        unseen |= above[0] - bound
+        bound |= above[1]
+    return frozenset(unseen), frozenset(bound | unseen)
 
 
 def _method(found: Own, owner: str, name: str) -> FunctionDef | None:

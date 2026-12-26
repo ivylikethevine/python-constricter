@@ -102,7 +102,9 @@ class _Says(StrEnum):
     UNSAFE_FIX_SELECT = "treat guesses from these mechanisms (constructor, narrow) as certain"
     FIX_WIDEN = "also write these wider types, each marked (untyped-parameters, unions, ...; all: every one)"
     FIX_PLAIN_BASES = "bases whose class bodies --fix annotates as a plain class's (pkg.Base,pkg,!pkg.Enum)"
-    INFER_WITH = "type what --fix can't with checkers' inferred types, as guesses (basedpyright,ty,pyrefly)"
+    INFER_WITH = (
+        "type what --fix can't with checkers' inferred types, as guesses (basedpyright,ty,pyrefly,mypy)"
+    )
     INFER_MEMORY = "with --infer-with: the most memory each checker's servers use together (default: 8)"
     INFER_IN_TURN = (
         "with --infer-with: ask one checker at a time, each one's servers stopped before the next's"

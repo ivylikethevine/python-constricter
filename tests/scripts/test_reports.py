@@ -22,6 +22,7 @@ _LOOP: Final = "loop"
 _CALL: Final = "call"
 _COPY: Final = "copy"
 _PIP: Final = "pip"
+_UNPACK: Final = "unpack"
 
 if TYPE_CHECKING:
     from tests.corpus.archive import Record
@@ -47,21 +48,41 @@ def _guess(kinds: str, *, held: int = 1, differed: int = 0, errors: int = 0) -> 
 
 
 def test_a_set_passes_the_bars_with_enough_told_held_and_none_blamed() -> None:
-    """Told of 20 or more, over 95% held, under 0.1 blamed in each 100 checked."""
+    """Told of 20 or more, over 95% held, under 0.1 blamed in each 100 checked.
+
+    A guess with an error and every traced value held isn't blamed: the error is the code's own.
+    """
     good: list[Guess] = [_guess(_CALL) for _ in range(guess_report.TOLD)]
     few: list[Guess] = [_guess(_COPY) for _ in range(guess_report.TOLD - 1)]
-    blamed: list[Guess] = [_guess(MEMBER, errors=int(index == 0)) for index in range(guess_report.TOLD)]
+    blamed: list[Guess] = [
+        *(_guess(MEMBER) for _ in range(guess_report.TOLD)),
+        _guess(MEMBER, errors=1, held=0),  # no test told of it
+    ]
+    exposed: list[Guess] = [_guess(_UNPACK, errors=int(index == 0)) for index in range(guess_report.TOLD)]
     differed: list[Guess] = [_guess(_LOOP, differed=1) for _ in range(guess_report.TOLD)]
-    groups: dict[str, list[Guess]] = {"call": good, "copy": few, "member": blamed, "loop": differed}
-    assert set(guess_report.likely(groups)) == {"call"}
+    groups: dict[str, list[Guess]] = {
+        "call": good,
+        "copy": few,
+        "member": blamed,
+        "unpack": exposed,
+        "loop": differed,
+    }
+    assert set(guess_report.likely(groups)) == {"call", "unpack"}
 
 
-def test_a_kinds_guesses_are_listed_where_a_value_differed_or_a_checker_blames() -> None:
-    """A guess counts under its whole set and each mechanism in it."""
-    rows: list[Guess] = [_guess(_CALL_COPY, differed=1), _guess(_CALL, errors=2)]
+def test_a_kinds_guesses_are_listed_where_a_value_differed_or_a_checker_has_an_error() -> None:
+    """A guess counts under its whole set and each mechanism in it; an error on a held one is exposed."""
+    rows: list[Guess] = [
+        _guess(_CALL_COPY, differed=1),
+        _guess(_CALL, errors=2, held=0),
+        _guess(_CALL, errors=1),
+    ]
     assert len(guess_report.listed(rows, _COPY, guess_report.DIFFER)) == 1
     assert guess_report.listed(rows, _CALL, guess_report.BLAME) == [
-        "pip a.py:1 x: int [call] errors=2 verdict=[1, 0] seen=None",
+        "pip a.py:1 x: int [call] errors=2 verdict=[0, 0] seen=None",
+    ]
+    assert guess_report.listed(rows, _CALL, guess_report.EXPOSE) == [
+        "pip a.py:1 x: int [call] errors=1 verdict=[1, 0] seen=None",
     ]
 
 
@@ -83,7 +104,7 @@ def test_the_guesses_report_reads_a_run_folders_listing(
     assert guess_report.main(["--from", str(tmp_path)]) == 0
     printed: list[str] = capsys.readouterr().out.splitlines()
     assert printed[:1] == ["1 fixes in 1 packages: 1 guesses"]
-    assert {"| `call` | 1 | 1 | 1 | 0 | 0 | 0.00 | 1 | 1 | 100.0% | 0 |"} <= set(printed)
+    assert {"| `call` | 1 | 1 | 1 | 0 | 0 | 0.00 | 0 | 1 | 1 | 100.0% | 0 |"} <= set(printed)
     assert guess_report.main(["--from", str(tmp_path), "--step", "infer-union", guess_report.LIKELY]) == 0
     assert {"0 sets, 0 of 1 guesses (0.0%)"} <= set(capsys.readouterr().out.splitlines())
 

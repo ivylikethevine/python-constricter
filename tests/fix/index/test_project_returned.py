@@ -284,6 +284,24 @@ def test_a_worker_checks_again_only_what_imports_something_new(tmp_path: Path) -
     assert seen == [first]
 
 
+def test_a_worker_is_told_what_the_order_says_after_the_index(tmp_path: Path) -> None:
+    """The index goes to a worker before the order is planned; the modules to check again follow it."""
+    schedule.forget()
+    first: Path = _write(tmp_path / "a.py", CYCLE_A)
+    _ = _write(tmp_path / "b.py", CYCLE_B)
+    schedule.know(schedule.sent(project.index(sorted(tmp_path.glob(_PY_GLOB)))))
+    known: list[Outside] = []
+
+    def check(_path: Path, outside: Outside) -> FileRun:
+        known.append(outside)
+        return CheckRun()
+
+    _ = schedule.check_asked(check, ([(first, ())], {}, Again.NO, ()))
+    schedule.recheck(schedule.rechecking(frozenset({"a"})))
+    _ = schedule.check_asked(check, ([(first, ())], {}, Again.NO, ()))
+    assert [each.rechecked for each in known] == [False, True]
+
+
 def test_a_worker_checks_again_a_kept_file_only_where_it_knows_more(tmp_path: Path) -> None:
     """A file whose text is as it was is checked again only if anything it knows from outside changed."""
     schedule.forget()

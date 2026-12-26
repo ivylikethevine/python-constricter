@@ -3,6 +3,7 @@
   local/.venv/bin/python -m scripts.guess_report --from FOLDER  # the tables, from a run's folder
   local/.venv/bin/python -m scripts.guess_report --differ KIND  # the guesses of KIND a value differed from
   local/.venv/bin/python -m scripts.guess_report --blamed KIND  # those a type checker blames
+  local/.venv/bin/python -m scripts.guess_report --exposed KIND # those whose error is the code's own
   local/.venv/bin/python -m scripts.guess_report --likely       # the sets that pass `LIKELY.md`'s bars
   local/.venv/bin/python -m scripts.guess_report --step infer-union --likely  # the union's fixes' sets
 
@@ -12,9 +13,12 @@ guesses' fixes again, with the checkers' hints and the trace's fixes, so the two
 
 A guess's kinds are its mechanisms, joined by `+`. A table by the whole set, then one by each
 mechanism in it (a guess counts under each of its own). For each: the guesses, those in packages
-whose own type checker ran, the errors blamed on them and how many guesses they're blamed on; then
-those a traced test bound to a value that could be held to the annotation (told), those whose every
-such value was an instance of what it says (held), and those one of whose values wasn't (differed).
+whose own type checker ran, the errors blamed on them and how many guesses they're blamed on, and
+apart from both the guesses with an error of the code's own that typing the name surfaced
+(exposed: an error is traced to it, and every value a traced test bound held to the annotation,
+so the annotation is what the value was); then those a traced test bound to a value that could be
+held to the annotation (told), those whose every such value was an instance of what it says
+(held), and those one of whose values wasn't (differed). The blamed bar counts no exposed guess.
 The certain fixes' row comes first: what a guess's share is read against.
 """
 
@@ -58,6 +62,7 @@ STEP: Final = "--step"  # then the fix step whose rows to read: `fix-unsafe` (th
 LIKELY: Final = "--likely"
 DIFFER: Final = "--differ"
 BLAME: Final = "--blamed"
+EXPOSE: Final = "--exposed"
 UNSAFE: Final = "fix-unsafe"
 _VERDICT: Final = "verdict"
 _COLUMNS: Final = (
@@ -68,6 +73,7 @@ _COLUMNS: Final = (
     "Blamed errors",
     "Guesses blamed",
     "Per 100",
+    "Exposed",
     "Told",
     "Held",
     "Share",
@@ -149,6 +155,27 @@ def held(row: Guess) -> bool:
     return bool(row[_VERDICT][0]) and not row[_VERDICT][1]
 
 
+def exposed(row: Guess) -> bool:
+    """Say whether an error traced to the guess is the code's own, which typing the name surfaced.
+
+    Returns:
+      Whether a type checker has an error on it and every value a traced run bound held to the
+      annotation: the annotation is what the value was, so the error was there before it.
+
+    """
+    return bool(row[_ERRORS]) and held(row)
+
+
+def blamed(row: Guess) -> bool:
+    """Say whether a type checker's error is blamed on the guess.
+
+    Returns:
+      Whether one is traced to it and no run says the annotation is right (see `exposed`).
+
+    """
+    return bool(row[_ERRORS]) and not held(row)
+
+
 def table(title: str, groups: dict[str, list[Guess]], least: int) -> list[str]:
     """Lay out a table of the groups with `least` rows or more, the largest first.
 
@@ -167,19 +194,20 @@ def table(title: str, groups: dict[str, list[Guess]], least: int) -> list[str]:
         if len(each) < least:
             continue
         checked: list[Guess] = [row for row in each if row[_CHECKED]]
-        blamed: list[Guess] = [row for row in checked if row[_ERRORS]]
+        at_fault: list[Guess] = [row for row in checked if blamed(row)]
         judged: list[Guess] = [row for row in each if told(row)]
         fit: int = sum(held(row) for row in judged)
-        rate: str = f"{100 * len(blamed) / len(checked):.2f}" if checked else "-"
+        rate: str = f"{100 * len(at_fault) / len(checked):.2f}" if checked else "-"
         share: str = f"{fit / len(judged):.1%}" if judged else "-"
         cells: list[str] = [
             f"`{kind}`",
             f"{len(each):,}",
             str(len({row[_PACKAGE] for row in each})),
             f"{len(checked):,}",
-            str(sum(row[_ERRORS] for row in blamed)),
-            str(len(blamed)),
+            str(sum(row[_ERRORS] for row in at_fault)),
+            str(len(at_fault)),
             rate,
+            str(sum(exposed(row) for row in checked)),
             f"{len(judged):,}",
             f"{fit:,}",
             share,
@@ -195,7 +223,9 @@ def _line(row: Guess) -> str:
 
 
 def listed(rows: list[Guess], kind: str, flag: str) -> list[str]:
-    """List the guesses of a kind a value differed from (`--differ`), or that a checker blames (`--blamed`).
+    """List the guesses of a kind a value differed from (`--differ`), or with a checker's error.
+
+    One blamed on it (`--blamed`), or one of the code's own that it surfaced (`--exposed`).
 
     Returns:
       A line each.
@@ -206,7 +236,11 @@ def listed(rows: list[Guess], kind: str, flag: str) -> list[str]:
         for row in rows
         if row[_UNSAFE]
         and kind in {row[_KINDS], *row[_KINDS].split("+")}
-        and ((flag == DIFFER and row[_VERDICT][1]) or (flag == BLAME and row[_ERRORS]))
+        and (
+            (flag == DIFFER and row[_VERDICT][1])
+            or (flag == BLAME and blamed(row))
+            or (flag == EXPOSE and exposed(row))
+        )
     ]
 
 
@@ -224,11 +258,11 @@ def likely(groups: dict[str, list[Guess]]) -> dict[str, list[Guess]]:
         checked: list[Guess] = [row for row in each if row[_CHECKED]]
         judged: list[Guess] = [row for row in each if told(row)]
         fit: int = sum(held(row) for row in judged)
-        blamed: int = sum(bool(row[_ERRORS]) for row in checked)
+        at_fault: int = sum(blamed(row) for row in checked)
         if (
             len(judged) >= TOLD
             and fit > HELD * len(judged)
-            and (not checked or 100 * blamed < BLAMED * len(checked))
+            and (not checked or 100 * at_fault < BLAMED * len(checked))
         ):
             found[kind] = each
     return found

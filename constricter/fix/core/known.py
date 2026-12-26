@@ -576,6 +576,10 @@ class Offered(NamedTuple):
     imports: tuple[str, ...] = ()
 
 
+# Names of a file, each by its line (from 1) and itself (see `Hints.guessed`).
+Guessed: TypeAlias = frozenset[tuple[int, str]]
+
+
 class Hints(NamedTuple):
     """A type checker's inlay hints for one file (`--infer-with`): which checker, and each type.
 
@@ -593,6 +597,9 @@ class Hints(NamedTuple):
     kind: str = "checker"
     # A traced run's: what each function returned, by where its `def` starts (see `traced.hints`).
     returns: Mapping[tuple[int, int], Offered] = Empty()
+    # The names the run's earlier rounds of `--fix` annotated by a guess: a checker reads through
+    # one as if the file's author had declared it.
+    guessed: Guessed = frozenset()
 
 
 # An argument's type, and what it rests on if it's a guess (`FIX_KINDS`; none: it's certain).
@@ -676,6 +683,8 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     hints: tuple[Hints, ...] = ()  # each checker's, in the order they were named
     type_vars: frozenset[str] = frozenset()
     defaulted: frozenset[str] = frozenset()  # those of them with a default (see `project.defaulted`)
+    # The names it imports that alias a class's type where they're defined (see `project.class_aliases`).
+    class_aliases: frozenset[str] = frozenset()
     returned: Returns = field(default_factory=Returns)
     guarded: Mapping[str, Guarded] = field(default_factory=dict[str, Guarded])
     generics: frozenset[str] = frozenset()  # other checked files' generic classes, as it spells them
@@ -717,11 +726,14 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     )
     installed_classes: frozenset[str] = frozenset()  # see `LibraryNames.classes`
     # Every member of each class it names and reads a member of, as it spells the class, other checked
-    # files' and installed packages' (see `crossed.member_names`): what `fix.values.reads` matches.
+    # files' and installed packages' (see `classmembers.member_names`): what `fix.values.reads` matches.
     read_members: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     # Every member of each class other checked files define that it names, through its whole method
-    # resolution order, `None` past a base out of sight (see `crossed.whole_members`).
+    # resolution order, `None` past a base out of sight (see `classmembers.whole_members`).
     whole_members: Mapping[str, frozenset[str] | None] = field(default_factory=dict[str, _Whole])
+    # The classes it names that each of them is under, through other checked files, as it spells
+    # them (see `classmembers.under`): `fix.values.reads` takes a base over those under it.
+    class_under: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     # See `LibraryNames.parameters`
     installed_parameters: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     # See `LibraryNames.lineage`
@@ -751,6 +763,8 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     values: frozenset[str] = frozenset()
     unions: Mapping[str, str] = field(default_factory=dict[str, str])
     untyped: frozenset[str] = frozenset()
+    # What its classes read on `self` of a base of theirs that no checker types (see `beyond.unseen`).
+    unseen: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     # The attributes its classes take bound to an empty container from their bases (see `beyond.emptied`).
     emptied: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     # Their functions it calls that declare a parameter a builtin container (see `Indirect.takers`).

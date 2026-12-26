@@ -5,9 +5,13 @@ SARIF, GitLab Code Quality, JUnit and rdjson.
 """
 
 import hashlib
+import io
 import json
 import os
+import time
+import urllib.error
 import urllib.request
+from email.message import Message
 from pathlib import Path
 from typing import Final, TypeAlias, cast
 
@@ -49,6 +53,10 @@ SARIF_SCHEMA_URL: Final = (
     "2aded6096789c43a722556cf5019464ee747e495/src/schemas/json/sarif-2.1.0.json"
 )
 SARIF_SCHEMA_SHA256: Final = "c96eb2d311c37b0a38cbd18c52d79a68f778bbd2d831abed7412d9850740f785"
+# The seconds waited after each refused fetch but the last: the host answers 503 when it's busy.
+_PAUSES: Final = (2.0, 4.0)
+_BUSY: Final = "Backend.max_conn reached"
+_FETCHED: Final = b"{}"
 FIXES: Final = "fixes"
 RULES_URL: Final = "https://github.com/ivylikethevine/python-constricter#rules"
 RDJSON_ERROR: Final = "ERROR"
@@ -185,8 +193,44 @@ def test_sarif_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     ]
 
 
+def _close(error: OSError) -> None:
+    """Close a refusal's response, which warns where it's collected still open."""
+    if isinstance(error, urllib.error.HTTPError):
+        error.close()
+
+
+def _fetched(schema: Path) -> None:
+    """Fetch the SARIF schema into a file, again after a pause where its host refuses.
+
+    The last try's `OSError` (a `URLError` is one) is the caller's.
+    """
+    pause: float
+    for pause in _PAUSES:
+        try:
+            _ = urllib.request.urlretrieve(SARIF_SCHEMA_URL, schema)  # a pinned https URL
+        except OSError as error:
+            _close(error)
+            time.sleep(pause)
+        else:
+            return
+    _ = urllib.request.urlretrieve(SARIF_SCHEMA_URL, schema)  # the last try's error is raised
+
+
 def _sarif_schema() -> bytes:
     """Read the SARIF schema, fetching it the first time; offline, skip (never in CI).
+
+    Returns:
+      Its bytes, their SHA-256 checked.
+
+    """
+    return _kept(SARIF_SCHEMA, SARIF_SCHEMA_SHA256)
+
+
+def _kept(kept: Path, sha256: str) -> bytes:
+    """Read the schema's file, fetching it where there's none yet.
+
+    Fetched beside the file and moved there once its SHA-256 holds: the file is kept between runs
+    (CI's cache too), and is never a download cut short.
 
     Returns:
       Its bytes, their SHA-256 checked.
@@ -195,17 +239,88 @@ def _sarif_schema() -> bytes:
       OSError: it can't be fetched, in CI.
 
     """
-    if not SARIF_SCHEMA.exists():
-        SARIF_SCHEMA.parent.mkdir(parents=True, exist_ok=True)
+    if not kept.exists():
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        part: Path = kept.with_name(f"{kept.name}.part")
         try:
-            _ = urllib.request.urlretrieve(SARIF_SCHEMA_URL, SARIF_SCHEMA)  # a pinned https URL
-        except OSError as error:  # URLError is one
+            _fetched(part)
+        except OSError as error:
             if os.environ.get(_CI):
                 raise
+            _close(error)
             pytest.skip(f"can't fetch the SARIF schema: {error}")
-    schema: bytes = SARIF_SCHEMA.read_bytes()
-    assert hashlib.sha256(schema).hexdigest() == SARIF_SCHEMA_SHA256
+        assert hashlib.sha256(part.read_bytes()).hexdigest() == sha256
+        _ = part.replace(kept)
+    schema: bytes = kept.read_bytes()
+    assert hashlib.sha256(schema).hexdigest() == sha256
     return schema
+
+
+def _refusing(monkeypatch: pytest.MonkeyPatch, refusals: int) -> list[float | str]:
+    """Stand in for the schema's host, refusing its first fetches as a busy one does.
+
+    Returns:
+      What follows, as it happens: each fetch's URL, and each pause's seconds.
+
+    """
+    seen: list[float | str] = []
+
+    def host(url: str, filename: Path) -> None:
+        """Refuse with a 503 while refusals are left, then write the file.
+
+        Raises:
+          urllib.error.HTTPError: a refusal.
+
+        """
+        seen.append(url)
+        if seen.count(url) <= refusals:
+            raise urllib.error.HTTPError(url, 503, _BUSY, Message(), io.BytesIO())
+        _ = filename.write_bytes(_FETCHED)
+
+    monkeypatch.setattr(urllib.request, "urlretrieve", host)
+    monkeypatch.setattr(time, "sleep", seen.append)
+    return seen
+
+
+def test_the_schema_is_fetched_again_after_its_host_refuses(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fetch its host refuses is tried again after a pause, each pause twice the last."""
+    seen: list[float | str] = _refusing(monkeypatch, refusals=2)
+    _fetched(tmp_path / "schema.json")
+    assert (tmp_path / "schema.json").read_bytes() == _FETCHED
+    assert seen == [SARIF_SCHEMA_URL, 2.0, SARIF_SCHEMA_URL, 4.0, SARIF_SCHEMA_URL]
+
+
+def test_a_schema_refused_every_time_raises_the_last_refusal(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After its last try the fetch raises, with no pause after it."""
+    seen: list[float | str] = _refusing(monkeypatch, refusals=3)
+    refused: pytest.ExceptionInfo[urllib.error.HTTPError]
+    with pytest.raises(urllib.error.HTTPError, match=_BUSY) as refused:
+        _fetched(tmp_path / "schema.json")
+    refused.value.close()
+    assert seen == [SARIF_SCHEMA_URL, 2.0, SARIF_SCHEMA_URL, 4.0, SARIF_SCHEMA_URL]
+    assert not (tmp_path / "schema.json").exists()
+
+
+def test_a_fetched_schema_is_kept_only_once_its_hash_holds(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fetch is moved to the schema's file once it's what's pinned: a kept file is never another's."""
+    seen: list[float | str] = _refusing(monkeypatch, refusals=0)
+    kept: Path = tmp_path / "kept" / "schema.json"
+    with pytest.raises(AssertionError):
+        _ = _kept(kept, SARIF_SCHEMA_SHA256)  # the stand-in's bytes aren't the pinned schema's
+    assert not kept.exists()
+    assert _kept(kept, hashlib.sha256(_FETCHED).hexdigest()) == _FETCHED
+    assert [each.name for each in kept.parent.iterdir()] == [kept.name]
+    assert _kept(kept, hashlib.sha256(_FETCHED).hexdigest()) == _FETCHED  # read, not fetched again
+    assert seen == [SARIF_SCHEMA_URL, SARIF_SCHEMA_URL]
 
 
 def _replacement(result: dict[str, _Json]) -> tuple[_Json, _Json]:

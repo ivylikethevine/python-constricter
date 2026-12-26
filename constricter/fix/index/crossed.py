@@ -55,8 +55,8 @@ _Named: TypeAlias = tuple[Mapping[str, Origin], frozenset[str] | None]  # see `s
 _Line: TypeAlias = tuple[Module, str]  # a class in a method resolution order: its module and name
 _GET: Final = "__get__"
 _SELF: Final = "Self"  # a generic class's method returning its receiver (see `GenericClass`)
-_OUT: Final = "?"  # before a base out of sight, which ends a class's order (see `above`)
-_DOT: Final = "."
+OUT: Final = "?"  # before a base out of sight, which ends a class's order (see `above`)
+BUILTIN: Final = "!"  # before a builtin base, which binds its own names and ends nothing (see `above`)
 _PASSED: Final = frozenset({classvars.OBJECT, *classvars.PASSED_OVER})  # bases that bind nothing
 _Table: TypeAlias = Callable[[Module], Mapping[str, Mapping[str, str]]]  # a kind of member, by class
 
@@ -160,96 +160,6 @@ def _own_frameworks(catalog: Index, target: Module) -> dict[str, str]:
         if (made := frameworks.framework(catalog.modules, (target, name))) is not None:
             found[name] = made
     return found
-
-
-def member_names(catalog: Index, path: Path) -> dict[str, frozenset[str]]:
-    """Name every member of each class the file at `path` names and reads a member of, as it spells the class.
-
-    What the class's body binds (`Module.bound`), typed or not, with its bases' in its own module;
-    an installed package's class too. For `fix.values.reads`, which asks what a class has, not what
-    type each member is.
-
-    Returns:
-      Each such class's members, by its spelling; nothing for a file `catalog` doesn't have.
-
-    """
-    target: Module | None
-    if (target := module_at(catalog, path)) is None:
-        return {}
-    found: dict[str, frozenset[str]] = {}
-    key: str
-    defined: tuple[Module, str]
-    for key, defined in spelled_classes(catalog, target, (target.names, target.attributes), set()):
-        names: frozenset[str] = _bound_members(defined[0], defined[1], set())
-        if names & target.attributes:
-            found[key] = names
-    return found
-
-
-def _bound_members(module: Module, name: str, seen: set[str]) -> frozenset[str]:
-    """Name what the class `name` of `module` binds in its body, with its bases' there (see `member_names`).
-
-    Returns:
-      Them; nothing for a class `seen` already (a cycle of bases).
-
-    """
-    if name in seen or name not in module.bound:
-        return frozenset()
-    seen.add(name)
-    return frozenset(module.bound[name]).union(
-        *(_bound_members(module, base, seen) for base in module.bases.get(name, ())),
-    )
-
-
-def whole_members(catalog: Index, path: Path) -> dict[str, frozenset[str] | None]:
-    """Name every member of each class other checked files define that the file at `path` names.
-
-    Through its whole method resolution order (see `whole`), as the file spells the class.
-
-    Returns:
-      Each one's members, `None` for one with a base out of sight; nothing for a file `catalog`
-      doesn't have.
-
-    """
-    target: Module | None
-    if (target := module_at(catalog, path)) is None:
-        return {}
-    return {
-        key: whole(catalog.modules, defined)
-        for key, defined in spelled_classes(catalog, target, (target.names, target.attributes), set())
-    }
-
-
-def whole(modules: Mapping[str, Module], defined: tuple[Module, str]) -> frozenset[str] | None:
-    """Name what a class's body and every class above it bind, through its method resolution order.
-
-    The checked files' classes, the first installed package's class that declares its types (its
-    tables hold its own file's bases'), and a builtin base's own (`dir(dict)`).
-
-    Returns:
-      Them; `None` past any other base out of sight (a computed one, an untyped or generic
-      installed class, a standard-library class): it may have anything.
-
-    """
-    found: set[str] = set()
-    sighted: set[str] = set()
-    each: str
-    for each in _order(modules, f"{defined[0].name}.{defined[1]}", frozenset()):
-        out: str = each.removeprefix(_OUT)
-        where: str
-        name: str
-        where, _, name = out.rpartition(_DOT)
-        module: Module | None = modules.get(where)
-        if each == out and module is not None:
-            found.update(module.bound.get(name, ()))
-            sighted.add(out)
-        elif module is not None and module.installed and out in sighted:
-            continue  # a typed installed class, whose tables hold what it takes
-        elif not where and name in classvars.BUILTIN_BASES:
-            found.update(classvars.BUILTIN_BASES[name])
-        else:
-            return None
-    return frozenset(found)
 
 
 def guarded_classes(
@@ -395,14 +305,18 @@ def _inherited(
     lines: tuple[_Line, ...]
     if not (lines := above(catalog, defined)):
         return kept
-    hidden: set[str] = {*_bound_members(defined[0], defined[1], set()), *kept}
+    hidden: set[str] = {*bound_members(defined[0], defined[1], set()), *kept}
     arguments: dict[ClassKey, dict[str, str]] = (
         _arguments(catalog.modules, where[0], (defined, *lines), guarded)
         if any(each[1] in each[0].generics for each in lines)
         else {}
     )
-    each: _Line
-    for each in lines:
+    line: ClassKey
+    for line in _lines(catalog, defined):
+        if not line[0]:  # a builtin base: what it has itself is its own, whatever comes after binds
+            hidden.update(classvars.BUILTIN_BASES[line[1]])
+            continue
+        each: _Line = (catalog.modules[line[0]], line[1])
         generic: GenericClass | None = _generic_line(catalog.modules, each)
         members: Mapping[str, str] = _line_table(each, generic, table)
         fresh: dict[str, str] = {
@@ -411,18 +325,17 @@ def _inherited(
             if name not in hidden and name in where[0].attributes
         }
         if fresh:
-            bound: Mapping[str, str] = arguments.get((each[0].name, each[1]), {})
             kept.update(
                 _line_written(
                     catalog.modules,
                     (where[0], each),
                     key,
-                    (table, generic, bound, fresh),
+                    (table, generic, arguments.get(line, {}), fresh),
                     guarded,
                 ),
             )
         # A generic class's record is its own body's alone: its own file's bases come as lines of their own.
-        hidden.update(_bound_members(each[0], each[1], set()) if generic is None else generic.bound, members)
+        hidden.update(bound_members(each[0], each[1], set()) if generic is None else generic.bound, members)
     return kept
 
 
@@ -630,6 +543,21 @@ def _own_selfish(module: Module, name: str, seen: set[str]) -> frozenset[str]:
     )
 
 
+def bound_members(module: Module, name: str, seen: set[str]) -> frozenset[str]:
+    """Name what the class `name` of `module` binds in its body, with its bases' there.
+
+    Returns:
+      Them; nothing for a class `seen` already (a cycle of bases).
+
+    """
+    if name in seen or name not in module.bound:
+        return frozenset()
+    seen.add(name)
+    return frozenset(module.bound[name]).union(
+        *(bound_members(module, base, seen) for base in module.bases.get(name, ())),
+    )
+
+
 def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, str], ...]:
     """Name the classes other checked files define above a class, in its method resolution order.
 
@@ -637,14 +565,26 @@ def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, st
     `typing.Generic`, and the first installed package's class that declares its types, whose tables
     hold its own file's bases' members (`django.test.TestCase`'s `client`, under a project's
     `BaseTestCase`), up to the first base out of sight: an untyped or generic installed class, a
-    builtin, a generic
-    class whose parameters aren't read (see `_generic_line`), a computed one, or one given a
-    keyword, which may bind any name, and so ends it. A decorated class, or one given a metaclass, is
-    followed: neither unbinds what its body binds. The class's own file's classes are left out: its
-    module's tables hold their members already. None for a generic class, whose receiver binds it.
+    generic class whose parameters aren't read (see `_generic_line`), a computed one, or one given a
+    keyword, which may bind any name, and so ends it. A builtin base (`dict`, `ValueError`) is
+    passed: it binds its own names (see `_lines`) and no other. A decorated class, or one given a
+    metaclass, is followed: neither unbinds what its body binds. The class's own file's classes are
+    left out: its module's tables hold their members already. None for a generic class, whose
+    receiver binds it.
 
     Returns:
       Each one's module and name; none where the order can't be made.
+
+    """
+    return tuple((catalog.modules[module], name) for module, name in _lines(catalog, defined) if module)
+
+
+def _lines(catalog: Index, defined: tuple[Module, str]) -> Above:
+    """Name what `above` names, and the builtin bases on the way, each where its order has it.
+
+    Returns:
+      Each class's module's name and its own; a builtin base's with no module (`("", "dict")`): what
+      comes after it takes none of the names it has itself.
 
     """
     if defined[1] in defined[0].generics:
@@ -653,28 +593,28 @@ def above(catalog: Index, defined: tuple[Module, str]) -> tuple[tuple[Module, st
     kept: ClassKey = (defined[0].name, defined[1])
     found: Above | None
     if (found := None if memo is None else memo.above.get(kept)) is None:
-        order: list[str] = _order(catalog.modules, f"{defined[0].name}.{defined[1]}", frozenset())
+        order: list[str] = resolution(catalog.modules, f"{defined[0].name}.{defined[1]}", frozenset())
         lines: list[ClassKey] = []
         each: str
         for each in order[1:]:
-            if each.startswith(_OUT):
+            if each.startswith(OUT):
                 break
             module: str
             name: str
-            module, _, name = each.rpartition(".")
+            module, _, name = each.removeprefix(BUILTIN).rpartition(".")
             if module != defined[0].name:
                 lines.append((module, name))
         found = tuple(lines)
         if memo is not None:
             memo.above[kept] = found
-    return tuple((catalog.modules[module], name) for module, name in found)
+    return found
 
 
-def _order(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) -> list[str]:
+def resolution(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) -> list[str]:
     """Make a class's method resolution order (`defined`: its dotted path), as Python does.
 
     Returns:
-      Its path, then its bases' in order; one out of sight as `_OUT` and its path, as is a class whose
+      Its path, then its bases' in order; one out of sight as `OUT` and its path, as is a class whose
       order can't be made (inconsistent, or a cycle).
 
     """
@@ -683,29 +623,43 @@ def _order(modules: Mapping[str, Module], defined: str, seen: frozenset[str]) ->
     where, _, name = defined.rpartition(".")
     module: Module | None
     if (module := modules.get(where)) is None:
-        return [f"{_OUT}{defined}"]
+        return [f"{OUT}{defined}"]
     if module.installed:
         # A class of a package that declares its types ends the order: its tables hold what it
         # takes from its own file's classes, and what's above those is out of sight.
         typed: bool = not module.untyped and name in module.bound and name not in module.generics
-        return [defined, f"{_OUT}{defined}"] if typed else [f"{_OUT}{defined}"]
+        return [defined, f"{OUT}{defined}"] if typed else [f"{OUT}{defined}"]
     if (
         name not in module.bases
         or (name in module.generics and _generic_line(modules, (module, name)) is None)
         or defined in seen
     ):
-        return [f"{_OUT}{defined}"]
+        return [f"{OUT}{defined}"]
     written: tuple[str, ...] = module.bases[name]
     if classvars.SPECIAL in written and not module.marks.get(name):
-        return [defined, f"{_OUT}{defined}"]  # a computed base, or a keyword: out of sight
+        return [defined, f"{OUT}{defined}"]  # a computed base, or a keyword: out of sight
     orders: list[list[str]] = [
-        _order(modules, base, seen | {defined})
-        for base in (plain.resolved(modules, module, each) for each in written if each != classvars.SPECIAL)
+        [f"{BUILTIN}{base}"]
+        if _is_builtin(module, each, base)
+        else resolution(modules, base, seen | {defined})
+        for each, base in (
+            (each, plain.resolved(modules, module, each)) for each in written if each != classvars.SPECIAL
+        )
         if base not in _PASSED
     ]
-    # Each base as its own order begins: one out of sight is `_OUT` and its path in both.
+    # Each base as its own order begins: one out of sight is `OUT` and its path in both.
     merged: list[str] | None = _merged([*orders, [order[0] for order in orders]])
-    return [defined, *(merged if merged is not None else [f"{_OUT}{defined}"])]
+    return [defined, *(merged if merged is not None else [f"{OUT}{defined}"])]
+
+
+def _is_builtin(module: Module, written: str, base: str) -> bool:
+    """Check whether a class's base, as `module` writes it, is a builtin class (`dict`, `ValueError`).
+
+    Returns:
+      Whether it is: one of `classvars.BUILTIN_BASES` the module neither imports, defines nor assigns.
+
+    """
+    return written == base and base in classvars.BUILTIN_BASES and base not in module.assigned
 
 
 def _merged(orders: list[list[str]]) -> list[str] | None:
@@ -727,7 +681,7 @@ def _merged(orders: list[list[str]]) -> list[str] | None:
         if head is None:
             return None
         found.append(head)
-        if head.startswith(_OUT):
+        if head.startswith(OUT):
             return found
         pending = [[each for each in order if each != head] for order in pending]
         pending = [order for order in pending if order]
@@ -737,7 +691,8 @@ def _merged(orders: list[list[str]]) -> list[str] | None:
 def reads_imported(catalog: Index, path: Path, statements: Iterable[str]) -> bool:
     """Check whether a file reads a member of a checked file's class that `statements` import into it.
 
-    It took none of the class's members while it didn't spell the class (see `_take`).
+    It took none of the class's members while it didn't spell the class (see `_take`): those it
+    declares a type for, and a generic class's own, which `_take` reads from its record.
 
     Returns:
       Whether it does; not for a file `catalog` doesn't have.
@@ -754,11 +709,11 @@ def reads_imported(catalog: Index, path: Path, statements: Iterable[str]) -> boo
         alias: ast.alias
         for alias in names:
             defined: tuple[Module, str] | None = definition(catalog.modules, (module, alias.name), CLASS)
-            if (
-                defined is not None
-                and not defined[0].installed
-                and not _declared_members(catalog, defined).isdisjoint(target.attributes)
-            ):
+            if defined is None or defined[0].installed:
+                continue
+            generic: GenericClass | None = _generic_line(catalog.modules, defined)
+            own: set[str] = set() if generic is None else {*generic.attributes, *generic.methods}
+            if not (_declared_members(catalog, defined) | own).isdisjoint(target.attributes):
                 return True
     return False
 

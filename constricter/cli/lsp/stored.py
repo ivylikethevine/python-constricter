@@ -26,7 +26,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Final, TypeAlias, TypedDict, cast
 
-from constricter.cli.lsp import connection, edits, protocol, remembered
+from constricter.cli.lsp import connection, edits, protocol, remembered, reveal, revealed
 from constricter.cli.lsp.connection import FileHints, Found
 from constricter.fix.core.known import Offered
 from constricter.fix.index.stubs.installed import cache_directory, search_path
@@ -41,7 +41,15 @@ _HUNG: Final = "hung"
 _KEPT: Final = 14 * 24 * 3600.0  # seconds an entry is kept unused
 # A workspace's files that set how a checker reads it.
 _SETTINGS: Final = frozenset(
-    {"pyproject.toml", "setup.cfg", "pyrightconfig.json", "ty.toml", "pyrefly.toml", "mypy.ini"},
+    {
+        "pyproject.toml",
+        "setup.cfg",
+        "pyrightconfig.json",
+        "ty.toml",
+        "pyrefly.toml",
+        "mypy.ini",
+        ".mypy.ini",
+    },
 )
 _LOCAL_ENVIRONMENT: Final = ".venv"
 _VARIABLES: Final = ("VIRTUAL_ENV", "CONDA_PREFIX", "PYTHONPATH")
@@ -71,7 +79,8 @@ def key(checker: str, command: Sequence[str], root: Path, files: Mapping[Path, s
     texts += [shutil.which(name) or "" for name in _INTERPRETERS]
     # The code that asks and reads them, `edits` the one that writes what the store keeps.
     parts: list[bytes] = [
-        Path(cast("str", code.__file__)).read_bytes() for code in (connection, protocol, edits)
+        Path(cast("str", code.__file__)).read_bytes()
+        for code in (connection, protocol, edits, reveal, revealed)
     ]
     asked: dict[str, str] = {_relative(path, root): text for path, text in files.items()}
     name: str

@@ -25,6 +25,7 @@ from constricter.source.words import EVAL
 
 _Defined: TypeAlias = tuple[str, str]  # where the index defines a class: its module, and its name there
 _DOT: Final = "."
+_BUILTINS: Final = "builtins"
 # The standard library's classes the tables leave out, as they make classes rather than instances.
 _UNTABLED: Final = {
     "enum": frozenset(ENUM_FACTORIES),
@@ -70,7 +71,8 @@ def vetted(catalog: project.Index, path: Path, hints: tuple[Hints, ...]) -> tupl
     And those writing a name the file binds that a module it imports whole has a class of too (see
     `_ambiguous`); a hint showing such a name is dropped whole, since what it shows is taken first.
     So is a hint writing bare a name the file binds to a module, or one its edits say is another
-    class than the file's (see `_misbound`).
+    class than the file's (see `_misbound`, `_own_named`), or naming a type through a stub that
+    doesn't re-export it (see `_unexported`), or two classes by one name (see `_repeats`).
 
     Returns:
       The hints, without them: a hint without its edit is judged by what it shows alone.
@@ -84,27 +86,26 @@ def vetted(catalog: project.Index, path: Path, hints: tuple[Hints, ...]) -> tupl
     found: dict[str, _Defined | None] = {name: _defined(catalog, origin) for name, origin in checking.items()}
     guarded: dict[str, _Defined] = {name: defined for name, defined in found.items() if defined is not None}
     bound: dict[str, Origin] = {} if target is None else {**target.guarded, **target.names}
-    return tuple(
-        _shared(
-            catalog,
-            module,
-            _kept(catalog, module, target, bound, found),
-            guarded,
-        )
-        for found in hints
-    )
+    file: _File = _File(catalog, module, target, bound)
+    return tuple(_shared(catalog, module, _kept(file, found), guarded) for found in hints)
 
 
-def _kept(
-    catalog: project.Index,
-    module: tuple[str, bool],
-    target: project.Module | None,
-    bound: Mapping[str, Origin],
-    found: Hints,
-) -> Hints:
+class _File(NamedTuple):
+    """The hinted file, as `vetted` reads it.
+
+    `module`: its module's name, and whether it's a package's `__init__`; `target`: its module, where
+    the index has it; `bound`: what each name it binds at its top level by an import is, an
+    `if TYPE_CHECKING:` import's too.
+    """
+
+    catalog: project.Index
+    module: tuple[str, bool]
+    target: project.Module | None
+    bound: Mapping[str, Origin]
+
+
+def _kept(file: _File, found: Hints) -> Hints:
     """Keep the hints `vetted` keeps of one checker's, and the edits it keeps of them.
-
-    `bound`: what each name the file binds at its top level is, an `if TYPE_CHECKING:` import's too.
 
     Returns:
       Them.
@@ -118,12 +119,12 @@ def _kept(
         edit: Offered | None = found.offered.get(where)
         said: Offered = Offered(shown) if edit is None else edit
         text: str = shown
-        if _misbound(catalog, module, bound, shown, said):
-            if edit is None or _misbound(catalog, module, bound, edit.text, said):
+        if _misnamed(file, shown, said):
+            if edit is None or _misnamed(file, edit.text, said):
                 misbound.add(where)
                 continue
             text = edit.text  # `datetime.datetime`, where the hint shows the module `datetime`
-        if not _ambiguous(catalog, target, text, ()):
+        if not _ambiguous(file.catalog, file.target, text, ()):
             types[where] = text
     return found._replace(
         types=types,
@@ -131,11 +132,87 @@ def _kept(
             where: offered
             for where, offered in found.offered.items()
             if where not in misbound
-            and _sound(catalog, module, offered, types.get(where, ""))
-            and not _ambiguous(catalog, target, offered.text, offered.imports)
-            and not _ambiguous(catalog, target, found.types.get(where, ""), ())
+            and not _unexported(file.catalog, file.bound, offered.text)
+            and _sound(file.catalog, file.module, offered, types.get(where, ""))
+            and not _ambiguous(file.catalog, file.target, offered.text, offered.imports)
+            and not _ambiguous(file.catalog, file.target, found.types.get(where, ""), ())
         },
     )
+
+
+def _misnamed(file: _File, text: str, edit: Offered) -> bool:
+    """Check whether a hint's `text` names something other than what the file would read it as.
+
+    Returns:
+      Whether it does: by `_misbound`, `_own_named`, `_unexported` or `_repeats`.
+
+    """
+    return (
+        _misbound(file.catalog, file.module, file.bound, text, edit)
+        or _own_named(file, text, edit)
+        or _unexported(file.catalog, file.bound, text)
+        or _repeats(text)
+    )
+
+
+def _own_named(file: _File, text: str, edit: Offered) -> bool:
+    """Check whether a hint's `text` writes bare a name the file binds itself, which its `edit` imports.
+
+    basedpyright shows marshmallow's `validator` a `URL`, importing `marshmallow.validate`'s, where
+    `fields.py` ends with `URL = Url`: the file's `URL` is its own class, alias or value, and the
+    edit's another, unless the index defines both as one.
+
+    Returns:
+      Whether it does.
+
+    """
+    if file.target is None:
+        return False
+    mine: set[str] = _bare(text) & {*file.target.bases, *file.target.aliases, *file.target.assigned}
+    name: str
+    origin: Origin
+    for name, origin in _meant(file.module, edit.imports, mine, whole=False).items():
+        defined: _Defined | None = _defined(file.catalog, origin)
+        if origin[0] != file.module[0] and (
+            defined is None or defined != _defined(file.catalog, (file.module[0], name))
+        ):
+            return True
+    return False
+
+
+def _repeats(text: str) -> bool:
+    """Check whether a hint's `text` has a union with one member twice: two classes of one name.
+
+    pyrefly shows langchain's `base_model_class` a `type[BaseModel] | type[BaseModel]`, pydantic's
+    and pydantic.v1's: a checker joins what is one type, so these are two, and the name says one.
+
+    Returns:
+      Whether it has; not for a text that doesn't parse.
+
+    """
+    try:
+        tree: ast.Expression = ast.parse(text, mode=EVAL)
+    except SyntaxError:
+        return False
+    node: ast.AST
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            members: list[str] = [ast.unparse(part) for part in _united(node)]
+            if len(set(members)) != len(members):
+                return True
+    return False
+
+
+def _united(node: ast.expr) -> list[ast.expr]:
+    """List a union's members, as written with `|`.
+
+    Returns:
+      Them, in order; `node` itself where it's no union.
+
+    """
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return [*_united(node.left), *_united(node.right)]
+    return [node]
 
 
 def _shared(
@@ -337,20 +414,30 @@ def _misbound(
     `img: Image`, `PIL.Image.Image` where the file's `Image` is the module (`from PIL import Image`),
     and httpx's `resp: Response`, httpcore's class where the file's `Response` is httpx's own. Which
     class it means is what its `edit` says (see `_meant`): another than the file's, by where the
-    index defines each, is another class. `bound`: what each name the file binds is.
+    index defines each, is another class. So is a builtin's name the file doesn't bind, where the
+    edit says it's another module's class: numpy's `bool`, which pyrefly labels `bool`, placing it
+    in numpy's stub or writing `np.bool`. `bound`: what each name the file binds is.
 
     Returns:
       Whether it does.
 
     """
-    written: set[str] = _bare(text) & bound.keys()
+    bare: set[str] = _bare(text)
+    written: set[str] = bare & bound.keys()
     if any(_whole(catalog, bound[name]) for name in written):
         return True
     meant: dict[str, Origin] = _meant(module, edit.imports, written)
     meant.update(
         (name, origin) for name, origin in _dotted(edit.text, written, bound).items() if name not in meant
     )
-    return any(_differs(catalog, bound[name], origin) for name, origin in meant.items())
+    if any(_differs(catalog, bound[name], origin) for name, origin in meant.items()):
+        return True
+    builtin: set[str] = (bare - bound.keys()) & project.BUILTINS
+    named: dict[str, Origin] = {
+        **_meant(module, edit.imports, builtin, whole=False),
+        **_dotted(edit.text, builtin, bound),
+    }
+    return any(origin[0] != _BUILTINS for origin in named.values())
 
 
 def _dotted(text: str, written: set[str], bound: Mapping[str, Origin]) -> dict[str, Origin]:
@@ -382,6 +469,40 @@ def _dotted(text: str, written: set[str], bound: Mapping[str, Origin]) -> dict[s
     return found
 
 
+def _unexported(catalog: project.Index, bound: Mapping[str, Origin], text: str) -> bool:
+    """Check whether a hint's `text` names a type through a stub that imports it without re-exporting it.
+
+    pyrefly writes pandas's `maybe_datetime` a `list[lib.ArrayLike]`, through the module the file
+    imports (`from pandas._libs import lib`), whose stub has `from pandas._typing import ArrayLike`:
+    no attribute of `lib` to a type checker reading the stub (see `Declarations.unexported`). Only
+    a dotted name's last part, through a module the file binds by its first (`bound`).
+
+    Returns:
+      Whether it does.
+
+    """
+    try:
+        tree: ast.Expression = ast.parse(text, mode=EVAL)
+    except SyntaxError:
+        return False
+    nodes: list[ast.AST] = list(ast.walk(tree))
+    roots: set[int] = {id(node.value) for node in nodes if isinstance(node, ast.Attribute)}
+    node: ast.AST
+    for node in nodes:
+        if not isinstance(node, ast.Attribute) or id(node) in roots:
+            continue
+        parts: list[str] = ast.unparse(node.value).split(_DOT)
+        root: Origin | None
+        if (root := bound.get(parts[0])) is None:
+            continue
+        through: project.Module | None = catalog.modules.get(
+            _DOT.join(part for part in (*root, *parts[1:]) if part is not None),
+        )
+        if through is not None and through.declared is not None and node.attr in through.declared.unexported:
+            return True
+    return False
+
+
 def _bare(text: str) -> set[str]:
     """Name the names a hint's `text` writes bare: not a dotted name's root (`np` in `np.ndarray`).
 
@@ -407,11 +528,18 @@ def _whole(catalog: project.Index, origin: Origin) -> bool:
     return origin[1] is None or f"{origin[0]}.{origin[1]}" in catalog.modules
 
 
-def _meant(module: tuple[str, bool], imports: tuple[str, ...], written: set[str]) -> dict[str, Origin]:
+def _meant(
+    module: tuple[str, bool],
+    imports: tuple[str, ...],
+    written: set[str],
+    *,
+    whole: bool = True,
+) -> dict[str, Origin]:
     """Read which class each of `written` is, by a hint's edits' `imports`.
 
     A `from` import binding the name says where it's from; an `import m` says `m`'s class of the
-    name, whether the edit writes it through `m` or bare (`Response`, with `import httpcore._models`).
+    name, whether the edit writes it through `m` or bare (`Response`, with `import httpcore._models`),
+    unless `whole` is off: a builtin's name beside one says nothing (`list[numpy.ndarray]`).
 
     Returns:
       Each name the edits say, and its class: relative to `module`, the hinted file's, made absolute.
@@ -431,7 +559,7 @@ def _meant(module: tuple[str, bool], imports: tuple[str, ...], written: set[str]
             case ast.ImportFrom(names=[alias]) if (alias.asname or alias.name) in written:
                 origin: str = absolute(module[0], node.module, node.level, is_package=module[1])
                 found[alias.asname or alias.name] = (origin, alias.name)
-            case ast.Import(names=[alias]) if alias.asname is None:
+            case ast.Import(names=[alias]) if alias.asname is None and whole:
                 found.update({name: (alias.name, name) for name in written if name not in found})
             case _:
                 pass

@@ -6,13 +6,13 @@ from collections.abc import Mapping
 from types import EllipsisType, NoneType
 from typing import TYPE_CHECKING, Final, TypeAlias
 
-from constricter.fix.core.known import Hints, Inference
+from constricter.fix.core.known import Guessed, Hints, Inference
 from constricter.fix.values import hinted
 from constricter.fix.values.doubts import Facts, bare, narrowing, none_tested, says_self, undeclared
 from constricter.fix.values.inference import foreign_compared
 from constricter.offences import UNSEEN
 from constricter.rules.scoped import Reading
-from constricter.source.annotations import dotted, is_composite, node_name
+from constricter.source.annotations import dotted, is_composite, node_name, words
 from constricter.source.flow import members
 from constricter.source.walked import walk
 from constricter.source.words import EVAL
@@ -24,7 +24,11 @@ _NONE: Final = "None"
 _BOOL: Final = "bool"
 _SELF_WORD: Final = re.compile(r"\bSelf\b")  # `Self` in an annotation, `typing.Self` too
 _Values: TypeAlias = Mapping[str, ast.expr]  # a function's names bound once, each to its value
+# The functions declaring no return, as the module spells them, and such members of a method's class.
+_Untyped: TypeAlias = tuple[frozenset[str], frozenset[str]]
+_SELF: Final = "self"
 _LITERAL: Final = "Literal"
+_CLASS_OF: Final = "type["  # how a hint writes a class object's type
 
 
 def hint(scope: Reading, target: ast.Name, value: ast.expr | None = None) -> Inference | None:
@@ -81,34 +85,46 @@ def _unseen(scope: Reading, value: ast.expr | None) -> bool:
 
     mealie's `repos.groups.get_by_slug_or_id(...)`, after `repos = get_repositories(session)`: mypy
     reads such a call as `Any`, and everything read from it, where the other checkers infer the
-    function's return; their hint is a type the project's own mypy never checked (`UNSEEN`). The
-    value's root is followed through the calls, attributes, subscripts and awaits it's read
-    through, and the function's names bound once, by a plain assignment, to their values.
+    function's return; their hint is a type the project's own mypy never checked (`UNSEEN`). So is
+    what a method reads on `self` of a property declaring no return, or of an attribute stored from
+    such a call (`self.repos.households.get_one(...)`: see `widened.unseen_members`). The value's
+    root is followed through the calls, attributes, subscripts and awaits it's read through, and
+    the function's names bound once, by a plain assignment, to their values. One of those names
+    an earlier round of this run annotated by a guess (`Hints.guessed`) is followed too: mypy,
+    which reads the call as `Any`, hints what's read from `repos` only once it's
+    `repos: AllRepositories`, and that annotation is no more checked than the call was.
 
     Returns:
       Whether it does.
 
     """
     facts: Facts = scope.settings.facts
-    untyped: frozenset[str] = facts.untyped | facts.undeclared
-    if value is None or not untyped:
+    owner: str = scope.settings.owners.get(id(scope.kind.function), "")
+    untyped: _Untyped = (facts.untyped | facts.undeclared, facts.unseen.get(owner, frozenset()))
+    if value is None or not any(untyped):
         return False
-    return _rooted(value, untyped, _assigned_once(scope.kind.function), frozenset())
+    guessed: Guessed = frozenset[tuple[int, str]]().union(*(found.guessed for found in scope.settings.hints))
+    return _rooted(value, untyped, _assigned_once(scope.kind.function, guessed), frozenset())
 
 
-def _rooted(node: ast.expr, untyped: frozenset[str], assigned: _Values, seen: frozenset[str]) -> bool:
+def _rooted(node: ast.expr, untyped: _Untyped, assigned: _Values, seen: frozenset[str]) -> bool:
     """Follow a value to its root, as `_unseen` does, a name not twice.
 
     Returns:
-      Whether it's a call of one of `untyped`.
+      Whether it's a call of one of `untyped`'s functions, or a read of one of its members on `self`.
 
     """
     spelled: str | None = dotted(node.func) if isinstance(node, ast.Call) else None
-    if spelled is not None and spelled in untyped and spelled.partition(".")[0] not in assigned:
+    if spelled is not None and spelled in untyped[0] and spelled.partition(".")[0] not in assigned:
         return True
     inner: ast.expr
     name: str
+    receiver: str
     match node:
+        case ast.Attribute(value=ast.Name(id=receiver), attr=name) if (
+            receiver == _SELF and name in untyped[1]
+        ):
+            return True
         case (
             ast.Call(func=inner)
             | ast.Attribute(value=inner)
@@ -122,8 +138,11 @@ def _rooted(node: ast.expr, untyped: frozenset[str], assigned: _Values, seen: fr
             return False
 
 
-def _assigned_once(function: "FunctionDef | None") -> dict[str, ast.expr]:
+def _assigned_once(function: "FunctionDef | None", guessed: Guessed) -> dict[str, ast.expr]:
     """Find what a function's names bound once, by a plain assignment and nothing else, are bound to.
+
+    `guessed`: the names an earlier round annotated by a guess, by line: each one's assignment is
+    as plain as it was (see `_unseen`).
 
     Returns:
       Each such name's value; none at a module's level.
@@ -139,6 +158,13 @@ def _assigned_once(function: "FunctionDef | None") -> dict[str, ast.expr]:
             counts[node.id] = counts.get(node.id, 0) + 1
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             values[node.targets[0].id] = node.value
+        if (
+            isinstance(node, ast.AnnAssign)
+            and node.value is not None
+            and isinstance(node.target, ast.Name)
+            and (node.target.lineno, node.target.id) in guessed
+        ):
+            values[node.target.id] = node.value
     return {name: value for name, value in values.items() if counts.get(name) == 1}
 
 
@@ -201,10 +227,50 @@ def _usable(scope: Reading, target: ast.Name, value: ast.expr | None, found: Hin
         or hinted.renames(target.id, typed, local=scope.kind.function is not None)
         or _undeclared(scope, typed)
         or _misread(scope, target.id, typed)
-        or _foreign_bool(scope, value, typed) | _misbinds(scope, target.id, typed)
+        or _foreign_bool(scope, value, typed)
+        | _misbinds(scope, target.id, typed)
+        # Each of those reads the hint alone, so all four are asked.
+        | _holds_its_type(value, typed)
+        | _aliased_class(scope, value, typed)
     ):
         return None
     return typed
+
+
+def _aliased_class(scope: Reading, value: ast.expr | None, annotation: str) -> bool:
+    """Check whether a hint for a call's result names an alias of a class's type.
+
+    uvicorn's `instance = self.app(scope)`, `app` an `ASGI2Application` (`type[ASGI2Protocol]`):
+    basedpyright prints the instance by the alias its class was read through, which as an
+    annotation names the class itself.
+
+    Returns:
+      Whether it does, whole or as a member of its union.
+
+    """
+    named: frozenset[str] = members(annotation) or frozenset({annotation})
+    return isinstance(value, ast.Call) and bool(named & scope.settings.facts.class_aliases)
+
+
+def _holds_its_type(value: ast.expr | None, annotation: str) -> bool:
+    """Check whether a hint for a display names, as a type, a name the display holds.
+
+    `[_pythonParser]`, hinted `list[_pythonParser]`, and `(str, bytes)` under `str = str`, hinted
+    `tuple[str, bytes]`: basedpyright prints a class object read through a name the module binds
+    to the class as that name, not as `type[...]`, so the hint says each one is an instance of
+    itself.
+
+    Returns:
+      Whether it does, with no `type[...]` in it: one with any says which of them are classes.
+
+    """
+    held: list[ast.expr]
+    match value:
+        case ast.List(elts=held) | ast.Tuple(elts=held) | ast.Set(elts=held) | ast.Dict(values=held):
+            names: set[str] = {each.id for each in held if isinstance(each, ast.Name)}
+            return _CLASS_OF not in annotation and bool(names.intersection(words(annotation)))
+        case _:
+            return False
 
 
 def _misbinds(scope: Reading, name: str, annotation: str) -> bool:
@@ -271,7 +337,8 @@ def _misread(scope: Reading, name: str, annotation: str) -> bool:
     (`if opt is None`), a checker narrows it. And any hint for a name it returns where its
     signature says `Self`: the checker hints the class, which isn't `Self`. And a hint naming
     `Self` where its signature doesn't: pyrefly takes `self` for `Self` everywhere
-    (`type(self)(...)`, `self[mask]`), mypy only there, and for its class elsewhere.
+    (`type(self)(...)`, `self[mask]`), mypy only there, and for its class elsewhere. And one
+    naming a type variable for a name it raises (`_raised_variable`).
 
     Returns:
       Whether it is.
@@ -282,12 +349,35 @@ def _misread(scope: Reading, name: str, annotation: str) -> bool:
         return False
     if _SELF_WORD.search(annotation) is not None and not says_self(function):
         return True
+    if _raised_variable(scope, function, name, annotation):
+        return True
     if len(scope.inferred.members(annotation)) > 1:  # an alias of a union is one
         return name not in narrowing(function)
     return says_self(function) and any(
         isinstance(node.value, ast.Name) and node.value.id == name
         for node in ast.walk(function)
         if isinstance(node, ast.Return)
+    )
+
+
+def _raised_variable(scope: Reading, function: "FunctionDef", name: str, annotation: str) -> bool:
+    """Check whether a hint naming a type variable is for a name this scope's `function` raises.
+
+    langchain-core's `first_exception = r`, under `if isinstance(r, Exception):`, where `r` is an
+    `Output`: mypy prints a type variable narrowed by `isinstance` as the variable, so the hint is
+    `Output | None`, and `raise first_exception` then raises what's no exception.
+
+    Returns:
+      Whether it is.
+
+    """
+    if not scope.settings.facts.type_vars.intersection(words(annotation)):
+        return False
+    return any(
+        isinstance(raised, ast.Name) and raised.id == name
+        for node in walk(function)
+        if isinstance(node, ast.Raise)
+        for raised in (node.exc, node.cause)
     )
 
 

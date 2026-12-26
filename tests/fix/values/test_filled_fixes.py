@@ -491,6 +491,56 @@ def test_a_counter_or_defaultdict_is_typed_by_what_is_added_at_its_keys() -> Non
     assert {name: fixed[name] for name in expected} == expected
 
 
+_QUEUED: Final = """
+from collections import deque
+
+
+def f(words: list[str], other) -> None:
+    queue = deque()
+    queue.append(1)
+    queue.appendleft(2)
+    queue.rotate(1)
+    print(queue.popleft(), queue[0])
+    spread = deque()
+    spread.extend(words)
+    spread.extendleft(words)
+    spread.insert(0, "a")
+    mixed = deque()
+    mixed.append(1)
+    mixed.append("a")
+    passed = deque()
+    passed.append(1)
+    other(passed)
+    bounded = deque(maxlen=2)
+    bounded.append(1)
+"""
+
+
+def test_an_empty_deque_is_typed_by_what_is_added_at_either_end() -> None:
+    """As a `list` is, its class as the module names it: not with unlike elements, passed on or bounded."""
+    found: list[Offence] = check_source(textwrap.dedent(_QUEUED))
+    assert {o.name: (o.fix, o.unsafe) for o in found if o.code == UNANNOTATED} == {
+        "queue": ("deque[int]", True),
+        "spread": ("deque[str]", True),
+        "mixed": (None, False),
+        "passed": (None, False),
+        "bounded": (None, False),
+    }
+    through: str = (
+        "import collections\n\n\ndef g() -> None:\n    queue = collections.deque()\n    queue.append(1)\n"
+    )
+    assert {o.name: o.fix for o in check_source(through)} == {"queue": "collections.deque[int]"}
+    local: str = """
+    def h() -> None:
+        from collections import deque
+
+        queue = deque()
+        queue.append(1)
+    """
+    # A new `from collections import deque` would bind a name the function binds.
+    assert {o.name: o.fix for o in check_source(textwrap.dedent(local))} == {"queue": None}
+
+
 def test_a_counter_is_named_as_the_module_imports_it() -> None:
     """`collections.Counter[str]` after `import collections`; none where only a function imports it."""
     source: str = """

@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Annotated, Final, Literal, NewType, Protocol, TypedDict, TypeVar
 from unittest import mock
 
+import beartype
+from beartype import BeartypeConf, BeartypeStrategy
 from beartype.door import is_bearable
 from typeguard import CollectionCheckStrategy, TypeCheckError, check_type
 
@@ -113,6 +115,15 @@ def _bear(value: object, hint: object) -> _Verdict:
         return f"error: {type(error).__name__}"
 
 
+def _bear_full(value: object, hint: object) -> _Verdict:
+    """Ask beartype with every element checked and `int` taken as a `float` (`BeartypeConf`)."""
+    try:
+        conf: BeartypeConf = BeartypeConf(strategy=BeartypeStrategy.On, is_pep484_tower=True)
+        return bool(is_bearable(value, hint, conf=conf))
+    except Exception as error:  # noqa: BLE001 - a hint or a setting beartype refuses is a verdict here
+        return f"error: {type(error).__name__}"
+
+
 def _guard(value: object, hint: object) -> _Verdict:
     try:
         _ = check_type(value, hint, collection_check_strategy=CollectionCheckStrategy.ALL_ITEMS)
@@ -134,19 +145,26 @@ def main() -> int:
       The exit status.
 
     """
-    rows: list[tuple[str, _Verdict, _Verdict, _Verdict]] = [
-        (label, witness.fits(value, hint), _bear(value, hint), _guard(value, hint))
+    rows: list[tuple[str, _Verdict, _Verdict, _Verdict, _Verdict]] = [
+        (label, witness.fits(value, hint), _bear(value, hint), _bear_full(value, hint), _guard(value, hint))
         for label, value, hint in _cases()
     ]
     width: int = max(len(row[0]) for row in rows)
-    print(f"{'case':<{width}}  {'witness':<8} {'beartype':<16} {'typeguard':<16}")
-    agree: list[int] = [0, 0]
-    for label, own, bear, guard in rows:
-        marks: str = "".join(" " if other == own else "*" for other in (bear, guard))
+    print(f"beartype {beartype.__version__}; `full`: every element, and an `int` as a `float`")
+    print(f"{'case':<{width}}  {'witness':<8} {'beartype':<28} {'beartype full':<28} {'typeguard':<16}")
+    agree: list[int] = [0, 0, 0]
+    for label, own, bear, full, guard in rows:
+        marks: str = "".join(" " if other == own else "*" for other in (bear, full, guard))
         agree[0] += bear == own
-        agree[1] += guard == own
-        print(f"{label:<{width}}  {_cell(own):<8} {_cell(bear):<16} {_cell(guard):<16} {marks}")
-    print(f"agree with the witness: beartype {agree[0]}/{len(rows)}, typeguard {agree[1]}/{len(rows)}")
+        agree[1] += full == own
+        agree[2] += guard == own
+        print(
+            f"{label:<{width}}  {_cell(own):<8} {_cell(bear):<28} {_cell(full):<28} {_cell(guard):<16} {marks}"
+        )
+    print(
+        f"agree with the witness: beartype {agree[0]}/{len(rows)}, beartype full {agree[1]}/{len(rows)},"
+        f" typeguard {agree[2]}/{len(rows)}",
+    )
     return 0
 
 

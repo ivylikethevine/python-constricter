@@ -96,8 +96,8 @@ def test_a_run_file_is_read_with_defaults_for_what_it_leaves_out() -> None:
     assert run.recorded(f"{_BASE}=local/base/bin/python") == _BASE
     with pytest.raises(ValueError, match=r"\[steps\] lint"):
         _ = parse({"steps": {"lint": True}})
-    with pytest.raises(ValueError, match="checker 'mypy'"):
-        _ = parse({"steps": {"infer-with": ["mypy"]}})
+    with pytest.raises(ValueError, match="checker 'pytype'"):
+        _ = parse({"steps": {"infer-with": ["pytype"]}})
     with pytest.raises(ValueError, match=r"\[publish\] where"):
         _ = parse({"publish": {"where": "x"}})
     with pytest.raises(ValueError, match="format 'html'"):
@@ -431,6 +431,38 @@ def test_a_suites_unmeasured_tests_start_on_a_steps_cpus(tmp_path: Path) -> None
         before={("celery", pipeline.TESTS): sizing.Before(2.5, 10.0, sizing.GIB)},
     )
     assert legacy.wanted(tree, pipeline.TESTS).least == plan.cpus // 2
+
+
+def test_a_hinted_step_read_wholly_from_the_store_measured_nothing(tmp_path: Path) -> None:
+    """It started no server, so its peak is its check's alone: no size for the step that starts them.
+
+    Alone, or as the union of its corpus's checkers; a step that asked for one round did measure,
+    as did one asking no checker.
+    """
+    step: str
+    stored: dict[str, list[int]]
+    for step, stored in (
+        ("infer-ty", {"ty": [2, 2]}),
+        ("infer-pyrefly", {"pyrefly": [1, 2]}),
+        (pipeline.INFER_UNION, {"ty": [2, 2], "pyrefly": [1, 1]}),
+        (pipeline.INFER_TRACE, {}),
+    ):
+        Store(tmp_path / "earlier").write(_CELERY, _RC_DEV, step, {"used": USED, "stored": stored})
+    served: sizing.Before = sizing.Before(2.5, 10.0, int(9.5 * sizing.GIB))
+    assert sizing.before(tmp_path, tmp_path / "this") == {
+        ("celery", "infer-pyrefly"): served,
+        ("celery", pipeline.INFER_TRACE): served,
+    }
+    # A union one of whose checkers asked for a round started its servers.
+    Store(tmp_path / "later").write(
+        _CELERY,
+        _RC_DEV,
+        pipeline.INFER_UNION,
+        {"used": USED, "stored": {"ty": [2, 2]}},
+    )
+    Store(tmp_path / "later").write(_CELERY, _RC_DEV, "infer-ty", {})
+    Store(tmp_path / "later").write(_CELERY, _RC_DEV, "infer-pyrefly", {})
+    assert sizing.before(tmp_path, tmp_path / "this")["celery", pipeline.INFER_UNION] == served
 
 
 def test_a_step_is_given_what_it_took_in_the_last_run(tmp_path: Path) -> None:

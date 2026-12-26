@@ -169,7 +169,14 @@ the value decides it, for a plain `name = value` in a function or module body:
   (`return self` gives the receiver's class): another checked file's method's too (the CLI only), a
   class there having those it takes from its own file's classes. Another checked file's mixin, whose
   line of bases ends at no library class, doesn't end the search: what that line doesn't bind is the
-  next base's (`self.id()` under `class Tests(Mixin, unittest.TestCase)`). A generic library base
+  next base's (`self.id()` under `class Tests(Mixin, unittest.TestCase)`). A builtin base of one of
+  the module's own classes (`dict`, `Exception`, `dict[str, int]`) doesn't end it either, for a
+  name no builtin base of the module has (`dir`): `self.helper()` under `class Table(dict, Mixin)`
+  is `Mixin`'s, an attribute the same way, where a builtin's name the module binds anywhere is no
+  builtin; what the builtin has itself stays untyped (`self.keys()`). Nor does one of another
+  checked file's class, whose bases after it are followed for what the builtin hasn't
+  (`wide.far()`, under `class Wide(Table)` and another file's `class Table(dict, Far)`, `Far` in a
+  third). A generic library base
   given its arguments types what the class takes from it (`self.popitem()` under
   `collections.OrderedDict[str, int]` is a `tuple[str, int]`; a subscript, a loop and `.items()`
   too). Nothing for a name the class's body binds any other way, past a base out of sight (a
@@ -250,7 +257,8 @@ the value decides it, for a plain `name = value` in a function or module body:
   `OrderedDict[str, int]`; `itertools.chain.from_iterable(rows)` a `chain[int]`, by the elements of
   `rows`' elements). Only when that's certain: every signature that may be the one (not
   certainly refusing the arguments, up to the first that certainly takes them) gives the same type,
-  on every platform and version, with every type variable bound (`collections.deque()` isn't typed).
+  on every platform and version, with every type variable bound (`collections.deque()` isn't typed
+  so: an empty one is by what's added to it, below).
   An argument binds a type variable by its type: a builtin scalar (`str`, `bytes`, `int`, a literal,
   `None`, ...) wherever the parameter takes it; any other type only where the parameter is nothing
   but an unbounded type variable (`copy.copy(obj)` is a `Foo`), or a bound one where the function
@@ -346,7 +354,7 @@ the value decides it, for a plain `name = value` in a function or module body:
   file types its calls the same way, imported as a declared one is (and as long as the file can name
   its type): the files are checked callees first, and files calling each other's functions are
   checked again, up to 3 more times, while that types more, as is a file a fix imported a checked
-  file's class into whose members it reads;
+  file's class into (under `if TYPE_CHECKING:` too) whose members it reads;
 - with `--unsafe-fixes`, an unannotated instance attribute (`self.x`, or `x` on any value typed as
   its class), when every `self.x = value` in the class's own methods gives one known type (numbers
   widen to the widest: `int`, then `float`): that type. A guess, since a subclass or outside code
@@ -417,11 +425,16 @@ the value decides it, for a plain `name = value` in a function or module body:
   reads (`p.x`, `p.run()`: two names or more, no dunder) are all members of one class the module
   defines once at its top level (what its body binds, what its methods set on `self`, and its bases'
   there) or imports from another checked file (its typed members; the CLI only), and not all of any
-  other such class's but those inheriting from it, nor of a builtin type's or a standard-library
-  class's: `def show(reader)` reading `reader.name` and `reader.chunk()` takes `Reader`'s. A guess
-  (`reads`), since another module's class may have them too; never for a parameter the function
-  probes (`isinstance`, `hasattr`, `getattr`, `type`) or binds again, one its callers type, nor by a
-  class a name of the function shadows;
+  other such class's but those inheriting from it, in whatever checked file (a `Shape`, where a
+  `Square(Shape)` another file defines binds them too: the base, which may be wider than the value
+  passed), nor of a builtin type's or a standard-library class's: `def show(reader)` reading
+  `reader.name` and `reader.chunk()` takes `Reader`'s. Where no class has them all so, the one
+  that has them through every base, another checked file's among them (the CLI only): a
+  `Buffered(Stream)` whose `Stream` another file defines, and the one above the others where its
+  subclasses have them too; not where two classes apart have them. A guess (`reads`), since another
+  module's class may have them too; never for a parameter the function probes (`isinstance`,
+  `hasattr`, `getattr`, `type`) or binds again, one its callers type, nor by a class a name of the
+  function shadows;
 - with `--unsafe-fixes`, what's computed from a parameter pytest gives a test (a function named
   `test...`) or a fixture. One named as a fixture: its module's own, else the one in the
   `conftest.py` of the nearest package above it, else in a `conftest.py` outside any package, the
@@ -462,12 +475,14 @@ the value decides it, for a plain `name = value` in a function or module body:
   (`alias = names`) unless every use of that local only reads it, but not one that only reads it
   (`x[0]`, `len(x)`, `sep.join(x)`, `x + more`, `[*x]`, `return x, n`). Not where a name added, or
   one in a display added (`rows.append((key, cmd))`), is one the function tests: it's narrowed
-  there. A local `collections.Counter()` is a `Counter[K]` by its keys (`c[k] += 1`, `c[k] = n`;
-  `update` and `subtract`, by their argument's elements), a `defaultdict(list)` or
-  `defaultdict(set)` a `defaultdict[K, list[V]]` by what's added at each key (`d[k].append(v)`),
-  and a `defaultdict(int)`, `(float)` or `(str)` a `defaultdict[K, int]` by `d[k] += v` and
-  `d[k] = v`, each `v` one its factory's type takes (an `int`, a `float`'s); not an instance
-  attribute bound to one;
+  there. A local `collections.deque()` is a `deque[T]` by what's added at either end (`append`,
+  `appendleft`, `insert`, `extend`, `extendleft`), as a `list` is, its class as the module names
+  it; not one given a `maxlen`. A local `collections.Counter()` is a `Counter[K]` by its keys
+  (`c[k] += 1`, `c[k] = n`; `update` and `subtract`, by their argument's elements), a
+  `defaultdict(list)` or `defaultdict(set)` a `defaultdict[K, list[V]]` by what's added at each
+  key (`d[k].append(v)`), and a `defaultdict(int)`, `(float)` or `(str)` a `defaultdict[K, int]`
+  by `d[k] += v` and `d[k] = v`, each `v` one its factory's type takes (an `int`, a `float`'s);
+  not an instance attribute bound to one;
 - a value computed from such: `a if c else b` when both sides agree, and `a if c else None` as
   `T | None` (not where `c` tests `a`, which it narrows); `a or b` and `a and b` with operands of
   one type, `or` dropping a `None` before its last operand (`name or "x"` is a `str` for a
@@ -849,7 +864,10 @@ than the fix says, the fix is changed, made a guess, or not offered:
   the loop: another use of the name, which the loop's values say nothing of. Nor where it's read as
   a container after such a binding (`build = resp.data`, then `build["state"]`) and the fix's class
   has no `__getitem__` through any base it has: one under `dict`, under `Index` in another checked
-  file or under a base out of sight may take a subscript, and keeps the fix. A class or alias the file spells two ways is one type (`CoreSchema`
+  file or under a base out of sight may take a subscript, and keeps the fix. An installed
+  package's class that declares no types is in sight by its body and its bases' (a Django model
+  under `Model`, with no stubs), as a type checker reading the package's code has it, whatever its
+  metaclass adds. A class or alias the file spells two ways is one type (`CoreSchema`
   and `core_schema.CoreSchema`, after importing the name and its module; the CLI only, whose index
   says where each is defined);
 - after it's bound again, a name is what it was bound to: certain where that's a member of its
@@ -956,23 +974,60 @@ than the fix says, the fix is changed, made a guess, or not offered:
 
 ## A type checker's types (`--infer-with`)
 
-`--infer-with basedpyright` (or `ty`, or `pyrefly`, or several: `basedpyright,ty,pyrefly`) asks that
-type checker what it infers, for the bindings `--fix` can't type itself. It starts the checker's
-language server (`basedpyright-langserver`, `ty server` or `pyrefly lsp`, on `PATH` or beside the
-Python running constricter), asks it for the inlay hints over each file, and turns a variable's hint
-into a fix. Every such fix is a guess (fix kind `checker`), applied with `--unsafe-fixes`: a hint is
+`--infer-with basedpyright` (or `ty`, `pyrefly`, `mypy`, or several: `basedpyright,ty,pyrefly`) asks
+that type checker what it infers, for the bindings `--fix` can't type itself. It starts the
+checker's language server (`basedpyright-langserver`, `ty server` or `pyrefly lsp`, on `PATH` or
+beside the Python running constricter), asks it for the inlay hints over each file, and turns a
+variable's hint into a fix; mypy, which has no server, is run instead (below). Every such fix is a
+guess (fix kind `checker`), applied with `--unsafe-fixes`: a hint is
 the type of the value where the name is bound, which a later binding can widen, and the checker can
 be wrong about what the code means. Its guesses feed the rest of the scope as `--fix`'s own do (a
 copy of a hinted local is typed too, as a guess). With several checkers, the first named whose hint the file can use
 types the name; where a later one's usable hint gives the same type, the fix rests on their
 agreement too (kind `agreed`, beside `checker`): a set of its own, measured apart from one checker's
-alone, and a guess as that is: it fails the blamed bar (see [LIKELY.md](LIKELY.md)).
+alone, and a guess as that is, a likely one where the two are all it rests on (see
+[LIKELY.md](LIKELY.md)).
 
 A checker reads the packages of the environment it finds, their stub packages too: ty and pyrefly
 `VIRTUAL_ENV`'s, basedpyright those of the `python` first on `PATH`. With a framework's stubs
 installed there (`django-stubs`), a hint types what the framework makes at run time
-(`Article.objects.filter(...)`, a `QuerySet[Article, Article]`); its mypy plugin adds nothing a fix
-could write.
+(`Article.objects.filter(...)`, a `QuerySet[Article, Article]`); what only its mypy plugin types (a
+model's fields and managers) is mypy's to hint.
+
+`--infer-with mypy` runs the project's own mypy once a round: the one in `VIRTUAL_ENV`, else in the
+working directory's `.venv`, else on `PATH` or beside the Python running constricter, which is then
+told that environment's Python, for its packages (`--python-executable`). It runs in
+the working directory with the project's own settings, and so its plugins, each file read through
+a copy of it with `reveal_type(name)` written after each assignment to a name or to names it
+unpacks to (`name = value`, `a, b = value`, with its lines to itself), and at the start of a loop's
+or a `with`'s body for each name its header binds (`for key, value in pairs:`,
+`with opened() as file:`, the body starting on a line of its own); what mypy reveals there is the
+name's hint. The file isn't
+changed, and nothing is written beside it, mypy's cache neither; nor is anything installed, a
+project's `install_types` turned off for the run. A class mypy prints by its full
+name (`shapes.models.Shape`) is the hint's `Shape`, imported from that module where the file
+doesn't bind it, as a server's hint says where its class is defined; a named tuple printed by its
+fields is its class, and a function's signature, a class object or a partial type no hint. Nor is
+what mypy reveals of a name bound to a module (`types.ModuleType`, an annotation that would hide
+the module's members) or to a union's alias (`types.UnionType[int, str]`, one that would end the
+alias). Nor two or more literals alone (`Literal['left'] | Literal['right']`) of a name the file
+passes on, as an argument, a returned, stored or copied value, or an operand: mypy reveals an
+alias of literals as its members, which the hint would widen to a `str` that passes nowhere the
+alias is asked for. A name the file only compares, tests, formats or reads a member or an item of
+(`if side == "left":`) keeps the hint. Nor any type for a name whose value mypy says doesn't fit
+where its scope assigns it again (`[assignment]`, or a display's `[dict-item]` or `[list-item]`):
+mypy types a name by its first assignment (`info = {"version": None}`, a `dict[str, None]`) and
+rejects the others, where another checker joins them. An error of another code on such a line
+(`[arg-type]`, of an argument in the value) is about something else, and leaves the hint. The
+bodies of unannotated functions are checked too (`--check-untyped-defs`), where every name would
+else be `Any`. Files are named to mypy themselves, whatever its `files` and `exclude` settings
+say: one that doesn't parse is left out, as is a second file of a module name it has (two
+`conftest.py`); where another file's import leads mypy to one that doesn't parse, it reads an
+empty file in its place. A run mypy can't
+finish (a plugin it can't import, a setting it can't read, an error of its own) costs its hints
+alone: the command warns, with what mypy said, doesn't run it again, and goes on with the other
+checkers' hints. A mypy that can't be started stops the command, as a server's failure does.
+`--max-fix` asks mypy too, where one is found and runs.
 
 A hint is used only as an annotation the file can hold:
 
@@ -997,7 +1052,9 @@ A hint is used only as an annotation the file can hold:
   `tuple[str, ...]` and rejects the precise type declared, the elements beside the unpacked part
   widen to it (`tuple[str, ...]`), or the hint is dropped where one is of another type;
 - a type variable of the module's is a fix only where the function's signature, or its class's
-  bases, name it: anywhere else it's unbound;
+  bases, name it: anywhere else it's unbound. And never for a name the function raises
+  (`raise first`, or `from first`): mypy prints a type variable narrowed to an exception by
+  `isinstance` as the variable;
 - anything vague (`Any`, `list[Unknown]`), not an annotation (`Module("os")`, a signature), as deep
   as LVA006 reports or as long a tuple as LVA011 does, a bare `None`, or one with `Never` or
   `NoReturn` in it (an empty display's `list[Never]`), is dropped;
@@ -1037,11 +1094,25 @@ A hint is used only as an annotation the file can hold:
   own, or another checked file's), read through attributes, calls, subscripts and the function's
   names bound once (`repos = get_repositories(session)`, then `repos.groups.get(...)`), is marked
   `unseen`, a set of its own: mypy reads such a call as `Any`, so the type is one a project checked
-  by mypy never saw;
+  by mypy never saw. One of those names an earlier round of the same run annotated by a guess
+  (`repos: AllRepositories = get_repositories(session)`) is followed as it was before: mypy hints
+  what's read from it only then, through an annotation no more checked than the call. So is one
+  resting on what a method reads on `self` of a property (or a
+  `cached_property`) declaring no return, or of an attribute a method stores such a call in
+  (`self.repos.groups.get(...)`, `self.db = get_repositories(session)`): the class's own, or a
+  base's, in the module or another checked file, that no class before it binds;
 - a hint naming what the module's top level binds to a plain value (a literal or a display:
   urllib3's `SSLContext = None` before a `try:` imports the class) is no fix, the name a variable
   to a type checker; nor is one for a module-level name a `class` or a `def` declares in another
   arm (pydantic's `class IPvAnyAddress` beside `if TYPE_CHECKING:`'s `IPvAnyAddress = ...`);
+- a hint for a display that names, as a type, a name the display holds is no fix
+  (`parsers = [_parser]`, hinted `list[_parser]`, where `_parser = Parser`): a checker printed the
+  class object by the name it's read through. One with a `type[...]` says which are classes
+  (`tuple[type[int], int]`), and is kept, as another checker's is (`list[type[Parser]]`);
+- a hint for a call's result that names an alias of a class's type is no fix
+  (`instance = self.app(scope)`, hinted `Application`, where `Application = type[Runs]` in the
+  module or in a checked file it imports the name from): the alias names the class, and the call
+  made an instance of it;
 - `TypeAlias`, which a checker hints an alias's assignment as, declares a module body's alias
   written as a subscript or a union (`Json: TypeAlias = dict[str, "Json"] | str`): named as the
   module's imports can (`typing`'s or `typing_extensions`'s), else imported from `typing` unless
@@ -1069,7 +1140,20 @@ says: the import it adds (basedpyright's `from h2.events import Event`), or the 
 through a module the file imports (ty's and pyrefly's `list[h2.events.Event]`, after
 `import h2.events`); and a class from a module no checked file is, an installed package's the index
 didn't read included, is never a checked file's own (hypercorn's `Event`): the hint's
-`list[Event]` is dropped, ty's and pyrefly's written as their edits spell it. A type alias naming a type variable, in a forward reference alone too
+`list[Event]` is dropped, ty's and pyrefly's written as their edits spell it. A builtin's name the
+file doesn't bind is another module's class where the edit says so: pyrefly shows numpy's `bool` as
+`bool`, placing it in numpy's stub (dropped) or writing `np.bool` (taken as written). A name the
+file binds itself, by a `class` or an assignment, is its own whatever the edit imports for it
+(basedpyright's `validator: URL`, `marshmallow.validate`'s, in a file ending with `URL = Url`):
+dropped, unless the index defines both as one. A union showing one member twice names two classes
+by one name (pyrefly's `type[BaseModel] | type[BaseModel]`, pydantic's and pydantic.v1's): dropped,
+or judged as its edit tells them apart. A name written
+through a stub (`.pyi`) that imports it without re-exporting it is no attribute of that module to a
+type checker (pyrefly's `list[lib.ArrayLike]`, where pandas's `lib.pyi` has
+`from pandas._typing import ArrayLike`): such a hint is dropped, or judged as its edit spells it
+where that names it otherwise. A stub re-exports an import written `as` itself
+(`from m import X as X`) or listed in its `__all__`; a stub with a `*` import, or an `__all__` that
+isn't lists of strings, is taken to re-export everything, as a source file is. A type alias naming a type variable, in a forward reference alone too
 (`Union["Mapper[_T]", "AliasedInsp[_T]"]`), takes arguments as a generic class does: neither a
 hint's edit nor a fix writes it bare (a fix copying another file's bare annotation of it included). Where what a hint shows names something the file
 can't, the annotation as its edit spells it is judged too (`things.Thing[str]`, through
@@ -1286,60 +1370,60 @@ Each fix names the mechanisms that decided it, parts included (`[1, 2]` is a `co
 `literal`s), by a stable id: `--show-fixes` prints them after the reason (`[container, literal]`),
 and `--format=json`'s `fix` object has them as `kinds`.
 
-| Id              | Decided by                                                                                    |
-| --------------- | --------------------------------------------------------------------------------------------- |
-| `literal`       | a literal, an f-string, `not x`, or `x in y` or `x is y`                                      |
-| `container`     | a list, set, tuple or dict display whose elements' types agree                                |
-| `joined`        | a list, set or dict display whose elements' types differ, as their union (a guess)            |
-| `copy`          | a copy of a local whose type is known                                                         |
-| `tested`        | a read a test around it narrows (`if x is None: return`): what the test leaves of it          |
-| `subscript`     | a subscript of a container whose type is known                                                |
-| `attribute`     | an attribute of a class the module (or another checked file) defines                          |
-| `method`        | a method with a fixed or declared return type, on a value whose type is known                 |
-| `builtin`       | a builtin with a fixed return type (`len`, `str`), or one its arguments decide (`min`)        |
-| `call`          | a function, classmethod or staticmethod that declares its return type                         |
-| `constructor`   | a call to a capitalised name, taken to construct one (a guess)                                |
-| `conditional`   | both sides of `a if c else b`, or one side and `None`                                         |
-| `boolean`       | `a or b` or `a and b`, its operands of one type                                               |
-| `compare`       | a comparison of builtin values (`n < 3`), always a `bool`                                     |
-| `arithmetic`    | arithmetic on builtin values, a `pathlib` path's `/`, a library class's operator              |
-| `comprehension` | a list, set or dict comprehension's elements                                                  |
-| `builder`       | `sorted`, `list`, `set`, `frozenset` or `tuple` of known elements                             |
-| `await`         | `await` of a checked file's `async def`, a function or a method                               |
-| `loop`          | what a loop (or `sorted`, `list`, ...) iterates over                                          |
-| `unpack`        | an unpacking, each name by its own value, or the value's type split over them                 |
-| `narrow`        | LVA008's or LVA010's narrower annotation (a guess)                                            |
-| `cast`          | `typing.cast(T, x)`: its `T`                                                                  |
-| `comment`       | the statement's own `# type:` comment: LVA003's loop, LVA001's with `type-comments` off       |
-| `redundant`     | LVA007: the repeated annotation, dropped                                                      |
-| `stdlib`        | the standard library's functions, classes and members, from typeshed (`uuid4`)                |
-| `open`          | `open(path, mode)`'s file object, by its literal mode (`io.TextIOWrapper`, ...)               |
-| `text`          | a function overloaded on `str` against `bytes` alone: its `str` signature's (a guess)         |
-| `operand`       | a `str`'s or `bytes`'s `+` or `*` with a value of no known type: the text's (a guess)         |
-| `final`         | LVA012's `Final`: around its annotation, or with LVA001's type (`Final[int]`)                 |
-| `checker`       | a type checker's inferred type, from its inlay hints (`--infer-with`; a guess)                |
-| `traced`        | what a traced run bound the name to (`--infer-from`; a guess)                                 |
-| `agreed`        | with `checker`: a later type checker's hint gives the same type (a guess)                     |
-| `unseen`        | with `checker`: the value rests on a call of a checked function declaring no return (a guess) |
-| `rebound`       | a name later bound to a wider type: the type every value fits (`int`, then `float`)           |
-| `optional`      | `x = None`, then only ever a value of one known type `T`: `T \| None`                         |
-| `filled`        | an empty container, then only what the function adds to it (a guess)                          |
-| `returned`      | an unannotated function's own `return`s, or a generator's `yield`s (a method's: a guess)      |
-| `documented`    | an unannotated function's docstring's named return type (a guess)                             |
-| `echoed`        | a method that returns one of its parameters as given: what its call passes it (a guess)       |
-| `assigned`      | an unannotated instance attribute's every `self.x = value` in its class (a guess)             |
-| `member`        | a plain class's variable, by its value in the class's body (a guess)                          |
-| `alias`         | a module's type alias, a subscript or a union of types: `TypeAlias`                           |
-| `callable`      | a function or a bound method bound to a name, by what its call gives                          |
-| `callers`       | an unannotated parameter every call in the checked files passes one type (a guess)            |
-| `reads`         | an unannotated parameter, by the one class with every member read of it (a guess)             |
-| `fixture`       | a test's parameter, by its pytest fixture's value or its `parametrize` literals (a guess)     |
-| `named`         | a bare parameter, by the one type the checked files annotate its name with (a guess)          |
-| `default`       | a bare parameter no guess types, by its literal default (`x=0`: `int`)                        |
-| `framework`     | a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)            |
-| `classed`       | an installed function's call, by the class each signature it may match returns (a guess)      |
-| `declared`      | an installed package's own annotation, or typeshed's stub for another version of it (a guess) |
-| `public`        | an installed package's private class, as its nearest public base, nothing else read (a guess) |
+| Id              | Decided by                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `literal`       | a literal, an f-string, `not x`, or `x in y` or `x is y`                                        |
+| `container`     | a list, set, tuple or dict display whose elements' types agree                                  |
+| `joined`        | a list, set or dict display whose elements' types differ, as their union (a guess)              |
+| `copy`          | a copy of a local whose type is known                                                           |
+| `tested`        | a read a test around it narrows (`if x is None: return`): what the test leaves of it            |
+| `subscript`     | a subscript of a container whose type is known                                                  |
+| `attribute`     | an attribute of a class the module (or another checked file) defines                            |
+| `method`        | a method with a fixed or declared return type, on a value whose type is known                   |
+| `builtin`       | a builtin with a fixed return type (`len`, `str`), or one its arguments decide (`min`)          |
+| `call`          | a function, classmethod or staticmethod that declares its return type                           |
+| `constructor`   | a call to a capitalised name, taken to construct one (a guess)                                  |
+| `conditional`   | both sides of `a if c else b`, or one side and `None`                                           |
+| `boolean`       | `a or b` or `a and b`, its operands of one type                                                 |
+| `compare`       | a comparison of builtin values (`n < 3`), always a `bool`                                       |
+| `arithmetic`    | arithmetic on builtin values, a `pathlib` path's `/`, a library class's operator                |
+| `comprehension` | a list, set or dict comprehension's elements                                                    |
+| `builder`       | `sorted`, `list`, `set`, `frozenset` or `tuple` of known elements                               |
+| `await`         | `await` of a checked file's `async def`, a function or a method                                 |
+| `loop`          | what a loop (or `sorted`, `list`, ...) iterates over                                            |
+| `unpack`        | an unpacking, each name by its own value, or the value's type split over them                   |
+| `narrow`        | LVA008's or LVA010's narrower annotation (a guess)                                              |
+| `cast`          | `typing.cast(T, x)`: its `T`                                                                    |
+| `comment`       | the statement's own `# type:` comment: LVA003's loop, LVA001's with `type-comments` off         |
+| `redundant`     | LVA007: the repeated annotation, dropped                                                        |
+| `stdlib`        | the standard library's functions, classes and members, from typeshed (`uuid4`)                  |
+| `open`          | `open(path, mode)`'s file object, by its literal mode (`io.TextIOWrapper`, ...)                 |
+| `text`          | a function overloaded on `str` against `bytes` alone: its `str` signature's (a guess)           |
+| `operand`       | a `str`'s or `bytes`'s `+` or `*` with a value of no known type: the text's (a guess)           |
+| `final`         | LVA012's `Final`: around its annotation, or with LVA001's type (`Final[int]`)                   |
+| `checker`       | a type checker's inferred type, as it hints or reveals it (`--infer-with`; a guess)             |
+| `traced`        | what a traced run bound the name to (`--infer-from`; a guess)                                   |
+| `agreed`        | with `checker`: a later type checker's hint gives the same type (a guess)                       |
+| `unseen`        | with `checker`: the value rests on a checked function or property declaring no return (a guess) |
+| `rebound`       | a name later bound to a wider type: the type every value fits (`int`, then `float`)             |
+| `optional`      | `x = None`, then only ever a value of one known type `T`: `T \| None`                           |
+| `filled`        | an empty container, then only what the function adds to it (a guess)                            |
+| `returned`      | an unannotated function's own `return`s, or a generator's `yield`s (a method's: a guess)        |
+| `documented`    | an unannotated function's docstring's named return type (a guess)                               |
+| `echoed`        | a method that returns one of its parameters as given: what its call passes it (a guess)         |
+| `assigned`      | an unannotated instance attribute's every `self.x = value` in its class (a guess)               |
+| `member`        | a plain class's variable, by its value in the class's body (a guess)                            |
+| `alias`         | a module's type alias, a subscript or a union of types: `TypeAlias`                             |
+| `callable`      | a function or a bound method bound to a name, by what its call gives                            |
+| `callers`       | an unannotated parameter every call in the checked files passes one type (a guess)              |
+| `reads`         | an unannotated parameter, by the one class with every member read of it (a guess)               |
+| `fixture`       | a test's parameter, by its pytest fixture's value or its `parametrize` literals (a guess)       |
+| `named`         | a bare parameter, by the one type the checked files annotate its name with (a guess)            |
+| `default`       | a bare parameter no guess types, by its literal default (`x=0`: `int`)                          |
+| `framework`     | a Django manager's or Flask-SQLAlchemy query's call (`Book.objects.get()`: `Book`)              |
+| `classed`       | an installed function's call, by the class each signature it may match returns (a guess)        |
+| `declared`      | an installed package's own annotation, or typeshed's stub for another version of it (a guess)   |
+| `public`        | an installed package's private class, as its nearest public base, nothing else read (a guess)   |
 
 The wider types `fix-widen` adds are kinds too: see [below](#wider-types-fix-widen).
 

@@ -6,6 +6,57 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix --infer-with` marks a hint `unseen` where its value rests on such a member of a base in
+  another checked file too: a property declaring no return, or an attribute stored from a call of
+  a function declaring none (`self.repos`, under another file's controller class).
+
+- `--infer-with mypy` asks mypy too, which has no language server: the project's own mypy, run once
+  a round with its own settings and plugins, each file read through a copy with `reveal_type`
+  written after each plain assignment to a name. What it reveals is a hint as the other checkers'
+  are, a guess applied with `--unsafe-fixes`; with django-stubs's plugin it types a model's fields
+  and managers, which no other checker reads. A run mypy can't finish costs its hints alone, with a
+  warning saying what mypy said. `--max-fix` asks it too, where it's installed and runs. What mypy
+  reads its own way is no hint: a module's name or a union's alias, an alias of literals revealed
+  as its members, and a name it reports an error on where its scope assigns it again (mypy types
+  a name by its first assignment).
+
+- `--fix --infer-with` takes no hint naming a type variable for a name its function raises, and
+  marks a hint `unseen` where its value is read through a name an earlier round of the same run
+  annotated by a guess from a function declaring no return (`repos: Repos = make(session)`, then
+  `repos.groups.get(...)`).
+
+- `--fix --infer-with` drops a checker's hint that names a class by another's name: a builtin's
+  name its edit places in another module (pyrefly's `bool` for numpy's, written `np.bool` where the
+  edit has it so), a name the file binds itself that the edit imports from elsewhere
+  (`validator: URL`, in a file ending with `URL = Url`), and a union showing one member twice
+  (`type[BaseModel] | type[BaseModel]`, pydantic's and pydantic.v1's).
+
+- `--fix --infer-with` marks a hint `unseen` where its value rests on a property declaring no return
+  read on `self`, or on an attribute a method stores a call of such a function in
+  (`self.repos.groups.get(...)`): a type the project's own mypy never checked, as a call of such a
+  function is.
+
+- `--fix` follows another checked file's class past its builtin base (`wide.far()`, under another
+  file's `class Table(dict, Far)`) for a name the builtin doesn't have, where that base ended the
+  search.
+
+- `--fix` checks a file again in the same run where a fix imports a class into it for type checking
+  alone and the file reads that class's members, a generic class's own among them
+  (`items: DOMQuery[Widget]`, then `self.query(...).remove()` above it), which a second run made.
+
+- `--jobs` gives a file to whichever worker is free the first time it's checked, the files most
+  others wait on first, where each worker had its own share from the start and a file waited for
+  its worker: a check of the standard library with 16 workers takes a fifth less (22.6s to 18.2s,
+  forked in a sandbox on 16CPU/60GB), its output the same.
+
+- `--fix` types a method or an attribute a class takes from a base written after a builtin one
+  (`self.helper()` under `class Table(dict, Mixin)`), where the builtin base ended the search: a
+  builtin is passed for a name none of the module's builtin bases has.
+
+- `--fix --infer-with` drops a checker's hint that names a type through a stub importing it without
+  re-exporting it (`list[lib.ArrayLike]`, where `lib.pyi` has `from pandas._typing import ArrayLike`),
+  which a type checker reports as not defined; its edit is taken where that names the type otherwise.
+
 - `--fix` types a Django model's custom manager or query set method called on `Book.objects`, by
   its declared return or, where every `return` is a query of `self`'s, as `QuerySet[Book]` or what
   one gives; a checked file's function returning its type variable inside a class

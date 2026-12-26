@@ -96,10 +96,11 @@ every level, each fix on a copy (every file still compiling, and nothing left fo
 `--infer-with` each type checker, the census, coverage, a check timed in one process and with every
 CPU (by [`hyperfine`](https://github.com/sharkdp/hyperfine) where it's installed, which also counts
 each run's instructions, a far steadier measure than its seconds), and one that `py-spy` samples
-from outside, with constricter's slowest modules and functions. CI runs the check, the fix and the
-profile, each in its own job (the profile's never fails the run), against the standard library (the
-`Lib` of CPython's pinned source release, its tests included, whatever Python runs it) and the
-clones, at their pinned tags, of `django`, `sqlalchemy`, `pydantic` and `pandas` (a web framework,
+from outside, with constricter's slowest modules and functions. CI runs the check and the fix on
+each pull request (a job each for the standard library and pandas, one job for both on a smaller
+corpus) and the profile on each push to `main` (it never fails the run), against the standard
+library (the `Lib` of CPython's pinned source release, its tests included, whatever Python runs it)
+and the clones, at their pinned tags, of `django`, `sqlalchemy`, `pydantic` and `pandas` (a web framework,
 an ORM, a runtime-validation library and a data library; their dependencies' types come from the
 pinned `corpus` dependency group), and against pure Python 2 (Twisted 12.3.0) and pip 20.3.4
 (2/3-era code whose `# type:` comments sit in modules with Python 2 `__future__` imports),
@@ -158,7 +159,10 @@ the tests as released are the latest earlier run's at the suite's tag on the sam
 tests' outcome equals that record's (`from`, `confirmed` in it). A record is taken only with the
 same tag, checkout environment and parser version, which it and `facts.toml` keep. `errors.toml`
 asks only what the type-error goals are judged by: each fix's errors by the suite's own checks, on
-the seven corpora those goals name.
+the seven corpora those goals name. `super-mypy.toml` measures the `super` corpora with mypy asked
+for hints after the three servers, unpublished: a fix's copy takes its project's mypy settings
+(`mypy.ini`, `.mypy.ini`, `setup.cfg`) with the rest, so mypy runs with the project's plugins, and
+reads the suite's environment's packages.
 
 Which run is the one: `pydantic.toml` for a change to what `--fix` infers, before and after;
 `direction.toml` for which way and how far it moves the counts (every fast corpus, pydantic and

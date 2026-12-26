@@ -1,5 +1,6 @@
 """Cross-module `--fix`: calls to functions, and uses of classes, other checked files define."""
 
+import ast
 import textwrap
 from pathlib import Path
 from typing import Final
@@ -8,9 +9,11 @@ import pytest
 
 from constricter import Offence, check_source
 from constricter.cli import command as cli
-from constricter.fix.core.known import Classes, Guarded, Outside, Returns
+from constricter.fix.core.known import Classes, Guarded, Hints, Outside, Returns
 from constricter.fix.index import crossed, linked, project, spelling
+from constricter.fix.values import doubts
 from constricter.source.words import UTF8
+from tests.fix.values.hinting import TY
 
 _PY_GLOB: Final = "*.py"
 
@@ -392,6 +395,54 @@ def test_an_imported_type_variable_is_never_a_calls_type(tmp_path: Path) -> None
         outside=Outside(calls=imported.calls, classes=imported.classes),
     )
     assert {o.name: o.fix for o in (*inside, *outside)} == dict.fromkeys(("a", "b", "c", "d"))
+
+
+KINDS: Final = """
+import typing
+from typing import Protocol, Type, TypeAlias
+
+class Runs(Protocol):
+    def __call__(self, more: dict[str, str]) -> None: ...
+
+Application = type[Runs]
+Annotated: TypeAlias = Type[Runs]
+Rows = list[Runs]
+if typing.TYPE_CHECKING:
+    Guarded = typing.Type[Runs]
+"""
+MIDDLE: Final = """
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pkg.kinds import Application
+
+
+def run(app: "Application", scope: dict[str, str], pick) -> None:
+    instance = app(scope)
+    count = pick(scope)
+"""
+
+
+def test_an_imported_alias_of_a_class_type_is_no_hint_for_a_calls_result(tmp_path: Path) -> None:
+    """`Application`, a `type[Runs]` where another file defines it, names the class, not its instance."""
+    _ = _write(tmp_path / "pkg" / "__init__.py", "")
+    kinds: Path = _write(tmp_path / "pkg" / "kinds.py", KINDS)
+    middle: Path = _write(tmp_path / "pkg" / "middle.py", MIDDLE)
+    assert doubts.class_aliases(ast.parse(kinds.read_text(encoding=UTF8))) == {
+        "Application",
+        "Annotated",
+        "Guarded",
+    }
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
+    assert project.class_aliases(catalog, middle) == {"Application"}
+    assert project.class_aliases(catalog, kinds) == set()
+    assert project.class_aliases(catalog, tmp_path / "missing.py") == set()
+    hints: Hints = Hints(TY, {(9, 12): "Application", (10, 9): "int"})
+    offences: list[Offence] = check_source(
+        middle.read_text(encoding=UTF8),
+        outside=Outside(class_aliases=project.class_aliases(catalog, middle), hints=(hints,)),
+    )
+    assert {o.name: o.fix for o in offences} == {"instance": None, "count": "int"}
 
 
 USES_REEXPORTED: Final = """

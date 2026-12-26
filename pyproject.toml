@@ -185,8 +185,9 @@ external = ["LVA"]
 # The corpus table runs each constricter version under test as a subprocess.
 "tests/corpus/corpus_table.py" = ["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # `--infer-with`'s tests start its guard and a fake server, and a constricter to kill; and ask
-# `ps` whether a fake server's id is still its own before signalling it.
-"tests/cli/lsp/{test_guard,test_checkers,test_hints}.py" = ["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
+# `ps` whether a fake server's id is still its own before signalling it. mypy's stand in for the
+# run that asks which mypy runs.
+"tests/cli/lsp/{test_guard,test_checkers,test_hints,test_reveal}.py" =["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # The sandbox's tests replace `subprocess.run`, to read the command a mutant's tests would run.
 "tests/scripts/test_contained.py" = ["assert", "suspicious-subprocess-import"]
 "tests/cli/test_paths.py" = ["assert", "suspicious-subprocess-import", "subprocess-without-shell-equals-true", "start-process-with-partial-path"]
@@ -220,9 +221,9 @@ external = ["LVA"]
 # What the workers are sent, pickled and read back.
 "tests/fix/core/test_known.py" = ["assert", "suspicious-pickle-import", "suspicious-pickle-usage"]
 # `--infer-with` starts the type checker's language server, from a fixed table of commands (and
-# asks it its version, to see it runs).
+# asks it its version, to see it runs), or runs mypy, from the same table.
 "constricter/cli/paths.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
-"constricter/cli/lsp/{connection,guard,protocol}.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
+"constricter/cli/lsp/{connection,guard,protocol,reveal}.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # The generator's modules import `constricter`'s without its `__init__`, which loads the tables.
 "stdlib_tables/__init__.py" = ["non-empty-init-module"]
 "tests/corpus/corpus_sources.py" = ["suspicious-url-open-usage"] # downloads only its pinned https URLs

@@ -329,6 +329,13 @@ if TYPE_CHECKING:
     from pkg import Image
 
 x = 1
+
+
+class Own:
+    pass
+
+
+Alias = Response
 """
 
 
@@ -387,6 +394,28 @@ def _bound(tmp_path: Path) -> list[Path]:
         ("Response", Offered("models.Response"), "Response"),  # through no module the file binds: unsaid
         ("Response", Offered("x.Response"), "Response"),  # through a name the file binds to a value
         ("Response", Offered("x[0].Response"), "Response"),  # through no name at all
+        # A builtin's name the file doesn't bind, another module's class by the edit (numpy's `bool`):
+        # placed in that module's stub, dropped; written through the module, taken as the edit has it.
+        ("bool", Offered("bool", ("from ext.events import bool",)), None),
+        ("bool", Offered("ext.events.bool"), "ext.events.bool"),
+        ("tuple[bool, bool]", Offered("tuple[bool, ext.events.bool]"), None),  # one of the two, bare still
+        ("bool", Offered("bool", ("from builtins import bool",)), "bool"),  # the builtin, said so
+        ("list[bool]", Offered("list[ext.events.Thing]", ("import ext.events",)), "list[bool]"),
+        # A name the file binds itself, by a class or an assignment, which the edit imports from
+        # another module (marshmallow's `URL`, `validate`'s where `fields.py` has `URL = Url`).
+        ("Alias", Offered("Alias", ("from pkg.other import Alias",)), None),
+        ("Own", Offered("Own", ("from pkg.other import Own",)), None),
+        ("Own", Offered("Own", ("from pkg.use import Own",)), "Own"),  # the file's own, by its module
+        ("x", Offered("x", ("from pkg.models import Response as x",)), None),
+        # A union naming one member twice is two classes (langchain's two `BaseModel`s): as the edit
+        # tells them apart, or not at all.
+        ("Response | None | Response", Offered("Response | None | Response"), None),
+        (
+            "type[Response] | type[Response]",
+            Offered("type[pkg.models.Response] | type[pkg.other.Response]"),
+            "type[pkg.models.Response] | type[pkg.other.Response]",
+        ),
+        ("Response |", Offered("Response |"), "Response |"),  # no expression: left to its judge
     ],
 )
 def test_a_hint_naming_another_thing_than_the_file_binds_is_dropped(
@@ -405,3 +434,85 @@ def test_a_hint_naming_another_thing_than_the_file_binds_is_dropped(
     hints: tuple[Hints, ...] = (Hints(_PYREFLY, {_AT: shown, (2, 1): "int"}, {_AT: offered}),)
     found: Hints = offers.vetted(project.index(paths), paths[-1], hints)[0]
     assert found.types == ({(2, 1): "int"} if kept is None else {_AT: kept, (2, 1): "int"})
+
+
+_KINDS: Final = "class Kind: ...\n\n\nclass Shown: ...\n\n\nclass Listed: ...\n"
+_LIB: Final = """
+from pkg.kinds import Kind, Listed, Shown as Shown
+
+__all__ = ["Listed", "make"]
+
+class Own: ...
+def make() -> Kind: ...
+"""
+_THROUGH: Final = "import pkg.lib\nfrom pkg import lib, src\n\nx = lib.make()\n"
+_KIND: Final = Offered("Kind", ("from pkg.kinds import Kind",))
+
+
+def _stubbed(tmp_path: Path) -> tuple[project.Index, Path]:
+    """Write `pkg/`: `kinds.py`, a stub alone `lib.pyi` and `src.py`, each importing `Kind`, and `use.py`.
+
+    Returns:
+      The index of `kinds.py` and `use.py`, with `lib` and `src` as installed modules are; and `use.py`.
+
+    """
+    package: Path = tmp_path / "pkg"
+    package.mkdir()
+    sources: dict[str, str] = {
+        "__init__.py": "",
+        "kinds.py": _KINDS,
+        "use.py": _THROUGH,
+        "lib.pyi": _LIB,
+        "src.py": "from pkg.kinds import Kind\n",
+    }
+    name: str
+    source: str
+    for name, source in sources.items():
+        _ = (package / name).write_text(source, encoding=UTF8)
+    catalog: project.Index = project.index([package / name for name in list(sources)[:3]])
+    for name in list(sources)[3:]:
+        module: project.Module | None = project.read(package / name, f"pkg.{Path(name).stem}")
+        assert module is not None
+        catalog.modules[module.name] = module
+    return catalog, package / "use.py"
+
+
+@pytest.mark.parametrize(
+    ("shown", "offered", "kept", "edited"),
+    [
+        ("list[lib.Kind]", None, None, False),  # pandas's `list[lib.ArrayLike]`: the stub's own import
+        ("lib.Kind", Offered("pkg.lib.Kind"), None, False),  # however the module is spelled
+        ("list[Kind]", Offered("list[lib.Kind]"), "list[Kind]", False),  # the edit alone goes
+        ("lib.Kind", _KIND, "Kind", True),  # written as the edit has it
+        ("lib.Shown", None, "lib.Shown", False),  # imported `as` itself
+        ("lib.Listed", None, "lib.Listed", False),  # in its `__all__`
+        ("pkg.lib.Own", None, "pkg.lib.Own", False),  # the stub's own class
+        ("src.Kind", None, "src.Kind", False),  # a source file's imports are re-exported
+        ("lib.make.Kind", None, "lib.make.Kind", False),  # through no module
+        ("there.Kind", None, "there.Kind", False),  # through nothing the file binds
+        ("<class 'lib.Kind'>", None, "<class 'lib.Kind'>", False),  # no expression: `hinted`'s to read
+    ],
+)
+def test_a_name_through_a_stub_that_doesnt_reexport_it_is_no_hint(
+    tmp_path: Path,
+    shown: str,
+    offered: Offered | None,
+    kept: str | None,
+    *,
+    edited: bool,
+) -> None:
+    """A stub's `from m import X` makes `X` no attribute of it to a type checker: `lib.X` names nothing.
+
+    Beside another hint with an edit: a file's hints are looked at only where one offers something.
+    """
+    catalog: project.Index
+    use: Path
+    catalog, use = _stubbed(tmp_path)
+    other: tuple[int, int] = (2, 1)
+    edits: dict[tuple[int, int], Offered] = (
+        {other: _KIND} if offered is None else {other: _KIND, _AT: offered}
+    )
+    hints: tuple[Hints, ...] = (Hints(_PYREFLY, {_AT: shown, other: "Kind"}, edits),)
+    found: Hints = offers.vetted(catalog, use, hints)[0]
+    assert found.types == ({other: "Kind"} if kept is None else {_AT: kept, other: "Kind"})
+    assert found.offered == ({other: _KIND, _AT: offered} if edited else {other: _KIND})

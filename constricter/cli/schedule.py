@@ -4,10 +4,12 @@ A component (files calling each other's functions) is checked once all it comes 
 knowing what their functions return; then, while their `return`s change what its files import, its
 files are checked again, up to `CYCLE_ROUNDS` times, before it settles; each resumes its last check
 (see `checker._resumed`), which is kept till then. With worker processes, a component starts as
-soon as it can, rather than in lockstep with the others.
+soon as it can, rather than in lockstep with the others, each file by whichever worker is free the
+first time and by that worker from then on.
 """
 
 import contextlib
+import heapq
 import pickle
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -17,7 +19,7 @@ from typing import Final, NamedTuple, cast
 from constricter.cli import collecting
 from constricter.cli.reading import READ_ERRORS, read_text
 from constricter.cli.runs import CheckRun, CoverageRun, FileRun, shifted
-from constricter.cli.workers import Again, Answering, Asked, File, Told, Workers, first_done
+from constricter.cli.workers import Again, Answering, Asked, File, Telling, Told, Workers, first_done
 from constricter.empty import Empty
 from constricter.fix.core.known import Hints, Observed, Outside, Returns
 from constricter.fix.index import (
@@ -26,7 +28,7 @@ from constricter.fix.index import (
     order,
     project,
 )
-from constricter.fix.index.across import outside
+from constricter.fix.index.across import outside, whole
 from constricter.fix.index.modules import Memo
 from constricter.rules import checker
 from constricter.source import parsed
@@ -272,6 +274,8 @@ def checked(
       What each file found, and the index, with what their functions return.
 
     """
+    # Before the order is planned: the workers take the index while this process plans.
+    telling: Telling = [] if pool is None else pool.telling(know, sent(known[0]))
     planned: _Planned = _Planned(paths, known[0], known[1], rounds)
     if pool is None:
         component: int
@@ -281,7 +285,7 @@ def checked(
             for at in planned.forgotten(component):
                 forget_kept(planned.paths[at])
     else:
-        _Pooled(planned, check, pool).run()
+        _Pooled(planned, check, pool).run(telling)
     runs: list[FileRun] = [planned.runs.get(at) or planned.earlier.kept[at] for at in range(len(paths))]
     return runs, planned.modules
 
@@ -368,8 +372,32 @@ def sent(modules: project.Index) -> bytes:
 
 
 def know(index: Told) -> None:
-    """Take the index (see `sent`), in a worker process: what it works its files' `Outside` out from."""
+    """Take the index (see `sent`), in a worker process: what it works its files' `Outside` out from.
+
+    And work out what every file asks of it whole (`across.whole`): the worker's first check would,
+    a third of a second on the standard library that everything after its file in the order waited
+    on, where being told takes none of the round (see `checked`).
+    """
     _WORKER.modules = cast("project.Index", pickle.loads(index))._replace(memo=Memo())
+    whole(_WORKER.modules)
+
+
+def rechecking(names: frozenset[str]) -> bytes:
+    """Pickle the modules a check may check again (see `order.Plan.rechecked`), for the workers.
+
+    Returns:
+      Them, as `recheck` takes them.
+
+    """
+    return pickle.dumps(names, pickle.HIGHEST_PROTOCOL)
+
+
+def recheck(names: Told) -> None:
+    """Take the modules a check may check again (see `rechecking`), in a worker process.
+
+    The index it was told (`know`) is the one before the order was planned.
+    """
+    _WORKER.modules = _WORKER.modules._replace(rechecked=cast("frozenset[str]", pickle.loads(names)))
 
 
 def forget() -> None:
@@ -411,16 +439,18 @@ def check_asked(check: Callable[[Path, Outside], FileRun], asked: Asked) -> list
     return found
 
 
-class _Pooled:
+class _Pooled:  # pylint: disable=too-many-instance-attributes
     """Checking files in the workers, in `order.plan`'s order: each component once all it follows settle.
 
-    Each worker has the index, and works out what its files know from outside as it reaches them:
-    it's told what the checked modules' functions return since it was last asked, and which of its
-    files' kept checks to forget (`_News`).
+    A file no worker has checked goes to whichever is free, one at a time, those the longest chain
+    of components waits on first (`urgency`); from then on it's that worker's (`Workers.owner`),
+    which keeps its check for a resume. Each worker has the index, and works out what its files
+    know from outside as it reaches them: it's told what the checked modules' functions return
+    since it was last asked, and which of its files' kept checks to forget (`_News`).
     """
 
     def __init__(self, planned: _Planned, check: Callable[[Path, Outside], FileRun], pool: Workers) -> None:
-        """Plan the order: what each component waits for, and what follows it."""
+        """Plan the order: what each component waits for, what follows it, and how much waits on it."""
         self.planned: _Planned = planned
         self.check: Callable[[Path, Outside], FileRun] = check
         self.pool: Workers = pool
@@ -434,12 +464,30 @@ class _Pooled:
                 self.followers[callee].append(component)
         self.left: list[int] = [0] * len(planned.plan.components)  # each component's files being checked
         self.found: dict[int, dict[int, FileRun]] = {}  # what they've found so far
-        self.active: dict[Answering, list[int]] = {}  # what each worker is checking
+        self.active: dict[Answering, tuple[int, list[int]]] = {}  # each busy worker, and what it's checking
         self.news: _News = _News([], [0] * len(pool.shares), [[] for _ in pool.shares])
+        self.free: set[int] = set(range(len(pool.shares)))  # the workers checking nothing
+        # Each worker's own files to check, a batch at a time, and those no worker has yet: a heap,
+        # the most urgent first.
+        self.own: list[list[tuple[int, int, Again]]] = [[] for _ in pool.shares]
+        self.ready: list[tuple[int, int]] = []
+        # The bytes of each component's longest chain of followers, itself first, a component by
+        # its largest file: components come callees first, so a follower is always a later one.
+        self.urgency: list[int] = [0] * len(planned.plan.components)
+        for component in reversed(range(len(self.urgency))):
+            self.urgency[component] = max(pool.size(at) for at in planned.plan.components[component]) + max(
+                (self.urgency[follower] for follower in self.followers[component]),
+                default=0,
+            )
 
-    def run(self) -> None:
-        """Check every file: start what waits for nothing, then whatever each answer lets start."""
-        self.pool.tell(know, sent(self.planned.modules))
+    def run(self, telling: Telling) -> None:
+        """Check every file: start what waits for nothing, then whatever each answer lets start.
+
+        `telling`: the workers taking the index as it was before the order was planned (see `know`),
+        which they're told the rest of here (`recheck`).
+        """
+        self.pool.wait(telling)
+        self.pool.tell(recheck, rechecking(self.planned.modules.rechecked))
         self.submit(
             [
                 at
@@ -449,19 +497,25 @@ class _Pooled:
             ],
             again=False,
         )
+        self._hand_out()
         done: set[Answering]
         for done in iter(self._done, None):
             first: list[int] = []
             again: list[int] = []
             future: Answering
             for future in done:
+                worker: int
+                files: list[int]
+                worker, files = self.active.pop(future)
+                self.free.add(worker)
                 at: int
                 run: FileRun | None
-                for at, run in zip(self.active.pop(future), future.result(), strict=True):
+                for at, run in zip(files, future.result(), strict=True):
                     todo: tuple[list[int], bool] = self._answered(at, run)
                     (again if todo[1] else first).extend(todo[0])
             self.submit(first, again=False)
             self.submit(again, again=True)
+            self._hand_out()
 
     def _done(self) -> set[Answering] | None:
         """Wait for a worker's answer.
@@ -473,39 +527,43 @@ class _Pooled:
         return first_done(self.active) if self.active else None
 
     def submit(self, files: Sequence[int], *, again: bool) -> None:
-        """Start checking `files` (by index), each by its worker.
+        """Queue `files` (by index) to check: each for its worker, or for any where none has it yet.
 
         `again`: only those whose imports return something else now. Otherwise a kept file (see
         `checked`) only if it knows anything else from outside now.
         """
-        if not files:
-            return
-        paths: Sequence[Path] = self.planned.paths
         kept: Mapping[int, FileRun] = self.planned.earlier.kept
-        wanted: frozenset[int] = frozenset(files)
-        worker: int
-        share: list[int]
-        for worker, share in enumerate(self.pool.shares):
-            mine: list[int] = [at for at in share if at in wanted]
-            each: list[int]
-            how: Again
-            for each, how in (
-                [(mine, Again.RETURNED)]
-                if again
-                else [
-                    ([at for at in mine if at not in kept], Again.NO),
-                    ([at for at in mine if at in kept], Again.OUTSIDE),
-                ]
-            ):
-                if each:
-                    given: list[File] = [
-                        (paths[at], self.planned.hints_of(at).get(paths[at], ())) for at in each
-                    ]
-                    asked: Asked = (given, self.news.since(worker), how, self.news.forgotten(worker))
-                    self.active[self.pool.ask(worker, check_asked, self.check, asked)] = each
         at: int
         for at in files:
-            self.left[self.planned.plan.of[at]] += 1
+            component: int = self.planned.plan.of[at]
+            self.left[component] += 1
+            worker: int | None
+            if (worker := self.pool.owner(at)) is None:
+                heapq.heappush(self.ready, (-self.urgency[component], at))
+            else:
+                how: Again = Again.RETURNED if again else Again.OUTSIDE if at in kept else Again.NO
+                heapq.heappush(self.own[worker], (-self.urgency[component], at, how))
+
+    def _hand_out(self) -> None:
+        """Ask each free worker for its next files: its own next batch, else the most urgent file none has."""
+        paths: Sequence[Path] = self.planned.paths
+        worker: int
+        for worker in sorted(self.free):
+            each: list[int]
+            how: Again
+            if self.own[worker]:
+                at: int
+                _, at, how = heapq.heappop(self.own[worker])
+                each = [at]
+            elif self.ready:
+                each, how = [heapq.heappop(self.ready)[1]], Again.NO
+                self.pool.claim(each[0], worker)
+            else:
+                continue
+            self.free.discard(worker)
+            given: list[File] = [(paths[at], self.planned.hints_of(at).get(paths[at], ())) for at in each]
+            asked: Asked = (given, self.news.since(worker), how, self.news.forgotten(worker))
+            self.active[self.pool.ask(worker, check_asked, self.check, asked)] = (worker, each)
 
     def _answered(self, at: int, run: FileRun | None) -> tuple[list[int], bool]:
         """Record what file `at` found (`None`: left unchecked); its component's round done, settle it.
@@ -529,7 +587,7 @@ class _Pooled:
                 return list(self.planned.plan.components[component]), True
         gone: int
         for gone in self.planned.forgotten(component):
-            self.news.gone[self.pool.worker(gone)].append(self.planned.paths[gone])
+            self.news.gone[self.pool.owners[self.planned.paths[gone]]].append(self.planned.paths[gone])
         started: list[int] = []
         follower: int
         for follower in self.followers[component]:

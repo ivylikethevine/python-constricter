@@ -388,3 +388,96 @@ def test_a_package_declaring_no_types_is_followed_for_its_bases(
         "helped: int = self.helper()",  # the untyped package's own annotation: a guess (`declared`)
         "gone = self.id()",
     ]
+
+
+_HELPERS: Final = "def make(q):\n    return q\n"
+_CONTROLLERS: Final = """
+from web.helpers import make
+
+
+def local(q):
+    return q
+
+
+class Root:
+    @property
+    def mixins(self):
+        return 1
+
+
+class Base(Root):
+    declared: int
+
+    def __init__(self, q, other) -> None:
+        self.db = make(q)
+        self.own = local(q)
+        self.declared = make(q)
+        self.typed = int(q)
+        self.made = make(q)()
+        other.far = make(q)
+
+    @property
+    def repos(self):
+        return make(1)
+
+    @property
+    def hidden(self):
+        return 1
+
+    @property
+    def typed_too(self) -> int:
+        return 1
+
+
+class Plain:
+    pass
+
+
+class Twice:
+    @property
+    def first(self):
+        return 1
+
+
+class Twice:
+    pass
+"""
+_USERS: Final = """
+from web.controllers import Base, Plain, Twice
+
+
+class Mid(Base):
+    hidden: int = 1
+
+
+class Controller(Mid):
+    pass
+
+
+class Bare(Plain, Twice):
+    pass
+
+
+class Alone:
+    pass
+
+
+class Loop(Loop):
+    pass
+"""
+_UNSEEN: Final = frozenset({"repos", "db", "own", "mixins"})
+
+
+def test_a_class_takes_what_no_checker_types_from_another_files_bases(tmp_path: Path) -> None:
+    """A base's properties declaring no return and stored calls, less what a class before it binds."""
+    web: Path = tmp_path / "web"
+    web.mkdir()
+    name: str
+    text: str
+    for name, text in (("__init__", ""), ("helpers", _HELPERS), ("controllers", _CONTROLLERS)):
+        _ = (web / f"{name}.py").write_text(textwrap.dedent(text), encoding=UTF8, newline="\n")
+    users: Path = tmp_path / "users.py"
+    _ = users.write_text(textwrap.dedent(_USERS), encoding=UTF8, newline="\n")
+    catalog: project.Index = project.index(sorted(tmp_path.rglob(_PY_GLOB)))
+    assert beyond.unseen(catalog, users) == {"Mid": _UNSEEN, "Controller": _UNSEEN}
+    assert not beyond.unseen(catalog, tmp_path / "missing.py")

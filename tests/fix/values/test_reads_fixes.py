@@ -5,6 +5,8 @@ import textwrap
 from pathlib import Path
 from typing import Final, TypeAlias
 
+import pytest
+
 from constricter import Checks, FixPolicy, Offence, check_source
 from constricter.cli import command as cli
 from constricter.fix.core.known import Classes, Outside
@@ -282,6 +284,9 @@ def test_typed_reads_only_named_members() -> None:
         "Machine": reads.Members(frozenset({"go", "halt", "__class__"}), frozenset()),
     }
     assert reads.typed(ast.walk(tree), ["p", "q"], classes) == {"p": "Machine"}
+    # No class with them, and a table that says nothing of bases: no second look.
+    unplugged: ast.Module = ast.parse("p.go; p.unplugged")
+    assert not reads.typed(ast.walk(unplugged), ["p"], classes)
 
 
 def test_a_class_another_checked_file_defines() -> None:
@@ -456,6 +461,235 @@ def test_the_cli_types_by_another_files_unannotated_class(tmp_path: Path) -> Non
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--extend-select=LVA015", str(tmp_path)])
     fixed: str = app.read_text(encoding=UTF8)
     assert _SHOW in fixed
+
+
+_STREAMS: Final = """
+class Stream:
+    def open(self):
+        return 1
+
+    def close(self):
+        return 2
+"""
+_BUFFERED: Final = """
+from streams import Stream
+
+
+class Buffered(Stream):
+    def flush(self):
+        return 3
+
+    def tell(self):
+        return 4
+
+
+class Tagged(Stream):
+    def tell(self):
+        return 5
+"""
+_LINED: Final = """
+from buffered import Buffered
+
+
+class Lined(Buffered):
+    def tell(self):
+        return 6
+"""
+_RUN: Final = """
+from buffered import Buffered, Tagged
+from lined import Lined
+from streams import Stream
+
+
+def one(stream) -> None:
+    a = stream.open()
+    b = stream.close()
+
+
+def two(wide) -> None:
+    c = wide.flush()
+    d = wide.close()
+
+
+def three(either) -> None:
+    e = either.tell()
+    g = either.close()
+"""
+_RAN: Final = (
+    "def one(stream: Stream) -> None:",
+    "def two(wide: Buffered) -> None:",
+    "def three(either) -> None:",
+)
+
+
+def test_the_cli_types_by_a_class_that_has_what_is_read_through_another_files_base(tmp_path: Path) -> None:
+    """Where no class has it all by its own file: `Buffered` has `flush`, and `Stream`'s `close`.
+
+    So has `Lined` under it in a third file, which leaves `Buffered`, the one above. Not where two
+    apart have it so (`Buffered` and `Tagged`): nothing says which. A class with it all by its own
+    file is taken as before, whatever its subclasses have through it.
+    """
+    name: str
+    text: str
+    files: tuple[tuple[str, str], ...] = (
+        ("streams", _STREAMS),
+        ("buffered", _BUFFERED),
+        ("lined", _LINED),
+        ("app", _RUN),
+    )
+    for name, text in files:
+        _ = (tmp_path / f"{name}.py").write_text(textwrap.dedent(text), encoding=UTF8)
+    _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--extend-select=LVA015", str(tmp_path)])
+    fixed: str = (tmp_path / "app.py").read_text(encoding=UTF8)
+    assert [line for line in fixed.splitlines() if line.startswith("def ")] == [*_RAN]
+
+
+_SHAPES: Final = """
+class Shape:
+    def area(self):
+        return 1
+
+    def edges(self):
+        return 2
+
+    def label(self):
+        return "shape"
+
+
+class Blob:
+    def area(self):
+        return 3
+
+    def label(self):
+        return "blob"
+"""
+_SQUARES: Final = """
+from shapes import Shape
+
+
+class Square(Shape):
+    def area(self):
+        return 5
+
+    def edges(self):
+        return 4
+
+    def side(self):
+        return 6
+
+
+class Tile(Square):
+    def area(self):
+        return 7
+
+    def side(self):
+        return 8
+
+    def grout(self):
+        return 9
+"""
+_DRAW: Final = """
+from shapes import Blob, Shape
+from squares import Square, Tile
+
+
+class Stamp(Tile):
+    def area(self):
+        return 10
+
+    def side(self):
+        return 11
+
+
+def base(shape) -> None:
+    a = shape.area()
+    b = shape.edges()
+
+
+def middle(square) -> None:
+    c = square.area()
+    d = square.side()
+
+
+def apart(thing) -> None:
+    e = thing.area()
+    f = thing.label()
+"""
+_DRAWN: Final = (
+    "def base(shape: Shape) -> None:",
+    "def middle(square: Square) -> None:",
+    "def apart(thing) -> None:",
+)
+
+
+def test_the_cli_takes_the_class_every_other_with_what_is_read_is_under(tmp_path: Path) -> None:
+    """A base in one file and its subclasses in others all bind what's read: the base is the type.
+
+    `Shape`, which `Square` and `Tile` are under, each binding `area` and `edges` anew; `Square`
+    for `area` and `side`, which `Tile` and the file's own `Stamp` bind too. Not where a class
+    apart has it as well: `Blob`, with `Shape`'s `area` and `label`, is under neither.
+    """
+    name: str
+    text: str
+    for name, text in (("shapes", _SHAPES), ("squares", _SQUARES), ("app", _DRAW)):
+        _ = (tmp_path / f"{name}.py").write_text(textwrap.dedent(text), encoding=UTF8)
+    _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--extend-select=LVA015", str(tmp_path)])
+    fixed: str = (tmp_path / "app.py").read_text(encoding=UTF8)
+    assert [line for line in fixed.splitlines() if line.startswith("def ")] == [*_DRAWN]
+
+
+_DECLARED: Final = """
+class Shape:
+    width: int = 0
+
+    def area(self) -> int:
+        return 1
+
+    def edges(self) -> int:
+        return 2
+"""
+_RESTING: Final = "fix '"  # how `--show-fixes` starts a fix's line, before its name
+_COPIED: Final = """
+from shapes import Shape
+
+
+def first(shape) -> None:
+    kept = shape.area()
+    wide = shape.width
+    print(kept, wide, shape.edges())
+"""
+_LIKELY_ALONE: Final = """
+from shapes import Shape
+
+
+def first(shape) -> None:
+    kept: int = shape.area()
+    wide = shape.width
+    print(kept, wide, shape.edges())
+"""
+
+
+def test_what_rests_on_a_read_parameter_lists_reads_among_its_kinds(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """What's computed from a parameter typed by its reads lists `reads` too: a set of its own.
+
+    `method` with `reads` is a likely set, `attribute` with it isn't, and the parameter's own
+    guess isn't: `--likely` writes the first and leaves the others.
+    """
+    _ = (tmp_path / "shapes.py").write_text(textwrap.dedent(_DECLARED), encoding=UTF8)
+    app: Path = tmp_path / "app.py"
+    _ = app.write_text(textwrap.dedent(_COPIED), encoding=UTF8)
+    _ = cli.main(["--show-fixes", "--unsafe-fixes", "--extend-select=LVA015", str(tmp_path)])
+    shown: list[str] = [line for line in capsys.readouterr().out.splitlines() if _RESTING in line]
+    assert [line.rpartition(" [")[2] for line in shown] == [
+        "reads] (a guess: --unsafe-fixes)",
+        "method, reads] (a guess: --likely)",
+        "attribute, reads] (a guess: --unsafe-fixes)",
+    ]
+    _ = cli.main(["--fix", "--likely", "-q", "--extend-select=LVA015", str(tmp_path)])
+    assert app.read_text(encoding=UTF8) == textwrap.dedent(_LIKELY_ALONE)
 
 
 def test_a_news_first_parameter_is_the_class_not_what_its_reads_say() -> None:

@@ -16,7 +16,12 @@ does. `--show-fixes` marks a likely guess `(a guess: --likely)`, `--format=json`
 
 A guess is likely by its mechanisms alone: the whole set `--show-fixes` lists in brackets
 (`[constructor, rebound]`) is one of the sets below, `constricter.offences.LIKELY`. Not by any one
-of them: `rebound` with `constructor` is likely, with `copy` it isn't.
+of them: `rebound` with `constructor` is likely, with `copy` it isn't. The set is the fix's own
+value's, and not what a guessed name in it rests on, but for a parameter typed by its callers, by
+what its function reads of it or by its name (`callers`, `reads`, `named`), which no set holds:
+`kept = shape.copy()` on a `shape` typed by its reads is `[method, reads]`, a set of its own,
+likely or not by its own measure. A name typed only once its scope is read whole (a container
+filled later, a name bound again) lists all that its values rest on.
 
 What rests on a likely guess and on no other is certain once that guess is declared:
 `--fix --likely` checks a file again in the same run once it has written a guess there, and indexes
@@ -44,6 +49,11 @@ A set of mechanisms is likely where all three hold:
 1. a traced test could tell of at least 20 of its guesses;
 2. more than 95% of those held;
 3. fewer than 0.1 of each 100 of its guesses a type checker read were blamed for an error.
+
+An error isn't blamed on a guess whose every traced value held to the annotation: the annotation
+is what the value was, so the error was in the code before it, and typing the name surfaced it.
+Those are counted apart, as exposed (`scripts/guess_report.py`), and the tables below, read before
+that count, have them among the blamed.
 
 95% and not the certain fixes' own share, which is higher: another corpus brings classes and test
 doubles these packages don't have, and a set is to stay likely on it.
@@ -201,6 +211,23 @@ leaves; `copy+loop` (0.39 blamed per 100) and `comprehension+constructor` (87.1%
 short. 70 sets pass, 45,848 of the 61,180 guesses (74.9%); 14 more in `LIKELY` have fewer than 20
 told there, and stay.
 
+And by the mega run of 2026-12-25 (`mega-12-25-2026-2245`, 72,686 guesses in 53 packages), four
+sets that pass the three bars there, each resting on a parameter typed by what its function reads
+of it: the first run where what's computed from one lists `reads`.
+
+| Mechanisms                  | Guesses | Packages | Checked | Blamed | Told | Held |  Share |
+| --------------------------- | ------: | -------: | ------: | -----: | ---: | ---: | -----: |
+| `method+reads`              |      98 |        9 |      86 |      0 |   83 |   81 |  97.6% |
+| `constructor+reads`         |      52 |        8 |      33 |      0 |   34 |   34 | 100.0% |
+| `reads+returned`            |      50 |        9 |      37 |      0 |   48 |   46 |  95.8% |
+| `documented+reads+returned` |      25 |        3 |      24 |      0 |   20 |   20 | 100.0% |
+
+`reads` alone, the parameter's own annotation, isn't one of them. On the same run `loop+method`
+leaves `LIKELY`, short of the share by the guesses that list `reads` now (38 guesses, 19 of 20
+told held, 95.0%, where the bar is more); `attribute+unpack` (23, all 17 told held) has fewer than
+20 told there for the same reason, and stays, as the sets short of that count alone do. 91 sets
+pass, 51,644 of the 72,686 guesses (71.1%).
+
 ## What isn't likely
 
 Short of a bar, with what it missed:
@@ -243,13 +270,16 @@ A checker's hint (`--infer-with`) is read on the union's step, where the witness
 checker's annotation for a binding (`scripts/guess_report.py --step infer-union`). On the mega
 run of 2026-11-06 (`mega-11-06-2026-0441`) a hint two or more checkers give alike passed the three
 bars; on that of 2026-11-16 (`mega-11-16-2026-1443`), each checker reading the corpus's own
-environment, it fails the blamed one, and isn't in `LIKELY`. One checker's alone, or a traced type
-(`--infer-from`), never passed.
+environment, it failed the blamed one, and left `LIKELY`. On that of 2026-12-25
+(`mega-12-25-2026-2245`), the first where a guess whose every traced value held isn't blamed for
+the error typing it surfaced (5 such, counted apart), it passes the three again and is back: 0.07
+blamed in each 100 checked. One checker's alone, or a traced type (`--infer-from`), never passed.
 
 | Mechanisms       | Run   | Guesses | Packages | Checked | Blamed |   Told |   Held |  Share |
 | ---------------- | ----- | ------: | -------: | ------: | -----: | -----: | -----: | -----: |
 | `agreed+checker` | 11-06 |  14,445 |       42 |  10,081 |      8 |  9,149 |  8,959 |  97.9% |
 | `agreed+checker` | 11-16 |  18,144 |       49 |  12,659 |     17 | 11,226 | 10,790 |  96.1% |
+| `agreed+checker` | 12-25 |  14,571 |       53 |   9,702 |      7 |  8,793 |  8,650 |  98.4% |
 | `checker`        | 11-06 |  11,612 |       42 |   8,207 |     75 |  6,434 |  5,689 |  88.4% |
 | `traced`         | 11-06 |   3,140 |       19 |   2,074 |      4 |    162 |    162 | 100.0% |
 

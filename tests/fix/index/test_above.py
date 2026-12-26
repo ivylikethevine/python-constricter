@@ -412,3 +412,67 @@ def test_an_installed_class_that_declares_its_types_ends_the_line(
         "generic": None,  # its parameters aren't read
         "untyped": None,
     }
+
+
+_FAR: Final = """
+class Far:
+    def far(self) -> int:
+        return 1
+
+    def keys(self) -> int:
+        return 1
+"""
+_TABLES: Final = """
+from pkg.far import Far
+
+def make():
+    return dict
+
+class Table(dict, Far):
+    pass
+
+class Front(Far, dict):
+    pass
+
+class Failed(ValueError, Far):
+    pass
+
+list = make()
+
+class Shadowed(list, Far):
+    pass
+"""
+_WIDE: Final = """
+from pkg.tables import Failed, Front, Shadowed, Table
+
+class Wide(Table):
+    def run(self) -> None:
+        mine = self.far()
+        print(mine)
+
+def f(table: Table, wide: Wide, front: Front, failed: Failed, shadowed: Shadowed) -> None:
+    far = table.far()
+    own = table.keys()
+    under = wide.far()
+    first = front.keys()
+    raised = failed.far()
+    unseen = shadowed.far()
+    print(far, own, under, first, raised, unseen)
+"""
+
+
+def test_a_builtin_base_in_another_file_is_passed_for_what_no_builtin_has(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A base in a third file, after `dict` or an exception: what the builtin has itself stays its own."""
+    written.package(tmp_path, (("__init__", ""), ("far", _FAR), ("tables", _TABLES), ("use", _WIDE)))
+    assert written.fixes(tmp_path, capsys) == {
+        "mine": "int",
+        "far": "int",
+        "own": None,  # `dict`'s, which comes first
+        "under": "int",
+        "first": "int",  # `Far` comes before `dict`
+        "raised": "int",
+        "unseen": None,  # the module binds `list` itself: out of sight
+    }

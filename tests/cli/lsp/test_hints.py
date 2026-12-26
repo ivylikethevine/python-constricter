@@ -671,13 +671,13 @@ def test_infer_with_is_a_setting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     assert Options.parse([]).infer_with == (checker, _CHECKER)  # each once, as `--infer-with` gives it
     assert Options.parse(["--infer-with", "basedpyright, ty,basedpyright"]).infer_with == (_CHECKER, checker)
     wrong: str
-    for wrong in ('"mypy"', '["ty", "mypy"]', "[]", "1"):
+    for wrong in ('"pytype"', '["ty", "pytype"]', "[]", "1"):
         _ = pyproject.write_text(f"[tool.constricter]\ninfer-with = {wrong}\n", encoding=UTF8)
         with pytest.raises(SystemExit):
             _ = Options.parse([])
     pyproject.unlink()
     with pytest.raises(SystemExit):
-        _ = Options.parse(["--infer-with", "ty,mypy"])
+        _ = Options.parse(["--infer-with", "ty,pytype"])
 
 
 @pytest.mark.skipif(shutil.which(_LANGSERVER) is None, reason=_NOT_INSTALLED)

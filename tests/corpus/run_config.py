@@ -123,7 +123,7 @@ LIKELY: Final = "likely"
 UNSAFE: Final = "unsafe"
 # Each fix a run can make on a copy, and the options that make it beside `--fix`.
 FIXES: Final = {CERTAIN: (), LIKELY: ("--likely",), UNSAFE: ("--unsafe-fixes",)}
-CHECKERS: Final = ("basedpyright", "ty", "pyrefly")  # what `--infer-with` can start
+CHECKERS: Final = ("basedpyright", "ty", "pyrefly", "mypy")  # what `--infer-with` can ask
 WHOLE: Final = 100  # a share's percent of the whole machine
 _KEYS: Final = {
     "run": {

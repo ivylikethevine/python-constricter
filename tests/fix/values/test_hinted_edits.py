@@ -10,7 +10,7 @@ from constricter import Checks, Offence, check_source
 from constricter.fix.core import fixes
 from constricter.fix.core.known import Hints, Known, Offered, Outside
 from constricter.fix.values.hinted import type_alias
-from constricter.offences import FixPolicy
+from constricter.offences import UNSEEN, FixPolicy
 from tests.fix.values.hinting import AGREED_BY_THREE, CHECKER, DEFAULT, PYREFLY, TY, checked, hinted_fixes
 
 
@@ -448,6 +448,207 @@ def test_a_hint_resting_on_a_call_of_a_function_declaring_no_return_is_marked() 
     }
 
 
+_GUESSED: Final = """
+def make(q):
+    return q
+
+
+def f(q) -> None:
+    repos: Repos = make(q)
+    group = repos.groups.get(q)
+    own: Repos = make(q)
+    other = own.groups.get(q)
+"""
+
+
+def test_a_hint_read_through_a_name_an_earlier_round_guessed_is_marked() -> None:
+    """A checker reads through the annotation as a declaration; one the file had is its author's."""
+    ends: dict[str, tuple[int, int]] = {"group": (8, 9), "other": (10, 9)}
+    types: dict[tuple[int, int], str] = dict.fromkeys(ends.values(), "int")
+    guessed: frozenset[tuple[int, str]] = frozenset({(7, "repos")})
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_GUESSED),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(CHECKER, types, guessed=guessed),)),
+    )
+    marked: dict[str, bool] = {
+        o.name: UNSEEN in o.edit.kinds for o in offences if o.edit is not None and o.name in ends
+    }
+    assert marked == {"group": True, "other": False}
+
+
+_RAISED: Final = """
+from typing import Generic, TypeVar
+
+Output = TypeVar("Output")
+
+
+class Runs(Generic[Output]):
+    def retried(self, q) -> None:
+        first = q.first()
+        cause = q.first()
+        kept = q.first()
+        plain = q.first()
+        if q:
+            raise first
+        if kept:
+            raise ValueError from cause
+        raise plain
+"""
+
+
+def test_a_hint_naming_a_type_variable_for_a_name_the_function_raises_is_no_fix() -> None:
+    """A type variable narrowed to an exception is printed as the variable; raised, or as the cause."""
+    ends: dict[str, tuple[int, int]] = {"first": (9, 13), "cause": (10, 13), "kept": (11, 12)}
+    types: dict[tuple[int, int], str] = {**dict.fromkeys(ends.values(), "Output"), (12, 13): "ValueError"}
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_RAISED),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(CHECKER, types),)),
+    )
+    assert {o.name: o.fix for o in offences if o.name in {*ends, "plain"}} == {
+        "first": None,
+        "cause": None,
+        "kept": "Output",
+        "plain": "ValueError",
+    }
+
+
+_UNSEEN_MEMBERS: Final = """
+import other
+from functools import cached_property
+
+
+def make(q):
+    return q
+
+
+class Base:
+    @property
+    def repos(self):
+        return make(1)
+
+    @property
+    def typed(self) -> int:
+        return 1
+
+    @property
+    def hidden(self):
+        return 1
+
+    def method(self):
+        return 1
+
+
+class Mid(Base):
+    hidden: int = 1
+    declared: int
+
+    def __init__(self, q) -> None:
+        self.db = make(q)
+        self.declared = make(q)
+        self.plain = q
+
+
+class Side(other.Thing):
+    @property
+    def late(self):
+        return 1
+
+
+class Controller(Mid, Side, Missing):
+    @cached_property
+    def repo(self):
+        return self.repos.groups
+
+    def run(self, q) -> None:
+        a = self.repos.groups.get(q)
+        b = self.repo.get(q)
+        c = self.db.users.get(q)
+        d = self.late.get(q)
+        e = self.typed.get(q)
+        f = self.hidden.get(q)
+        g = self.declared.get(q)
+        h = self.plain.get(q)
+        i = self.method.get(q)
+        j = q.repos.get(q)
+
+
+class Loop(Loop):
+    def run(self, q) -> None:
+        k = self.repos.get(q)
+"""
+
+
+def test_a_hint_resting_on_a_property_declaring_no_return_is_marked() -> None:
+    """Read on `self`: the class's own or a base's in the module, and an attribute stored from such a call."""
+    names: str = "abcdefghijk"
+    lines: list[str] = textwrap.dedent(_UNSEEN_MEMBERS).splitlines()
+    ends: dict[str, tuple[int, int]] = {
+        name: (at, line.index(f" {name} = ") + 2)
+        for at, line in enumerate(lines, 1)
+        for name in names
+        if f" {name} = self." in line or f" {name} = q." in line
+    }
+    types: dict[tuple[int, int], str] = dict.fromkeys(ends.values(), "int")
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_UNSEEN_MEMBERS),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(TY, types), Hints(CHECKER, types))),
+    )
+    marked: dict[str, bool] = {
+        o.name: UNSEEN in o.edit.kinds for o in offences if o.edit is not None and o.name in ends
+    }
+    assert marked == {
+        "a": True,  # `Base`'s property, two classes up
+        "b": True,  # its own `cached_property`
+        "c": True,  # `Mid` stores `make(q)` in it
+        "d": True,  # `Side`'s, whose own base is out of the module
+        "e": False,  # declared
+        "f": False,  # `Mid` binds it before `Base`'s property
+        "g": False,  # declared in `Mid`'s body, whatever is stored
+        "h": False,
+        "i": False,  # a method, not a property
+        "j": False,  # not on `self`
+        "k": False,  # a class under itself has none
+    }
+
+
+_UNSEEN_ABOVE: Final = """
+import other
+
+
+class Controller(other.Base):
+    def run(self, q) -> None:
+        a = self.repos.get(q)
+        b = self.plain.get(q)
+"""
+
+
+def test_a_hint_resting_on_another_files_bases_property_is_marked() -> None:
+    """What the index says a class reads on `self` of a base in another checked file, and nothing else."""
+    lines: list[str] = textwrap.dedent(_UNSEEN_ABOVE).splitlines()
+    ends: dict[str, tuple[int, int]] = {
+        name: (at, line.index(f" {name} = ") + 2)
+        for at, line in enumerate(lines, 1)
+        for name in "ab"
+        if f" {name} = self." in line
+    }
+    types: dict[tuple[int, int], str] = dict.fromkeys(ends.values(), "int")
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_UNSEEN_ABOVE),
+        checks=Checks(all_scopes=True),
+        outside=Outside(
+            hints=(Hints(TY, types), Hints(CHECKER, types)),
+            unseen={"Controller": frozenset({"repos"}), "Gone": frozenset({"plain"})},
+        ),
+    )
+    marked: dict[str, bool] = {
+        o.name: UNSEEN in o.edit.kinds for o in offences if o.edit is not None and o.name in ends
+    }
+    assert marked == {"a": True, "b": False}
+
+
 _MISBINDS: Final = """
 from typing import TYPE_CHECKING
 
@@ -483,6 +684,76 @@ def test_a_hint_naming_a_variable_or_for_a_declared_name_is_no_fix() -> None:
         "context": None,
         "other": "int",
     }
+
+
+_HELD: Final = """
+class Parser:
+    pass
+
+
+_parser = Parser
+only = [_parser]
+both = (str, bytes)
+table = {"a": _parser}
+kinds = (int, 3)
+count = 3
+"""
+
+
+def test_a_hint_naming_what_its_display_holds_as_a_type_is_no_fix() -> None:
+    """A class a display holds, printed by the name it's read through, isn't its elements' type.
+
+    Basedpyright prints so a class object read through a name the module binds to the class; a
+    hint with a `type[...]` says which elements are classes, and is kept.
+    """
+    types: dict[tuple[int, int], str] = {
+        (7, 4): "list[_parser]",
+        (8, 4): "tuple[str, bytes]",
+        (9, 5): "dict[str, _parser]",
+        (10, 5): "tuple[type[int], int]",
+        (11, 5): "int",
+    }
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_HELD),
+        checks=Checks(all_scopes=True),
+        outside=Outside(hints=(Hints(TY, types),)),
+    )
+    assert {o.name: o.fix for o in offences if o.name in {"only", "both", "table", "kinds", "count"}} == {
+        "only": None,
+        "both": None,
+        "table": None,
+        "kinds": "tuple[type[int], int]",
+        "count": "int",
+    }
+
+
+_ALIASED: Final = """
+class Runs:
+    pass
+
+
+Application = type[Runs]
+
+
+def f(app: Application, pick) -> None:
+    instance = app()
+    maybe = app()
+    count = pick()
+"""
+
+
+def test_a_hint_naming_an_alias_of_a_class_type_for_a_calls_result_is_no_fix() -> None:
+    """A call's result printed by the alias its class was read through names the class, not the instance."""
+    types: dict[tuple[int, int], str] = {
+        (10, 12): "Application",
+        (11, 9): "Application | None",
+        (12, 9): "int",
+    }
+    offences: list[Offence] = check_source(
+        textwrap.dedent(_ALIASED),
+        outside=Outside(hints=(Hints(TY, types),)),
+    )
+    assert {o.name: o.fix for o in offences} == {"instance": None, "maybe": None, "count": "int"}
 
 
 _LATER: Final = """

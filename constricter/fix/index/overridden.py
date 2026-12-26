@@ -28,12 +28,12 @@ def overridden(catalog: Index, path: Path) -> dict[str, frozenset[str]]:
     target: Module | None
     if (target := module_at(catalog, path)) is None:
         return {}
-    under: dict[str, frozenset[str]] = _under(catalog)
+    bound: dict[str, frozenset[str]] = under(catalog)
     defined: dict[str, str] = {name: f"{target.name}{_DOT}{name}" for name in target.bases}
-    return {name: under[path] for name, path in defined.items() if under.get(path)}
+    return {name: bound[path] for name, path in defined.items() if bound.get(path)}
 
 
-def _under(catalog: Index) -> dict[str, frozenset[str]]:
+def under(catalog: Index) -> dict[str, frozenset[str]]:
     """Gather what each checked class's subclasses bind, once for the index.
 
     Returns:

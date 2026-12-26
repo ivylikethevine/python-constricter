@@ -1,0 +1,24 @@
+name: SARIF schema
+# The SARIF schema `tests/cli/test_output.py` validates a log against, kept in the Actions cache
+# under the SHA-256 the test pins, so a job fetches it from its host only where no run before did:
+# the host refuses when it's busy (HTTP 503), which failed a test leg. The test checks the file's
+# SHA-256 whatever gave it, and fetches it itself on a miss.
+description: Restore the SARIF schema the tests read from the Actions cache, and save it after a job that fetched it
+
+runs:
+  using: composite
+  steps:
+    # no pin read: a warning and no cache, the test fetching as it would with none
+    - id: pin
+      shell: bash
+      run: |
+        sha="$(grep -E '^SARIF_SCHEMA_SHA256' tests/cli/test_output.py | grep -oE '[0-9a-f]{64}' || true)"
+        [ -n "$sha" ] || echo "::warning::no SARIF_SCHEMA_SHA256 in tests/cli/test_output.py: the schema isn't cached"
+        echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+    # one archive for every runner's OS: a JSON file, read the same on each
+    - if: steps.pin.outputs.sha256 != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: local/sarif-2.1.0.json
+        key: sarif-schema-${{ steps.pin.outputs.sha256 }}
+        enableCrossOsArchive: true

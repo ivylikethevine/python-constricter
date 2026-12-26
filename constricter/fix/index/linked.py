@@ -120,9 +120,19 @@ def untyped(catalog: Index, path: Path) -> frozenset[str]:
     target: Module | None
     if (target := module_at(catalog, path)) is None:
         return frozenset()
+    return untyped_by(catalog, target)
+
+
+def untyped_by(catalog: Index, module: Module) -> frozenset[str]:
+    """Find the other checked files' functions `module` calls that declare no return (see `untyped`).
+
+    Returns:
+      Each, as the module spells its call.
+
+    """
     return frozenset(
         key
-        for key, defined in _unannotated_calls(catalog, target)
+        for key, defined in _unannotated_calls(catalog, module)
         if not defined[0].installed
         and defined[1] not in defined[0].returns
         and defined[1] not in defined[0].fixtures

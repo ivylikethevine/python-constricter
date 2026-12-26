@@ -28,6 +28,7 @@ _TYPE_CHECKING: Final = "TYPE_CHECKING"
 _PROPERTIES: Final = frozenset({"property", "cached_property"})
 _BOUND: Final = "bound"
 _STAR: Final = "*"
+_ALL: Final = "__all__"  # what a module lists its exports in
 _SELF: Final = "Self"  # a method returning its instance's own type
 _TYPE_OF: Final = frozenset({"type", "Type"})  # a class as a value: `type[T]`, `typing.Type[T]`
 _ANY_STR: Final = "AnyStr"  # `typing`'s type variable
@@ -96,6 +97,9 @@ class Declarations(NamedTuple):
     # the names in its bases' subscripts: generic if one is a type variable (see `installed`).
     bases: Mapping[str, frozenset[str]] = Empty()
     classes: Mapping[str, Class] = Empty()  # every class, for its methods
+    # What a stub's own imports bind without re-exporting it (`from m import X`, not `as X`, nor in
+    # its `__all__`): to a type checker no attribute of the module, so `mod.X` names nothing.
+    unexported: frozenset[str] = frozenset()
 
 
 def overloads(tree: ast.Module) -> dict[str, tuple[Signature, ...]]:
@@ -250,8 +254,11 @@ def kinds(tree: ast.Module, aliases: Collection[str]) -> Declarations | None:
     return Declarations({}, kept, variables, protocols) if kept or variables or protocols else None
 
 
-def declarations(tree: ast.Module) -> Declarations:
+def declarations(tree: ast.Module, *, stub: bool = False) -> Declarations:
     """Read a stub's declarations (see the module docstring).
+
+    `stub`: whether `tree` is a stub file's (`.pyi`), whose imports are re-exported only where it
+    says so (see `Declarations.unexported`); a source file's are, to mypy.
 
     Returns:
       Them.
@@ -288,6 +295,7 @@ def declarations(tree: ast.Module) -> Declarations:
         _exports(tree),
         bases,
         classes,
+        _unexported(tree) if stub else frozenset(),
     )
 
 
@@ -450,6 +458,61 @@ def _exports(tree: ast.Module) -> frozenset[str] | None:
     if listed is not None:
         return frozenset(listed)
     return None if starred else frozenset(name for name in names if not name.startswith("_"))
+
+
+def _unexported(tree: ast.Module) -> frozenset[str]:
+    """Name what a stub's top-level imports bind without re-exporting it (see `Declarations.unexported`).
+
+    `from m import X` and `import m.n as n`, as type checkers read a stub; not `from m import X as X`,
+    a name its `__all__` lists, or one anything else in the module binds, an import under an `if`
+    included: which binding a checker reads there, this can't say.
+
+    Returns:
+      Them; none after a `*` import, which may bring any of them in again, or where `__all__` is
+      anything but lists of strings.
+
+    """
+    hidden: set[str] = set()
+    kept: set[str] = set()
+    stmt: ast.stmt
+    value: ast.expr
+    for stmt in tree.body:
+        match stmt:
+            case ast.Import() | ast.ImportFrom():
+                if any(alias.name == _STAR for alias in stmt.names):
+                    return frozenset()
+                alias: ast.alias
+                for alias in stmt.names:
+                    (kept if alias.asname == alias.name else hidden).add(_bound_by(alias))
+            case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+                kept.add(stmt.name)
+            case (
+                ast.Assign(targets=[ast.Name(id="__all__")], value=ast.List() | ast.Tuple() as value)
+                | ast.AnnAssign(target=ast.Name(id="__all__"), value=ast.List() | ast.Tuple() as value)
+                | ast.AugAssign(target=ast.Name(id="__all__"), value=ast.List() | ast.Tuple() as value)
+            ) if len(_strings(value)) == len(value.elts):
+                kept.update(_strings(value))
+            case _:
+                under: list[ast.AST] = list(ast.walk(stmt))
+                if any(isinstance(node, ast.Name) and node.id == _ALL for node in under):
+                    return frozenset()
+                kept.update(
+                    node.id
+                    for node in under
+                    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+                )
+                kept.update(_bound_by(node) for node in under if isinstance(node, ast.alias))
+    return frozenset(hidden - kept)
+
+
+def _bound_by(alias: ast.alias) -> str:
+    """Name what one import's `alias` binds: its `as` name, or its module's first part (`import a.b`).
+
+    Returns:
+      It.
+
+    """
+    return alias.asname or alias.name.partition(".")[0]
 
 
 def _strings(value: ast.expr) -> list[str]:

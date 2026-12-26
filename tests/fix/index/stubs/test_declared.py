@@ -137,6 +137,29 @@ def test_exports() -> None:
     assert _read(source).exports == frozenset({"a", "c", "D", "e", "g"})
 
 
+@pytest.mark.parametrize(
+    ("source", "unexported"),
+    [
+        (
+            "from m import a, b as b, c as d\nimport e.f\nimport g.h as h\nimport i as i\n",
+            {"a", "d", "e", "h"},
+        ),
+        ("from m import a, b, c\n__all__ = ['a']\n__all__ += ('b',)\n", {"c"}),
+        ("from m import a, b\n__all__: list[str] = ['a']\n", {"b"}),
+        ("from m import a, b, c, d\na = a\nclass b: ...\ndef c(): ...\nd: int\n", set[str]()),
+        ("from m import a, b\nif x:\n    from n import a\n    b = 1\n", set[str]()),  # bound again
+        ("from m import a\nfrom n import *\n", set[str]()),  # which may bring `a` in again
+        ("from m import a\n__all__ = names()\n", set[str]()),  # listing what can't be read
+        ("from m import a\n__all__ = ['b', *more]\n", set[str]()),
+        ("from m import a\n__all__.append('a')\n", set[str]()),
+    ],
+)
+def test_a_stubs_imports_it_doesnt_reexport(source: str, unexported: set[str]) -> None:
+    """An import is a stub's own unless it's `as` itself or in `__all__`; a source file's are re-exported."""
+    assert declarations(ast.parse(source), stub=True).unexported == unexported
+    assert not declarations(ast.parse(source)).unexported
+
+
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 syntax")
 def test_type_parameters() -> None:
     """Python 3.12+'s own type parameters, on functions and `type` aliases, and their exports."""

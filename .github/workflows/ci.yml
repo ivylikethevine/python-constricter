@@ -237,10 +237,15 @@ jobs:
       - env:
           SARIF: ${{ steps.constricter.outputs.sarif-file }}
         run: jq -e '.version == "2.1.0" and (.runs[0].results | length) == 0' "$SARIF"
-      # The latest release from PyPI, installed with uv.
+      # The latest release from PyPI, installed with uv: its number read there, so no pin goes stale.
+      - id: released
+        run: |
+          version=$(curl --fail --silent --show-error --retry 3 https://pypi.org/pypi/python-constricter/json | jq -r .info.version)
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::PyPI's latest release reads '$version'"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: ./
         with:
-          version: 0.3.5
+          version: ${{ steps.released.outputs.version }}
           summary: "false"
           args: --level=suffocate --all-scopes --format=github constricter tests
 
@@ -249,17 +254,23 @@ jobs:
   # (Twisted 12.3.0) and pip 20.3.4's 2/3-era type comments, hash-pinned sdists: each a corpus of
   # tests/corpus/corpora.toml, measured by the corpus runner (`python -m tests.corpus`) as a run file
   # says. No crashes (runs/ci-check.toml), and `--fix` doesn't break any file or leave anything for a
-  # second pass (runs/ci-fix.toml). Each in its own job, so the largest corpus's two passes run side
-  # by side.
+  # second pass (runs/ci-fix.toml). The two largest corpora's passes each in a job of its own, so
+  # they run side by side (4 to 10 minutes each); a smaller corpus's two, a minute or two each, in
+  # one job, the fix after the check.
   corpus:
-    name: Corpus (${{ matrix.package }}, ${{ matrix.task }})
+    name: Corpus (${{ matrix.package }}, ${{ matrix.tasks }})
     needs: reuse
     if: github.event.pull_request.draft != true && needs.reuse.outputs.code-tested != 'true'
     strategy:
       fail-fast: false
       matrix:
-        package: [stdlib, django, sqlalchemy, pydantic, pandas, twisted, pip]
-        task: [check, fix]
+        package: [django, sqlalchemy, pydantic, twisted, pip]
+        tasks: [check fix]
+        include:
+          - {package: stdlib, tasks: check}
+          - {package: stdlib, tasks: fix}
+          - {package: pandas, tasks: check}
+          - {package: pandas, tasks: fix}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -284,17 +295,20 @@ jobs:
           group: corpus
       - env:
           PACKAGE: ${{ matrix.package }}
-          TASK: ${{ matrix.task }}
-        run: python -m tests.corpus "tests/corpus/runs/ci-$TASK.toml" --only "${PACKAGE/#stdlib/standard library}"
+          TASKS: ${{ matrix.tasks }}
+        run: |
+          for task in $TASKS; do
+            python -m tests.corpus "tests/corpus/runs/ci-$task.toml" --only "${PACKAGE/#stdlib/standard library}"
+          done
 
   # Where constricter's own time goes (the corpus runner's `profile` step, runs/profile.toml): its
   # slowest modules and functions, in the job's summary, and the samples `py-spy` took, kept for
   # speedscope or `flamegraph.pl`. A report rather than a check: nothing waits for it, and it can't
-  # fail the run.
+  # fail the run. On a push to `main` alone, whatever the reuse job found there: a pull request's
+  # pushes and a release's tag take none.
   profile:
     name: Profile (${{ matrix.package }})
-    needs: reuse
-    if: github.event.pull_request.draft != true && needs.reuse.outputs.code-tested != 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -345,6 +359,14 @@ jobs:
         os: [ubuntu-26.04, macos-latest, windows-latest]
         python: ['3.11', '3.12', '3.13', '3.14']
         group: [dev]
+        # macOS and Windows on the oldest and the newest alone, as the Compiled job's: every Python
+        # between them runs on Linux, and of six macOS legs a run lost one to three, no runner
+        # taking them.
+        exclude:
+          - {os: macos-latest, python: '3.12'}
+          - {os: macos-latest, python: '3.13'}
+          - {os: windows-latest, python: '3.12'}
+          - {os: windows-latest, python: '3.13'}
         include:
           # PyPy 7.3: hypothesis ships no pure-Python wheel, and none for PyPy 8's ABI (`pp80`) yet.
           - {os: ubuntu-26.04, python: pypy3.11, pypy: v7.3.x, group: test}
@@ -357,6 +379,7 @@ jobs:
       # block on every leg, each off its own audit runs: macOS reached nothing the Linux list lacks.
       # pypi.org: setup-python upgrades pip when it downloads an interpreter the runner image lacks
       # (3.14t). The two on port 80 are where Windows asks whether a certificate is revoked.
+      # results-receiver: the Actions cache, for the SARIF schema.
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: block
@@ -367,6 +390,7 @@ jobs:
             files.pythonhosted.org:443
             downloads.python.org:443
             release-assets.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
             pypi.org:443
             ocsp.sectigo.com:80
             crl.microsoft.com:80
@@ -377,13 +401,15 @@ jobs:
         with:
           python-version: ${{ matrix.pypy && format('{0}-{1}', matrix.python, matrix.pypy) || matrix.python }}
           group: ${{ matrix.group }}
-      # Coverage on CPython 3.12+ with every dev tool: 3.11 can't reach the branch for `type X = ...`
-      # statements, and the test group has no hypothesmith, so the fuzz tests are skipped there.
+      - uses: ./.github/actions/sarif-schema
+      # Coverage on CPython 3.14 with every dev tool, on each OS: 3.11 can't reach the branch for
+      # `type X = ...` statements, 3.12 and 3.13 differ from 3.14 in nothing the gate would tell, and
+      # the test group has no hypothesmith, so the fuzz tests are skipped there.
       # `stdlib`: the `mypyc` group's setuptools otherwise puts its own `distutils` in 3.11's, which
       # lacks entries the tables list (`Mixin2to3`, a `None` for `get_versions`).
       - run: python -m pytest ${COVERAGE:+"$COVERAGE"}
         env:
-          COVERAGE: ${{ matrix.group == 'dev' && matrix.python != '3.11' && '--cov' || '' }}
+          COVERAGE: ${{ matrix.group == 'dev' && matrix.python == '3.14' && '--cov' || '' }}
           SETUPTOOLS_USE_DISTUTILS: stdlib
 
   # The compiled wheel (mypyc; `[tool.hatch.build.targets.wheel.hooks.mypyc]`), built from the sdist
@@ -406,6 +432,7 @@ jobs:
     steps:
       # block on every leg, each off its own audit runs: macOS reached nothing the Linux list lacks,
       # and the two on port 80 are where Windows asks whether a certificate is revoked.
+      # results-receiver: the Actions cache, for the SARIF schema.
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: block
@@ -414,6 +441,7 @@ jobs:
             raw.githubusercontent.com:443
             releases.astral.sh:443
             files.pythonhosted.org:443
+            results-receiver.actions.githubusercontent.com:443
             ocsp.sectigo.com:80
             crl.microsoft.com:80
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -422,6 +450,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           python-version: ${{ matrix.python }}
+      - uses: ./.github/actions/sarif-schema
       # clang on Linux, as the release's: the runner's gcc took 19 minutes over mypyc's one C file,
       # macOS's clang 3.
       - name: Build the compiled wheel, and install it over the checkout's

@@ -32,7 +32,11 @@ _PKG: Final = "pkg"
 _PYREFLY: Final = "pyrefly.toml"
 _PYRIGHT: Final = "pyrightconfig.json"
 _TY: Final = "ty.toml"
-_EVERY: Final = [_PYRIGHT, _PYREFLY, _TY]
+_MYPY: Final = "mypy.ini"
+_SETUP: Final = "setup.cfg"
+_EVERY: Final = [_PYRIGHT, _PYREFLY, _TY, _MYPY]
+# What each checker's empty settings file holds.
+_EMPTIES: Final = {_PYRIGHT: "{}\n", _PYREFLY: "", _TY: "", _MYPY: "[mypy]\n"}
 _PROJECT: Final = "pyproject.toml"
 _PYTEST_INI: Final = "pytest.ini"
 _EMPTY_PYTEST: Final = "[pytest]\n"  # the `pytest.ini` a checkout with no pytest settings is given
@@ -60,15 +64,15 @@ _HINTED: Final = "+    thing: onlythere.Thing = (lambda: onlythere.make())()\n"
     ("project", "written"),
     [
         (None, _EVERY),
-        ("[tool.mypy]\nstrict = true\n", _EVERY),
-        ('[tool.pyright]\ntypeCheckingMode = "basic"\n\n[tool.ty.rules]\n', [_PYREFLY]),
-        ("[tool.basedpyright]\n\n[tool.pyrefly]\n", [_TY]),
+        ("[tool.mypy]\nstrict = true\n", [_PYRIGHT, _PYREFLY, _TY]),
+        ('[tool.pyright]\ntypeCheckingMode = "basic"\n\n[tool.ty.rules]\n', [_PYREFLY, _MYPY]),
+        ("[tool.basedpyright]\n\n[tool.pyrefly]\n", [_TY, _MYPY]),
         ("[tool\n", _EVERY),
         ("tool = 1\n", _EVERY),
     ],
     ids=[
         "none",
-        "another tool's",
+        "mypy's",
         "Pyright's and ty's",
         "basedpyright's and pyrefly's",
         "unparsed",
@@ -84,10 +88,31 @@ def test_a_checker_with_no_settings_of_its_own_is_given_empty_ones(
     if project is not None:
         _ = (tmp_path / _PROJECT).write_text(project, encoding=UTF8)
     assert checker_settings.own(tmp_path) == written
-    assert [(tmp_path / name).read_text(encoding=UTF8) for name in written if name != _PYRIGHT] == [
-        "" for name in written if name != _PYRIGHT
+    assert [(tmp_path / name).read_text(encoding=UTF8) for name in written] == [
+        _EMPTIES[name] for name in written
     ]
     assert not checker_settings.own(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "given"),
+    [
+        (_MYPY, "", False),
+        (".mypy.ini", "", False),
+        (_SETUP, "[mypy]\nstrict = True\n", False),
+        (_SETUP, "[metadata]\nname = pkg\n", True),
+    ],
+    ids=["mypy.ini", ".mypy.ini", "setup.cfg's with mypy's", "setup.cfg's alone"],
+)
+def test_a_folder_with_mypys_settings_in_a_file_of_its_own_is_given_none(
+    tmp_path: Path,
+    name: str,
+    text: str,
+    given: bool,  # ruff: ignore[boolean-type-hint-positional-argument]  # a parameter pytest fills in
+) -> None:
+    """Any of the files mypy reads, a `setup.cfg` where it has mypy's section: else an empty `mypy.ini`."""
+    _ = (tmp_path / name).write_text(text, encoding=UTF8)
+    assert (_MYPY in checker_settings.own(tmp_path)) is given
 
 
 @pytest.mark.parametrize(
@@ -147,12 +172,27 @@ def test_a_copy_keeps_its_checkouts_settings_and_is_given_the_rest(tmp_path: Pat
     _ = (checkout / "pkg" / "__init__.py").write_text("", encoding=UTF8)
     _ = (checkout / _PROJECT).write_text("[tool.pyright]\n", encoding=UTF8)
     _ = (checkout / _TY).write_text(_OWN, encoding=UTF8)
+    _ = (checkout / _SETUP).write_text("[mypy]\nstrict = True\n", encoding=UTF8)
     where: launch.Place = launch.copied(Tree(_PKG, "1", checkout / "pkg", checkout), tmp_path / "copy")[0]
-    assert sorted(path.name for path in where.cwd.iterdir()) == ["pkg", _PROJECT, _PYREFLY, _TY]
+    assert sorted(path.name for path in where.cwd.iterdir()) == ["pkg", _PROJECT, _PYREFLY, _SETUP, _TY]
     assert (where.cwd / _TY).read_text(encoding=UTF8) == _OWN
     where = launch.copied(Tree(_PKG, "1", checkout / "pkg"), tmp_path / "sdist")[0]
-    assert sorted(path.name for path in where.cwd.iterdir()) == ["pkg", *sorted(_EVERY)]
+    assert sorted(path.name for path in where.cwd.iterdir()) == sorted(["pkg", *_EVERY])
     assert (where.cwd / _PYRIGHT).read_text(encoding=UTF8) == _EMPTY
+    # And the files its suite names, which its settings read: one it has, under its folder.
+    (checkout / "docs").mkdir()
+    _ = (checkout / "docs" / "VERSION").write_text(_OWN, encoding=UTF8)
+    suite: catalog.Suite = catalog.Suite("", "1", "pkg", (), (), copied=("docs/VERSION", "none.md"))
+    where = launch.copied(Tree(_PKG, "1", checkout / "pkg", checkout, suite=suite), tmp_path / "named")[0]
+    assert sorted(path.name for path in where.cwd.iterdir()) == [
+        "docs",
+        "pkg",
+        _PROJECT,
+        _PYREFLY,
+        _SETUP,
+        _TY,
+    ]
+    assert (where.cwd / "docs" / "VERSION").read_text(encoding=UTF8) == _OWN
 
 
 def test_a_runs_path_starts_with_its_environments_python_alone(tmp_path: Path) -> None:
@@ -246,6 +286,7 @@ def test_a_checker_in_a_copy_reads_its_settings_and_its_environments_packages(
     package: Path = next((checkout / ".venv" / "lib").glob("*/site-packages")) / "onlythere"
     package.mkdir(parents=True)
     _ = (package / "__init__.py").write_text(_PACKAGE, encoding=UTF8)
+    _ = (package / "py.typed").write_text("", encoding=UTF8)  # mypy reads no package without it
     monkeypatch.setenv(_XDG_CACHE_HOME, str(tmp_path / "cache"))
     tree: Tree = Tree(_PKG, "1", checkout / "pkg", checkout, checkout / ".venv")
     where: launch.Place = launch.copied(tree, above / "copy")[0]
