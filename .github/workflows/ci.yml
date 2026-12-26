@@ -399,13 +399,14 @@ jobs:
         with:
           python-version: ${{ matrix.pypy && format('{0}-{1}', matrix.python, matrix.pypy) || matrix.python }}
           group: ${{ matrix.group }}
-      # Coverage on CPython 3.12+ with every dev tool: 3.11 can't reach the branch for `type X = ...`
-      # statements, and the test group has no hypothesmith, so the fuzz tests are skipped there.
+      # Coverage on CPython 3.14 with every dev tool, on each OS: 3.11 can't reach the branch for
+      # `type X = ...` statements, 3.12 and 3.13 differ from 3.14 in nothing the gate would tell, and
+      # the test group has no hypothesmith, so the fuzz tests are skipped there.
       # `stdlib`: the `mypyc` group's setuptools otherwise puts its own `distutils` in 3.11's, which
       # lacks entries the tables list (`Mixin2to3`, a `None` for `get_versions`).
       - run: python -m pytest ${COVERAGE:+"$COVERAGE"}
         env:
-          COVERAGE: ${{ matrix.group == 'dev' && matrix.python != '3.11' && '--cov' || '' }}
+          COVERAGE: ${{ matrix.group == 'dev' && matrix.python == '3.14' && '--cov' || '' }}
           SETUPTOOLS_USE_DISTUTILS: stdlib
 
   # The compiled wheel (mypyc; `[tool.hatch.build.targets.wheel.hooks.mypyc]`), built from the sdist

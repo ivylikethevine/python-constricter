@@ -257,7 +257,8 @@ the value decides it, for a plain `name = value` in a function or module body:
   `OrderedDict[str, int]`; `itertools.chain.from_iterable(rows)` a `chain[int]`, by the elements of
   `rows`' elements). Only when that's certain: every signature that may be the one (not
   certainly refusing the arguments, up to the first that certainly takes them) gives the same type,
-  on every platform and version, with every type variable bound (`collections.deque()` isn't typed).
+  on every platform and version, with every type variable bound (`collections.deque()` isn't typed
+  so: an empty one is by what's added to it, below).
   An argument binds a type variable by its type: a builtin scalar (`str`, `bytes`, `int`, a literal,
   `None`, ...) wherever the parameter takes it; any other type only where the parameter is nothing
   but an unbounded type variable (`copy.copy(obj)` is a `Foo`), or a bound one where the function
@@ -425,10 +426,12 @@ the value decides it, for a plain `name = value` in a function or module body:
   defines once at its top level (what its body binds, what its methods set on `self`, and its bases'
   there) or imports from another checked file (its typed members; the CLI only), and not all of any
   other such class's but those inheriting from it, nor of a builtin type's or a standard-library
-  class's: `def show(reader)` reading `reader.name` and `reader.chunk()` takes `Reader`'s. A guess
-  (`reads`), since another module's class may have them too; never for a parameter the function
-  probes (`isinstance`, `hasattr`, `getattr`, `type`) or binds again, one its callers type, nor by a
-  class a name of the function shadows;
+  class's: `def show(reader)` reading `reader.name` and `reader.chunk()` takes `Reader`'s. Where
+  no class has them all so, the one class alone that has them through every base, another checked
+  file's among them (the CLI only): a `Buffered(Stream)` whose `Stream` another file defines, not
+  where a second class has them too. A guess (`reads`), since another module's class may have
+  them too; never for a parameter the function probes (`isinstance`, `hasattr`, `getattr`,
+  `type`) or binds again, one its callers type, nor by a class a name of the function shadows;
 - with `--unsafe-fixes`, what's computed from a parameter pytest gives a test (a function named
   `test...`) or a fixture. One named as a fixture: its module's own, else the one in the
   `conftest.py` of the nearest package above it, else in a `conftest.py` outside any package, the
@@ -469,12 +472,14 @@ the value decides it, for a plain `name = value` in a function or module body:
   (`alias = names`) unless every use of that local only reads it, but not one that only reads it
   (`x[0]`, `len(x)`, `sep.join(x)`, `x + more`, `[*x]`, `return x, n`). Not where a name added, or
   one in a display added (`rows.append((key, cmd))`), is one the function tests: it's narrowed
-  there. A local `collections.Counter()` is a `Counter[K]` by its keys (`c[k] += 1`, `c[k] = n`;
-  `update` and `subtract`, by their argument's elements), a `defaultdict(list)` or
-  `defaultdict(set)` a `defaultdict[K, list[V]]` by what's added at each key (`d[k].append(v)`),
-  and a `defaultdict(int)`, `(float)` or `(str)` a `defaultdict[K, int]` by `d[k] += v` and
-  `d[k] = v`, each `v` one its factory's type takes (an `int`, a `float`'s); not an instance
-  attribute bound to one;
+  there. A local `collections.deque()` is a `deque[T]` by what's added at either end (`append`,
+  `appendleft`, `insert`, `extend`, `extendleft`), as a `list` is, its class as the module names
+  it; not one given a `maxlen`. A local `collections.Counter()` is a `Counter[K]` by its keys
+  (`c[k] += 1`, `c[k] = n`; `update` and `subtract`, by their argument's elements), a
+  `defaultdict(list)` or `defaultdict(set)` a `defaultdict[K, list[V]]` by what's added at each
+  key (`d[k].append(v)`), and a `defaultdict(int)`, `(float)` or `(str)` a `defaultdict[K, int]`
+  by `d[k] += v` and `d[k] = v`, each `v` one its factory's type takes (an `int`, a `float`'s);
+  not an instance attribute bound to one;
 - a value computed from such: `a if c else b` when both sides agree, and `a if c else None` as
   `T | None` (not where `c` tests `a`, which it narrows); `a or b` and `a and b` with operands of
   one type, `or` dropping a `None` before its last operand (`name or "x"` is a `str` for a
@@ -989,8 +994,11 @@ model's fields and managers) is mypy's to hint.
 working directory's `.venv`, else on `PATH` or beside the Python running constricter, which is then
 told that environment's Python, for its packages (`--python-executable`). It runs in
 the working directory with the project's own settings, and so its plugins, each file read through
-a copy of it with `reveal_type(name)` written after each plain assignment to a name (`name =
-value`, with its lines to itself); what mypy reveals there is the name's hint. The file isn't
+a copy of it with `reveal_type(name)` written after each assignment to a name or to names it
+unpacks to (`name = value`, `a, b = value`, with its lines to itself), and at the start of a loop's
+or a `with`'s body for each name its header binds (`for key, value in pairs:`,
+`with opened() as file:`, the body starting on a line of its own); what mypy reveals there is the
+name's hint. The file isn't
 changed, and nothing is written beside it, mypy's cache neither; nor is anything installed, a
 project's `install_types` turned off for the run. A class mypy prints by its full
 name (`shapes.models.Shape`) is the hint's `Shape`, imported from that module where the file
@@ -998,11 +1006,15 @@ doesn't bind it, as a server's hint says where its class is defined; a named tup
 fields is its class, and a function's signature, a class object or a partial type no hint. Nor is
 what mypy reveals of a name bound to a module (`types.ModuleType`, an annotation that would hide
 the module's members) or to a union's alias (`types.UnionType[int, str]`, one that would end the
-alias). Nor two or more literals alone (`Literal['left'] | Literal['right']`): mypy reveals an
+alias). Nor two or more literals alone (`Literal['left'] | Literal['right']`) of a name the file
+passes on, as an argument, a returned, stored or copied value, or an operand: mypy reveals an
 alias of literals as its members, which the hint would widen to a `str` that passes nowhere the
-alias is asked for. Nor any type for a name mypy reports an error on where its scope assigns it
-again: mypy types a name by its first assignment (`info = {"version": None}`, a
-`dict[str, None]`) and rejects the others, where another checker joins them. The
+alias is asked for. A name the file only compares, tests, formats or reads a member or an item of
+(`if side == "left":`) keeps the hint. Nor any type for a name whose value mypy says doesn't fit
+where its scope assigns it again (`[assignment]`, or a display's `[dict-item]` or `[list-item]`):
+mypy types a name by its first assignment (`info = {"version": None}`, a `dict[str, None]`) and
+rejects the others, where another checker joins them. An error of another code on such a line
+(`[arg-type]`, of an argument in the value) is about something else, and leaves the hint. The
 bodies of unannotated functions are checked too (`--check-untyped-defs`), where every name would
 else be `Any`. Files are named to mypy themselves, whatever its `files` and `exclude` settings
 say: one that doesn't parse is left out, as is a second file of a module name it has (two

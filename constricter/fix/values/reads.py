@@ -109,7 +109,7 @@ class Read(Mapping[str, Members]):
         """Name every member of a class, through every base: what `self[key]` names, and more.
 
         A builtin base's own (`dir(dict)`) and another checked file's class's through its bases (see
-        `crossed.whole_members`). For `rebound.misread`, which asks whether a class lacks a member.
+        `classmembers.whole_members`). For `rebound.misread`, which asks whether a class lacks a member.
 
         Returns:
           Them; `None` for a class with a base out of sight, which may have anything, and for one
@@ -195,15 +195,15 @@ def members(
     defines or imports. `imported`: the typed members of the classes it imports from other checked
     files, as it spells each (see `Classes`), each by one spelling of those `same` groups (the
     shortest); `named`: every member of the classes it names and reads a member of, typed or not,
-    other checked files' and installed packages' (see `crossed.member_names`); `whole`: other checked
-    files' classes' members through every base, for `Read.whole`.
+    other checked files' and installed packages' (see `classmembers.member_names`); `whole`: other
+    checked files' classes' members through every base, for `Read.whole`.
 
     Returns:
       Each class's members, by its name as the module spells it.
 
     """
     found: dict[str, Members] = {} if imported is None else _imported(imported, same)
-    # Every member of the classes it names (`named`, see `crossed.member_names`), typed or not.
+    # Every member of the classes it names (see `classmembers.member_names`), typed or not.
     key: str
     names: frozenset[str]
     for key, names in named.items():
@@ -429,7 +429,26 @@ def typed(
             # The standard-library class every other with them is under, by its path (`pathlib.Path`):
             # the module spells it through an import (see `rules.calls`).
             found[name] = stdlib.root_class(library) or ""
+        elif not matched:
+            found[name] = _through_bases(classes, each)
     return {name: owner for name, owner in found.items() if owner}
+
+
+def _through_bases(classes: Mapping[str, Members], read: set[str]) -> str:
+    """Find the one class with every name of `read` among its members through every base.
+
+    For a parameter no class has them all by its own module's lines: one whose base another file
+    defines has them through it (`Read.whole`). Only where one class alone has them: a base and
+    its subclasses all would, and nothing says which the function is given.
+
+    Returns:
+      Its name, as the module spells it; nothing where none or several have them.
+
+    """
+    if not isinstance(classes, Read):
+        return ""
+    having: list[str] = [name for name in classes if read <= (classes.whole(name) or frozenset())]
+    return having[0] if len(having) == 1 else ""
 
 
 def _library(read: set[str]) -> frozenset[str]:

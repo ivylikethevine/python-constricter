@@ -97,8 +97,12 @@ def test_what_mypy_reveals_of_a_module_or_a_union_alias_is_no_hint(text: str) ->
     ],
 )
 def test_two_or_more_literals_alone_are_no_hint(text: str) -> None:
-    """An alias of literals, revealed as its members: widened, it passes nowhere the alias is asked for."""
+    """An alias of literals, revealed as its members: widened, it passes nowhere the alias is asked for.
+
+    A name passed nowhere keeps them: nothing asks an alias of it.
+    """
     assert revealed.hint(text, _USER) is None
+    assert revealed.hint(text, _USER, passed=False) is not None
 
 
 @pytest.mark.parametrize(

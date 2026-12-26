@@ -74,7 +74,6 @@ def test_a_reveal_follows_each_plain_assignment_with_its_lines_to_itself() -> No
         "    )  # made\n"
         "    a = 1; b = 2\n"
         "    if q: c = 3\n"
-        "    d, e = q\n"
         "    g: int = 4\n"
         "    q.h = 5\n"
         "    i = j = 6\n"
@@ -88,6 +87,87 @@ def test_a_reveal_follows_each_plain_assignment_with_its_lines_to_itself() -> No
     assert shadow.text.decode(UTF8).split("\n") == lines
     assert shadow.places == {2: _ONE, 7: (3, 4 + len("é".encode(UTF8)))}
     assert shadow.again == {}
+
+
+def test_a_reveal_follows_an_unpacking_and_starts_the_body_of_a_loop_or_a_with() -> None:
+    """Each name unpacked to after the statement; a loop's and a `with`'s before their body's first line.
+
+    Before its decorators, indented as it is; not where the body shares its header's line, nor
+    where a backslash carries the header on.
+    """
+    source: str = (
+        "def f(q):\n"
+        "    a, (b, *c) = q\n"
+        "    for d, e in q:\n"
+        "        print(d)\n"
+        "    with q as g, q.h() as (i, j), q:\n"
+        "        @q\n"
+        "        def k(): ...\n"
+        "    for m in q: pass\n"
+        "    q.n, q[0] = q\n"
+        "async def n(q):\n"
+        "    async for o in q:\n"
+        "        pass\n"
+        "    async with q as p:\n"
+        "        pass\n"
+        "    for r in q: \\\n"
+        "        pass\n"
+    )
+    shadow: reveal.Shadow | None = reveal.shadowed(source)
+    assert shadow is not None
+    lines: list[str] = [*source.split("\n")]
+    lines.insert(13, "        reveal_type(p)")
+    lines.insert(11, "        reveal_type(o)")
+    lines[5:5] = [f"        reveal_type({name})" for name in "gij"]
+    lines[3:3] = [f"        reveal_type({name})" for name in "de"]
+    lines[2:2] = [f"    reveal_type({name})" for name in "abc"]
+    assert shadow.text.decode(UTF8).split("\n") == lines
+    assert sorted(shadow.places.values()) == [
+        (2, 5),
+        (2, 9),
+        (2, 13),
+        (3, 9),
+        (3, 12),
+        (5, 15),
+        (5, 28),
+        (5, 31),
+        (11, 15),
+        (13, 21),
+    ]
+    assert shadow.again == {}
+
+
+def test_a_name_only_compared_tested_formatted_or_looked_into_is_passed_nowhere() -> None:
+    """Any other read passes it on: an argument, a returned or copied value, an operand."""
+    source: str = (
+        "def f(q):\n"
+        "    a = q.a\n"
+        "    b = q.b\n"
+        "    c = q.c\n"
+        "    d = q.d\n"
+        "    e = q.e\n"
+        "    g = q.g\n"
+        "    h = q.h\n"
+        "    if a == 'x' or not b:\n"
+        "        assert c, f'{c}'\n"
+        "    while d.strip():\n"
+        "        d[0]\n"
+        "    i = e\n"
+        "    print(g if q else 1)\n"
+        "    return h + 'x'\n"
+    )
+    shadow: reveal.Shadow | None = reveal.shadowed(source)
+    assert shadow is not None
+    # `e`, `g` and `h`: copied, an argument and an operand; `i` is read nowhere.
+    assert shadow.passed == {(6, 5), (7, 5), (8, 5)}
+
+
+def test_a_loops_target_bound_again_is_read_on_its_headers_lines() -> None:
+    """An error on a later loop's header leaves the name no hint; one inside its body says nothing of it."""
+    source: str = "for a in (\n    1,\n):\n    pass\nfor a in '':\n    b = 1\n    c = 2\n"
+    shadow: reveal.Shadow | None = reveal.shadowed(source)
+    assert shadow is not None
+    assert shadow.again == {6: frozenset({(1, 5), (5, 5)})}
 
 
 def test_a_name_with_an_error_where_its_assigned_again_has_no_hint(
@@ -113,6 +193,13 @@ def test_a_name_with_an_error_where_its_assigned_again_has_no_hint(
         d = ""; e = 2  # errors
     def g(q):
         d = q.d  # reveals: builtins.str
+    def h(q):
+        k = q.k  # reveals: builtins.int
+        k = q.f(k)  # errors: arg-type  # reveals: builtins.int
+        m = q.m  # reveals: builtins.int
+        m = [q]  # errors: list-item  # reveals: builtins.int
+        n = q.n  # reveals: builtins.int
+        n = q  # errors: -  # reveals: builtins.int
     """
     shadow: reveal.Shadow | None = reveal.shadowed(textwrap.dedent(source))
     assert shadow is not None
@@ -123,9 +210,20 @@ def test_a_name_with_an_error_where_its_assigned_again_has_no_hint(
         6: both,
         10: frozenset({(6, 1), (7, 1)}),
         17: frozenset({(10, 5), (11, 5)}),
+        24: frozenset({(15, 5), (16, 5)}),
+        28: frozenset({(17, 5), (18, 5)}),
+        32: frozenset({(19, 5), (20, 5)}),
     }
     found: Hints = _asked(tmp_path, {_USER: source})[tmp_path / _USER][0]
-    assert found.types == {(6, 1): _INT, (7, 1): _INT, (9, 5): _INT, (13, 5): "str"}
+    # `k`'s error is its argument's, not the assignment's; `n`'s has no code, and may be either.
+    assert found.types == {
+        (6, 1): _INT,
+        (7, 1): _INT,
+        (9, 5): _INT,
+        (13, 5): "str",
+        (15, 5): _INT,
+        (16, 5): _INT,
+    }
 
 
 @pytest.mark.parametrize(
@@ -510,8 +608,9 @@ def test_what_mypy_reads_its_own_way_is_no_hint_or_a_marked_one(
     """The real thing, over its rounds.
 
     A hint read through a name the round before guessed is `unseen`. None for an alias of
-    literals, for a name mypy has an error on where it's assigned again, nor for a raised name
-    whose type variable it narrowed to an exception.
+    literals of a name passed on (one only compared has its literals' type), for a name mypy has
+    an error on where it's assigned again, nor for a raised name whose type variable it narrowed
+    to an exception.
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv(_VIRTUAL_ENV, raising=False)
@@ -561,6 +660,10 @@ def test_what_mypy_reads_its_own_way_is_no_hint_or_a_marked_one(
         repos = make()
         picked = repos.boxes.pick(1)
         chosen = repos.sides.pick(1)
+        print(chosen)
+        kept = repos.sides.pick(2)
+        if kept == "left":
+            print(q)
         info = {"version": None}
         if q:
             info = {"version": "1"}
@@ -576,4 +679,5 @@ def test_what_mypy_reads_its_own_way_is_no_hint_or_a_marked_one(
         "error: LVA001 local variable 'info' is not annotated where it's first bound",
         "fixed 'repos': `Repos`, from `make`'s `return`s [constructor, returned]",
         "fixed 'picked': `int`, from mypy's inferred type [checker, unseen]",
+        "fixed 'kept': `str`, from mypy's inferred type [checker, unseen]",
     ]

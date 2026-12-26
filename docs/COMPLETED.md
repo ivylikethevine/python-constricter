@@ -588,6 +588,14 @@ What constricter does today and what was measured on the way, by scope. What's n
   `defaultdict` of `list`, `set`, `int`, `float` or `str`, typed by what its function adds at its
   keys (`fix/values/fills.py`). It reaches the 230 `collections.defaultdict(...)` calls with no
   fix, under 0.1%.
+- **An empty `deque()` through `filled`** (roadmap item 56, a guess): a local
+  `collections.deque()` with no argument is a `deque[T]` by what its function adds (`append`,
+  `appendleft` and `insert`; `extend` and `extendleft`, by their argument's elements), under a
+  list's rules, written as the module names the class (`deque`, `collections.deque`). 10 bindings
+  with no fix on the 55 corpora were one (networkx 5). Measured with `scripts/scratch/fix_diff.py`,
+  the signature code too: no fix gained or lost on networkx (6,596) or pandas; networkx's five add
+  values of no known type (`stack.append(nx.MultiGraph(G))`, then an unannotated `G`) or are
+  filled by a nested function, which `filled` leaves alone. The other corpora's five, not measured.
 - **Name consistency** (`named`, a guess): a parameter left unannotated with no default takes the
   one type the checked files annotate its name with, at least three times (`AGREED`), read
   through re-exports and never `Any` or `object` (`fix/index/consistent.py`). The names are
@@ -972,7 +980,7 @@ None`, `frozenset[str]`; the shim binds `bytes` too), one `member` guess re-list
 - **An installed typed base, reached through a base in another checked file.** A class's order
   through other checked files ended at an installed package's class, so a test class under the
   project's own `BaseTestCase(django.test.TestCase)` saw none of `TestCase`'s members; such a class
-  that declares its types ends the order as its last line (`crossed._order`). On
+  that declares its types ends the order as its last line (`crossed.resolution`). On
   `mega-12-21-2026-1347`, healthchecks' unfixed calls on `self.client` 924 to none on a receiver of
   no type (with the `public` guesses), inventree's 60 to 32, no error blamed on either.
 - **An installed private class, as its public base** (`public`, a guess). django-stubs' `Client.get`
@@ -1394,7 +1402,7 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   fixed with `--unsafe-fixes` without `declared` against one with it): 28 new errors, none gone.
   21 were one pattern in `rtd_tests/tests/test_api.py`, `build = get(Build, ...)`, then
   `build = resp.data` and `build["state"]`: `rebound.misread` asked only a class whose every base
-  was in sight, and a model's ends at Django's `Model`. `crossed.whole` now reads an untyped
+  was in sight, and a model's ends at Django's `Model`. `classmembers.whole` now reads an untyped
   installed class's body and each body above it (`plain.untyped_bodies`, by the bases its module
   declares, a metaclass passed over), as a type checker reading the package's code does, so
   `Build` has no `__getitem__`: 28 new errors to 7 for the 4 `build` fixes withdrawn (4,605 fixes
@@ -1409,6 +1417,51 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   (`organization.slug`, 1), and a form made by its class's `__new__` (`TranslationForm`, 4); refusing
   every `declared` guess of a class under an untyped package's would have withdrawn about all of
   the 1,032 for them.
+
+- **A class's members through every base** (roadmap item 57). Member lookups stopped past a base
+  out of sight, and a class's known members were what its body and its own module's bases bind:
+  the two right guesses the subscript check withdrew (`EnumDict` under `dict`, `DatetimeIndex`
+  under `Index` in another file) were this. Built, each consumer measured apart, one worker on
+  16CPU/60GB (`scripts/scratch/fix_diff.py`):
+  - for `rebound.misread`, `classmembers.whole` (the checked files' line, a typed installed
+    class's tables, `dir` of a builtin base, an untyped installed class's bodies, `None` past any
+    other) and `Read.whole` for the module's own classes: on `enum.py` with `test_enum.py`,
+    `enumdict` is a guess again, and on pandas `test_indexing.py`'s `index` is, 48,066 fixes to
+    48,067, none lost; pydantic unchanged;
+  - for the inherited lookups of a module's own classes, a builtin base (`dict`, `list`,
+    `Exception`, `dict[str, int]`), which ended every search, is passed for a name no builtin base
+    of the module has (`inherited.Lineage.builtin`, by `dir`; `self.helper()` under
+    `class Table(dict, Mixin)`), what the builtin has itself left untyped; and another file's
+    class above a builtin base alike (`crossed.resolution` passes one the module doesn't bind
+    itself, what comes after it taking none of the builtin's names: `wide.far()` under
+    `class Wide(Table)`, another file's `class Table(dict, Far)`). No fix gained or lost on
+    pydantic (1,151) or pandas (48,067): a base written after a builtin one is rare;
+  - a builtin base given type variables (`class LimitedDict(dict[KT, VT])`) is passed, its own
+    members untyped, `KT` meaning nothing outside the class; inside it pydantic's `to_remove` is a
+    `list[KT]`, 2 fixes.
+
+  Not built, for `reads`: a class another file defines given its members through every base in
+  sight and its ancestors among the classes the file names, the base taken of a base and its
+  subclass that both have what's read; a class with a base out of sight keeping its known members
+  (the roadmap's Decisions, 2026-12-25). Tried, with the signature code too
+  (`--option=--extend-select=LVA015 --option=--all-scopes`): pydantic 1,617 fixes, unchanged;
+  pandas 48,724 to 48,743, 26 gained and 7 lost, 4 others the same under other kinds. The 7 lost
+  were right: a parameter only one class could be while the tables were short (`actual.index`,
+  `.drop` and `.T`, a `DataFrame`) fits `Series` too once each has its bases' members, and
+  nothing parts them. Of the 26 gained, 4 are written as a base the value is a subclass of
+  (`df3 = df.copy()`, a `pd.core.generic.NDFrame` where `df` is a `DataFrame`, then passed to
+  `assert_frame_equal`; a `DatetimeLikeArrayMixin`): a base taken over its subclasses suits a
+  module's own classes, and across a library's files picks its abstract ones. Left as it was;
+  roadmap item 65 looks at it again. The functions it reads moved to
+  `constricter/fix/index/classmembers.py`, out of `crossed.py`.
+
+  Built after it, the part that loses none (`reads._through_bases`): a parameter no class matches
+  by the tables as they were is typed by the one class alone that has what's read through every
+  base (`Read.whole`), and by none where two have. One worker on 16CPU/60GB, the signature code
+  too: pydantic 1,617 fixes, unchanged; pandas 48,724 to 48,726, `test_insert`'s `data` an
+  `IntervalIndex` (what `interval_range` gives it), so `result` and `res` are `Index` by
+  `IntervalIndex.insert`'s declared return, and `expected`, bound again from `data.append`, takes
+  `reads` among its kinds: a `--likely` guess before, an `--unsafe-fixes` one now.
 
 - **An argument of a class under an installed typed class, in overload matching** (roadmap item
   53): counted, and not built. An argument whose class is under "a base that can't be followed
@@ -1908,6 +1961,12 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   only one whose last run took 300s at most starts short (`sizing._BRIEF`), as a short start keeps
   its CPUs for the whole step. On the 0.4.3-rc.6 mega run (`c7f4db0`, 16CPU/60GB, 65 minutes)
   pandas's `infer-union` held 14.3 GB, and the run used 77% of its CPU seconds (rc.7 75%).
+- **A hinted step read wholly from the store, no measure of one** (roadmap item 64): a step
+  whose every round's hints were read from the store starts no server, so its peak is its check's
+  alone; taken as what the step holds, a later run whose servers do start was given too little. A
+  run's earlier measures leave it out (`sizing._unserved`, by the record's `stored`: every round
+  of the step's checker, or of each checker its corpus's steps ask for the union's), as they do
+  a suite's part that read another's outcome; a step that asked for one round still measures.
 - **basedpyright's heap, capped**: Node 24's own cap was 4.2 GB whatever a server's share, and
   basedpyright empties its caches near it. Each server's heap is capped at nine tenths of its share
   of the memory (`NODE_OPTIONS=--max-old-space-size`, `Checker.share`), and a capped server that

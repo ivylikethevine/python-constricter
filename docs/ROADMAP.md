@@ -18,7 +18,7 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 105 minutes, the longest with every suite's released tests run again; `mega-fixes`
 (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
 run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt`
-run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 64.
+run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 66.
 
 ## Where it stands
 
@@ -35,25 +35,20 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
   import there; CI installs it.
 - Open questions: which bindings a second pass still fixes after one checker's hints (a few on the
   standard library, pip, celery and yt-dlp; none after the union's), which needs a hinted step and
-  a second pass run again; whether a step whose hints were all read from the store counts as
-  measured, such a step starting no server, so that its peak is the check's alone (proposed: kept
-  out of the fit); item 6's wording survivors (and the guard's and the trace's 16 `--help` texts),
-  a snapshot test of `--help` and of the reasons, or left (with item 6, deferred). The questions
-  answered since are in [COMPLETED.md](COMPLETED.md#corpus).
+  a second pass run again. The questions answered since are in the Decisions below and in
+  [COMPLETED.md](COMPLETED.md#corpus).
 
 ## Order of work
 
-- 59 first: `main`'s CI run again, its macOS 3.14 compiled leg lost to runner capacity; 61 is read
-  on the pull request runs that follow.
+- 59 is set aside for now (Decisions, 2026-12-25); 61 is read on the pull request runs that
+  follow.
 - The next mega run reads 2 and 10 again, a quarter hour each, and 54's `declared` sets against
   their bars.
-- To build: 57's `reads`, its question decided.
-- To decide: 62's coverage gate; and whether a step whose hints were all read from the store
-  counts as measured (Where it stands).
-- 58: to decide, what 58g's `--infer-with mypy` leaves: the other bindings; of the fixes its hint
-  rules took, the 12 right ones and the literals' 19; and a builtin's name a module imports from
-  another.
-- 56 waits on `filled` being worked on.
+- 58g: to decide again, an annotation naming a builtin a module imports from another, 52 fixes by
+  its measure. The next run asking mypy reads the three built: the names of loops, `with`s and
+  unpackings, a literal hint kept for a name passed nowhere, and an error that isn't the
+  assignment's leaving the hint.
+- 65, `reads` across files, after those.
 
 ## Now
 
@@ -181,20 +176,12 @@ test legs, then its macOS 3.11 and 3.14 compiled legs and its 3.11 test leg, the
 compiled leg and its 3.13 test leg, each with the same check run text: 10 legs on 5 runs. Built
 since: a run has four macOS legs, not six, its test legs on 3.11 and 3.14 alone as the compiled
 ones are (Windows the same), and 16 jobs fewer in all, the profile's seven on a push to `main`
-alone and a smaller corpus's check and fix in one job. Left: each run's failed jobs run again. Done
+alone and a smaller corpus's check and fix in one job. The first run so lost two of its four the
+same way, its macOS 3.11 test and compiled legs: 12 legs on 6 runs, and fewer legs didn't spare
+them. Set aside for now (Decisions, 2026-12-25): GitHub's runners, lost on other projects' runs
+too. Left: each run's failed jobs run again. Done
 when the leg passes on `main` in the other legs' time; if legs are lost again, counted here before
 anything more is built for it. Minutes; coverage unchanged.
-
-#### 62. The coverage gate on Linux 3.12 and 3.13
-
-CI's Test job measures coverage, held at 100%, on five legs: Linux 3.12, 3.13 and 3.14, and 3.14
-on macOS and Windows. The two older Linux legs take longer for it: their tests ran 221s and 283s
-on a pull request's run, where 3.14's took 145s and 3.11's, with no coverage, 161s. What they hold
-that 3.14's doesn't: the lines a test skipped on an older Python leaves unrun there, 3.13 skipping
-88 tests 3.14 runs (640 skipped to 552) and still reaching 100%. To decide: the gate kept on all
-three, or on 3.14 alone, the older two running the tests without it. How, if cut: the Test job's
-`COVERAGE` expression takes `matrix.python == '3.14'` in place of `!= '3.11'`. Done when decided,
-and the workflow changed if it's cut. Minutes; coverage unchanged.
 
 ### Measurement
 
@@ -219,7 +206,10 @@ at in [COMPLETED.md](COMPLETED.md#project). One is left:
   ([COMPLETED.md](COMPLETED.md#--fix)): 113 more fixes on healthchecks with its own settings, 98
   resting on mypy's hint. Left, each to decide:
   - the bindings it reveals: plain assignments alone, where the servers hint a loop's, a `with`'s
-    and an unpacking's names too;
+    and an unpacking's names too. Built 2026-12-25, uncounted: a reveal after an unpacking for
+    each name, and at the start of a loop's or a `with`'s body for the names its header binds
+    (`reveal._bindings`); on a file of loops over a generic function's and `itertools.groupby`'s
+    values, 4 names no other source types take mypy's. Left: read on the next run asking mypy;
   - what its corpus runs (`tests/corpus/runs/super-mypy.toml`, read in
     [COMPLETED.md](COMPLETED.md#--fix)) leave, what they proposed built:
     - sphinx's one error blamed on a hint of mypy's, right by typeshed against the project's own
@@ -229,65 +219,60 @@ at in [COMPLETED.md](COMPLETED.md#project). One is left:
       decide. The 12 right ones an error where the name is assigned again took, 10 by one that
       isn't about the name (`[arg-type]`, `[attr-defined]`, `[operator]`) and 2 joins by an
       `[assignment]` one: whether such an error should take the hint, the error's code not
-      parting them from the wrong ones (one of those is a `[dict-item]`). The literals' 19, 8 of
+      parting them from the wrong ones (one of those is a `[dict-item]`). Decided 2026-12-25: only
+      an error about the assignment takes it, once mypy's error is read for the wrong ones not yet
+      probed and each is of such a code. Read for every fix the step lost between the two runs
+      (`scripts/scratch/again_codes.py`, 100 on 22 corpora): 52 have an error where the name is
+      assigned again, 41 an `[assignment]` or a `[dict-item]` one, the wrong ones read all among
+      them, and 11 only another's (`[arg-type]` 8, `[attr-defined]` 2, `[operator]` 1), where mypy
+      took the later value for the first one's type. Built: only an error that says the value
+      doesn't fit (`reveal._MISFITS`: `[assignment]`, `[dict-item]`, `[list-item]`), or one
+      printed with no code, takes the hint; those 11 come back, the 2 joins don't. Left: read on
+      the next run asking mypy. The literals' 19, 8 of
       them on type-checked corpora with no error blamed: whether a name passed nowhere its alias
-      is asked for keeps the hint. An annotation naming `bytes` or `str` in a module that imports
+      is asked for keeps the hint. Decided 2026-12-25: it keeps it. Built: a name the file only
+      compares, tests, formats or reads a member or an item of keeps two or more literals' hint
+      (`reveal._passed`, `revealed.hint`'s `passed`); with mypy itself, a name only compared takes
+      its alias's `str`, one printed none. Left: how many of the 19 come back, and with what
+      errors, read on the next run asking mypy, the records alone not saying which names are
+      passed. An annotation naming `bytes` or `str` in a module that imports
       them from another, which mypy reads as that module's (pip's `pat`, through requests's
-      `compat`): what a fix or a hint writes there;
+      `compat`): what a fix or a hint writes there. Decided 2026-12-25: nothing, the fix refused,
+      where measuring it on the 17 corpora withdraws fewer than 50 fixes; at 50 or more, asked
+      again. Measured on `super-mypy-12-24-2026-2236`'s `fix-unsafe`, `infer-mypy` and
+      `infer-union` fixes (`scripts/scratch/imported_builtins.py`), not built: 52 name a `str`
+      or a `bytes` their module imports (pip's vendored requests 39, requests 13), 60 with
+      twisted's `set` and `frozenset`, 115 with any builtin class's name (django's `Warning`, its
+      own class, 37 with healthchecks'; the `exceptiongroup` backport's classes 18). To decide
+      again;
     - the standard library (mypy refuses a file named as a standard module, `abc.py`) and
       streamlink (an assertion of its own mypy 2.3.1's on a `match` with a starred subject): the
       step warns, nothing proposed.
 
-Left: 58g's four questions. Done when each has its decision or its build item. About 2 to 4 hours
-for what a decision asks built; coverage up by what it types.
+Left: 58g's one question to decide again, and the next run's read of what was built. Done when
+each has its decision and its measure. Coverage up by what the run shows.
 
 Gaps `FIXES.md` states, against what the tool does elsewhere:
 
-#### 56. An empty `deque()` filled later
+#### 65. What a function reads of a parameter, across files, looked at again
 
-`filled` types `[]`, `{}`, `set()`, `list()`, `dict()`, `Counter()` and `defaultdict(...)` by what
-the function adds; `collections.deque()` isn't (`FIXES.md`: "`collections.deque()` isn't typed").
-Measured: 10 bindings with no fix to an empty `deque()` on the 55 corpora (networkx 5). Too few to
-build for now: kept for when `filled` is next worked on. Small.
-
-#### 57. A class's members through every base
-
-Member lookups stop past a base out of sight ("Nothing for a name ... past a base out of sight",
-`FIXES.md`), and a class's known members are what its body and its own module's bases bind
-(`crossed.member_names`): the two lost guesses of item 46, done (`EnumDict` under `dict`, `DatetimeIndex`
-under `Index` in another file) are this. How: gather members through every base, the checked files'
-lines, installed typed classes and builtins (`dir`), an out of sight base taken for having
-anything; then use it in `rebound.misread`, `reads` and the inherited lookups. Its consumers:
-`rebound.misread` (2 right guesses lost on the standard library and pandas), `reads` (which would
-then match fewer classes where a base adds members, and more where an unseen base may), and the
-inherited lookups' "nothing past a base out of sight". Each consumer's change is measured apart.
-About 6 hours; coverage up by the 2, more as the lookups reach past bases. Built for
-`rebound.misread`: `crossed.whole` (the checked files' line, a typed installed class's tables,
-`dir` of a builtin base, `None` past any other) and `Read.whole` for the module's own classes. On
-`enum.py` with `test_enum.py`, `enumdict` is a guess again; on pandas (16CPU/60GB, one worker)
-`test_indexing.py`'s `index` is too, 48,066 fixes to 48,067, none lost; pydantic unchanged. Built
-for the inherited lookups of a module's own classes: a builtin base (`dict`, `list`, `Exception`,
-`dict[str, int]`) ended every search, and is passed now for a name no builtin base of the module
-has (`inherited.Lineage.builtin`, by `dir`; `self.helper()` under `class Table(dict, Mixin)`), what
-the builtin has itself left untyped. No fix gained or lost on pydantic (1,151) or pandas (48,067),
-one worker on 16CPU/60GB (`scripts/scratch/fix_diff.py`): a base written after a builtin one is
-rare. On `mega-12-22-2026-1225`'s union step `rebound` has 3 guesses blamed of 876 checked (0.34 per
-100; 4 on the run before): mcp's `name`, healthchecks' `cls` and `payload`. Left, each measured
-apart:
-
-- `reads`, to build. It needs each class's members through every base and other files' classes'
-  ancestors too, or a base and its subclass in another file both match and neither is the root. A
-  class with a base out of sight keeps its known members, as now (Decisions, 2026-12-25), so no
-  guess is withdrawn for a module having such a class.
-- Another file's class above a builtin base: built. `crossed._order` passes a builtin base of a
-  checked file's class (`classvars.BUILTIN_BASES`, one the module doesn't bind itself), and what
-  comes after it takes none of the names the builtin has (`crossed._lines`): `wide.far()` and
-  `self.far()` under `class Wide(Table)`, where another file has `class Table(dict, Far)` and a
-  third `Far`. `whole` reads the bases after a builtin too. No fix gained or lost on pydantic
-  (1,151) or pandas (48,067), one worker on 16CPU/60GB (`fix_diff.py`).
-- A builtin base given type variables (`class LimitedDict(dict[KT, VT])`): passed, its own members
-  untyped, since `KT` means nothing outside the class; inside it pydantic's `to_remove` is a
-  `list[KT]`, 2 fixes.
+`reads` types a parameter by the one class with every member the function reads of it, a class's
+members being what its body and its own module's bases bind, so a class in another file is short
+of its bases' there. Given every base's (roadmap item 57, done, in
+[COMPLETED.md](COMPLETED.md#--fix)) with a base taken over its subclasses across files, pandas
+gained 26 fixes and lost 7 right ones, 4 of the gained written as an abstract base where the value
+is its subclass (`pd.core.generic.NDFrame` for a `DataFrame`); left as it was. Built since: a
+second look only where no class matches by today's tables, taking the one class alone that has
+what's read through every base (`reads._through_bases`), which loses none: pydantic unchanged,
+pandas 2 fixes gained, 1 a `--likely` guess before and an `--unsafe-fixes` one now, resting on
+`reads`. Left, for the rest of the 26: what would part two classes that both have what's read (the
+class the caller passes, where the index knows the calls; the one the test's fixture or
+parametrization makes), and whether a base is taken only where the file itself defines or
+subclasses it. The change first tried is kept as a patch outside the tree; rebuilt from this item,
+not from it. Measured on pydantic and pandas with the signature code
+(`scripts/scratch/fix_diff.py --option=--extend-select=LVA015`). Done when a rule is found that
+parts them and loses none of pandas's right guesses, or the item is closed as it stands. About 4
+hours; coverage up by part of the 26.
 
 ## On hold
 
@@ -344,8 +329,8 @@ counts before it's committed; a kill is believed only where the same tests pass 
   the tests run) or a codec's name in other case.
 - Wording, 407 of those 1,626, not equivalent: 273 a `--help` text (`help`, `metavar`,
   `description`) and 134 a fix's reason as `--show-fixes` prints it (`Inference`'s second
-  argument), which no test holds word for word. To decide: a snapshot test of `--help` and one of
-  the reasons, or left.
+  argument), which no test holds word for word. Left so (Decisions, 2026-12-25): wording isn't
+  behaviour, and no snapshot test holds it.
 - Killed by the suite as it is, 44, in seven functions whose every mutant had survived
   (`flow._unwrapped`, `_union` and `_head`, `overloads._parameter`, `strings._names_in`,
   `walked._fields_of`, `stdlib.scalar_verdicts`): the tests mutmut mapped to them kill these in a
@@ -367,7 +352,7 @@ At the 24's rate, about 100 an hour with their tests, the 4,192 are about 40 hou
 written here. Deferred 2026-12-02, as not worth that time now: the scripts, the 9 tests and the
 record stay, and the kept tree is removed (`mutation.py NAME --keep` makes it again, 3 minutes with
 2 workers on 16CPU/60GB). Left: the modules in that order, each survivor killed, or recorded in
-that file as equivalent or left with its reason; the wording's decision. Item 15 reruns under
+that file as equivalent or left with its reason. Item 15 reruns under
 mutmut the survivors a test was written for; what mutmut can't reach is done
 ([COMPLETED.md](COMPLETED.md#project)). About 40 hours; coverage unchanged.
 
@@ -551,7 +536,22 @@ an hour a pass.
   withdrawn on readthedocs, none of its 7 errors gone. Those 7 are left as they are, no `declared`
   guess refused for a class under an untyped package's (44, done).
 - 2026-12-25: for `reads`, a class with a base out of sight keeps its known members, as now, and
-  is no rival for every read (57).
+  is no rival for every read (57). `reads` itself is left as it is for now: given every base's
+  members with a base taken across files, pandas lost 7 right guesses and gained 4 abstract bases
+  among 26 (57, done; 65 looks at it again).
+- 2026-12-25: the mutation run's 407 wording survivors (273 `--help` texts, 134 fix reasons) are
+  left, with no snapshot test of either: wording isn't behaviour (6).
+- 2026-12-25: the macOS legs no runner takes are set aside for now, GitHub's own, seen on other
+  projects' runs too; a run's lost legs are run again (59).
+- 2026-12-25: a hinted step whose hints were all read from the store, starting no server, is kept
+  out of the fit that sizes hinted steps (64, done).
+- 2026-12-25: a local empty `collections.deque()` is typed by what's added at either end, a
+  `filled` guess as a list's; one given a `maxlen` or an iterable isn't (56, done).
+- 2026-12-25: `reads`' second look, the one class alone with what's read through every base, is
+  kept for now, with the fix it moves from `--likely` to `--unsafe-fixes` on pandas (65, open for
+  the rest).
+- 2026-12-25: CI's coverage gate is on Python 3.14 alone, on each OS; Linux 3.12 and 3.13 run the
+  tests without it, differing from 3.14 in nothing it would tell, and 3.11 as before (62, done).
 - 2026-12-25: the nine typing tools looked at again stay as they were, nothing built: RightTyper
   declined, 0.2.0 finishing neither suite (58a); MonkeyType and PyAnnotate out (58b); beartype set
   aside, typeguard behind the `check` extra (58c); of autotyping's and infer-types' rules only a

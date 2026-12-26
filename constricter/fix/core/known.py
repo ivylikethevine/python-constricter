@@ -726,10 +726,10 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     )
     installed_classes: frozenset[str] = frozenset()  # see `LibraryNames.classes`
     # Every member of each class it names and reads a member of, as it spells the class, other checked
-    # files' and installed packages' (see `crossed.member_names`): what `fix.values.reads` matches.
+    # files' and installed packages' (see `classmembers.member_names`): what `fix.values.reads` matches.
     read_members: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     # Every member of each class other checked files define that it names, through its whole method
-    # resolution order, `None` past a base out of sight (see `crossed.whole_members`).
+    # resolution order, `None` past a base out of sight (see `classmembers.whole_members`).
     whole_members: Mapping[str, frozenset[str] | None] = field(default_factory=dict[str, _Whole])
     # See `LibraryNames.parameters`
     installed_parameters: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])

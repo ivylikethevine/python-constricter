@@ -74,10 +74,13 @@ from tests.corpus.pipeline import (
     FIX,
     IMPLIED,
     INFER,
+    INFER_UNION,
     PROFILE,
     SHARING,
+    STORED,
     TESTS,
     TIMING,
+    TRACE,
     TRACED,
     TYPES,
     UNION,
@@ -445,7 +448,8 @@ def before(output: Path, run: Path) -> dict[tuple[str, str], Before]:
     A run with this one's label, if any measured it: a probe's or a stopped run's steps under another
     label size only what none of its own has. `run`: this run's folder, whose own records say nothing
     of a step still to run. A suite's part that read another's outcome (`IMPLIED`) ran no tests, and
-    may run them next time: it measured nothing.
+    may run them next time: it measured nothing. Nor did a hinted step whose every hint was read
+    from the store (see `_unserved`), which may ask its checkers next time.
 
     Returns:
       Each step's use, by its corpus's directory and its name.
@@ -457,13 +461,30 @@ def before(output: Path, run: Path) -> dict[tuple[str, str], Before]:
         key=lambda each: (_STAMPED.sub("", each.name) == label, started(each)),
     )
     found: dict[tuple[str, str], Before] = {}
+    folder: Path
+    for folder in earlier:
+        found.update(_measured(archive.kept(folder)))
+    return found
+
+
+def _measured(kept: Mapping[tuple[str, str, str], Record]) -> dict[tuple[str, str], Before]:
+    """Read what each step of one run measured, from its records (see `before`).
+
+    Returns:
+      Each measured step's use, by its corpus's directory and its name.
+
+    """
+    asking: dict[str, set[str]] = {}  # each corpus's checkers, by its steps asking one alone
     corpus: str
     step: str
+    for corpus, _, step in kept:
+        if step.startswith(INFER):
+            asking.setdefault(corpus, set()).add(step.removeprefix(INFER))
+    found: dict[tuple[str, str], Before] = {}
     record: Record
-    for (corpus, _, step), record in (
-        each for folder in earlier for each in sorted(archive.kept(folder).items())
-    ):
-        used: Record = {} if IMPLIED in record else cast("Record", record.get(USED, {}))
+    for (corpus, _, step), record in sorted(kept.items()):
+        unmeasured: bool = IMPLIED in record or _unserved(step, record, asking.get(corpus, set()))
+        used: Record = {} if unmeasured else cast("Record", record.get(USED, {}))
         seconds: float = cast("float", used.get("seconds", 0.0))
         cpu: float = cast("float", used.get("cpu", 0.0))
         if seconds and cpu:
@@ -471,6 +492,22 @@ def before(output: Path, run: Path) -> dict[tuple[str, str], Before]:
             workers: int = cast("int", used.get(WORKERS, 0))
             found[corpus, step] = Before(cpu / seconds, seconds, held, workers)
     return found
+
+
+def _unserved(step: str, record: Record, asking: set[str]) -> bool:
+    """Say whether a hinted step asked no checker: each one's every round was read from the store.
+
+    Its record lists the checkers with a round read there (`STORED`). `asking`: the checkers its
+    corpus's steps ask one at a time, all of which the union's step asks. Such a step started no
+    server, so its peak is its check's alone: no measure of the step that starts them.
+
+    Returns:
+      Whether it is one; not a step that asks none, nor one with a round it asked for.
+
+    """
+    stored: dict[str, list[int]] = cast("dict[str, list[int]]", record.get(STORED, {}))
+    asked: set[str] = asking - {TRACE, UNION} if step == INFER_UNION else {step.removeprefix(INFER)}
+    return bool(asked) and all(name in stored and stored[name][0] == stored[name][1] for name in asked)
 
 
 def available() -> int | None:

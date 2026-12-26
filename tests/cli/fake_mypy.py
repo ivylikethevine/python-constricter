@@ -5,7 +5,8 @@
 ARGUMENTS is the file `reveal` writes: `--shadow-file`, a file and its shadow, for each file, then
 the files. In a shadow, a `reveal_type(name)` is answered by the comment ending the line before it:
 `# reveals: T` reveals `T`, `# reveals: T ;; U` first `T` then `U` (a function checked twice), and
-no such comment `Any`. A line with `# errors` has an error. One is always printed for line 1 too,
+no such comment `Any`. A line with `# errors` has an error, an `[assignment]` one, `# errors: CODE`
+one of that code, and `# errors: -` one printed with none. One is always printed for line 1 too,
 and a type revealed in a file nobody asked about. With `FAKE_MYPY_LOG` set, its arguments (`argv`),
 its working directory (`cwd`, a list of the one), the files named to it (`sources`) and those whose
 shadow is empty (`empty`) are written there as JSON.
@@ -34,7 +35,8 @@ _SHADOW: Final = "--shadow-file"
 _UTF8: Final = "utf-8"
 _REVEAL: Final = re.compile(r"\s*reveal_type\((\w+)\)")
 _REVEALS: Final = re.compile(r"#\s*reveals:\s*(.+?)(?:\s+#.*)?$")  # up to any comment after it
-_ERRORS: Final = "# errors"
+_ERRORS: Final = re.compile(r"# errors(?::\s*(\S+))?")  # with its code, where one is named
+_BARE: Final = "-"  # the code of an error printed with none
 _BLOCKED: Final = 2  # mypy's exit status for a run it couldn't finish
 _FOREVER: Final = 60.0
 
@@ -86,8 +88,10 @@ def _answer(name: str, shadow: Path, column: str) -> None:
     number: int
     line: str
     for number, line in enumerate(lines, 1):
-        if _ERRORS in line:
-            _ = sys.stdout.write(f"{name}:{number}{column}: error: Incompatible types  [assignment]\n")
+        failed: re.Match[str] | None
+        if (failed := _ERRORS.search(line)) is not None:
+            code: str = {None: "  [assignment]", _BARE: ""}.get(failed[1], f"  [{failed[1]}]")
+            _ = sys.stdout.write(f"{name}:{number}{column}: error: Incompatible types{code}\n")
         if _REVEAL.fullmatch(line) is None:
             continue
         said: re.Match[str] | None = _REVEALS.search(lines[number - 2])

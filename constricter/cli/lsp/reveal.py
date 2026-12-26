@@ -5,7 +5,8 @@ own settings, and so its plugins: django-stubs's types a model's fields and mana
 other checker reads. A mypy that isn't the project's environment's is told that environment's
 Python, whose packages it then reads (`--python-executable`). Each file asked about is read
 through a shadow of it (`--shadow-file`): its text, with `reveal_type(name)` written after each
-plain assignment to a name that has its lines to itself. What mypy then says of each
+assignment to a name, or to names it unpacks to, that has its lines to itself, and at the start of
+a loop's or a `with`'s body for the names its header binds. What mypy then says of each
 (`path:line: note: Revealed type is "..."`) is the hint for that name (see `revealed`), keyed as a
 language server's are; a name revealed as two types (in a function checked once for each of a type
 variable's values) has none.
@@ -73,13 +74,21 @@ _SAID: Final = 100  # the lines mypy printed that an error keeps: its last, wher
 _REVEALED: Final = re.compile(
     r'^(?P<path>.+?):(?P<line>\d+)(?::\d+)*: note: Revealed type is "(?P<type>.*)"$',
 )
-_ERROR: Final = re.compile(r"^(?P<path>.+?):(?P<line>\d+)(?::\d+)*: error: ")
+_ERROR: Final = re.compile(
+    r"^(?P<path>.+?):(?P<line>\d+)(?::\d+)*: error: .*?(?:  \[(?P<code>[a-z0-9-]+)\])?$",
+)
+# The errors that say a value doesn't fit the name it's assigned to, by their codes: any other on
+# such a line is about something else in it (an argument, an attribute), and says nothing of the
+# name's type.
+_MISFITS: Final = frozenset({"assignment", "dict-item", "list-item"})
 _LINE_BREAK: Final = re.compile(r"\r\n|\r|\n")  # the lines `ast` counts
 _COMMENT: Final = b"#"
+_CONTINUED: Final = "\\"  # what ends a line the next one continues
 _REPLACE: Final = "replace"
 _SCOPES: Final = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 # Where a name ends: its line (from 1) and UTF-8 byte column, a hint's key.
 _Where: TypeAlias = tuple[int, int]
+_Reveal: TypeAlias = tuple[str, _Where]  # a `reveal_type` line, and where the name it's of ends
 
 
 class Shadow(NamedTuple):
@@ -87,19 +96,35 @@ class Shadow(NamedTuple):
 
     `again`: by each of its lines assigning a name its scope assigned before, where that name ends
     in each of the scope's assignments to it: an error of mypy's there leaves them no hint.
+    `passed`: where each name ends that it passes on (see `_passed`), of which an alias of literals
+    may be asked.
     """
 
     text: bytes
     places: dict[int, _Where]
     again: dict[int, frozenset[_Where]]
+    passed: frozenset[_Where] = frozenset()
+
+
+class _Place(NamedTuple):
+    """Where a name's `reveal_type` goes: the line it follows, and what it's indented as.
+
+    `indent`: a line and a column, the text before which indents it. `rest`: a line and a column
+    after which nothing but a comment may come, for a reveal that follows a statement.
+    """
+
+    after: int
+    indent: _Where
+    rest: _Where | None = None
 
 
 class _Bound(NamedTuple):
-    """A plain assignment to a name: its scope (a number of its own), the statement, and the name."""
+    """A name mypy is asked about: its scope (a number of its own), its lines, and its reveal's place."""
 
     scope: int
-    node: ast.Assign
     name: ast.Name
+    lines: tuple[int, int]  # the first and the last of the lines that bind it
+    place: _Place
 
 
 class _Asked(NamedTuple):
@@ -175,13 +200,15 @@ def _asked(root: Path, files: Mapping[Path, str], hidden: set[str]) -> dict[str,
 
 
 def shadowed(text: str) -> Shadow | None:
-    """Write a file's shadow: its `text`, with `reveal_type(name)` after each plain assignment to a name.
+    """Write a file's shadow: its `text`, with a `reveal_type(name)` for each name it binds plainly.
 
-    Only an assignment with its lines to itself: one sharing a line with another statement
-    (`a = 1; b = 2`, `if c: a = 1`) has nowhere a line can follow it.
+    After an assignment to a name, or to names it unpacks to, with its lines to itself: one sharing
+    a line with another statement (`a = 1; b = 2`, `if c: a = 1`) has nowhere a line can follow
+    it. And for a loop's target or a `with`'s name, before its body's first statement, where that
+    starts a line of its own.
 
     Returns:
-      It; `None` for a file that doesn't parse, has no such assignment, or can't be written in the
+      It; `None` for a file that doesn't parse, has no such binding, or can't be written in the
       encoding it declares.
 
     """
@@ -212,7 +239,7 @@ def _shadow(text: str, tree: ast.Module) -> Shadow | None:
     """
     lines: list[str] = _LINE_BREAK.split(text)
     bound: list[_Bound] = _bound(tree)
-    reveals: dict[int, tuple[str, _Where]] = _reveals(lines, bound)
+    reveals: dict[int, list[_Reveal]] = _reveals(lines, bound)
     written: list[str] = []
     places: dict[int, _Where] = {}
     now: dict[int, int] = {}  # each of the file's lines, in the shadow
@@ -221,28 +248,83 @@ def _shadow(text: str, tree: ast.Module) -> Shadow | None:
     for number, line in enumerate(lines, 1):
         written.append(line)
         now[number] = len(written)
-        if number in reveals:
-            written.append(reveals[number][0])
-            places[len(written)] = reveals[number][1]
+        reveal: str
+        where: _Where
+        for reveal, where in reveals.get(number, ()):
+            written.append(reveal)
+            places[len(written)] = where
     encoded: bytes | None = _encoded(text, "\n".join(written))
-    return Shadow(encoded, places, _again(bound, now)) if places and encoded is not None else None
+    if not places or encoded is None:
+        return None
+    on: frozenset[str] = _passed(tree)
+    passed: frozenset[_Where] = frozenset(_where(each.name) for each in bound if each.name.id in on)
+    return Shadow(encoded, places, _again(bound, now), passed)
 
 
-def _reveals(lines: Sequence[str], bound: Sequence[_Bound]) -> dict[int, tuple[str, _Where]]:
-    """Write the `reveal_type` of each plain assignment that has its lines to itself (see `shadowed`).
+def _passed(tree: ast.Module) -> frozenset[str]:
+    """Name what a file passes on: every name it reads but to compare, test, format or look into.
+
+    An argument, a returned, stored or copied value, an operand: where a parameter or a declared
+    type may ask for an alias of literals. Not `mode == "r"`, `if mode:`, `f"{mode}"`,
+    `mode.upper()` or `mode[0]`, nor an expression left to itself. By its name alone, whatever
+    scope reads it.
 
     Returns:
-      By the line each follows: it, indented as its assignment, and where the name it's of ends.
+      Their names.
 
     """
-    reveals: dict[int, tuple[str, _Where]] = {}
+    kept: set[int] = set()  # the reads that pass nothing on, by `id()`
+    node: ast.AST
+    for node in ast.walk(tree):
+        value: ast.expr
+        match node:
+            case ast.Compare():
+                kept.update(id(each) for each in (node.left, *node.comparators))
+            case (
+                ast.FormattedValue(value=value)
+                | ast.Expr(value=value)
+                | ast.Attribute(value=value)
+                | ast.Subscript(value=value)
+                | ast.If(test=value)
+                | ast.While(test=value)
+                | ast.IfExp(test=value)
+                | ast.Assert(test=value)
+                | ast.UnaryOp(op=ast.Not(), operand=value)
+            ):
+                kept.add(id(value))
+            case _:
+                pass
+    return frozenset(
+        node.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and id(node) not in kept
+    )
+
+
+def _reveals(lines: Sequence[str], bound: Sequence[_Bound]) -> dict[int, list[_Reveal]]:
+    """Write the `reveal_type` of each name bound where a line can follow it (see `shadowed`).
+
+    An assignment with its lines to itself, or a loop's or a `with`'s body starting on a line of
+    its own, and not one a backslash continues from the line before.
+
+    Returns:
+      By the line they follow: each, indented as its place says, and where the name it's of ends.
+
+    """
+    reveals: dict[int, list[_Reveal]] = {}
     each: _Bound
     for each in bound:
-        last: int = each.node.end_lineno or each.node.lineno
-        before: bytes = lines[each.node.lineno - 1].encode(UTF8)[: each.node.col_offset]
-        after: bytes = lines[last - 1].encode(UTF8)[each.node.end_col_offset or 0 :].strip()
-        if not before.strip() and (not after or after.startswith(_COMMENT)):
-            reveals[last] = (f"{before.decode(UTF8)}reveal_type({each.name.id})", _where(each.name))
+        place: _Place = each.place
+        before: bytes = lines[place.indent[0] - 1].encode(UTF8)[: place.indent[1]]
+        after: bytes = b"" if place.rest is None else lines[place.rest[0] - 1].encode(UTF8)[place.rest[1] :]
+        if (
+            not before.strip()
+            and (not after.strip() or after.strip().startswith(_COMMENT))
+            and not lines[place.after - 1].rstrip().endswith(_CONTINUED)
+        ):
+            reveals.setdefault(place.after, []).append(
+                (f"{before.decode(UTF8)}reveal_type({each.name.id})", _where(each.name)),
+            )
     return reveals
 
 
@@ -257,7 +339,10 @@ def _where(name: ast.Name) -> _Where:
 
 
 def _bound(tree: ast.Module) -> list[_Bound]:
-    """Find a file's plain assignments to a name, each with its scope.
+    """Find the names a file binds that mypy is asked about, each with its scope.
+
+    By an assignment to one target, a name or names it unpacks to; as a loop's target; or by a
+    `with`.
 
     Returns:
       Them, in the file's order.
@@ -268,17 +353,88 @@ def _bound(tree: ast.Module) -> list[_Bound]:
     scope: int
     node: ast.AST
     for scope, node in iter(waiting.pop, None):
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            assigned.append(_Bound(scope, node, node.targets[0]))
+        assigned += [_Bound(scope, *each) for each in _bindings(node)]
         inner: int = id(node) if isinstance(node, _SCOPES) else scope
         waiting += [(inner, child) for child in ast.iter_child_nodes(node)]
-    return sorted(assigned, key=lambda each: (each.node.lineno, each.node.col_offset))
+    return sorted(assigned, key=lambda each: (each.name.lineno, each.name.col_offset))
+
+
+def _bindings(node: ast.AST) -> list[tuple[ast.Name, tuple[int, int], _Place]]:
+    """Find the names a statement binds for `_bound`: each, the lines binding it, and its reveal's place.
+
+    After an assignment's last line; in a loop's or a `with`'s body, before its first statement.
+
+    Returns:
+      Them; none for any other statement.
+
+    """
+    target: ast.expr
+    body: list[ast.stmt]
+    items: list[ast.withitem]
+    match node:
+        case ast.Assign(targets=[target]):
+            last: int = node.end_lineno or node.lineno
+            after: _Place = _Place(last, (node.lineno, node.col_offset), (last, node.end_col_offset or 0))
+            return [(name, (node.lineno, last), after) for name in _names(target)]
+        case ast.For(target=target, body=body) | ast.AsyncFor(target=target, body=body):
+            header: tuple[int, int] = (node.lineno, node.iter.end_lineno or node.lineno)
+            return [(name, header, _inside(body)) for name in _names(target)]
+        case ast.With(items=items, body=body) | ast.AsyncWith(items=items, body=body):
+            return [
+                (
+                    name,
+                    (item.context_expr.lineno, item.optional_vars.end_lineno or node.lineno),
+                    _inside(body),
+                )
+                for item in items
+                if item.optional_vars is not None
+                for name in _names(item.optional_vars)
+            ]
+        case _:
+            return []
+
+
+def _names(target: ast.expr) -> list[ast.Name]:
+    """Find the names a target binds: itself, or those a tuple or a list of targets unpacks to.
+
+    Returns:
+      Them, a starred one's too; none for an attribute's or an item's.
+
+    """
+    elts: list[ast.expr]
+    value: ast.expr
+    match target:
+        case ast.Name():
+            return [target]
+        case ast.Tuple(elts=elts) | ast.List(elts=elts):
+            return [name for each in elts for name in _names(each)]
+        case ast.Starred(value=value):
+            return _names(value)
+        case _:
+            return []
+
+
+def _inside(body: Sequence[ast.stmt]) -> _Place:
+    """Place a reveal at the start of a block: before its first statement, indented as it is.
+
+    Returns:
+      The place; before a first statement's decorators.
+
+    """
+    first: ast.stmt = body[0]
+    decorators: list[ast.expr] = (
+        first.decorator_list
+        if isinstance(first, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+        else []
+    )
+    line: int = min([first.lineno, *(each.lineno for each in decorators)])
+    return _Place(line - 1, (line, first.col_offset))
 
 
 def _again(bound: Sequence[_Bound], now: Mapping[int, int]) -> dict[int, frozenset[_Where]]:
     """Find the lines assigning a name its scope assigned before (see `Shadow`).
 
-    `bound`: the file's plain assignments, in its order; `now`: each of its lines, in the shadow.
+    `bound`: the names the file binds, in its order; `now`: each of its lines, in the shadow.
 
     Returns:
       By each such line of the shadow, where the name ends in each of its scope's assignments.
@@ -294,7 +450,7 @@ def _again(bound: Sequence[_Bound], now: Mapping[int, int]) -> dict[int, frozens
         ends: frozenset[_Where] = frozenset(_where(each.name) for each in several)
         for each in several[1:]:
             line: int
-            for line in range(each.node.lineno, (each.node.end_lineno or each.node.lineno) + 1):
+            for line in range(each.lines[0], each.lines[1] + 1):
                 again[now[line]] = again.get(now[line], frozenset()) | ends
     return again
 
@@ -468,7 +624,9 @@ def _read(lines: Iterable[str], asked: Mapping[str, _Asked], hints: "Found") -> 
         if seen.setdefault(key, said["type"]) != said["type"]:
             none.add(key)
         read: tuple[str, Offered | None] | None = (
-            None if key in none else revealed.hint(said["type"], file.module)
+            None
+            if key in none
+            else revealed.hint(said["type"], file.module, passed=where in file.shadow.passed)
         )
         if read is None:
             _ = hints[file.path].pop(where, None)
@@ -479,12 +637,15 @@ def _read(lines: Iterable[str], asked: Mapping[str, _Asked], hints: "Found") -> 
 def _refused(text: str, asked: Mapping[str, _Asked]) -> list[tuple[Path, _Where]]:
     """Find the names a line of mypy's output leaves no hint: an error where one is assigned again.
 
+    One that says the value doesn't fit (`_MISFITS`), or one printed with no code, which may: an
+    error of another code there (`[arg-type]`, of an argument in the value) leaves the hint.
+
     Returns:
       Each one's file, and where it ends in each of its scope's assignments (see `Shadow.again`).
 
     """
     failed: re.Match[str] | None = _ERROR.match(text)
     file: _Asked | None = None if failed is None else asked.get(failed["path"])
-    if failed is None or file is None:
+    if failed is None or file is None or failed["code"] not in {None, *_MISFITS}:
         return []
     return [(file.path, where) for where in file.shadow.again.get(int(failed["line"]), ())]

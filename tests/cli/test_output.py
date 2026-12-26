@@ -253,7 +253,7 @@ def _refusing(monkeypatch: pytest.MonkeyPatch, refusals: int) -> list[float | st
         """Refuse with a 503 while refusals are left, then write the file.
 
         Raises:
-          HTTPError: a refusal.
+          urllib.error.HTTPError: a refusal.
 
         """
         seen.append(url)

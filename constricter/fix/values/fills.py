@@ -41,17 +41,24 @@ _DICT: Final = "dict"
 _SET: Final = "set"
 # What adds an element, by container: the method, and which argument is the element (the key, for a
 # `dict`, is argument 0).
+_DEQUE: Final = "deque"  # `collections.deque()`'s kind: filled as a `list` is, at either end
 _ADDERS: Final = {
     _LIST: {"append": 0, "insert": 1},
     _SET: {"add": 0},
     _DICT: {"setdefault": 1},
+    _DEQUE: {"append": 0, "appendleft": 0, "insert": 1},
 }
 # What adds every element of its one argument, by container (a `dict`'s: another's entries).
-_SPREADERS: Final = {_LIST: "extend", _SET: "update", _DICT: "update"}
+_SPREADERS: Final = {
+    _LIST: frozenset({"extend"}),
+    _SET: frozenset({"update"}),
+    _DICT: frozenset({"update"}),
+    _DEQUE: frozenset({"extend", "extendleft"}),
+}
 # Methods that only read, shrink or reorder.
 _READERS: Final = frozenset(
     {"pop", "get", "items", "keys", "values", "copy", "sort", "reverse", "clear", "count", "index"}
-    | {"remove", "discard", "popitem"},
+    | {"remove", "discard", "popitem", "popleft", "rotate"},
 )
 # Builtins a container can be passed to without being changed.
 _PURE: Final = frozenset(
@@ -171,12 +178,12 @@ def empty(value: ast.expr) -> str | None:
 
 
 def keyed_empty(value: ast.expr, known: Known) -> str | None:
-    """Recognise an empty `collections.Counter()`, or `defaultdict(list)` of a factory `filled` takes.
+    """Recognise an empty `collections.Counter()` or `deque()`, or a `defaultdict` of a factory it takes.
 
     By the standard-library names in scope (see `stdlib.origins`).
 
     Returns:
-      Its kind (`Counter`, `defaultdict(list)`), or `None` for anything else.
+      Its kind (`Counter`, `deque`, `defaultdict(list)`), or `None` for anything else.
 
     """
     origin: str | None = resolved(value.func, known.names.stdlib) if isinstance(value, ast.Call) else None
@@ -184,6 +191,8 @@ def keyed_empty(value: ast.expr, known: Known) -> str | None:
     match value:
         case ast.Call(args=[], keywords=[]) if origin == f"collections.{_COUNTER}":
             return _COUNTER
+        case ast.Call(args=[], keywords=[]) if origin == f"collections.{_DEQUE}":
+            return _DEQUE
         case ast.Call(args=[ast.Name(id=name)], keywords=[]) if (
             name in _FACTORIES and origin == f"collections.{_DEFAULT}"
         ):
@@ -462,7 +471,7 @@ def _method(attr: str, call: ast.Call, kind: str) -> Fill | bool:
     position: int | None = _ADDERS[kind].get(attr)
     if position is not None and not call.keywords and len(call.args) == position + 1:
         return Fill(call.args[0] if kind == _DICT else None, call.args[position])
-    if attr == _SPREADERS[kind] and not call.keywords and len(call.args) == 1:
+    if attr in _SPREADERS[kind] and not call.keywords and len(call.args) == 1:
         return Fill(None, call.args[0], spread=True)
     return attr in _READERS
 
@@ -530,6 +539,12 @@ def _typed(fills: Sequence[Fill], kind: str, known: Known, declared: Mapping[str
     annotation: str | None
     if (annotation := _alike(rows, kind) if kind in _ADDERS else _keyed_alike(rows, kind, known)) is None:
         return None
+    plan: ImportPlan | None = known.names.plan
+    if kind == _DEQUE:  # its class as the module names it
+        spelled: str | None
+        if (spelled := None if plan is None else plan.spell(f"collections.{_DEQUE}")) is None:
+            return None
+        annotation = f"{spelled}{annotation.removeprefix(_DEQUE)}"
     reason: str = f"what the function adds to it ({len(fills)} {'fill' if len(fills) == 1 else 'fills'})"
     return Inference(annotation, reason, frozenset({"filled"}).union(*(part.kinds for part in parts)))
 

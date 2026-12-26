@@ -282,6 +282,9 @@ def test_typed_reads_only_named_members() -> None:
         "Machine": reads.Members(frozenset({"go", "halt", "__class__"}), frozenset()),
     }
     assert reads.typed(ast.walk(tree), ["p", "q"], classes) == {"p": "Machine"}
+    # No class with them, and a table that says nothing of bases: no second look.
+    unplugged: ast.Module = ast.parse("p.go; p.unplugged")
+    assert not reads.typed(ast.walk(unplugged), ["p"], classes)
 
 
 def test_a_class_another_checked_file_defines() -> None:
@@ -456,6 +459,71 @@ def test_the_cli_types_by_another_files_unannotated_class(tmp_path: Path) -> Non
     _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--extend-select=LVA015", str(tmp_path)])
     fixed: str = app.read_text(encoding=UTF8)
     assert _SHOW in fixed
+
+
+_STREAMS: Final = """
+class Stream:
+    def open(self):
+        return 1
+
+    def close(self):
+        return 2
+"""
+_BUFFERED: Final = """
+from streams import Stream
+
+
+class Buffered(Stream):
+    def flush(self):
+        return 3
+
+    def tell(self):
+        return 4
+
+
+class Tagged(Stream):
+    def tell(self):
+        return 5
+"""
+_RUN: Final = """
+from buffered import Buffered, Tagged
+from streams import Stream
+
+
+def one(stream) -> None:
+    a = stream.open()
+    b = stream.close()
+
+
+def two(wide) -> None:
+    c = wide.flush()
+    d = wide.close()
+
+
+def three(either) -> None:
+    e = either.tell()
+    g = either.close()
+"""
+_RAN: Final = (
+    "def one(stream: Stream) -> None:",
+    "def two(wide: Buffered) -> None:",
+    "def three(either) -> None:",
+)
+
+
+def test_the_cli_types_by_a_class_that_has_what_is_read_through_another_files_base(tmp_path: Path) -> None:
+    """Where no class has it all by its own file: `Buffered` alone has `flush`, and `Stream`'s `close`.
+
+    Not where two have it so (`Buffered` and `Tagged`): nothing says which. A class with it all
+    by its own file is taken as before, whatever its subclasses have through it.
+    """
+    name: str
+    text: str
+    for name, text in (("streams", _STREAMS), ("buffered", _BUFFERED), ("app", _RUN)):
+        _ = (tmp_path / f"{name}.py").write_text(textwrap.dedent(text), encoding=UTF8)
+    _ = cli.main(["--fix", "-q", "--unsafe-fixes", "--extend-select=LVA015", str(tmp_path)])
+    fixed: str = (tmp_path / "app.py").read_text(encoding=UTF8)
+    assert [line for line in fixed.splitlines() if line.startswith("def ")] == [*_RAN]
 
 
 def test_a_news_first_parameter_is_the_class_not_what_its_reads_say() -> None:

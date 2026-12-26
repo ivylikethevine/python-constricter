@@ -23,9 +23,10 @@ str`, a class object's too), a partial type (`<partial list[?]>`), a type variab
 type naming two classes by one name (`a.Event | b.Event`) is no hint at all. Nor is what mypy
 reveals of a name that isn't a variable's: one bound to a module (`types.ModuleType`, an annotation
 that hides the module's members from mypy) and a union's alias (`types.UnionType[int, str]`, one
-that ends the alias). Nor two or more literals alone (`Literal['left'] | Literal['right']`): mypy
-reveals an alias of literals as its members, a closed set the hint would widen to a type (`str`)
-that passes nowhere the alias is asked for.
+that ends the alias). Nor two or more literals alone (`Literal['left'] | Literal['right']`) of a
+name the file passes on: mypy reveals an alias of literals as its members, a closed set the hint
+would widen to a type (`str`) that passes nowhere the alias is asked for. A name only compared,
+tested, formatted or read a member of is passed nowhere, and keeps it.
 """
 
 import ast
@@ -61,13 +62,16 @@ _PART: Final = re.compile(rf"{_MARK}(\d+){_MARK} \| {_MARK}\1{_MARK}")
 _Origins: TypeAlias = dict[str, set[str]]
 
 
-def hint(text: str, own: str) -> tuple[str, Offered | None] | None:
+def hint(text: str, own: str, *, passed: bool = True) -> tuple[str, Offered | None] | None:
     """Read a type mypy revealed in the module `own` as a hint: what it shows, and what it offers.
+
+    `passed`: whether the name is passed on (an argument, a returned or a stored value), where an
+    alias of literals may be asked for.
 
     Returns:
       The type by its classes' bare names, with the imports they take, if any; `None` for a type
-      Python can't parse, a module's or a union alias's, two or more literals alone, or one naming
-      two classes by one name.
+      Python can't parse, a module's or a union alias's, two or more literals alone of a name
+      passed on, or one naming two classes by one name.
 
     """
     try:
@@ -76,7 +80,7 @@ def hint(text: str, own: str) -> tuple[str, Offered | None] | None:
         return None
     if dotted(root.value if isinstance(root, ast.Subscript) else root) in _NOT_VARIABLES:
         return None
-    if sum(_literals(root) or [0]) > 1:
+    if passed and sum(_literals(root) or [0]) > 1:
         return None
     origins: _Origins = {}
     shown: str = _shown(_read(root, origins))
