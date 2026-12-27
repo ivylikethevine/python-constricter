@@ -292,6 +292,21 @@ What constricter does today and what was measured on the way, by scope. What's n
   to take a `ForeignKeyConstraint` where its docstring says each `ForeignKey`, and `index.table` a
   `Table | None` passed where a `FromClause` is declared; exposure, item 48's decision. No
   refusal built.
+- **Traced types past what a parameter gives, closed** (item 9). Hints for every local brought 32
+  new basedpyright errors with 127 fixes on pydantic (a checker types the value wider than the run
+  saw), hence the parameter rule above: none there, one fix. Measured and not built: the traced
+  parameters' types as `callers`' seeds, 47 more fixes on pandas's `tests/frame/methods` and 125
+  more errors (a parametrized `str` passed where pandas declares a `Literal`). For scale, in
+  41 sampled directories of the standard library, pandas, django and sqlalchemy, 79% of
+  the 28,931 bindings with no fix are in functions with no annotations, and 13,992 are a method
+  call, an attribute, a subscript or a copy of such a value. Built: a
+  `@classmethod`'s first parameter is its class by any name (`traced._receivers`), which withdrew
+  17 traced fixes on nibabel, each in a `@classmethod` whose first parameter is `klass`, and its
+  error; read by position, a plain method's first parameter would withdraw 9 of pygments' too,
+  but a lexer's `analyse_text(text)` is made static by its metaclass. Left as they are: pint's
+  import cycle, mypy's limit, no refusal of an import that closes one built (decided 2026-12-27),
+  and sqlalchemy's two, exposure. 5 of about 3,200 traced fixes bring a type error on
+  the mega corpora's suites.
 - **Annotations held to a run** (`python -m constricter.trace --check`, `constricter/witness.py`):
   each annotated parameter, each local declared `name: T` at every statement that binds it, each
   `return` (a coroutine's where `sys.monitoring` tells it from a suspension), a `*args: T` as a
@@ -2925,6 +2940,15 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   the Dependency audit's, Secrets' and Docs', none of whose steps call it (the three green on pull
   request #74, merged 2026-11-01). `release-assets.githubusercontent.com` stays, a cold tool cache's download, and
   `api.securityscorecards.dev`, the Dependency review's when a dependency changes.
+- **The SARIF schema, cached**: `test_sarif_links_rules_and_offers_certain_fixes` validates the
+  SARIF log against SchemaStore's schema, pinned by SHA-256, whose host refused three pull request
+  runs' test legs (`HTTP Error 503: Backend.max_conn reached`). The fetch is tried three times, 2
+  and 4 seconds apart, the last refusal raised in CI and skipping the test elsewhere
+  (`tests/cli/test_output.py`'s `_fetched`); the test and compiled legs keep the schema in the
+  Actions cache under its hash (`.github/actions/sarif-schema`), a fetch moved into place only once
+  its hash holds, so a leg asks the host only where no run before it on its branch or on `main`
+  did. Not committed: the schema is OASIS's, under no SPDX licence. The six pull request runs from
+  the cache's commit lost no leg to it.
 
 ## Project
 
@@ -3062,6 +3086,20 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   byte the same. Two things stay the generator's: whether a submodule exists in a Python version
   (`typeshed-client` reads `VERSIONS` for the top-level module alone), and an `__all__` assigned
   twice, where the last assignment stands.
+- **The tables off basedpyright** (item 66): basedpyright 1.40.3 is in maintenance mode, no pyright
+  release merged again, so the typeshed it bundles is frozen. The tables read the standard
+  library's stubs `typeshed-client` bundles (`generate.typeshed`), the one build dependency left
+  for them, and the third-party stub sets from a tracked record of one typeshed commit's
+  (`stdlib_tables/stub_sets.json`, written by `python -m stdlib_tables.distributions`, first from
+  basedpyright's own copy at `289e5d3568961c8bcd33d01eef5b7ec5e1ad33ad`: the 276 modules the table
+  had). A build from a checkout no longer downloads basedpyright and its Node. With
+  `typeshed-client` 2.13.0, 4 of the 22 tables changed, each by typeshed's newer stubs:
+  `collections.deque.__rmul__`, `types.GenericAlias.__or__` and `__ror__` returning
+  `types.UnionType | types.GenericAlias`, `lib2to3.pytree.Node.future_features`, and in `scalars`
+  `builtins.Reversible` renamed `_SupportsReversed` with 5 newer aliases. basedpyright stays a dev
+  dependency, the project's checker and `--verifytypes`, a hint source, and the corpus group's;
+  `installed.bundled` still reads the stub sets of a basedpyright installed beside the checked
+  code.
 - **The installed modules' cache, swept** (`installed.swept`): each version and reading code has its
   own part of the cache, and a run that writes to it sweeps, a day apart at most: entries of no
   build's part go, another build's part unswept for a month, and its own entries unread for a month

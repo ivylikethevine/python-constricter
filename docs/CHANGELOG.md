@@ -6,6 +6,12 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix`'s standard-library tables are generated from the typeshed stubs `typeshed-client`
+  bundles, not basedpyright's, which is in maintenance mode with its typeshed frozen: a build from
+  a checkout no longer downloads basedpyright and its Node. The tables gain typeshed's newer
+  entries (`collections.deque.__rmul__`, `types.GenericAlias.__or__`'s union). The third-party
+  stub sets `--statistics` names are a tracked record of one typeshed commit's.
+
 - `--fix --infer-with` marks a hint `unseen` where its value rests on such a member of a base in
   another checked file too: a property declaring no return, or an attribute stored from a call of
   a function declaring none (`self.repos`, under another file's controller class).

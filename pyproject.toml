@@ -33,14 +33,13 @@ check = ["typeguard>=4"]
 [dependency-groups]
 # Locked with hashes in uv.lock (see README, Development).
 # What an editable install needs, with no build isolation: the build backend and its version source
-# (and what it asks for an editable one), and the basedpyright whose typeshed stubs the standard-library tables are
-# generated from (see hatch_build.py).
+# (and what it asks for an editable one), and the typeshed-client whose bundled stubs the
+# standard-library tables are generated from (see hatch_build.py).
 build = [
-    "basedpyright",
     "editables",
     "hatch-vcs>=0.5,<1",
     "hatchling>=1.27,<2",
-    "typeshed-client", # reads the stubs the tables are generated from (stdlib_tables/shed.py)
+    "typeshed-client", # bundles and reads the stubs the tables are generated from (stdlib_tables/shed.py)
 ]
 # What the tests need: pure Python, so it installs on PyPy and free-threaded builds too.
 test = [
@@ -61,6 +60,7 @@ test = [
 # Pure Python 2 code (Twisted 12.3.0) can't be installed on 3.11+: tests/corpus/corpus_sources.py fetches it.
 corpus = [
     { include-group = "build" }, # for the setup action's editable `-e .` install
+    "basedpyright", # a hinted step's hint source, and a corpus's pyright check
     "django==5.2.20", # 6.x needs Python 3.12+; 5.2 is the current LTS and still supports 3.11
     "filelock", # tests/corpus/pipeline.py: a corpus's one shared check, its other steps waiting on it
     "pandas==3.0.6", # a large, partly annotated data library: overloads, generics, TYPE_CHECKING imports
