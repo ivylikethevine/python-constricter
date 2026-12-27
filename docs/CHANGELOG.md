@@ -6,6 +6,12 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` types a method a file's own class takes from bases in other checked files in Python's
+  order across them: under two classes sharing a base, the second one's override comes before the
+  shared base's method, where the first class's inherited one was taken (pandas's
+  `StringArray`'s `self.isna()`, a `np.ndarray` and no longer `np.ndarray | ExtensionArraySupportsAnyAll`);
+  and an ancestor waits behind a line that a base out of sight ends, which may hold it.
+
 - `--fix`'s standard-library tables are generated from the typeshed stubs `typeshed-client`
   bundles, not basedpyright's, which is in maintenance mode with its typeshed frozen: a build from
   a checkout no longer downloads basedpyright and its Node. The tables gain typeshed's newer

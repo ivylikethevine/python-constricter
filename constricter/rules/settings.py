@@ -122,7 +122,7 @@ def module_settings(
                     beyond,
                     library,
                     imports.taken_names(tree)[0],
-                ),
+                )._replace(owners=seen.owners),
                 classvars.variables(tree, classvars.imported(tree), outside, checks.plain_bases),
                 classvars.own_plain(tree, classvars.imported(tree), outside, checks.plain_bases),
             ),

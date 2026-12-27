@@ -757,6 +757,8 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     named: Mapping[str, Passed] = field(default_factory=dict[str, Passed])
     # Its classes' bases other checked files define: where each one's own end (see `Lineage.beyond`).
     beyond: Mapping[str, Beyond] = field(default_factory=dict[str, Beyond])
+    # Which base gives each member its classes take, in their order across files (see `Lineage.owners`).
+    owners: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     # What awaiting a call of each `async def` it imports from them gives, as it spells the call.
     awaits: Mapping[str, str] = field(default_factory=dict[str, str])
     # The names it imports that another checked module binds by assignment (see `linked.values`).

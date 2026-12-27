@@ -1549,6 +1549,23 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   `get_fields` and its siblings (`BaseModel` against pydantic.v1's, about 27 calls, their
   arguments mostly `type[BaseModel]` values typed already) and mcp's `parse_*` (9 calls, taking
   mappings of model classes).
+- **A file's own class's members, in Python's order across files** (item 67). pandas's
+  `StringArray(BaseStringArray, NumpyExtensionArray)` fixed `mask = self.isna()` as
+  `np.ndarray | ExtensionArraySupportsAnyAll`, from `ExtensionArray.isna`, where Python resolves
+  `NumpyExtensionArray.isna -> np.ndarray`: a certain fix, and 2 of pandas's new type errors since
+  0.4.6 (`string_.py:924`). Two causes. The module's own order ended at another file's class known
+  whole (`inherited.Lineage`), so in `Both(Left, Right)`, each under `Shared`, `Left`'s inherited
+  `Shared.isna` answered before `Right`'s own: the index now gives, for each of a file's classes
+  with another file's class in its order, the base that gives each member in Python's order across
+  the checked files (`beyond.owners`), which `Lineage.definer` takes where its own answer is another
+  file's class or none. And that order (`crossed.resolution`) took an ancestor from one line before
+  another line that a base out of sight ends, which may hold it: `ExtensionArray`, under
+  `BaseStringArray`, came before `NumpyExtensionArray`, whose line a compiled `NDArrayBacked` ends;
+  an ancestor that isn't a base itself now waits there (`crossed._fits`), a base not, as Python
+  refuses an order contradicting its bases. In one process on 16CPU/60GB: pandas's
+  `pandas/core/arrays`, with `arraylike.py` and `strings/object_array.py` checked beside it, changes
+  that one fix and no other; pydantic's `--fix --unsafe-fixes` diff is
+  unchanged. `scripts/scratch/order_probe.py` prints a class's order and its members' givers.
 
 ## Command and output
 

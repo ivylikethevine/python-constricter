@@ -665,20 +665,20 @@ def _is_builtin(module: Module, written: str, base: str) -> bool:
 def _merged(orders: list[list[str]]) -> list[str] | None:
     """Merge bases' orders and the bases themselves, as Python's linearisation does.
 
+    The last of `orders` is the bases themselves.
+
     Returns:
       The merged order; `None` where there's none (Python raises `TypeError`). A base out of sight
       ends it, and what can't follow it is left out.
 
     """
     pending: list[list[str]] = [list(order) for order in orders if order]
+    direct: frozenset[str] = frozenset(orders[-1]) if orders else frozenset()
     found: list[str] = []
+    head: str | None
     # Each round takes one class out of every order: at most as many rounds as there are classes.
     for _ in range(len({each for order in pending for each in order})):
-        head: str | None = next(
-            (order[0] for order in pending if not any(order[0] in other[1:] for other in pending)),
-            None,
-        )
-        if head is None:
+        if (head := next((order[0] for order in pending if _fits(order[0], pending, direct)), None)) is None:
             return None
         found.append(head)
         if head.startswith(OUT):
@@ -686,6 +686,28 @@ def _merged(orders: list[list[str]]) -> list[str] | None:
         pending = [[each for each in order if each != head] for order in pending]
         pending = [order for order in pending if order]
     return found
+
+
+def _fits(head: str, pending: list[list[str]], direct: frozenset[str]) -> bool:
+    """Check whether a class may come next in a merged order.
+
+    As Python's linearisation has it, no order's tail holds it; and one that isn't a base itself
+    (`direct`), nor out of sight, is in no order that a base out of sight ends without it, whose
+    unseen part may hold it: `ExtensionArray`, under `BaseStringArray`, waits on
+    `NumpyExtensionArray`'s line, which a compiled class ends before it. A base may: Python
+    refuses an order that puts it after a later base's ancestor.
+
+    Returns:
+      Whether it may.
+
+    """
+    if any(head in other[1:] for other in pending):
+        return False
+    return (
+        head in direct
+        or head.startswith(OUT)
+        or not any(head not in other and any(each.startswith(OUT) for each in other) for other in pending)
+    )
 
 
 def reads_imported(catalog: Index, path: Path, statements: Iterable[str]) -> bool:
