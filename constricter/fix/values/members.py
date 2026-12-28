@@ -240,7 +240,22 @@ def _declared(
         found = receiver
     elif owner != receiver and owner not in lineage.bound and found == owner:
         return None  # another file's class, or its `Self`: the receiver's own class
-    return Inference(found, _declared_return(owner, name), frozenset({_METHOD}))
+    # A keyword only an override reads may change what the call gives.
+    past: bool = _past_signature(call, known.keywords.get(owner, {}).get(prefix + name))
+    return None if past else Inference(found, _declared_return(owner, name), frozenset({_METHOD}))
+
+
+def _past_signature(call: ast.Call, named: frozenset[str] | None) -> bool:
+    """Check whether a call passes a keyword its method's declared signature doesn't name.
+
+    `named`: those it names, for a method an installed base gives a checked class that takes
+    `**kwargs` (see `Classes.keywords`); `None` for any other, whose declared return holds.
+
+    Returns:
+      Whether it does.
+
+    """
+    return named is not None and any(each.arg is not None and each.arg not in named for each in call.keywords)
 
 
 def _attribute(found: str, owner: str, name: str, known: Known) -> Inference | None:

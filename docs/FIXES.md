@@ -147,8 +147,15 @@ the value decides it, for a plain `name = value` in a function or module body:
   takes from its own file's classes and then from the classes above it in other checked files, in
   its order, to an installed package's class that declares its types, with what that takes from its
   own file's classes (`self.client` under a project's `BaseTestCase(django.test.TestCase)`, with
-  django-stubs installed), up to a base out of sight (an untyped or generic installed class, a
-  builtin, a computed one), which ends the search; a method declared there to return a bare `Self` gives the receiver's class
+  django-stubs installed; not where its method takes `**kwargs` and the call, on another checked
+  file's subclass, passes a keyword its signature doesn't name, by a parameter or a key of the
+  `TypedDict` it unpacks, which an override may read: streamlink's `http.get(url, schema=...)`), up
+  to a base out of sight (an untyped or generic installed class, a
+  builtin, a computed one), which ends the search; the order across files is Python's, so a class
+  of the module's own under two other files' classes that share a base takes the second one's
+  override before the shared base's method (pandas's `StringArray(BaseStringArray,
+NumpyExtensionArray)`: `self.isna()` is `NumpyExtensionArray`'s `np.ndarray`), and an ancestor
+  that a line ending at a base out of sight may still hold waits there; a method declared there to return a bare `Self` gives the receiver's class
   (`df.copy()`, `DataFrame` in one file and `copy` on its base in another). A generic base there
   takes the arguments a class below it gives its parameters (`DataFrameGroupBy(GroupBy[DataFrame])`:
   `GroupBy`'s `count() -> NDFrameT` is a `DataFrame`), and passes them on to its own bases

@@ -1,8 +1,8 @@
 """Hatchling's build hook: generate the standard-library tables where they're missing or stale.
 
 They aren't tracked (see `stdlib_tables.generate`). A build from a checkout generates them, and asks
-for the basedpyright `uv.lock` pins, to read typeshed's stubs from, and the typeshed-client it pins,
-to read them with; one from an sdist, which carries them, asks for nothing.
+for the typeshed-client `uv.lock` pins, whose bundled stubs they're read from; one from an sdist,
+which carries them, asks for nothing.
 """
 
 import importlib
@@ -34,7 +34,7 @@ class _Generator(Protocol):  # pylint: disable=too-few-public-methods  # a modul
     """What the hook uses of `stdlib_tables.generate`."""
 
     current: Callable[[], bool]  # whether the tables are all there, and current
-    requirements: Callable[[], list[str]]  # the pinned basedpyright and typeshed-client they're read with
+    requirements: Callable[[], list[str]]  # the pinned typeshed-client they're read from
     ensure: Callable[[], bool]  # generate the tables if they're missing or stale
 
 
@@ -49,7 +49,7 @@ def _typed(generator: object) -> _Generator:
 
 
 class TablesHook(BuildHookInterface[BuilderConfig]):
-    """Generate the tables before a build, and ask for basedpyright only when it must."""
+    """Generate the tables before a build, and ask for typeshed-client only when it must."""
 
     def _generator(self) -> _Generator:
         """Import `stdlib_tables.generate` from the project being built.
@@ -64,7 +64,7 @@ class TablesHook(BuildHookInterface[BuilderConfig]):
 
     @override
     def dependencies(self) -> list[str]:
-        """Ask for the pinned basedpyright and typeshed-client, if the tables must be generated.
+        """Ask for the pinned typeshed-client, if the tables must be generated.
 
         Returns:
           Them, or nothing.

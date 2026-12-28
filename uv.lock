@@ -2572,7 +2572,6 @@ pylint = [
 
 [package.dev-dependencies]
 build = [
-    { name = "basedpyright" },
     { name = "editables" },
     { name = "hatch-vcs" },
     { name = "hatchling" },
@@ -2640,7 +2639,6 @@ mypyc = [
     { name = "setuptools" },
 ]
 test = [
-    { name = "basedpyright" },
     { name = "editables" },
     { name = "fastjsonschema" },
     { name = "filelock" },
@@ -2666,7 +2664,6 @@ provides-extras = ["check", "flake8", "pylint"]
 
 [package.metadata.requires-dev]
 build = [
-    { name = "basedpyright" },
     { name = "editables" },
     { name = "hatch-vcs", specifier = ">=0.5,<1" },
     { name = "hatchling", specifier = ">=1.27,<2" },
@@ -2735,7 +2732,6 @@ mypyc = [
     { name = "setuptools", specifier = "==84.1.0" },
 ]
 test = [
-    { name = "basedpyright" },
     { name = "editables" },
     { name = "fastjsonschema" },
     { name = "filelock" },

@@ -136,6 +136,7 @@ def outside(modules: project.Index, path: Path, hinted: Mapping[Path, tuple[Hint
         fixtures=seeds,
         named=named,
         beyond=beyond.library_bases(modules, path),
+        owners=beyond.owners(modules, path),
         awaits=awaits.calls(modules, path, guarded),
         values=linked.values(modules, path),
         untyped=linked.untyped(modules, path),

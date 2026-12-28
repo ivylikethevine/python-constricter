@@ -6,6 +6,24 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` takes no declared return of an installed base's method that takes `**kwargs`, called on
+  another checked file's subclass with a keyword its signature doesn't name (by a parameter, or a
+  key of the `TypedDict` it unpacks): an override may read it and return something else
+  (streamlink's `self.session.http.get(url, schema=...)`, `requests.Session.get`'s, no longer a
+  `Response`).
+
+- `--fix` types a method a file's own class takes from bases in other checked files in Python's
+  order across them: under two classes sharing a base, the second one's override comes before the
+  shared base's method, where the first class's inherited one was taken (pandas's
+  `StringArray`'s `self.isna()`, a `np.ndarray` and no longer `np.ndarray | ExtensionArraySupportsAnyAll`);
+  and an ancestor waits behind a line that a base out of sight ends, which may hold it.
+
+- `--fix`'s standard-library tables are generated from the typeshed stubs `typeshed-client`
+  bundles, not basedpyright's, which is in maintenance mode with its typeshed frozen: a build from
+  a checkout no longer downloads basedpyright and its Node. The tables gain typeshed's newer
+  entries (`collections.deque.__rmul__`, `types.GenericAlias.__or__`'s union). The third-party
+  stub sets `--statistics` names are a tracked record of one typeshed commit's.
+
 - `--fix --infer-with` marks a hint `unseen` where its value rests on such a member of a base in
   another checked file too: a property declaring no return, or an attribute stored from a call of
   a function declaring none (`self.repos`, under another file's controller class).

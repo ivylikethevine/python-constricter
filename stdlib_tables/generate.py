@@ -5,9 +5,11 @@
 
 They aren't tracked: a build (`hatch_build.py`) generates them where they're missing or stale
 (`current`), and an sdist carries them. They're stale when `source.json`'s stamp differs: the
-basedpyright version `uv.lock` pins, and a digest of the code that generates them (`INPUTS`).
+typeshed-client version `uv.lock` pins, and a digest of the code and the record that generate them
+(`INPUTS`).
 
-It reads the typeshed stubs basedpyright bundles (that pinned version, installed), as each platform
+It reads the standard library's typeshed stubs typeshed-client bundles (that pinned version,
+installed), as each platform
 (Linux, macOS, Windows) and each Python version constricter supports (3.11 to 3.14) sees them (each
 of the twelve in a worker process, where there are cores and processes to have), and keeps what
 comes out the same for all twelve:
@@ -46,8 +48,8 @@ comes out the same for all twelve:
   members, for its protocols; installed packages' overloads are matched with them
   (`constricter.fix.index.stubs.stubbed`);
 - `stub_sets`: the stub distribution that types each third-party module typeshed or a known
-  `-stubs` package covers (`yaml`: `types-PyYAML`), for `--statistics` to name (see
-  `stdlib_tables.distributions`).
+  `-stubs` package covers (`yaml`: `types-PyYAML`), for `--statistics` to name, from the tracked
+  record of one typeshed commit's (see `stdlib_tables.distributions`).
 
 A return that names a `TypeVar` (but `AnyStr`), or anything vague but `Any` alone (`json.loads`'s,
 under `returns`, for `vague` to judge), differs between overloads, or is spelled with a class inside
@@ -70,7 +72,7 @@ from pathlib import Path
 from typing import Final, TypeAlias, TypeVar, cast
 
 from stdlib_tables.configured import YES, Signatures, Tables, tables_for
-from stdlib_tables.distributions import stub_sets
+from stdlib_tables.distributions import RECORD, stub_sets
 from stdlib_tables.reading import (
     Table,
 )
@@ -96,12 +98,15 @@ ROOT: Final = Path(__file__).parents[1]
 OUTPUT: Final = ROOT / "constricter" / "fix" / "tables"  # one JSON file per table
 # Where each function or class only some platforms and Python versions have is (the tests' alone).
 PARTIAL: Final = Path(__file__).with_name("partial.json")
-STUBS: Final = "basedpyright"  # the package whose bundled typeshed stubs the tables are read from
-READER: Final = "typeshed-client"  # and the one that reads them (`stdlib_tables.shed`)
-# The code that decides the tables: the generator's, and the modules of constricter it imports (a
-# test checks that's all of them).
+# The package whose bundled standard-library stubs the tables are read from, and which reads them
+# (`stdlib_tables.shed`).
+READER: Final = "typeshed-client"
+_BUNDLED: Final = "typeshed_client/typeshed"  # its stubs, in its installed files
+# What decides the tables: the generator's code and its record of the stub sets, and the modules of
+# constricter it imports (a test checks that's all of them).
 INPUTS: Final = (
     *sorted(path.relative_to(ROOT).as_posix() for path in Path(__file__).parent.glob("*.py")),
+    RECORD.relative_to(ROOT).as_posix(),
     "constricter/fix/__init__.py",
     "constricter/fix/core/__init__.py",
     "constricter/fix/core/signatures.py",
@@ -348,7 +353,7 @@ def _common_lists(each: list[dict[str, list[str]]]) -> dict[str, list[str]]:
     return found
 
 
-def pinned(package: str = STUBS) -> str:
+def pinned(package: str = READER) -> str:
     """Find the version of `package` the tables are read from or with: `uv.lock`'s, else the one they were.
 
     An sdist has no `uv.lock`, but carries the tables and their stamp.
@@ -382,24 +387,24 @@ def digest() -> str:
 
 
 def stamp() -> dict[str, str]:
-    """Say what the tables would be generated from now: the stubs' and their reader's versions, and `digest`.
+    """Say what the tables would be generated from now: the stubs' version, and `digest`.
 
     Returns:
       Each, by `source.json`'s key.
 
     """
-    return {STUBS: pinned(), READER: pinned(READER), "digest": digest()}
+    return {READER: pinned(), "digest": digest()}
 
 
 def requirements() -> list[str]:
-    """Name what generating the tables needs installed: the pinned stubs, and their pinned reader.
+    """Name what generating the tables needs installed: the pinned typeshed-client, with its stubs.
 
     Returns:
-      Each requirement: by name alone where the lock has no version of it yet.
+      The requirement: by name alone where the lock has no version of it yet.
 
     """
-    versions: dict[str, str] = {package: pinned(package) for package in (STUBS, READER)}
-    return [f"{package}=={version}" if version else package for package, version in versions.items()]
+    version: str = pinned()
+    return [f"{READER}=={version}" if version else READER]
 
 
 def current() -> bool:
@@ -430,35 +435,32 @@ def _written() -> dict[str, str]:
 
 
 def typeshed() -> Path:
-    """Find the typeshed stubs the installed basedpyright bundles: it and the reader at their pinned versions.
+    """Find the standard library's stubs the installed typeshed-client bundles, at its pinned version.
 
     Returns:
-      Their directory.
+      Their directory, holding `VERSIONS`.
 
     Raises:
       RuntimeError: if another version is installed.
 
     """
-    package: str
-    for package in (READER, STUBS):
-        installed: str
-        if (installed := importlib.metadata.version(package)) != pinned(package):
-            message: str = f"{package} {installed} is installed, but the tables need {pinned(package)}"
-            raise RuntimeError(message)
-    stubs: importlib.metadata.Distribution = importlib.metadata.distribution(STUBS)
-    return Path(str(stubs.locate_file(f"{STUBS}/dist/typeshed-fallback")))
+    installed: str
+    if (installed := importlib.metadata.version(READER)) != pinned():
+        message: str = f"{READER} {installed} is installed, but the tables need {pinned()}"
+        raise RuntimeError(message)
+    return Path(str(importlib.metadata.distribution(READER).locate_file(_BUNDLED)))
 
 
-def generate(stubs_root: Path | None = None) -> dict[Path, str]:
-    """Generate the tables from the stubs under `stubs_root` (`typeshed()`), one file each (see `write`).
+def generate(stdlib: Path | None = None) -> dict[Path, str]:
+    """Generate the tables from the standard library's stubs in `stdlib` (`typeshed()`), one file each.
 
-    And `PARTIAL`, for the tests alone.
+    And `PARTIAL`, for the tests alone (see `write`).
 
     Returns:
       Each file's text, by path.
 
     """
-    root: Path = typeshed() if stubs_root is None else stubs_root
+    root: Path = typeshed() if stdlib is None else stdlib
     each: list[Tables] = readings(root)
     tables: Tables = _agreed(each)
     document: dict[str, _Json] = {
@@ -483,13 +485,9 @@ def generate(stubs_root: Path | None = None) -> dict[Path, str]:
         "awaited_overloads": tables.awaited_overloads,
         "elements": tables.elements,
         "platform": platform_only(_parsed(root)),
-        "stub_sets": stub_sets(root),
+        "stub_sets": stub_sets(),
     }
-    source: dict[str, str | list[str]] = {
-        **stamp(),
-        _TABLES_KEY: sorted(document),
-        "typeshed": (root / "commit.txt").read_text(encoding=_UTF8).strip(),
-    }
+    source: dict[str, str | list[str]] = {**stamp(), _TABLES_KEY: sorted(document)}
     files: dict[Path, str] = {OUTPUT / f"{name}.json": write(table) for name, table in document.items()}
     files[_SOURCE] = json.dumps(source, indent=0, sort_keys=True) + "\n"
     files[PARTIAL] = write(_partial(each))

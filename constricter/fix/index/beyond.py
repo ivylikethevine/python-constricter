@@ -189,6 +189,77 @@ def unseen(catalog: Index, path: Path) -> dict[str, frozenset[str]]:
     return found
 
 
+def owners(catalog: Index, path: Path) -> dict[str, dict[str, str]]:
+    """Find which base gives each member the file at `path`'s classes take, in their order across files.
+
+    A class whose order (`crossed.resolution`, over the checked files, up to the first base out of
+    sight or a builtin one) holds a base another file defines: for each name a class there binds in
+    its body, the first that does, given as the file's own class it is, or as the base the file
+    writes whose own order holds it, the first in the class's order (another file's class, whose
+    members the file knows whole: `Left`, for what only `Shared` binds above it).
+
+    Returns:
+      Each such class's members' givers, by its name; none for a file `catalog` doesn't have.
+
+    """
+    target: Module | None
+    if (target := module_at(catalog, path)) is None:
+        return {}
+    written: dict[str, str] = {}  # another file's class the file writes as a base, by its dotted path
+    base: str
+    for base in (base for bases in target.bases.values() for base in bases):
+        if base != classvars.SPECIAL and base not in target.bases:
+            _ = written.setdefault(plain.resolved(catalog.modules, target, base), base)
+    found: dict[str, dict[str, str]] = {}
+    name: str
+    for name in target.bases if written else ():
+        order: list[str] = crossed.resolution(catalog.modules, f"{target.name}{_DOT}{name}", frozenset())
+        through: dict[str, frozenset[str]] = {
+            each: frozenset(crossed.resolution(catalog.modules, each, frozenset()))
+            for each in order
+            if each in written
+        }
+        if through:
+            found[name] = _givers(catalog.modules, (target, order[1:]), written, through)
+    return found
+
+
+def _givers(
+    modules: Mapping[str, Module],
+    where: tuple[Module, Sequence[str]],
+    written: Mapping[str, str],
+    through: Mapping[str, frozenset[str]],
+) -> dict[str, str]:
+    """Give each name the classes of an order (`where[1]`, after the class) bind the base it's taken from.
+
+    `where[0]`: the file; `written`: the bases it writes, by their dotted paths; `through`: the order
+    of each of those in this one.
+
+    Returns:
+      Each name, by the first class that binds it (see `owners`).
+
+    """
+    given: dict[str, str] = {}
+    each: str
+    for each in where[1]:
+        if each.startswith((crossed.OUT, crossed.BUILTIN)):
+            break
+        place: str
+        klass: str
+        place, _, klass = each.rpartition(_DOT)
+        module: Module = modules[place]  # the order names only an indexed module's class
+        # Another file's, by the first base written whose order holds it, as every one of them is.
+        giver: str = (
+            klass
+            if module is where[0]
+            else next((written[line] for line in through if each in through[line]), klass)
+        )
+        member: str
+        for member in module.bound.get(klass, frozenset()):
+            _ = given.setdefault(member, giver)
+    return given
+
+
 def _bound(module: Module, name: str, seen: frozenset[str]) -> set[str]:
     """Name what a class of `module`'s and its bases there bind in their bodies.
 

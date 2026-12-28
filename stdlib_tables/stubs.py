@@ -185,11 +185,10 @@ def bind(space: Namespace, name: str, binding: Binding, *, export: bool | None =
 
 
 class Stubs:
-    """The standard library's stubs in one typeshed checkout, read per configuration."""
+    """The standard library's stubs in one copy of typeshed's `stdlib/`, read per configuration."""
 
-    def __init__(self, typeshed: Path) -> None:
-        """Parse every standard-library stub under `typeshed`, and its `VERSIONS` file."""
-        stdlib: Path = typeshed / "stdlib"
+    def __init__(self, stdlib: Path) -> None:
+        """Parse every stub under `stdlib`, and its `VERSIONS` file."""
         self._stdlib: Path = stdlib
         self._modules: dict[str, tuple[ast.Module, bool, Path]] = {}
         path: Path

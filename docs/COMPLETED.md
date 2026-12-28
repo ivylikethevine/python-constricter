@@ -292,6 +292,42 @@ What constricter does today and what was measured on the way, by scope. What's n
   to take a `ForeignKeyConstraint` where its docstring says each `ForeignKey`, and `index.table` a
   `Table | None` passed where a `FromClause` is declared; exposure, item 48's decision. No
   refusal built.
+- **Traced types past what a parameter gives, closed** (item 9). Hints for every local brought 32
+  new basedpyright errors with 127 fixes on pydantic (a checker types the value wider than the run
+  saw), hence the parameter rule above: none there, one fix. Measured and not built: the traced
+  parameters' types as `callers`' seeds, 47 more fixes on pandas's `tests/frame/methods` and 125
+  more errors (a parametrized `str` passed where pandas declares a `Literal`). For scale, in
+  41 sampled directories of the standard library, pandas, django and sqlalchemy, 79% of
+  the 28,931 bindings with no fix are in functions with no annotations, and 13,992 are a method
+  call, an attribute, a subscript or a copy of such a value. Built: a
+  `@classmethod`'s first parameter is its class by any name (`traced._receivers`), which withdrew
+  17 traced fixes on nibabel, each in a `@classmethod` whose first parameter is `klass`, and its
+  error; read by position, a plain method's first parameter would withdraw 9 of pygments' too,
+  but a lexer's `analyse_text(text)` is made static by its metaclass. Left as they are: pint's
+  import cycle, mypy's limit, no refusal of an import that closes one built (decided 2026-12-27),
+  and sqlalchemy's two, exposure. 5 of about 3,200 traced fixes bring a type error on
+  the mega corpora's suites.
+- **Certain fixes the trace contradicts, read** (item 69). On `mega-12-25-2026-2245`, 319 of
+  the 44,730 certain fixes a traced test saw held a value the annotation doesn't admit
+  (`scripts/scratch/contradicted.py` lists them by mechanism, with what was seen). Read by
+  mechanism, nearly all restate a declaration the program breaks, which a checker infers too: a
+  declared `int`, `bool` or `float` given numpy's scalars (37 seen one; pandas's `nanops`,
+  `slice_locs`, `_wrap_reduction_result`), `None` where none is declared (65 seen one; sphinx's
+  `name_cls: tuple[str, str]`, SQLAlchemy's `effective_schema`), pandas's pickle round trips
+  declared `DataFrame | Series` given an `Index` or a `Timestamp` (31), a protocol the value doesn't
+  meet (SQLAlchemy's `DBAPICursor`, which `sqlite3.Cursor` lacks the `__getattr__` of: typeguard
+  refuses it, as a checker would; `scripts/scratch/protocol_holds.py`), pandas's `read_sas`
+  overloads (the first takes a call omitting `chunksize`, so `SASReader`), and a stand-in class
+  (urllib3's `PyOpenSSLContext` for `ssl.SSLContext`, uvloop's `Server`). Left: the contradiction is
+  the declaration's, as exposure is (item 48). One shape is the fix's own: nibabel's
+  `np.sum([len(e) for e in elements])` fixed `np.float64` (an `int64` seen 41 times), numpy's first
+  overload taking `list[float]`, which a checker refuses a `list[int]` (a list is invariant) for the
+  `int_` overload after it: item 70. pandas's untraced errors at `indexing.py:2108` and `:2127` come
+  from `ilocs`, a `returned` guess copying `_ensure_iterable_column_indexer`'s local's own
+  `Sequence[int | np.integer] | np.ndarray | range`, whose loop's `loc` then misfits
+  `_setitem_single_column(loc: int)`: pandas's types, exposure, left. `test_win_type.py:112`'s
+  `Window | Rolling` is `rolling()`'s declared return, which its `win_type=` decides: a return an
+  argument narrows, declined 2026-12-19, left.
 - **Annotations held to a run** (`python -m constricter.trace --check`, `constricter/witness.py`):
   each annotated parameter, each local declared `name: T` at every statement that binds it, each
   `return` (a coroutine's where `sys.monitoring` tells it from a suspension), a `*args: T` as a
@@ -1534,6 +1570,41 @@ str`, whose first arm mypy takes for unreachable till the first round has writte
   `get_fields` and its siblings (`BaseModel` against pydantic.v1's, about 27 calls, their
   arguments mostly `type[BaseModel]` values typed already) and mcp's `parse_*` (9 calls, taking
   mappings of model classes).
+- **A file's own class's members, in Python's order across files** (item 67). pandas's
+  `StringArray(BaseStringArray, NumpyExtensionArray)` fixed `mask = self.isna()` as
+  `np.ndarray | ExtensionArraySupportsAnyAll`, from `ExtensionArray.isna`, where Python resolves
+  `NumpyExtensionArray.isna -> np.ndarray`: a certain fix, and 2 of pandas's new type errors since
+  0.4.6 (`string_.py:924`). Two causes. The module's own order ended at another file's class known
+  whole (`inherited.Lineage`), so in `Both(Left, Right)`, each under `Shared`, `Left`'s inherited
+  `Shared.isna` answered before `Right`'s own: the index now gives, for each of a file's classes
+  with another file's class in its order, the base that gives each member in Python's order across
+  the checked files (`beyond.owners`), which `Lineage.definer` takes where its own answer is another
+  file's class or none. And that order (`crossed.resolution`) took an ancestor from one line before
+  another line that a base out of sight ends, which may hold it: `ExtensionArray`, under
+  `BaseStringArray`, came before `NumpyExtensionArray`, whose line a compiled `NDArrayBacked` ends;
+  an ancestor that isn't a base itself now waits there (`crossed._fits`), a base not, as Python
+  refuses an order contradicting its bases. In one process on 16CPU/60GB: pandas's
+  `pandas/core/arrays`, with `arraylike.py` and `strings/object_array.py` checked beside it, changes
+  that one fix and no other; pydantic's `--fix --unsafe-fixes` diff is
+  unchanged. `scripts/scratch/order_probe.py` prints a class's order and its members' givers.
+- **An installed base's declared return, refused past its signature's keywords** (item 68).
+  streamlink's `HTTPSession(requests.Session)` overrides `request()` to return the validated data
+  where given `schema=`, while `get()` and `post()`, inherited, declare `-> Response`; since
+  installed typed bases are followed across files, each `data = self.session.http.get(url,
+schema=...)` was fixed `Response`, 209 such fixes on streamlink (5 before), 24 new type errors on
+  `mega-12-25-2026-2245`. Now the index keeps, for each method an installed class gives a checked
+  file's subclass that takes `**kwargs`, the keywords its signature names: its parameters, and the
+  keys of the `TypedDict` it unpacks (requests's `Unpack[_t.GetKwargs]`, read through the module
+  it imports for type checking, its bases' keys too) (`index.keywords`, `Classes.keywords`);
+  a call passing another keyword takes no declared return (`members._past_signature`). One a
+  `TypedDict` the index can't read the keys of names its parameters alone. In one process on
+  16CPU/60GB: streamlink 1,496 fixes to 1,336, 164 withdrawn (the `Response`s of `schema=`
+  calls, and of functions returning them) and 4 gained (names no longer bound to a `Response`
+  elsewhere); of the 213 `Response` fixes before, the 18 calls passing only keywords requests's
+  signatures declare keep theirs, and 6 passing streamlink's own `acceptable_status=` or
+  `raise_for_status=`, `Response`s at run time, lose theirs. pydantic unchanged at 1,151.
+  `scripts/scratch/call_keywords.py` counts a listing's fixes of one type by the keywords their
+  calls pass.
 
 ## Command and output
 
@@ -2925,6 +2996,15 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   the Dependency audit's, Secrets' and Docs', none of whose steps call it (the three green on pull
   request #74, merged 2026-11-01). `release-assets.githubusercontent.com` stays, a cold tool cache's download, and
   `api.securityscorecards.dev`, the Dependency review's when a dependency changes.
+- **The SARIF schema, cached**: `test_sarif_links_rules_and_offers_certain_fixes` validates the
+  SARIF log against SchemaStore's schema, pinned by SHA-256, whose host refused three pull request
+  runs' test legs (`HTTP Error 503: Backend.max_conn reached`). The fetch is tried three times, 2
+  and 4 seconds apart, the last refusal raised in CI and skipping the test elsewhere
+  (`tests/cli/test_output.py`'s `_fetched`); the test and compiled legs keep the schema in the
+  Actions cache under its hash (`.github/actions/sarif-schema`), a fetch moved into place only once
+  its hash holds, so a leg asks the host only where no run before it on its branch or on `main`
+  did. Not committed: the schema is OASIS's, under no SPDX licence. The six pull request runs from
+  the cache's commit lost no leg to it.
 
 ## Project
 
@@ -3062,6 +3142,20 @@ CORPUS`, the order the longest chain first, the new corpus's steps after every r
   byte the same. Two things stay the generator's: whether a submodule exists in a Python version
   (`typeshed-client` reads `VERSIONS` for the top-level module alone), and an `__all__` assigned
   twice, where the last assignment stands.
+- **The tables off basedpyright** (item 66): basedpyright 1.40.3 is in maintenance mode, no pyright
+  release merged again, so the typeshed it bundles is frozen. The tables read the standard
+  library's stubs `typeshed-client` bundles (`generate.typeshed`), the one build dependency left
+  for them, and the third-party stub sets from a tracked record of one typeshed commit's
+  (`stdlib_tables/stub_sets.json`, written by `python -m stdlib_tables.distributions`, first from
+  basedpyright's own copy at `289e5d3568961c8bcd33d01eef5b7ec5e1ad33ad`: the 276 modules the table
+  had). A build from a checkout no longer downloads basedpyright and its Node. With
+  `typeshed-client` 2.13.0, 4 of the 22 tables changed, each by typeshed's newer stubs:
+  `collections.deque.__rmul__`, `types.GenericAlias.__or__` and `__ror__` returning
+  `types.UnionType | types.GenericAlias`, `lib2to3.pytree.Node.future_features`, and in `scalars`
+  `builtins.Reversible` renamed `_SupportsReversed` with 5 newer aliases. basedpyright stays a dev
+  dependency, the project's checker and `--verifytypes`, a hint source, and the corpus group's;
+  `installed.bundled` still reads the stub sets of a basedpyright installed beside the checked
+  code.
 - **The installed modules' cache, swept** (`installed.swept`): each version and reading code has its
   own part of the cache, and a run that writes to it sweeps, a day apart at most: entries of no
   build's part go, another build's part unswept for a month, and its own entries unread for a month

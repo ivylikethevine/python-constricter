@@ -14,6 +14,8 @@ extend-exclude = [
   # `smtplib.SMTP.helo`), not prose.
   "constricter/fix/tables/*.json",
   "stdlib_tables/partial.json",
+  # typeshed's third-party stub sets' module names (pywin32's `win32wnet`), not prose.
+  "stdlib_tables/stub_sets.json",
   # The corpus runs' records: the corpora's own names, test ids and type errors, not prose.
   "corpus-runs/",
 ]

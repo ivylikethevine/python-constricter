@@ -476,3 +476,104 @@ def test_a_builtin_base_in_another_file_is_passed_for_what_no_builtin_has(
         "raised": "int",
         "unseen": None,  # the module binds `list` itself: out of sight
     }
+
+
+_COMMON: Final = """
+class Shared:
+    def isna(self) -> int | str:
+        return 0
+
+    def size(self) -> int:
+        return 1
+"""
+_LEFT: Final = """
+from pkg.shared import Shared
+
+class Left(Shared):
+    pass
+"""
+_RIGHT: Final = """
+from pkg.shared import Shared
+
+class Right(Shared):
+    def isna(self) -> int:
+        return 0
+"""
+_BOTH: Final = """
+from pkg.left import Left
+from pkg.right import Right
+
+class Both(Left, Right):
+    def f(self) -> None:
+        masked = self.isna()
+        sized = self.size()
+        print(masked, sized)
+
+class Under(Both):
+    def g(self) -> None:
+        under = self.isna()
+        print(under)
+"""
+
+
+def test_a_files_own_class_takes_a_member_in_its_order_across_files(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`Both(Left, Right)`, both under `Shared`: `Right`'s override before `Shared`'s, as Python has it."""
+    written.package(
+        tmp_path,
+        (("__init__", ""), ("shared", _COMMON), ("left", _LEFT), ("right", _RIGHT), ("both", _BOTH)),
+    )
+    assert written.fixes(tmp_path, capsys, "both.py") == {
+        "masked": "int",  # `Right`'s, not `Shared`'s through `Left`
+        "sized": "int",  # `Shared`'s, which no class before it binds
+        "under": "int",  # through `Both`, a class of the file's own
+    }
+
+
+_BACKED: Final = """
+from compiled_elsewhere import Backed
+
+from pkg.shared import Shared
+
+class Numpy(Backed, Shared):
+    def isna(self) -> int:
+        return 0
+"""
+_STRINGS: Final = """
+from pkg.left import Left
+from pkg.backed import Numpy
+
+class Strings(Left, Numpy):
+    def f(self) -> None:
+        masked = self.isna()
+        print(masked)
+"""
+_OUTSIDE: Final = """
+from pkg.strings import Strings
+
+def f(strings: Strings) -> None:
+    outside = strings.isna()
+    print(outside)
+"""
+
+
+def test_an_ancestor_waits_on_a_line_a_base_out_of_sight_ends(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`Shared`, above `Left`, may be in `Numpy`'s line past `Backed`: `Numpy`'s own first, as pandas's."""
+    written.package(
+        tmp_path,
+        (
+            ("__init__", ""),
+            ("shared", _COMMON),
+            ("left", _LEFT),
+            ("backed", _BACKED),
+            ("strings", _STRINGS),
+            ("use", _OUTSIDE),
+        ),
+    )
+    assert written.fixes(tmp_path, capsys, "strings.py") == {"masked": "int"}
+    assert written.fixes(tmp_path, capsys) == {"outside": "int"}

@@ -122,7 +122,7 @@ def module_settings(
                     beyond,
                     library,
                     imports.taken_names(tree)[0],
-                ),
+                )._replace(owners=seen.owners),
                 classvars.variables(tree, classvars.imported(tree), outside, checks.plain_bases),
                 classvars.own_plain(tree, classvars.imported(tree), outside, checks.plain_bases),
             ),
@@ -152,6 +152,7 @@ def module_settings(
             queries=seen.queries,
             overridden=seen.overridden,
             type_vars=defined_type_vars(tree) | free,
+            keywords=imported.keywords if imported else {},
         ),
         Hierarchy.for_module(
             tree,

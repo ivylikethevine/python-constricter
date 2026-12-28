@@ -39,9 +39,12 @@ exported symbol typed), `pytest --cov` (100% branch coverage; with
 `-n auto --dist loadgroup`, on every CPU). Everything generated goes in `local/`, but the
 standard-library tables `--fix` reads (`constricter/fix/tables/`) and the tests'
 `stdlib_tables/partial.json`, which git ignores: a build (`hatch_build.py`), the editable install
-included, generates them from the typeshed stubs of the basedpyright `uv.lock` pins, read with the
-`typeshed-client` it pins, in about 12 seconds on 4 cores (30 on one), wherever they're missing or
-stale. After changing the generator (`stdlib_tables/`) or either pin, run
+included, generates them from the standard library's typeshed stubs the `typeshed-client`
+`uv.lock` pins bundles, in about 12 seconds on 4 cores (30 on one), wherever they're missing or
+stale; the third-party stub sets `--statistics` names are a tracked record of one typeshed commit's
+(`stdlib_tables/stub_sets.json`), read again from a typeshed checkout with
+`local/.venv/bin/python -m stdlib_tables.distributions TYPESHED --commit SHA`. After changing the
+generator (`stdlib_tables/`), the record or the pin, run
 `local/.venv/bin/python -m stdlib_tables --if-stale`; `tests/fix/libraries/test_stdlib_tables.py`
 fails until then. Python is indented with 4 spaces. An editor running Pyright or basedpyright
 (Pylance, Neovim's Mason) needs no setting of its own: `pyrightconfig.json` points both at
@@ -250,6 +253,7 @@ Everything else is on. Some of these may be revisited.
 | pylint             | `too-many-instance-attributes` on `Module`, `Outside` and `ImportPlan`            | Each is a record of one file's tables, a field a table, built by keyword.                             |
 | typos              | the word `astroid`                                                                | A real package name.                                                                                  |
 | typos              | `constricter/fix/tables/*.json`, `stdlib_tables/partial.json`                     | Generated from typeshed: the standard library's own names, which typos takes for misspellings.        |
+| typos              | `stdlib_tables/stub_sets.json`                                                    | Read from typeshed: its third-party stub sets' module names (pywin32's).                              |
 | harden-runner      | `egress-policy: audit` in the weekly external-link check                          | External links can go anywhere.                                                                       |
 | zizmor             | `self-repository` (`.github/zizmor.yml`)                                          | Scorecard reads the `$/` form it wants as an unpinned third-party action, so local actions stay `./`. |
 

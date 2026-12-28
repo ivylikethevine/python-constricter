@@ -12,8 +12,9 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Final, NamedTuple, TypeAlias, cast
 
-from constricter.fix.core.known import Classes, Guarded, Origin, Partial, Returns
+from constricter.fix.core.known import Classes, Guarded, Keywords, Origin, Partial, Returns
 from constricter.fix.index import frameworks, plain
+from constricter.fix.index.keywords import opened
 from constricter.fix.index.modules import (
     Above,
     ClassKey,
@@ -132,7 +133,7 @@ def imported(
         known.update(fresh)
     return Imported(
         found[0],
-        Classes(taken.attributes, taken.methods),
+        Classes(taken.attributes, taken.methods, taken.keywords),
         found[1],
         guarded,
         frozenset(taken.generics),
@@ -202,6 +203,7 @@ def guarded_classes(
     taken: _Taken = _taking(
         {key: dict(each) for key, each in found.classes.attributes.items()},
         {key: dict(each) for key, each in found.classes.methods.items()},
+        found.classes.keywords,
     )
     if through:
         _take(catalog, target, (through, frozenset(attributes)), taken, guarded)
@@ -209,7 +211,7 @@ def guarded_classes(
         fresh = {name: each.origin for name, each in guarded.items() if name not in known}
         _take(catalog, target, (fresh, None), taken, guarded)
         known.update(fresh)
-    return Classes(taken.attributes, taken.methods)
+    return Classes(taken.attributes, taken.methods, taken.keywords)
 
 
 class _Taken(NamedTuple):
@@ -225,16 +227,21 @@ class _Taken(NamedTuple):
     defaulted_generics: set[str]
     frameworks: dict[str, str]  # its classes that are a framework's models (see `index.frameworks`)
     installed_generics: set[str]  # those of `generics` an installed package defines
+    keywords: dict[str, Keywords]  # see `Classes.keywords`
 
 
-def _taking(attributes: dict[str, dict[str, str]], methods: dict[str, dict[str, str]]) -> _Taken:
+def _taking(
+    attributes: dict[str, dict[str, str]],
+    methods: dict[str, dict[str, str]],
+    keywords: Mapping[str, Keywords] | None = None,
+) -> _Taken:
     """Start what `imported` takes, from classes' attributes and methods taken already.
 
     Returns:
       It, nothing else taken yet.
 
     """
-    return _Taken(attributes, methods, {}, {}, set(), {}, {}, set(), {}, set())
+    return _Taken(attributes, methods, {}, {}, set(), {}, {}, set(), {}, set(), dict(keywords or {}))
 
 
 def _take_generic(key: str, defined: tuple[Module, str], taken: _Taken) -> None:
@@ -275,33 +282,37 @@ def _take(catalog: Index, target: Module, named: _Named, taken: _Taken, guarded:
             if _written(key, target.attributes):
                 taken.attributes[key], taken.methods[key], taken.partial[key] = {}, {}, {}
             continue
+        by_method: dict[str, frozenset[str]] = {}
         taken.attributes[key], taken.methods[key], taken.partial[key] = (
-            _inherited(catalog, (target, defined), key, table, guarded) for table in _TABLES
+            _inherited(catalog, (target, defined), key, (table, by_method), guarded) for table in _TABLES
         )
+        if by_method:
+            taken.keywords[key] = by_method
 
 
 def _inherited(
     catalog: Index,
     where: tuple[Module, tuple[Module, str]],
     key: str,
-    table: "_Table",
+    read: tuple["_Table", dict[str, frozenset[str]]],
     guarded: dict[str, Guarded],
 ) -> dict[str, str]:
-    """Keep what the file (`where[0]`) takes of a class's members of a kind (`table`, one of `_TABLES`).
+    """Keep what the file (`where[0]`) takes of a class's members of a kind (`read[0]`, one of `_TABLES`).
 
     The class's own, with those it takes from its own file's classes (see `_used`), then each
     class above it in another checked file (see `above`), in its order: a member no class before
     binds, its type written as the file can from where it's declared. A method declared to return a
     bare `Self` there gives the receiver's class (`key`). A generic class's member naming its type
     parameters is written with the arguments a class below it gives them (see `_arguments`), and
-    left out where one has none.
+    left out where one has none. An installed class's method taking `**kwargs` is added to
+    `read[1]` with the keywords its signature names (see `index.keywords`).
 
     Returns:
       Each kept member's type.
 
     """
     defined: _Line = where[1]
-    kept: dict[str, str] = _used(catalog.modules, where, key, table(defined[0]).get(defined[1]), guarded)
+    kept: dict[str, str] = _used(catalog.modules, where, key, read[0](defined[0]).get(defined[1]), guarded)
     lines: tuple[_Line, ...]
     if not (lines := above(catalog, defined)):
         return kept
@@ -318,7 +329,7 @@ def _inherited(
             continue
         each: _Line = (catalog.modules[line[0]], line[1])
         generic: GenericClass | None = _generic_line(catalog.modules, each)
-        members: Mapping[str, str] = _line_table(each, generic, table)
+        members: Mapping[str, str] = _line_table(each, generic, read[0])
         fresh: dict[str, str] = {
             name: typed
             for name, typed in members.items()
@@ -330,10 +341,12 @@ def _inherited(
                     catalog.modules,
                     (where[0], each),
                     key,
-                    (table, generic, arguments.get(line, {}), fresh),
+                    (read[0], generic, arguments.get(line, {}), fresh),
                     guarded,
                 ),
             )
+            if read[0] is _methods_of and each[0].installed:
+                read[1].update(opened(catalog.modules, each, fresh.keys()))
         # A generic class's record is its own body's alone: its own file's bases come as lines of their own.
         hidden.update(bound_members(each[0], each[1], set()) if generic is None else generic.bound, members)
     return kept
@@ -665,20 +678,20 @@ def _is_builtin(module: Module, written: str, base: str) -> bool:
 def _merged(orders: list[list[str]]) -> list[str] | None:
     """Merge bases' orders and the bases themselves, as Python's linearisation does.
 
+    The last of `orders` is the bases themselves.
+
     Returns:
       The merged order; `None` where there's none (Python raises `TypeError`). A base out of sight
       ends it, and what can't follow it is left out.
 
     """
     pending: list[list[str]] = [list(order) for order in orders if order]
+    direct: frozenset[str] = frozenset(orders[-1]) if orders else frozenset()
     found: list[str] = []
+    head: str | None
     # Each round takes one class out of every order: at most as many rounds as there are classes.
     for _ in range(len({each for order in pending for each in order})):
-        head: str | None = next(
-            (order[0] for order in pending if not any(order[0] in other[1:] for other in pending)),
-            None,
-        )
-        if head is None:
+        if (head := next((order[0] for order in pending if _fits(order[0], pending, direct)), None)) is None:
             return None
         found.append(head)
         if head.startswith(OUT):
@@ -686,6 +699,28 @@ def _merged(orders: list[list[str]]) -> list[str] | None:
         pending = [[each for each in order if each != head] for order in pending]
         pending = [order for order in pending if order]
     return found
+
+
+def _fits(head: str, pending: list[list[str]], direct: frozenset[str]) -> bool:
+    """Check whether a class may come next in a merged order.
+
+    As Python's linearisation has it, no order's tail holds it; and one that isn't a base itself
+    (`direct`), nor out of sight, is in no order that a base out of sight ends without it, whose
+    unseen part may hold it: `ExtensionArray`, under `BaseStringArray`, waits on
+    `NumpyExtensionArray`'s line, which a compiled class ends before it. A base may: Python
+    refuses an order that puts it after a later base's ancestor.
+
+    Returns:
+      Whether it may.
+
+    """
+    if any(head in other[1:] for other in pending):
+        return False
+    return (
+        head in direct
+        or head.startswith(OUT)
+        or not any(head not in other and any(each.startswith(OUT) for each in other) for other in pending)
+    )
 
 
 def reads_imported(catalog: Index, path: Path, statements: Iterable[str]) -> bool:

@@ -48,6 +48,10 @@ class Lineage(NamedTuple):
     `dict[KT, VT]`), each with the names a builtin base of the module's has (`dir`): an order
     goes on past one for a name none has. `untyped`: those of them nothing here types the members
     of: all but one another file's or the tables' class is known by (see `lineage`'s `imported`).
+    `owners`: for a class whose order holds another file's class, the base that gives each member
+    a class there binds, in Python's order across the checked files, which the module can't make:
+    the index's (see `constricter.fix.index.beyond.owners`). `Both(Left, Right)`, each under
+    `Shared`, takes `Right`'s own `isna` before `Shared`'s, which `Left`'s members known whole hold.
     """
 
     order: Mapping[str, tuple[str, ...]] = MappingProxyType({})
@@ -57,6 +61,7 @@ class Lineage(NamedTuple):
     library: Mapping[str, frozenset[str]] = MappingProxyType({})
     builtin: Mapping[str, frozenset[str]] = MappingProxyType({})
     untyped: frozenset[str] = frozenset()
+    owners: Mapping[str, Mapping[str, str]] = MappingProxyType({})
 
     def definer(self, receiver: str, name: str) -> str | None:
         """Find the class whose `name` an instance of `receiver` has.
@@ -66,11 +71,16 @@ class Lineage(NamedTuple):
           class of its order that does, or that another file defines; `None` if none in sight does,
           or an untyped builtin base has it first. For another file's class whose bases end at a
           standard-library class, that class, where nothing on the way binds `name` (see `beyond`).
+          Where the first is another file's class, or none is, the base the index's order across
+          files gives instead, if it's of this order (see `owners`).
 
         """
         found: str | None = receiver
         if receiver in self.bound and name not in self.bound[receiver]:
             found = next((base for base in self.order[receiver] if self._binds(base, name)), None)
+            given: str | None = self.owners.get(receiver, {}).get(name)
+            if given in self.order[receiver] and (found is None or found not in self.bound):
+                found = given
             if found in self.untyped:
                 return None
         library: Beyond | None = self.beyond.get(found or "")
@@ -160,7 +170,7 @@ def lineage(
     (see `Library`), and those `beyond` ends at beside another. An order goes on past one of those
     to the next base, but one that shares an ancestor with it, whose place between them the tables
     don't say. `taken`: every name the module binds (`imports.taken_names`): a builtin's name among
-    them is no builtin there.
+    them is no builtin there. `Lineage.owners` is the index's, given after (see `Lineage`).
 
     Returns:
       It (see `Lineage`).

@@ -35,6 +35,8 @@ _PLATFORM: Final = frozenset(
 _NAME: Final = re.compile(r"[A-Za-z_]\w*")  # each name in a return's template
 # What a name refers to: a module and an attribute of it (`None`: the module itself).
 Origin: TypeAlias = tuple[str, str | None]
+# A class's methods taking `**kwargs`, each with the keywords its signature names (see `Classes.keywords`).
+Keywords: TypeAlias = Mapping[str, frozenset[str]]
 # How a return template starts that's the type itself, as the module calling it writes it: a
 # checked file's overload's (see `constricter.fix.index.stubs.stubbed.overloaded`).
 SPELLED: Final = "="
@@ -161,11 +163,14 @@ class Classes(NamedTuple):
     """Classes' instance attributes (and properties) and methods' returns, by the class's name as spelled.
 
     What `classes` and `method_returns` read from a module, and `crossed.imported` adds for the
-    classes a file imports from other checked files.
+    classes a file imports from other checked files. `keywords`: of those methods an installed base
+    gives a checked class, each that takes `**kwargs`, with the keywords its signature names: a call
+    passing another reaches what only an override reads (see `constricter.fix.index.keywords`).
     """
 
     attributes: Mapping[str, Mapping[str, str]]
     methods: Mapping[str, Mapping[str, str]]
+    keywords: Mapping[str, Keywords] = MappingProxyType({})
 
 
 @dataclass
@@ -532,6 +537,8 @@ class Known:  # pylint: disable=too-many-instance-attributes
     overridden: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     # Its type variables, its own and those it imports (`AnyStr` is `typing`'s, named apart).
     type_vars: frozenset[str] = frozenset()
+    # The keywords each method an installed base gives other files' classes names (`Classes.keywords`).
+    keywords: Mapping[str, Keywords] = field(default_factory=dict[str, Keywords])
 
     def is_builtin(self, name: str) -> bool:
         """Check that `name` still means the builtin: nothing in the module binds it (a parameter, say).
@@ -757,6 +764,8 @@ class Outside:  # pylint: disable=too-many-instance-attributes
     named: Mapping[str, Passed] = field(default_factory=dict[str, Passed])
     # Its classes' bases other checked files define: where each one's own end (see `Lineage.beyond`).
     beyond: Mapping[str, Beyond] = field(default_factory=dict[str, Beyond])
+    # Which base gives each member its classes take, in their order across files (see `Lineage.owners`).
+    owners: Mapping[str, Mapping[str, str]] = field(default_factory=dict[str, Mapping[str, str]])
     # What awaiting a call of each `async def` it imports from them gives, as it spells the call.
     awaits: Mapping[str, str] = field(default_factory=dict[str, str])
     # The names it imports that another checked module binds by assignment (see `linked.values`).
@@ -820,7 +829,11 @@ class Outside:  # pylint: disable=too-many-instance-attributes
             calls=free_of(self.calls, clashing),
             classes=None
             if members is None
-            else Classes(free_of_all(members.attributes, clashing), free_of_all(members.methods, clashing)),
+            else Classes(
+                free_of_all(members.attributes, clashing),
+                free_of_all(members.methods, clashing),
+                members.keywords,
+            ),
             returned=Returns(
                 free_of(self.returned.calls, clashing),
                 self.returned.guesses,
