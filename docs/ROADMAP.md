@@ -18,7 +18,7 @@ measure before building. What a run costs on 16CPU/60GB: the seven corpora's bas
 105 minutes, the longest with every suite's released tests run again; `mega-fixes`
 (`tests/corpus/runs/mega-fixes.toml`, the fix steps and type checks alone against the latest mega
 run's records, `scripts/run_fixes_diff.py`) 12 to 14 minutes, measuring none of the bars; an `alt`
-run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 70.
+run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. A new item takes 71.
 
 ## Where it stands
 
@@ -41,8 +41,8 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ## Order of work
 
-- 68, measured on pydantic and streamlink; 69 to read after. The next mega run shows 67 (done) on
-  the whole of pandas.
+- 70, measured on pydantic and nibabel. The next mega run shows 67 and 68 (done) on the whole of
+  pandas and streamlink.
 - The next mega run reads 2 again, 54's `declared` sets against their bars, and what a second
   pass still fixes after each hinted step.
 - The next run asking mypy reads 58g's three builds.
@@ -53,30 +53,17 @@ run of the 6 applications about 6, `alt-apps-extended` of the other 6 about 22. 
 
 ### To build
 
-#### 68. An inherited method's declared return, where the call passes what only an override reads
+#### 70. An installed overload's `list[float]` taken for a `list[int]`
 
-streamlink's `HTTPSession` subclasses `requests.Session` and overrides `request()` to return the
-validated data where given `schema=`; `get()` and `post()`, inherited, are declared
-`-> Response`. Since installed typed bases are followed across files (`bc615d4`), each
-`data = self.session.http.get(url, schema=...)` is fixed `Response`, mostly as certain
-(`attribute+method`): 209 such fixes on streamlink (5 before), 24 new type errors on
-`mega-12-25-2026-2245`, and one fix the trace contradicted (`rtpplay.py:40`, `str` and `None`
-seen). Declined before at 5 fixes, as a declared return its arguments override (Decisions,
-2026-12-19, reading a callee's return per call). Narrower: refuse an installed class's method's
-declared return where the call passes a keyword its signature takes only through `**kwargs` and the
-receiver is a checked subclass of that class; a plain `get(url)` stays `Response`. Done when
-streamlink's `schema=` calls take no `Response`, the rest unchanged, measured on pydantic and
-streamlink. About 3 hours; coverage down by the wrong fixes withdrawn.
-
-#### 69. Certain fixes the trace contradicts
-
-On `mega-12-25-2026-2245`, 319 of the 44,730 certain fixes a traced test saw held a value the
-annotation doesn't admit (pandas 123, sphinx 31, sqlalchemy 28; `call` 76, `method` 43). Read a
-sample of each mechanism for the wrong ones' shapes; some may be mocks or a subclass's values, not
-wrong fixes. Also read there: pandas's two untraced errors at `indexing.py:2108` and `:2127`
-(since 0.4.6), and `test_win_type.py:112`'s `Window | Rolling`, a declared return `win_type`
-narrows (since 0.5.1). Done when each shape has a rule proposed or a reason it's left. About 2 hours
-to read; coverage unchanged until a rule.
+nibabel's `n_elements = np.sum([len(e) for e in elements])` is fixed `np.float64`, a certain fix
+the trace contradicts (an `int64` seen 41 times on `mega-12-25-2026-2245`): numpy's first `sum`
+overload takes `list[float]`, which matched the `list[int]` argument, where a checker refuses it
+(a list is invariant: `int` promotes to `float`, `list[int]` not to `list[float]`) and takes the
+`int_` overload after it. Find where installed overloads match a builtin container's elements and
+take an invariant container's (`list`, `dict`, `set`) element by its own type alone, no numeric
+promotion; a covariant one's (`Sequence`, `tuple`) keeps it. Done when nibabel's fix is `np.int_`
+or none, measured on pydantic and nibabel, with how many fixes change. About 2 hours; coverage
+about unchanged, the wrong fixes made right.
 
 ### Built, waiting on a run
 

@@ -8,6 +8,7 @@ when a call needs them (`Module` keeps them, pickled into the installed modules'
 """
 
 import ast
+from collections import Counter
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Final, NamedTuple, TypeAlias, cast
 
@@ -53,12 +54,15 @@ class Class(NamedTuple):
     `bases`: its bases as written. `methods`: those whose arguments or instance decide their return:
     overloaded, naming a type variable, or any at all for a generic class (its parameters bind them);
     each signature without `self`. `attributes`: its body's annotated names, each one's annotation.
+    `opened`: the methods it defines once that take `**kwargs`, `async` ones not, each one's signature
+    with `self`.
     """
 
     params: tuple[tuple[str, str | None], ...]
     bases: tuple[str, ...]
     methods: Mapping[str, tuple[Signature, ...]]
     attributes: Mapping[str, str] = Empty()
+    opened: Mapping[str, Signature] = Empty()
 
 
 class Alias(NamedTuple):
@@ -388,7 +392,27 @@ def _class(node: ast.ClassDef, type_vars: frozenset[str], variables: Mapping[str
             for each in node.body
             if isinstance(each, ast.AnnAssign) and isinstance(each.target, ast.Name)
         },
+        _opened(node),
     )
+
+
+def _opened(node: ast.ClassDef) -> dict[str, Signature]:
+    """Read the methods a class defines once that take `**kwargs` (see `Class.opened`).
+
+    One defined again (an `@overload`'s) has no one signature a call is matched against.
+
+    Returns:
+      Each one's signature.
+
+    """
+    defined: Counter[str] = Counter(
+        stmt.name for stmt in node.body if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
+    )
+    return {
+        stmt.name: _read(stmt)
+        for stmt in node.body
+        if isinstance(stmt, ast.FunctionDef) and stmt.args.kwarg is not None and defined[stmt.name] == 1
+    }
 
 
 def _unbound(signature: Signature) -> Signature:

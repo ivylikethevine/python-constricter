@@ -152,6 +152,7 @@ def module_settings(
             queries=seen.queries,
             overridden=seen.overridden,
             type_vars=defined_type_vars(tree) | free,
+            keywords=imported.keywords if imported else {},
         ),
         Hierarchy.for_module(
             tree,

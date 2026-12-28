@@ -147,7 +147,10 @@ the value decides it, for a plain `name = value` in a function or module body:
   takes from its own file's classes and then from the classes above it in other checked files, in
   its order, to an installed package's class that declares its types, with what that takes from its
   own file's classes (`self.client` under a project's `BaseTestCase(django.test.TestCase)`, with
-  django-stubs installed), up to a base out of sight (an untyped or generic installed class, a
+  django-stubs installed; not where its method takes `**kwargs` and the call, on another checked
+  file's subclass, passes a keyword its signature doesn't name, by a parameter or a key of the
+  `TypedDict` it unpacks, which an override may read: streamlink's `http.get(url, schema=...)`), up
+  to a base out of sight (an untyped or generic installed class, a
   builtin, a computed one), which ends the search; the order across files is Python's, so a class
   of the module's own under two other files' classes that share a base takes the second one's
   override before the shared base's method (pandas's `StringArray(BaseStringArray,

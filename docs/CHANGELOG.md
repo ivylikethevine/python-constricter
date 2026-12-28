@@ -6,6 +6,12 @@ Notable changes, newest first. Each release's full notes are generated from its 
 
 ## Unreleased
 
+- `--fix` takes no declared return of an installed base's method that takes `**kwargs`, called on
+  another checked file's subclass with a keyword its signature doesn't name (by a parameter, or a
+  key of the `TypedDict` it unpacks): an override may read it and return something else
+  (streamlink's `self.session.http.get(url, schema=...)`, `requests.Session.get`'s, no longer a
+  `Response`).
+
 - `--fix` types a method a file's own class takes from bases in other checked files in Python's
   order across them: under two classes sharing a base, the second one's override comes before the
   shared base's method, where the first class's inherited one was taken (pandas's
